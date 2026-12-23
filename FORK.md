@@ -77,20 +77,24 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 |---|---|
 | `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT) |
 | `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Keep ONNX Runtime |
-| `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | "Mix on the beat", "Use Apple Music's beats", mix files |
-| `composeApp/.../ui/component/ModalBottomSheet.kt` | `BestMixButton` in the queue |
+| `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | "Mix on the beat", "Use Apple Music's beats", mix files, the transition sheet |
+| `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | `BestMixButton` in the queue: Best Mix and "Next transition" |
 | core/domain/.../DataStoreManager.kt, core/data/.../DataStoreManagerImpl.kt | `automixV2`, `automixAppleBeats` |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | `swap` is one move |
 | `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-analysis` and ONNX Runtime |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture |
 | `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused` |
-| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB |
+| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB; `openRendered` opens a mix or a preview |
 
 - `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table.
 - Models, 32 MB, downloaded once and checked by SHA-256: Beat This! final0, 8 bit (CPJKU, MIT) and Open-Unmix umxhq vocals, 8 bit (Inria / SigSep, MIT).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
-- `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported transitions.
+- `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions.
+- Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing and it scores over the blend, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
+- "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
+- On the PC a rendered mix carries each song's "Normalize volume" level (`SongLoudness.gain`).
 - Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PanalysisModels=<folder> -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
+
 ## Canvas
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.

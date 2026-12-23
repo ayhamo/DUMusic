@@ -32,6 +32,9 @@ class RenderedMix private constructor(
     /** ... up to here. */
     val end: Double,
 ) : Closeable {
+    /** The file's second at mix second [mixSec]. */
+    fun secondOf(mixSec: Double) = takeover + mixSec - OnePlayerMixer.START_SEC
+
     override fun close() {
         file.delete()
     }
@@ -43,15 +46,13 @@ class RenderedMix private constructor(
         /** The incoming song alone at the end: room to get its own player in step. */
         const val ROOM_SEC = 15.0
 
-        /** Both songs must have the same rate. Null when they don't hold what the plan needs. */
+        /** The file has the outgoing song's rate. Null when they don't hold what the plan needs. */
         fun render(from: SongAudio, to: SongAudio, plan: ForkV2Transition, file: File, wanted: StillWanted): RenderedMix? {
-            require(from.rate == to.rate)
             val rate = from.rate
-            val mix = plan.mix
-            val first = max(0.0, mix.`in`.unwrappedAt(max(mix.t0, mix.`in`.startAt)) - OnePlayerMixer.PRE_ROLL_SEC)
-            val seconds = mix.`in`.unwrappedAt(mix.elementAt) + ROOM_SEC + 2 - first
+            val first = max(0.0, plan.incomingFirst - OnePlayerMixer.PRE_ROLL_SEC)
+            val seconds = plan.incomingLast + ROOM_SEC + 2 - first
             val incoming = IncomingSong(rate, seconds)
-            fill(incoming, to, (first * rate).roundToLong(), (seconds * rate).toLong(), wanted)
+            fill(incoming, to, (first * to.rate).roundToLong(), (seconds * to.rate).toLong(), wanted)
             val mixer = OnePlayerMixer(plan, rate, incoming)
             if (!mixer.ready || mixer.startFrame > from.frames) return null
             val start = max(0L, mixer.startFrame - (LEAD_SEC * rate).toLong())

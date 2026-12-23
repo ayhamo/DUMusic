@@ -1,0 +1,119 @@
+package fork.analysis
+
+import com.maxrave.domain.fork.SongPair
+import com.maxrave.domain.fork.TransitionChange
+import com.maxrave.domain.fork.TransitionPicture
+import fork.automix.plan.ForkV2Analysis
+import fork.automix.plan.ForkV2OverrideStore
+import java.io.File
+import java.nio.file.Files
+import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+
+/** The overview and the editor on two made songs, from the analysis to the preview's file. */
+class SavedTransitionsTest {
+    private val rate = 44_100
+    private val pair = SongPair("aaaaaaaaaaa", "bbbbbbbbbbb")
+    private val songs =
+        mapOf(
+            pair.from to Tape(MadeSong(200.0, "drums", listOf(MadeSong.Part(0.4, 120.0))).render()),
+            pair.to to Tape(MadeSong(190.0, "drums", listOf(MadeSong.Part(0.9, 124.0))).render()),
+        )
+    private val played = ArrayList<Double>()
+    private val folder = Files.createTempDirectory("transitions").toFile()
+
+    private inner class App(private val analyses: Map<String, ForkV2Analysis>) : SavedTransitions.App {
+        override suspend fun analysis(id: String) = analyses[id]
+
+        override suspend fun decode(id: String, into: File): PcmFile? {
+            val song = songs.getValue(id)
+            return PcmWriter(into, 900.0).use { w ->
+                w.begin(0.0, song.rate)
+                val all = FloatArray(song.frames.toInt() * 2)
+                song.read(0, song.frames.toInt(), all)
+                w.push(all, song.frames.toInt())
+                w.finish()
+            }
+        }
+
+        override suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) {
+            assertTrue(file.length() > (endSec * rate).toLong() * 4)
+            at(startSec)
+            at(endSec)
+        }
+    }
+
+    @Test
+    fun aTransitionIsShownChangedAndPlayed() {
+        val analyses = loadModels().use { m -> SongAnalyzer(m.beats, m.vocals).let { s -> songs.mapValues { (id, song) -> s.analyse(id, song) } } }
+        val job = Job()
+        try {
+            runBlocking {
+                val studio = SavedTransitions(CoroutineScope(coroutineContext + job), MutableStateFlow(0), folder, App(analyses))
+                suspend fun look() = assertNotNull(studio.look(pair, 30.0))
+                assertNull(studio.look(SongPair(pair.from, "ccccccccccc"), 30.0))
+
+                val auto = look()
+                println("SHOWN ${auto.kind}, ${auto.bars} bars, ${auto.fromBpm} > ${auto.toBpm}, ${auto.seconds} s, notes ${auto.notes}")
+                assertFalse(auto.edited)
+                assertEquals("auto", auto.preset)
+                assertTrue(auto.from.volume.first() > 0.99f && auto.from.volume.last() == 0f)
+                assertTrue(auto.to.volume.first() == 0f && auto.to.volume.last() > 0.99f)
+                assertTrue(auto.from.sound.max() > 0.5f && auto.to.sound.max() > 0.5f)
+                assertTrue(auto.barLines.isNotEmpty())
+
+                for (style in TransitionPicture.PRESETS) {
+                    studio.change(pair, TransitionChange.Preset(style))
+                    val p = look()
+                    println("STYLE $style: ${p.kind}, ${p.bars} bars, ${"%.1f".format(p.seconds)} s ${p.notes}")
+                    assertEquals(style, p.preset)
+                    assertTrue((p.from.volume + p.to.volume + p.from.bass + p.to.bass).all { it in 0f..1f })
+                }
+
+                studio.change(pair, TransitionChange.Preset("blend"))
+                studio.change(pair, TransitionChange.Bars(4))
+                assertEquals(4, look().bars)
+                studio.change(pair, TransitionChange.Shape("fx", "echo1OutEnd"))
+                val custom = look()
+                assertEquals("custom", custom.preset)
+                assertEquals("echo1OutEnd", custom.shapes.single { it.lane == "fx" }.now)
+                assertTrue(custom.shapes.all { it.now in it.names })
+
+                // one bar earlier, then 10 ms
+                assertTrue(studio.move(pair, 30.0, outgoing = true, bySec = -2.0, exact = false))
+                assertEquals(custom.fromSec - 2, look().fromSec, 0.05)
+                val before = look().toSec
+                assertTrue(studio.move(pair, 30.0, outgoing = false, bySec = 0.01, exact = true))
+                assertEquals(before + 0.01, look().toSec, 0.0011)
+                assertFalse(studio.move(pair, 30.0, outgoing = true, bySec = 500.0, exact = false))
+
+                studio.change(pair, TransitionChange.Lock(true))
+                val locked = look()
+                assertTrue(locked.locked)
+                studio.change(pair, TransitionChange.Bars(16))
+                assertFalse(studio.move(pair, 30.0, outgoing = true, bySec = -2.0, exact = false))
+                assertEquals(4, look().bars)
+
+                assertTrue(studio.preview(pair) { played += it })
+                assertTrue(abs(played.first() + 6) < 0.01 && played.last() > look().seconds)
+                assertEquals(0, folder.listFiles()!!.size, "nothing left behind")
+
+                studio.change(pair, TransitionChange.Reset)
+                assertFalse(look().edited)
+            }
+        } finally {
+            job.cancel()
+            ForkV2OverrideStore.reset(pair.from, pair.to)
+            folder.deleteRecursively()
+        }
+    }
+}

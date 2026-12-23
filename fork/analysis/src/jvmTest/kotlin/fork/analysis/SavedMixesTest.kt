@@ -1,5 +1,6 @@
 package fork.analysis
 
+import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.assertEquals
@@ -44,6 +45,9 @@ class SavedMixesTest {
             assertEquals("One", again.read(out).songs.first { it.videoId == a }.title)
             assertNotNull(again.read("{}").refused)
         } finally {
+            // one store for the whole app, so for the other tests too
+            ForkV2OverrideStore.reset(a, b)
+            ForkV2OverrideStore.reset(b, c)
             dir.deleteRecursively()
         }
     }

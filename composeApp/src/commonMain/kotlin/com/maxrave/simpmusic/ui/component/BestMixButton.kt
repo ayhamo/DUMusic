@@ -1,7 +1,9 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.maxrave.domain.fork.BestMix
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import com.maxrave.simpmusic.fork.mix.TransitionSheet
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
@@ -26,8 +29,9 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.best_mix
 import simpmusic.composeapp.generated.resources.best_mix_too_few
 import simpmusic.composeapp.generated.resources.restore_order
+import simpmusic.composeapp.generated.resources.transition_open
 
-/** Puts the coming songs in the order that mixes best, and back; there while "Mix on the beat" is on. */
+/** Best Mix with its way back, and the next transition; there while "Mix on the beat" is on. */
 @Composable
 fun BestMixButton(
     modifier: Modifier = Modifier,
@@ -36,11 +40,13 @@ fun BestMixButton(
 ) {
     val on by settings.automixV2.collectAsState(false)
     if (!on || BestMix.sorter == null) return
+    var showTransition by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var sorting by remember { mutableStateOf(false) }
     val undo by BestMix.undo.collectAsState()
     val tooFew = stringResource(Res.string.best_mix_too_few)
-    Row(modifier.padding(horizontal = 8.dp)) {
+    Row(modifier.padding(horizontal = 8.dp).horizontalScroll(rememberScrollState())) {
+        TextButton(onClick = { showTransition = true }) { Text(stringResource(Res.string.transition_open), style = typo().bodySmall) }
         TextButton(
             enabled = !sorting,
             onClick = {
@@ -60,4 +66,5 @@ fun BestMixButton(
             }
         }
     }
+    if (showTransition) TransitionSheet(onDismiss = { showTransition = false })
 }

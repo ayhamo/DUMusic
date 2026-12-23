@@ -7,6 +7,7 @@ import fork.automix.best.SongSummary
 import fork.automix.plan.ForkV2Analysis
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.simpmusic.fork.addons.Song
@@ -55,7 +56,7 @@ class UpcomingSongs(kept: File, temporary: File, client: OkHttpClient, private v
     }
 
     /** Goes up with every finished analysis. */
-    val count: Int get() = queue.changes.value
+    val changes: StateFlow<Int> get() = queue.changes
 
     suspend fun get(id: String): ForkV2Analysis? = withContext(Dispatchers.IO) { queue.get(id) }
 
