@@ -60,7 +60,7 @@ import kotlin.time.Instant
 private const val TAG = "Teal"
 private const val PLAY = "fm.teal.feed.play"
 private const val STATUS = "fm.teal.actor.status"
-private const val CLIENT_AGENT = "SimpMusic"
+private const val CLIENT_AGENT = "MusicFork" // fork
 private const val PUBLIC_RESOLVER = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle"
 private const val PLC_DIRECTORY = "https://plc.directory/"
 
