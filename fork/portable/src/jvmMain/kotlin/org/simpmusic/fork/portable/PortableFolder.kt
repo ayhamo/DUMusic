@@ -52,15 +52,25 @@ class PortableFolder(
         /** Null in an installed app and in development. */
         val current: PortableFolder? = System.getenv(ROOT)?.takeIf { it.isNotBlank() }?.let { PortableFolder(File(it)) }
 
-        /** The Windows user's own folder. In the portable app `user.home` is [data]. */
+        /** Where [install] leaves the person's own folder. Core reads it by this name too. */
+        private const val PERSON = "fork.user.home"
+
+        /** The person's own folder. `user.home` is [data], or a folder beside an installed SimpMusic's. */
         val userHome: String
-            get() = System.getenv("USERPROFILE")?.takeIf { current != null && it.isNotBlank() } ?: System.getProperty("user.home")
+            get() = System.getProperty(PERSON) ?: System.getProperty("user.home")
 
         /** First thing in main: the app and its libraries keep their files under `user.home`. */
         fun install() {
-            val folder = current ?: return
-            folder.data.mkdirs()
-            System.setProperty("user.home", folder.data.absolutePath)
+            val home = System.getProperty("user.home")
+            val person = System.getenv("USERPROFILE")?.takeIf { it.isNotBlank() } ?: home
+            val own = homeFor(current, home, person) ?: return
+            own.mkdirs()
+            System.setProperty(PERSON, person)
+            System.setProperty("user.home", own.absolutePath)
         }
+
+        /** Null when someone gave the app another home on purpose. */
+        internal fun homeFor(portable: PortableFolder?, home: String, person: String): File? =
+            portable?.data ?: File(person, ".simpmusic-fork").takeIf { File(home) == File(person) }
     }
 }

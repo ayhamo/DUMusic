@@ -63,6 +63,7 @@ import com.maxrave.domain.extension.now
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.fork.about.ForkCredit // fork
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.ui.component.RippleIconButton
@@ -137,6 +138,8 @@ fun CreditScreen(
                     openUrl("https://maxrave.dev")
                 },
         )
+
+        ForkCredit() // fork
 
         Spacer(modifier = Modifier.height(20.dp))
 

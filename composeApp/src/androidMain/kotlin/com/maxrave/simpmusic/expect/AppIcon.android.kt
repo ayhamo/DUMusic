@@ -36,7 +36,10 @@ private fun AppIconStyle.aliasName(): String =
         AppIconStyle.PIXEL -> "com.maxrave.simpmusic.AppIconPixel"
     }
 
-actual fun currentAppIcon(): AppIconStyle? {
+// fork: null hides the choice, the others are SimpMusic's logo
+actual fun currentAppIcon(): AppIconStyle? = null
+
+private fun chosenAppIcon(): AppIconStyle? {
     val context: Context = getKoin().get()
     val packageManager = context.packageManager
     // An alias never switched is in its manifest state: only LIQUID_GLASS is enabled there.

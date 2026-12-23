@@ -1957,4 +1957,6 @@
     <string name="own_quality_info">On Wi-Fi it is always the original</string>
     <string name="own_quality_original">Original</string>
     <string name="own_quality_rate">Up to %1$d kbit/s, converted by your server</string>
+    <string name="fork_based_on" translatable="false">Based on SimpMusic by maxrave-dev</string>
+    <string name="fork_modified">This is a changed version, not made or supported by SimpMusic\'s developer. Free software under the GPL v3.</string>
 </resources>

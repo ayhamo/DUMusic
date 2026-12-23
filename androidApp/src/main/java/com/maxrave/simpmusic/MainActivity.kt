@@ -295,7 +295,7 @@ class MainActivity : AppCompatActivity() {
         }
         viewModel.getLocation()
 
-        if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
+        // fork: checkOfficialBuild left out, it tells SimpMusic's own releases from renamed ones and this is a fork
         setContent {
             App(viewModel)
         }

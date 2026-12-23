@@ -125,6 +125,7 @@ import java.awt.event.ComponentEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
+import java.nio.file.Path // fork
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -237,7 +238,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     // Last.fm login. It now waits for the link before the request is moved into place. Only a second
     // instance runs this block, so a normal launch never waits.
     // fork: the portable app is one of its own, beside an installed SimpMusic or another folder
-    PortableFolder.current?.let { SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockFilesDir = it.data.toPath()) }
+    SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockFilesDir = Path.of(System.getProperty("user.home")))
     val isSingleInstance =
         SingleInstanceManager.isSingleInstance(
             onRestoreFileCreated = {
@@ -274,7 +275,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     startKoin {
         loadAllModules(
             AppIdentity(
-                applicationId = "com.maxrave.simpmusic",
+                applicationId = "app.musicfork", // fork
                 versionName = BuildKonfig.versionName,
                 platform = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
                 // Set by desktopApp's JavaExec tasks (run, hotRunJvm); a packaged install never has it.

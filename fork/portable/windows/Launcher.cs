@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 static class Launcher
 {
-    const string Name = "SimpMusic";
+    const string Name = "SimpMusic Fork";
 #if TEST
     const int TrialSeconds = 4;
 #else
