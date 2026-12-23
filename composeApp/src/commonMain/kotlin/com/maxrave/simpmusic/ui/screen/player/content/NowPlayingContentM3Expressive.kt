@@ -19,6 +19,9 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.fork.canvas.BestPartButton // fork
+import com.maxrave.simpmusic.fork.canvas.BestPartMark // fork
+import com.maxrave.simpmusic.fork.canvas.bestPartAhead // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -870,6 +873,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             .then(sliderModifier),
     ) {
         ExpressiveSeekBar(state = state, actions = actions)
+        BestPartMark(state, MaterialTheme.colorScheme.tertiary, Modifier.matchParentSize().padding(horizontal = 7.dp)) // fork
     }
     // Time row — same math and negative guard as Classic
     // (formatDuration renders any negative as NA:NA).
@@ -891,6 +895,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Left,
         )
+        state.bestPartAhead()?.let { BestPartButton(it, state, actions, typo().bodyMedium, state.secondaryTextColor()) } // fork
         CrossfadeLabel(
             crossfading = state.timelineState.isCrossfading,
             outgoingCover = state.outgoingCover,

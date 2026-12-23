@@ -201,7 +201,7 @@ fun LyricsSourcesSheet(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow( // fork
     title: String,
     subtitle: String,
     checked: Boolean,

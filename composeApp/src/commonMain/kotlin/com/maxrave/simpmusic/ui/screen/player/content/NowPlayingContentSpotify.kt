@@ -21,6 +21,9 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.fork.canvas.BestPartButton // fork
+import com.maxrave.simpmusic.fork.canvas.BestPartMark // fork
+import com.maxrave.simpmusic.fork.canvas.bestPartAhead // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
@@ -2107,6 +2110,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                 },
             )
         }
+        BestPartMark(state, Color.White, Modifier.matchParentSize().padding(horizontal = 4.dp)) // fork
     }
     // Time Layout
     Row(
@@ -2121,6 +2125,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Left,
         )
+        state.bestPartAhead()?.let { BestPartButton(it, state, actions, typo().bodyMedium, state.secondaryTextColor()) } // fork
         CrossfadeLabel(
             crossfading = state.timelineState.isCrossfading,
             outgoingCover = state.outgoingCover,
