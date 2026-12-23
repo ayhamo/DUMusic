@@ -26,6 +26,7 @@ import com.maxrave.logger.Logger
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import java.util.Locale
+import kotlin.math.log2 // fork
 
 private const val TAG = "MpvPlayer"
 
@@ -808,6 +809,18 @@ class MpvPlayer private constructor(
     fun setPanscan(value: Double) {
         if (isReleased) return
         setPropertyDouble("panscan", value.coerceIn(0.0, 1.0))
+    }
+
+    /** fork: draws the picture [scale] times the size that fits, moved by shares of its own drawn size. */
+    fun setPlacement(
+        scale: Double,
+        panX: Double,
+        panY: Double,
+    ) {
+        if (isReleased) return
+        setPropertyDouble("video-zoom", log2(scale))
+        setPropertyDouble("video-pan-x", panX)
+        setPropertyDouble("video-pan-y", panY)
     }
 
     /**

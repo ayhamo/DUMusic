@@ -24,6 +24,12 @@ interface CacheRepository {
 
     fun clearCache(cacheName: String)
 
+    /** Removes the oldest files of a cache until at most [maxBytes] are left. */
+    suspend fun trimCache( // fork
+        cacheName: String,
+        maxBytes: Long,
+    ) = Unit
+
     suspend fun getAllCacheKeys(cacheName: String): List<String>
 
     /**
