@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.di
 
+import com.maxrave.simpmusic.fork.own.ownMusicScreensModule // fork
 import com.maxrave.simpmusic.viewModel.AndroidAutoViewModel
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import com.maxrave.simpmusic.viewModel.AlbumViewModel
@@ -68,6 +69,7 @@ import com.maxrave.simpmusic.viewModel.MediaQualityViewModel
 val viewModelModule =
     module {
         includes(canvasModule) // fork
+        includes(ownMusicScreensModule) // fork
         single {
             SharedViewModel(
                 get(),

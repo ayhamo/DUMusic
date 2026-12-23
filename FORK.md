@@ -93,3 +93,20 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is empty, so there is no updater yet |
 | `SettingScreen.kt`, `SharedViewModel.kt` | SimpMusic's own update check is off (`OFFERS_SIMPMUSIC_RELEASES`): it offers SimpMusic's releases |
 | `composeApp/.../ui/component/CreateSheet.kt` | "Saved queues" in the + sheet, for when nothing plays |
+| `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Own music: keep smbj |
+| `androidApp/src/main/AndroidManifest.xml` | `READ_EXTERNAL_STORAGE` up to Android 12L, asked for when the user adds the phone's music |
+| `androidApp/.../MainActivity.kt`, `composeApp/.../DesktopApp.kt`, `MainViewController.kt`, `utils/ComposeResUtils.kt` | Message when an own song can't be played |
+| `androidApp/.../SimpMusicApplication.kt`, `composeApp/.../DesktopApp.kt` | Own covers load through `OwnCoverFetcher` |
+| `composeApp/build.gradle.kts` | Source set `ownMusicMain` (Android and PC) with `:fork-ownmusic` |
+| `composeApp/.../values/strings.xml` | Own music strings, at the end |
+| `ui/screen/home/SettingScreen.kt`, `di/ViewModelModule.kt` | The Your music group and `ownMusicScreensModule` |
+| `ui/component/ModalBottomSheet.kt`, `viewModel/NowPlayingBottomSheetViewModel.kt` | No dislike, download, radio, share or YouTube link for an own song |
+| `core/` `service/ktorExt/.../AppOkHttp.kt` (both), `build.gradle.kts` | `OwnSongGuard`: a request with an own key in it never leaves the device |
+| `core/` `data/.../di/RepositoryModule.kt` | Song, stream and lyrics repositories wrapped so own songs never reach YouTube |
+| `core/` `data/.../librarysync/SyncChangeRecorder.kt`, `SyncSnapshot.kt`, `SyncEngine.kt`, `repository/LocalPlaylistRepositoryImpl.kt`, `genre/SongGenreFetcher.kt`, `scrobble/Scrobbler.kt` | Own songs are left out |
+| `core/` `service/listenTogether/.../ListenTogetherSession.kt`, `service/discord/.../DiscordRpc.kt`, `service/kizzy/.../DiscordRPC.kt` | Own ids and covers are not sent |
+| `core/` `domain/.../mediaservice/handler/MediaPlayerHandler.kt`, `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | `ToastType.OwnSong`; a file that can't be decoded is skipped |
+| `core/` `media/media3/build.gradle.kts`, `.../Media3ServiceModule.kt`, `LiveStreamPlayback.kt`, `WaveformReader.kt`, `CrossfadeExoPlayerAdapter.kt`, `DownloadUtils.kt` | Own songs play through `OwnSongDataSource`; not retried or downloaded as YouTube songs |
+| `core/` `media/media-jvm/build.gradle.kts`, `.../StreamRelay.kt`, `MpvPlayerAdapter.kt`, `DesktopPlayerModule.kt`, `DownloadUtils.kt` | The same on the PC, through the relay's `/own` address |
+| `ui/screen/library/LibraryScreen.kt`, `ui/screen/home/HomeScreen.kt`, `ui/screen/other/SearchScreen.kt` | Own music: the row in Library, shelves on Home, results above YouTube's |
+| `ui/navigation/graph/LibraryScreenGraph.kt`, `ListScreenGraph.kt` | Pages of the own library; an own album or artist opens there |

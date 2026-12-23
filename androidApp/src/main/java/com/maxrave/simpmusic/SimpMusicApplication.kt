@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic
 
+import org.simpmusic.fork.ownmusic.OwnCoverFetcher // fork
 import android.annotation.SuppressLint
 import android.app.Application
 import android.database.CursorWindow
@@ -160,6 +161,7 @@ class SimpMusicApplication :
                 .components {
                     add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
+                    add(OwnCoverFetcher.Factory { get() }) // fork
                     add(
                         OkHttpNetworkFetcherFactory(
                             callFactory = {

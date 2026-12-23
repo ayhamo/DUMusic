@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.common.fork.isOwnSong // fork
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.DownloadState
@@ -321,6 +322,7 @@ class NowPlayingBottomSheetViewModel(
                 }
 
                 is NowPlayingBottomSheetUIEvent.Share -> {
+                    if (isOwnSong(songUIState.videoId)) return@launch // fork: there is no link to it
                     val url = "https://music.youtube.com/watch?v=${songUIState.videoId}"
                     shareUrl(
                         title = getString(Res.string.share_url),

@@ -71,6 +71,14 @@ kotlin {
     applyDefaultHierarchyTemplate()
 
     sourceSets {
+        // fork: the user's own music, on Android and the PC only
+        val ownMusicMain = create("ownMusicMain") {
+            dependsOn(commonMain.get())
+            dependencies { api(projects.forkOwnmusic) }
+        }
+        androidMain.get().dependsOn(ownMusicMain)
+        jvmMain.get().dependsOn(ownMusicMain)
+        // end fork
         dependencies {
             val composeBom = project.dependencies.platform(libs.compose.bom)
             val koinBom = project.dependencies.platform(libs.koin.bom)

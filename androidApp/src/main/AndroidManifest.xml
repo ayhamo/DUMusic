@@ -16,6 +16,10 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- fork: the music on this device, before Android 13 split READ_MEDIA_AUDIO off. Asked for only when the user adds it. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="androidx.car.app.MEDIA_TEMPLATES" />
     <!-- Login sync: scanning the QR shown by SimpMusic Desktop. -->
     <uses-permission android:name="android.permission.CAMERA" />
