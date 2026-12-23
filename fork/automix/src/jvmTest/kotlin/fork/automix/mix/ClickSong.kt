@@ -46,7 +46,9 @@ class ClickSong(val bpm: Double, val rate: Int, private val side: Int, private v
             if (!full(bar)) continue
             add(at, 0.18, 0.7, 0.7) { sin(2 * PI * (50 * it + 1.8 * (1 - exp(-it / 0.03)))) * exp(-it / 0.06) * 0.55 }
             add(at + beat / 2, 0.03, 0.6, 0.6) { noise.nextGaussian() * exp(-it / 0.006) * 0.08 }
-            add(at + beat / 2, beat * 0.4, 0.7, 0.7) { sin(2 * PI * ROOT * chord[0] * it) * 0.25 }
+            // faded out: cut off, it is a click of its own just before the next beat
+            val bass = beat * 0.4
+            add(at + beat / 2, bass, 0.7, 0.7) { sin(2 * PI * ROOT * chord[0] * it) * 0.25 * min(1.0, (bass - it) / 0.01) }
         }
         val peak = x.maxOf { abs(it) }
         for (i in x.indices) x[i] *= 0.5f / max(0.5f, peak)

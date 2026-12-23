@@ -60,6 +60,7 @@ object BestMix {
     fun planCost(fromId: String, toId: String, from: ForkV2Analysis, to: ForkV2Analysis): Double {
         val p = ForkV2Automix.planBlend(fromId, toId, from, to, from.durationSec, pos = 30.0).plan
         return when {
+            p.style == "loop" -> 0.0
             p.fallback || p.handoff -> 20.0
             p.bridge -> 8.0
             p.style == "crossfade" || p.style == "filter" || p.shape == "echo" -> 12.0
