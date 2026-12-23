@@ -1558,4 +1558,8 @@
     <!-- fork: from here on -->
     <string name="fork_surround">Surround and Dolby passthrough</string>
     <string name="fork_surround_description">Sends 5.1 and 7.1 songs out with all their channels, and Dolby or DTS untouched to a receiver. The equalizer, effects, crossfade and this app's volume leave an untouched song alone. Counts from the next song</string>
+    <string name="fork_saved_queues">Saved queues</string>
+    <string name="fork_saved_queues_description">Put a queue aside and return to the same second</string>
+    <string name="fork_save_queue">Save this queue</string>
+    <string name="fork_saved_queue_place">Song %1$d of %2$d, at %3$s</string>
 </resources>

@@ -200,6 +200,7 @@ import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
+import com.maxrave.simpmusic.fork.QueueTools // fork
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.AddPhotoAlternate
@@ -1296,6 +1297,7 @@ fun QueueBottomSheet(
                             Spacer(modifier = Modifier.width(10.dp))
                         }
                     }
+                    QueueTools(Modifier.padding(horizontal = 10.dp)) // fork
                     Spacer(modifier = Modifier.height(10.dp))
                     val queueRowKeys =
                         remember(queue) {
