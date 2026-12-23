@@ -531,7 +531,7 @@ private fun provideMediaSourceFactory(
             streamRepository,
             coroutineScope,
         ),
-        OwnSongExtractors(provideExtractorFactory()), // fork
+        OwnSongExtractors(provideExtractorFactory(), lazy { GlobalContext.get().get() }), // fork
     ).setLoadErrorHandlingPolicy(LiveStreamAwareLoadErrorHandlingPolicy())
 
 /**

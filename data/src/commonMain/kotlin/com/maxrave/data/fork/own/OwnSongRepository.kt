@@ -1,5 +1,6 @@
 package com.maxrave.data.fork.own
 
+import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.fork.isOwnSong
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -7,11 +8,16 @@ import com.maxrave.domain.data.model.comments.YouTubeCommentsPage
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.genre.SongGenre
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
+import com.maxrave.domain.fork.OwnOnDevice
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 internal const val NOT_ON_YOUTUBE = "This song is your own, YouTube doesn't have it"
 
@@ -26,6 +32,8 @@ internal fun isOwnRadio(playlistId: String?): Boolean = playlistId != null && is
  */
 internal class OwnSongRepository(
     private val youTube: SongRepository,
+    /** Null where there is no own music (iOS), or before it is loaded. */
+    private val onDevice: () -> OwnOnDevice? = { null },
 ) : SongRepository by youTube {
     override fun requestGenres(
         videoId: String,
