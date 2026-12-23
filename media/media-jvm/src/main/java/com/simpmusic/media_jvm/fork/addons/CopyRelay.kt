@@ -41,6 +41,8 @@ import org.simpmusic.fork.addonplay.play.ReadyCopy
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Transport
 import org.simpmusic.fork.addons.parts.CopyParts
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -54,7 +56,10 @@ import kotlin.math.ceil
  * reaches mpv, and a link that ran out is replaced without mpv noticing. A copy in pieces (HLS or DASH) is given to mpv
  * as a plain playlist of them.
  */
-internal class CopyRelay(private val http: OkHttpClient, private val renew: suspend (ReadyCopy) -> Boolean) {
+internal class CopyRelay(client: OkHttpClient, private val renew: suspend (ReadyCopy) -> Boolean) {
+    /** A server that stalls is asked again, see [goOn]: waiting longer rarely helped. */
+    private val http = client.newBuilder().readTimeout(STALL_SEC, TimeUnit.SECONDS).build()
+
     /** One copy as mpv knows it. */
     private class Entry(val copy: () -> AddonCopy, val renew: suspend () -> Boolean) {
         /** Of [partsOf]; read again when the link was renewed. */
@@ -109,7 +114,8 @@ internal class CopyRelay(private val http: OkHttpClient, private val renew: susp
             if (name == "list.m3u8") {
                 call.respondText(playlist(partsOf(entry)), ContentType("application", "vnd.apple.mpegurl"))
             } else {
-                pass(call, open(entry, name.substringBefore('.').toIntOrNull(), call.request.headers[HttpHeaders.Range]))
+                val part = name.substringBefore('.').toIntOrNull()
+                pass(call, entry, part, open(entry, part, call.request.headers[HttpHeaders.Range]))
             }
         } catch (e: IOException) {
             // The player left, as it does at every seek, or it asks for the rest again.
@@ -126,7 +132,12 @@ internal class CopyRelay(private val http: OkHttpClient, private val renew: susp
         part: Int?,
         range: String?,
     ): Response {
-        val first = ask(entry, part, range)
+        val first =
+            try {
+                ask(entry, part, range)
+            } catch (_: SocketTimeoutException) {
+                ask(entry, part, range)
+            }
         if (first.code !in EXPIRED) return first
         first.close()
         if (entry.renew()) Logger.i(TAG, "a link had run out and was replaced")
@@ -175,8 +186,10 @@ internal class CopyRelay(private val http: OkHttpClient, private val renew: susp
 
     private suspend fun pass(
         call: ApplicationCall,
-        response: Response,
-    ) = response.use { upstream ->
+        entry: Entry,
+        part: Int?,
+        upstream: Response,
+    ) = upstream.use {
         PASSED.forEach { name -> upstream.header(name)?.let { call.response.header(name, it) } }
         call.respond(
             object : OutgoingContent.WriteChannelContent() {
@@ -185,21 +198,56 @@ internal class CopyRelay(private val http: OkHttpClient, private val renew: susp
                 override val contentLength = upstream.header("Content-Length")?.toLongOrNull()
 
                 override suspend fun writeTo(channel: ByteWriteChannel) {
-                    val input = upstream.body.byteStream()
+                    val start = startOf(upstream)
                     val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = withContext(Dispatchers.IO) { input.read(buffer) }
-                        if (read < 0) break
-                        channel.writeFully(buffer, 0, read)
+                    var source = upstream
+                    var sent = 0L
+                    var stalls = 0
+                    try {
+                        while (true) {
+                            val read =
+                                try {
+                                    withContext(Dispatchers.IO) { source.body.byteStream().read(buffer) }
+                                } catch (e: IOException) {
+                                    if (part != null || ++stalls > MAX_STALLS) throw e
+                                    source.close()
+                                    source = goOn(entry, start + sent, contentLength?.let { start + it - 1 }) ?: throw e
+                                    Logger.i(TAG, "a copy stalled and goes on")
+                                    continue
+                                }
+                            if (read < 0) break
+                            channel.writeFully(buffer, 0, read)
+                            sent += read
+                        }
+                    } finally {
+                        source.close()
                     }
                 }
             },
         )
     }
 
+    /** The rest of a file from byte [at], or null when the server doesn't give exactly that. */
+    private suspend fun goOn(
+        entry: Entry,
+        at: Long,
+        last: Long?,
+    ): Response? {
+        val rest = open(entry, null, "bytes=$at-${last ?: ""}")
+        if (rest.code == 206 && startOf(rest) == at) return rest
+        rest.close()
+        return null
+    }
+
+    private fun startOf(response: Response): Long =
+        response.header("Content-Range")?.let { FIRST_BYTE.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0
+
     private companion object {
         const val TAG = "Addons"
         const val KEPT = 24
+        const val STALL_SEC = 10L
+        const val MAX_STALLS = 3
+        val FIRST_BYTE = Regex("bytes\\s+(\\d+)-")
         const val UNKNOWN_SEC = 600.0
         val EXPIRED = setOf(401, 403, 404, 410)
         val PASSED = listOf("Content-Range", "Accept-Ranges")

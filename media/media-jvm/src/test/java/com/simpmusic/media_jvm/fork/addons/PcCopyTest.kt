@@ -27,7 +27,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import okio.Source
+import okio.Timeout
+import okio.buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -42,6 +48,7 @@ import org.simpmusic.fork.addons.AudioFormat
 import org.simpmusic.fork.addons.Song
 import org.simpmusic.fork.addons.Transport
 import org.simpmusic.fork.addons.fit.WindowFit
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -55,6 +62,9 @@ import kotlin.math.sin
 class PcCopyTest {
     private val asked = CopyOnWriteArrayList<Request>()
     private val files = HashMap<String, ByteArray>()
+
+    /** How many more answers stop halfway, as from a server that stalls. */
+    private var stalls = 0
 
     private val net =
         Interceptor { chain ->
@@ -74,9 +84,26 @@ class PcCopyTest {
                 .header("Content-Length", part.size.toString())
                 .header("Accept-Ranges", "bytes")
                 .apply { if (range != null && body != null) header("Content-Range", "bytes $from-$to/${body.size}") }
-                .body(part.toResponseBody())
+                .body(if (stalls-- > 0) half(part) else part.toResponseBody())
                 .build()
         }
+
+    private fun half(all: ByteArray): ResponseBody {
+        val source =
+            object : Source {
+                private val data = Buffer().write(all, 0, all.size / 2)
+
+                override fun read(
+                    sink: Buffer,
+                    byteCount: Long,
+                ): Long = if (data.size > 0) data.read(sink, byteCount) else throw SocketTimeoutException()
+
+                override fun timeout() = Timeout.NONE
+
+                override fun close() = Unit
+            }
+        return source.buffer().asResponseBody(null, all.size.toLong())
+    }
 
     private fun copy(
         path: String,
@@ -105,6 +132,17 @@ class PcCopyTest {
         assertEquals("UA", asked.last().header("User-Agent"))
         val wrongPath = link.replace(Regex("/[0-9a-f]{32}/"), "/${"0".repeat(32)}/")
         assertTrue(runCatching { get(wrongPath) }.isFailure)
+    }
+
+    @Test
+    fun `a server that stalls is asked for the rest`() {
+        files["/a"] = ByteArray(400_000) { (it * 31 shr 3).toByte() }
+        stalls = 3
+        assertArrayEquals(files["/a"], get(relay().link(ready(copy("/a")))))
+        assertEquals(4, asked.size)
+        assertTrue(asked.drop(1).all { it.header("Range") != null && it.header("X-Key") == "secret" })
+        stalls = 9
+        assertTrue(runCatching { get(relay().link(ready(copy("/a")))) }.isFailure)
     }
 
     @Test
