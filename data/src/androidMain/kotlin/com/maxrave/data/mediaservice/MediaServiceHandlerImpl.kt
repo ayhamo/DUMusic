@@ -72,6 +72,7 @@ import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.extension.toSongEntity
+import com.maxrave.data.network.canReachYouTube // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
@@ -3126,9 +3127,10 @@ internal class MediaServiceHandlerImpl(
         coroutineScope.launch {
             // The player reports the error first and settles in its error state after; skip after both.
             delay(200)
+            val online = canReachYouTube() // offline, skipping would only lose the place in the queue
             if (player.currentMediaItem?.mediaId to player.currentMediaItemIndex != failed) return@launch
             val wanted = player.playWhenReady && player.repeatMode != PlayerConstants.REPEAT_MODE_ONE
-            if (wanted && player.hasNextMediaItem() && skipLimit.trySkip()) {
+            if (wanted && online && player.hasNextMediaItem() && skipLimit.trySkip()) {
                 Logger.w(TAG, "Nothing plays ${failed.first}, skipping it")
                 player.seekToNext()
             } else {
