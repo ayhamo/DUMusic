@@ -238,9 +238,11 @@ internal class Blend(
     private suspend fun correct(off: Double) {
         when {
             abs(off) <= NUDGE_SEC -> {
-                to.setRate(speed * if (off > 0) 1 - NUDGE else 1 + NUDGE)
+                // another speed than 1 needs mpv's pitch correction all the time
+                val rate = { x: Float -> if (speed == 1f) to.catchUp(x) else to.setRate(speed * x) }
+                rate(if (off > 0) 1 - NUDGE else 1 + NUDGE)
                 delay((abs(off) / NUDGE / speed * 1000).toLong())
-                to.setRate(speed)
+                rate(1f)
             }
             off > 0 -> {
                 to.pause()

@@ -269,7 +269,7 @@ internal class MpvAutomix(
     private class HandleDeck(private val player: MpvPlayer) : Deck {
         override val position: Double get() = player.heardSecond
 
-        override fun speed(x: Double) = player.setRate(x.toFloat())
+        override fun speed(x: Double) = player.catchUp(x.toFloat())
 
         override fun seek(second: Double) = player.seekTo((second * 1000).toLong())
 

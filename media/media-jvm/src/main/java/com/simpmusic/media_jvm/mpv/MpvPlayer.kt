@@ -923,6 +923,19 @@ class MpvPlayer private constructor(
         setPropertyDouble("speed", rate.toDouble())
     }
 
+    // fork
+    /**
+     * [setRate] for a silent player that has to move by a few ms. mpv's own way of keeping the pitch simply plays on
+     * through so small a change; plain resampling follows it exactly. 1 puts the pitch back under mpv's care.
+     */
+    fun catchUp(rate: Float) {
+        if (isReleased || isPassedThrough) return
+        if (rate != 1f) setPropertyString("audio-pitch-correction", "no")
+        setRate(rate)
+        if (rate == 1f) setPropertyString("audio-pitch-correction", "yes")
+    }
+    // end fork
+
     /**
      * How much of the video may be cropped to fill the render target, 0.0 (letterbox, mpv's
      * default) to 1.0 (cover it completely).
