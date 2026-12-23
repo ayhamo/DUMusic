@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="own_music">Your music</string>
+    <string name="own_music">Local sources</string>
     <string name="own_albums">Albums</string>
     <string name="own_artists">Artists</string>
     <string name="own_genres">Genres</string>
