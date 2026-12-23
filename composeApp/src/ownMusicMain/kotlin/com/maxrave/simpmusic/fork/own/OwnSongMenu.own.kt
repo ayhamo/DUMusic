@@ -7,13 +7,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.maxrave.common.fork.isOwnSong
+import com.maxrave.common.fork.isOwnStation
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.icon.Info
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import org.koin.compose.koinInject
 import org.simpmusic.fork.ownmusic.OwnPlaylists
-import org.simpmusic.fork.ownmusic.OwnRadio
+import org.simpmusic.fork.ownmusic.OwnMixes
 import org.simpmusic.fork.sources.model.SourceKey
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.own_info
@@ -37,10 +38,10 @@ actual fun OwnSongMenu(
 
 @Composable
 actual fun ownSongHasRadio(videoId: String): Boolean {
-    val radio = koinInject<OwnRadio>()
-    val has by produceState(false, videoId) { value = ownSongKey(videoId)?.let { radio.canStart(it) } == true }
+    val mixes = koinInject<OwnMixes>()
+    val has by produceState(false, videoId) { value = ownSongKey(videoId)?.let { mixes.canStart(it) } == true }
     return has
 }
 
-/** Null for a song of YouTube's. */
-internal fun ownSongKey(videoId: String): SourceKey? = if (isOwnSong(videoId)) SourceKey.parse(videoId) else null
+/** Null for a song of YouTube's and for a radio station. */
+internal fun ownSongKey(videoId: String): SourceKey? = if (isOwnSong(videoId) && !isOwnStation(videoId)) SourceKey.parse(videoId) else null

@@ -86,6 +86,7 @@ import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
+import com.maxrave.simpmusic.fork.spotify.SpotifyLibraryChip // fork
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
@@ -597,6 +598,7 @@ fun LibraryScreen(
                     }
                 }
             }
+            SpotifyLibraryChip(navController, chipBackdrop) // fork
         }
         if (showSelectionSheet) {
             val selectedIds = selectionState.selected.toList()

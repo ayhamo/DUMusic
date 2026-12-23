@@ -354,6 +354,11 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </service>
+        <!-- fork: WorkManager's own service, for the notification while kept music is fetched -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
         <service
             android:name="com.maxrave.media3.service.download.MusicDownloadService"
             android:exported="true"

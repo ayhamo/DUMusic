@@ -17,7 +17,7 @@ import org.simpmusic.fork.sources.model.SourceKey
 internal class OwnLink(
     private val sources: Sources,
     private val hearts: OwnHearts,
-    private val radio: OwnRadio,
+    private val mixes: OwnMixes,
     networkBack: Flow<Unit>,
     private val scope: CoroutineScope,
 ) : OwnMusicLink {
@@ -50,16 +50,16 @@ internal class OwnLink(
     override suspend fun lyrics(song: String): OwnLyrics? =
         key(song)?.let { key -> quietly { sources.of(key)?.lyrics?.lyrics(key) } }?.toOwnLyrics()
 
-    override suspend fun startRadio(song: String): OwnRadioPart? = key(song)?.let { quietly { radio.start(it) } }?.toPart()
+    override suspend fun startRadio(song: String): OwnRadioPart? = key(song)?.let { quietly { mixes.start(it) } }?.toPart()
 
-    override suspend fun playOn(song: String): OwnRadioPart? = key(song)?.let { quietly { radio.playOn(it) } }?.toPart()
+    override suspend fun playOn(song: String): OwnRadioPart? = key(song)?.let { quietly { mixes.playOn(it) } }?.toPart()
 
     override suspend fun moreRadio(song: String, next: String): OwnRadioPart? {
         val from = key(next) ?: return null
-        return quietly { radio.more(song, from) }?.toPart()
+        return quietly { mixes.more(song, from) }?.toPart()
     }
 
-    private fun RadioPart.toPart() = OwnRadioPart(songs.map { it.toTrack() }, next.toString())
+    private fun MixPart.toPart() = OwnRadioPart(songs.map { it.toTrack() }, next.toString())
 
     private suspend fun flushPlays(): Int = sources.all().sumOf { added -> quietly { added.source?.plays?.flush() } ?: 0 }
 

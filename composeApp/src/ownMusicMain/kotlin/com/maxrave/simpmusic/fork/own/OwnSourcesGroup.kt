@@ -20,6 +20,7 @@ import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
 import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.icon.Delete
+import com.maxrave.simpmusic.fork.home.HomeOrderItem
 import com.maxrave.simpmusic.ui.icon.Edit
 import com.maxrave.simpmusic.ui.icon.Refresh
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -67,12 +68,17 @@ internal fun OwnSourcesGroup(viewModel: OwnSourcesViewModel = koinViewModel()) {
             subtitle = stringResource(Res.string.own_add_source_info),
             onClick = { adding = true },
         )
+        HomeOrderItem()
         if (sources.isNotEmpty()) {
             ForkSwitchItem(
                 key = ForkPrefs.OWN_IN_YOUTUBE_HISTORY,
                 title = stringResource(Res.string.own_history),
                 subtitle = stringResource(Res.string.own_history_info),
             )
+        }
+        if (sources.any { it.account.kind != SourceKind.Device }) {
+            KeptSettings()
+            OwnPlaySettings(hasServerQueue = sources.any { it.source?.queue != null })
         }
     }
 

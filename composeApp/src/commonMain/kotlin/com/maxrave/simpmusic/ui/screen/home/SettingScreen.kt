@@ -174,6 +174,8 @@ import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.fork.spotify.SpotifySettingsGroup // fork
+import com.maxrave.simpmusic.fork.addons.AddonsSettingsGroup // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasSettingsGroup // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
@@ -190,6 +192,7 @@ import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingGroupShape
 import com.maxrave.simpmusic.ui.component.settingGroupBackground
+import com.maxrave.simpmusic.ui.component.MixFilesSettings // fork
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
@@ -384,6 +387,10 @@ import simpmusic.composeapp.generated.resources.content
 import simpmusic.composeapp.generated.resources.content_country
 import simpmusic.composeapp.generated.resources.contributor_email
 import simpmusic.composeapp.generated.resources.contributor_name
+import simpmusic.composeapp.generated.resources.automix_apple_beats // fork
+import simpmusic.composeapp.generated.resources.automix_apple_beats_description // fork
+import simpmusic.composeapp.generated.resources.automix_v2 // fork
+import simpmusic.composeapp.generated.resources.automix_v2_description // fork
 import simpmusic.composeapp.generated.resources.crossfade
 import simpmusic.composeapp.generated.resources.crossfade_auto
 import simpmusic.composeapp.generated.resources.crossfade_description
@@ -753,6 +760,8 @@ fun SettingScreen(
     val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
     val youtubeAutoCaptions by viewModel.youtubeAutoCaptions.collectAsStateWithLifecycle()
     val duetSides by viewModel.duetSides.collectAsStateWithLifecycle() // fork
+    val automixV2 by viewModel.automixV2.collectAsStateWithLifecycle() // fork
+    val automixAppleBeats by viewModel.automixAppleBeats.collectAsStateWithLifecycle() // fork
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
     val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
@@ -2167,6 +2176,25 @@ fun SettingScreen(
                                     )
                                 },
                             )
+                            if (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO && getPlatform() != Platform.iOS) { // fork
+                                SettingItem(
+                                    title = stringResource(Res.string.automix_v2),
+                                    subtitle = stringResource(Res.string.automix_v2_description),
+                                    smallSubtitle = true,
+                                    switch = (automixV2 to { viewModel.setAutomixV2(it) }),
+                                    isEnable = !castState.isRemote,
+                                )
+                                if (automixV2) {
+                                    SettingItem(
+                                        title = stringResource(Res.string.automix_apple_beats),
+                                        subtitle = stringResource(Res.string.automix_apple_beats_description),
+                                        smallSubtitle = true,
+                                        switch = (automixAppleBeats to { viewModel.setAutomixAppleBeats(it) }),
+                                        isEnable = !castState.isRemote,
+                                    )
+                                    MixFilesSettings()
+                                }
+                            } // fork
     //                        if (getPlatform() == Platform.Android) {
                             SettingItem(
                                 title = stringResource(Res.string.crossfade_dj_mode),
@@ -2625,12 +2653,15 @@ fun SettingScreen(
                     )
                 }
             }
+            item(key = "addons") { AddonsSettingsGroup() } // fork
             // fork
             item(key = "own_music") { OwnMusicSettings() } // fork
             // fork
             item(key = "canvas") {
                 CanvasSettingsGroup(onAlert = viewModel::setAlertData, onConfirm = viewModel::setBasicAlertData)
             }
+            // fork
+            item(key = "spotify_library") { SpotifySettingsGroup(navController) }
             item(key = "discord") {
                 SettingGroup(title = stringResource(Res.string.discord_integration)) {
                     SettingItem(

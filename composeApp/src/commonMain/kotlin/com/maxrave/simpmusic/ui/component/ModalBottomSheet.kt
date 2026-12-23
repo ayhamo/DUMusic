@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import com.maxrave.common.fork.isOwnSong // fork
+import com.maxrave.simpmusic.fork.own.OwnSongMenuRows // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.ui.tips.TipLayer
 import androidx.compose.animation.AnimatedVisibility
@@ -1301,6 +1302,7 @@ fun QueueBottomSheet(
                         }
                     }
                     QueueTools(Modifier.padding(horizontal = 10.dp)) // fork
+                    BestMixButton() // fork
                     Spacer(modifier = Modifier.height(10.dp))
                     val queueRowKeys =
                         remember(queue) {
@@ -1776,6 +1778,7 @@ fun NowPlayingBottomSheet(
                     val downloadBlockedAsLive =
                         uiState.songUIState.isLive &&
                             uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
+                    if (own) OwnSongMenuRows(uiState.songUIState.videoId, uiState.songUIState.title, uiState.songUIState.thumbnails) // fork
                     if (!own) ActionButton( // fork
                         icon =
                             when (uiState.songUIState.downloadState) {

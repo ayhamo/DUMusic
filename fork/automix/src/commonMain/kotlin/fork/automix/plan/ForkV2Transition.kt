@@ -132,8 +132,23 @@ class ForkV2Transition internal constructor(
      */
     fun startingAt(offset: Double): ForkV2Transition = ForkV2Transition(plan, mix, offset.coerceIn(0.0, mix.D))
 
-    /** The incoming song second at the blend's (possibly late) start; under B's late entry, where B starts. */
-    val incomingCue: Double get() = mix.`in`.unwrappedAt(max(mix.t0 + startOffset, mix.`in`.startAt))
+    /** The first and the last song second of the incoming song that the mix itself plays. */
+    val incomingFirst: Double get() = mix.`in`.trackAt(max(mix.t0 + startOffset, mix.`in`.startAt))
+    val incomingLast: Double get() = mix.`in`.trackAt(mix.elementAt)
+
+    /**
+     * The mix second to call the incoming song the playing one: where it is first heard. A loop mix does it at the ramp's
+     * middle, or later so that its player, which plays no loop, reaches the loop's end just as the mix lets go of it.
+     */
+    val enterAt: Double =
+        mix.loopPlan?.let { lp ->
+            val x = ForkV2Planner.loopSchedule(lp, mix.t0)
+            max(mix.t0, min(max(x.handoffAt, x.releaseAt - mix.`in`.loopB), mix.outEnd - LOOP_ENTER_SEC))
+        } ?: max(mix.t0 + startOffset, mix.`in`.startAt)
+
+    /** The incoming song second its own player starts from at [enterAt]. */
+    val incomingCue: Double
+        get() = if (mix.loopPlan == null) mix.`in`.unwrappedAt(enterAt) else max(0.0, incomingLast - (mix.elementAt - enterAt))
 
     /**
      * Output seconds from this blend's start that B stays silent and its player held (mix-file.md rule 2, B's late
@@ -267,6 +282,9 @@ class ForkV2Transition internal constructor(
     override fun toString(): String = mix.note ?: plan.toString()
 
     companion object {
+        /** A loop mix makes the next song the playing one this long before the old one is over. */
+        private const val LOOP_ENTER_SEC = 1.5
+
         const val OPEN_HZ = 20000f
         const val OFF_HZ = 20f
     }

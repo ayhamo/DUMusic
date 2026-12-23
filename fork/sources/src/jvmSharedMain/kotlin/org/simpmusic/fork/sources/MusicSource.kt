@@ -11,6 +11,7 @@ import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.Listing
 import org.simpmusic.fork.sources.model.Lyrics
 import org.simpmusic.fork.sources.model.Page
+import org.simpmusic.fork.sources.model.SavedPlace
 import org.simpmusic.fork.sources.model.SearchHits
 import org.simpmusic.fork.sources.model.SongOrder
 import org.simpmusic.fork.sources.model.SourceAlbum
@@ -19,13 +20,14 @@ import org.simpmusic.fork.sources.model.SourceGenre
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
+import org.simpmusic.fork.sources.model.SourceStation
 import java.io.Closeable
 
 /**
  * One place the user's own music lives: a server account, a network folder or the device itself.
  *
  * Every source can do what the functions here say. What only some can do is a part of its own that is
- * null when this one can't ([genres], [playlists], [favourites], [ratings], [plays], [lyrics], [radio], [scan]) or a set
+ * null when this one can't ([genres], [playlists], [favourites], [ratings], [plays], [lyrics], [mixes], [scan], [radio], [queue]) or a set
  * of what it knows ([songOrders], [albumOrders]), so a screen can leave it out instead of failing.
  *
  * Every call suspends, can be made from any thread, and reports what went wrong as a [SourceException].
@@ -71,8 +73,10 @@ interface MusicSource : Closeable {
     val ratings: Ratings? get() = null
     val plays: PlayReports? get() = null
     val lyrics: LyricsReader? get() = null
-    val radio: Radio? get() = null
+    val mixes: Mixes? get() = null
     val scan: Scan? get() = null
+    val radio: Radio? get() = null
+    val queue: ServerQueue? get() = null
 
     override fun close() {}
 }
@@ -136,12 +140,25 @@ interface Ratings {
 }
 
 /** Songs of this source that go with one of its items. */
-interface Radio {
+interface Mixes {
     /** What it can start from: songs, and maybe artists. */
     val kinds: Set<ItemKind>
 
     /** The best first. Empty when the source knows none; [to] itself may be among them. */
     suspend fun similar(to: SourceKey, count: Int = 50): List<SourceSong>
+}
+
+/** The queue a server keeps for the account, so that another device can go on with it. It has only one. */
+interface ServerQueue {
+    /** Null when none is saved. */
+    suspend fun read(): SavedPlace?
+
+    /** Replaces what was saved. [current] is one of [songs], which are all this source's. */
+    suspend fun save(songs: List<SourceKey>, current: SourceKey, positionMs: Long)
+}
+
+interface Radio {
+    suspend fun stations(): List<SourceStation>
 }
 
 /** Tells the source what was played. A finished play is kept until the source has it, also over a restart. */

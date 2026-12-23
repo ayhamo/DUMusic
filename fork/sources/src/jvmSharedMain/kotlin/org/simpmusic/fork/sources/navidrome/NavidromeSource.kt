@@ -3,11 +3,13 @@ package org.simpmusic.fork.sources.navidrome
 import org.simpmusic.fork.sources.Favourites
 import org.simpmusic.fork.sources.Genres
 import org.simpmusic.fork.sources.LyricsReader
+import org.simpmusic.fork.sources.Mixes
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
 import org.simpmusic.fork.sources.Radio
 import org.simpmusic.fork.sources.Ratings
+import org.simpmusic.fork.sources.ServerQueue
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
 import org.simpmusic.fork.sources.library.onceIf
@@ -148,11 +150,11 @@ internal class NavidromeSource(
     }
 
     /** Navidrome knows similar songs from Last.fm and the like, and has none when that is off. */
-    override val radio = object : Radio {
+    override val mixes = object : Mixes {
         override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
 
         override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> {
-            if (to.kind !in kinds) throw notSupported("radio of ${to.kind}")
+            if (to.kind !in kinds) throw notSupported("mix of ${to.kind}")
             return translated { client.discovery.similarSongs(itemOf(to, to.kind), count).map(items::song) }
         }
     }
@@ -171,6 +173,10 @@ internal class NavidromeSource(
             client.lyrics.lyrics(itemOf(song, ItemKind.Song)).firstOrNull()?.takeIf { it.lines.isNotEmpty() }?.let(items::lyrics)
         }
     }
+
+    override val radio: Radio = NavidromeRadio(client.radio, items)
+
+    override val queue: ServerQueue = NavidromeQueue(this, client.resume, items)
 
     override fun close() = client.close()
 

@@ -62,6 +62,8 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.maxrave.domain.fork.StationTitles // fork
+import com.maxrave.simpmusic.fork.own.withStationTitle // fork
 import com.maxrave.domain.extension.decodeHtmlEntities
 import com.maxrave.domain.extension.isSong
 import com.maxrave.domain.extension.isVideo
@@ -770,7 +772,8 @@ class SharedViewModel(
             mediaPlayerHandler.nowPlayingState
                 .distinctUntilChangedBy {
                     it.songEntity?.videoId
-                }.collectLatest { state ->
+                }.map { it.withStationTitle() } // fork
+                .collectLatest { state ->
                     playingCanvas.stop() // fork
                     metadataRequested.clear()
                     _nowPlayingState.value = state
@@ -968,6 +971,15 @@ class SharedViewModel(
                         }
                     }
                 }
+            // fork
+            launch {
+                StationTitles.now.collect { now ->
+                    val state = mediaPlayerHandler.nowPlayingState.value.takeIf { now != null && it.songEntity?.videoId == now.stationId } ?: return@collect
+                    val station = state.withStationTitle().also { _nowPlayingState.value = it }.songEntity ?: return@collect
+                    _nowPlayingScreenData.update { it.copy(nowPlayingTitle = station.title, artistName = station.artistName.orEmpty().joinToString(", ")) }
+                }
+            }
+            // end fork
             val liveStreamJob =
                 launch {
                     // A track is only known to be live once its stream has been resolved, so this

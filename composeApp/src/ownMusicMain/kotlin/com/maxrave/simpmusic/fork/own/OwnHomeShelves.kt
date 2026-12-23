@@ -44,15 +44,16 @@ class OwnHomeViewModel(
     }
 }
 
-/** What is new and what is played most in each source, as rows on Home. Nothing without a source. */
+/** What is new and what is played most in one source, as rows on Home. */
 @Composable
 internal fun OwnHomeRows(
+    source: String,
     navController: NavController,
     viewModel: OwnHomeViewModel = koinViewModel(),
 ) {
     val shelves by viewModel.shelves.collectAsStateWithLifecycle()
     Column {
-        shelves.forEach { shelf ->
+        shelves.filter { it.albums.first().key.source == source }.forEach { shelf ->
             val state = rememberLazyListState()
             Text(text = shelf.source, style = typo().bodyMedium, modifier = Modifier.padding(top = 8.dp))
             Text(

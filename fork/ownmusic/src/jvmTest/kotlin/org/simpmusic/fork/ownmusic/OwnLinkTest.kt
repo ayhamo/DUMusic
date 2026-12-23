@@ -1,5 +1,8 @@
 package org.simpmusic.fork.ownmusic
 
+import org.simpmusic.fork.ownmusic.kept.Link
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -35,7 +38,7 @@ class OwnLinkTest {
         val server = FakeServer()
         val sources = server.added(folder)
         val back = MutableSharedFlow<Unit>()
-        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), OwnRadio { sources.of(it) }, back, scope)
+        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), OwnMixes { sources.of(it) }, back, scope)
         server.problem = Problem.Unreachable
         link.setHeart(server.song("1").toString(), true)
         until { back.subscriptionCount.value == 1 }
@@ -48,7 +51,7 @@ class OwnLinkTest {
     fun `a play and what plays now reach the song's server`(): Unit = runBlocking {
         val server = FakeServer()
         val sources = server.added(folder)
-        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), OwnRadio { sources.of(it) }, emptyFlow(), scope)
+        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), OwnMixes { sources.of(it) }, emptyFlow(), scope)
         link.playing(server.song("1").toString())
         link.heard(server.song("1").toString(), 7)
         until { server.played.isNotEmpty() && server.shown.isNotEmpty() }
@@ -79,5 +82,22 @@ class OwnLinkTest {
         until { tries.get() == 1 }
         outbox.nudge()
         until { tries.get() == 2 }
+    }
+
+    @Test
+    fun `servers are back when there is a network and offline mode is off`(): Unit = runBlocking {
+        val link = MutableStateFlow(Link.None)
+        val offline = MutableStateFlow(true)
+        val back = AtomicInteger()
+        val waiting = scope.launch(Dispatchers.Unconfined) { networkBack(link, offline).collect { back.incrementAndGet() } }
+        link.value = Link.Metered
+        delay(50)
+        assertEquals(0, back.get())
+        offline.value = false
+        until { back.get() == 1 }
+        link.value = Link.Free
+        delay(50)
+        assertEquals(1, back.get(), "it was there all along")
+        waiting.cancel()
     }
 }

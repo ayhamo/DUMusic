@@ -4,9 +4,12 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.searchResult.songs.Album
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
+import com.maxrave.domain.utils.LIVE_RESULT_TYPE
+import org.simpmusic.fork.sources.model.ArtistCredit
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourceSong
+import org.simpmusic.fork.sources.model.SourceStation
 
 /**
  * SimpMusic tells a song from a video by the square size in its picture's address, and shows a YouTube
@@ -42,6 +45,10 @@ fun SourceSong.toTrack(): Track {
         year = year?.toString(),
     )
 }
+
+/** A station of the source called [from], as the endless broadcast it is. */
+fun SourceStation.toTrack(from: String): Track =
+    SourceSong(key, name, listOf(ArtistCredit(from)), cover = cover).toTrack().copy(resultType = LIVE_RESULT_TYPE)
 
 internal fun clock(seconds: Int): String {
     val rest = (seconds % 60).toString().padStart(2, '0')

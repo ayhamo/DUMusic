@@ -129,11 +129,43 @@ class NavidromeSourceTest {
 
     @Test
     fun `similar songs and ratings`() = withServer("getSimilarSongs2" to "\"similarSongs2\":{\"song\":[$song]}", "getSong" to "\"song\":$song") { source, server ->
-        assertEquals(listOf("s1"), source.radio.similar(key(ItemKind.Artist, "a1"), 7).map { it.key.item })
+        assertEquals(listOf("s1"), source.mixes.similar(key(ItemKind.Artist, "a1"), 7).map { it.key.item })
         assertEquals("a1" to "7", server.requests.last().let { it.query("id") to it.query("count") })
-        assertProblem(Problem.NotSupported) { source.radio.similar(key(ItemKind.Playlist, "1")) }
+        assertProblem(Problem.NotSupported) { source.mixes.similar(key(ItemKind.Playlist, "1")) }
         assertEquals(0, source.song(key(ItemKind.Song, "s1")).rating)
         source.ratings.set(key(ItemKind.Song, "s1"), 4)
         assertEquals("s1" to "4", server.requests.last().let { it.query("id") to it.query("rating") })
+    }
+
+    @Test
+    fun `radio stations with a logo`() = withServer(
+        "getInternetRadioStations" to """"internetRadioStations":{"internetRadioStation":[{"id":"r1","name":"Jazz","streamUrl":"http://radio/jazz"},
+            {"id":"r2","name":"Rock","streamUrl":"http://radio/rock.pls","coverArt":"logo"}]}""",
+    ) { source, _ ->
+        val stations = source.radio.stations()
+        assertEquals(listOf("own:radio:nav:r1", "own:radio:nav:r2"), stations.map { it.key.toString() })
+        assertEquals(listOf("ra-r1", "logo"), stations.map { it.cover?.item })
+        assertEquals("http://radio/jazz", stations.first().streamUrl)
+    }
+
+    @Test
+    fun `the queue another device saved`() = withServer(
+        "getPlayQueue" to """"playQueue":{"entry":[{"id":"s0","title":"First"},$song],"current":"s1","position":61000,"changed":"2026-01-01T00:00:00Z","changedBy":"Phone"}""",
+        "savePlayQueue" to "",
+    ) { source, server ->
+        val place = checkNotNull(source.queue.read())
+        assertEquals("Song", place.songs[place.index].title)
+        assertEquals(61_000, place.positionMs)
+        assertEquals(1_767_225_600_000, place.savedAtMs)
+        source.queue.save(listOf(key(ItemKind.Song, "s0"), key(ItemKind.Song, "s1")), key(ItemKind.Song, "s1"), 5_000)
+        assertTrue(server.requests.last().path.endsWith("savePlayQueue"))
+    }
+
+    @Test
+    fun `a saved place in a song that was deleted starts at the beginning`() = withServer(
+        "getPlayQueue" to """"playQueue":{"entry":[$song],"current":"gone","position":61000}""",
+    ) { source, _ ->
+        val place = checkNotNull(source.queue.read())
+        assertEquals(0 to 0L, place.index to place.positionMs)
     }
 }

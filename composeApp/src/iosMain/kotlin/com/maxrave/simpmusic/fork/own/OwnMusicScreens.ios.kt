@@ -28,7 +28,13 @@ actual fun OwnPage(
 ) = Unit
 
 @Composable
-actual fun OwnHomeShelves(navController: NavController) = Unit
+actual fun OwnHomeShelves(
+    source: String,
+    navController: NavController,
+) = Unit
+
+@Composable
+actual fun ownSourceNames(): List<Pair<String, String>> = emptyList()
 
 @Composable
 actual fun OwnSearchResults(
@@ -44,5 +50,15 @@ actual fun ownSearchOnly(
     top: Dp,
     navController: NavController,
 ): Boolean = false
+
+@Composable
+actual fun OwnSongMenuRows(
+    songId: String,
+    title: String,
+    thumbnail: String?,
+) = Unit
+
+@Composable
+actual fun OwnContinueOffer() = Unit
 
 actual val ownMusicScreensModule: Module = module {}

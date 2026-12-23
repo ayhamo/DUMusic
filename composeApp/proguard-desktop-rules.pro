@@ -422,6 +422,10 @@
 -keep class meow.nyx.quackjs.** { *; }
 -dontwarn meow.nyx.quackjs.**
 
+# fork: ONNX Runtime (song analysis) is called back from native code
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+
 # fork: network shares (smbj) look classes up by name; what it names from Java EE is not on a phone or PC
 -keep class com.hierynomus.** { *; }
 -keep class net.engio.mbassy.** { *; }

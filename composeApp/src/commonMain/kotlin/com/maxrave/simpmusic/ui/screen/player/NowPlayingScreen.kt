@@ -89,6 +89,10 @@ import com.maxrave.simpmusic.extension.KeepScreenOn
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.rememberIsInPipMode
+import com.maxrave.simpmusic.fork.addons.AddonMenuRows // fork
+import com.maxrave.simpmusic.fork.addons.SongSourceSheet // fork
+import com.maxrave.simpmusic.fork.addons.addonBadge // fork
+import com.maxrave.simpmusic.fork.addons.qualityLine // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasMenuRows // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasSheets // fork
 import com.maxrave.simpmusic.getPlatform
@@ -124,7 +128,6 @@ import com.maxrave.simpmusic.ui.screen.player.content.fullscreenCanvas
 import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeCovers
 import com.maxrave.simpmusic.ui.screen.player.content.rememberCrossfadeLight
 import com.maxrave.simpmusic.ui.screen.player.content.rememberSliderHandover
-import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.viewModel.LyricsProvider
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
@@ -439,6 +442,7 @@ fun NowPlayingScreenContent(
     // fork: the songs the canvas and best part sheets are open for
     var canvasFor by rememberSaveable { mutableStateOf<String?>(null) }
     var bestPartFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceFor by rememberSaveable { mutableStateOf<String?>(null) } // fork
     var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     var showInfoBottomSheet by rememberSaveable {
@@ -688,7 +692,8 @@ fun NowPlayingScreenContent(
             mainScrollState = mainScrollState,
             isExpanded = isExpanded,
             dismissIcon = dismissIcon,
-            audioQualityLabel = formatState.toAudioQualityLabel(),
+            audioQualityLabel = qualityLine(formatState), // fork: was formatState.toAudioQualityLabel()
+            addonBadge = addonBadge(formatState), // fork
             lyricsOffsetMs = lyricsOffsetMs.toLong(),
             videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
             videoId = commentsVideoId,
@@ -876,6 +881,17 @@ fun NowPlayingScreenContent(
             canvasRows =
                 nowPlayingState?.songEntity?.videoId?.let { songId ->
                     { hide ->
+                        nowPlayingState?.songEntity?.let { song ->
+                            AddonMenuRows(
+                                song = song,
+                                lyrics = screenDataState.lyricsData?.takeIf { it.videoId == songId }?.lyrics,
+                                onSource = {
+                                    hide()
+                                    sourceFor = songId
+                                },
+                                hide = hide,
+                            )
+                        }
                         CanvasMenuRows(
                             isSong = !screenDataState.isVideo,
                             onCanvas = {
@@ -914,6 +930,7 @@ fun NowPlayingScreenContent(
             bestPartFor = null
         },
     )
+    SongSourceSheet(songId = sourceFor?.takeIf { it == playingId }, onDismiss = { sourceFor = null }) // fork
 
     if (showQueueBottomSheet) {
         QueueBottomSheet(

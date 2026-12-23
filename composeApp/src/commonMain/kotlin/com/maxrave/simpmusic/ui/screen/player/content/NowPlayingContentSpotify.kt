@@ -132,6 +132,7 @@ import com.maxrave.simpmusic.expect.ui.MediaPlayerViewWithSubtitle
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.elapsedLabel
+import com.maxrave.simpmusic.fork.addons.AddonBadgeLine // fork
 import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.mouseDragScroll
@@ -2153,6 +2154,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
             textAlign = TextAlign.Right,
         )
     }
+    AddonBadgeLine(state.addonBadge, state.secondaryTextColor()) // fork
 
     Spacer(
         modifier =

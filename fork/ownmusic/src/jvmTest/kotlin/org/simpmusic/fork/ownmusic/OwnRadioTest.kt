@@ -1,86 +1,162 @@
 package org.simpmusic.fork.ownmusic
 
+import com.maxrave.common.fork.isOwnSong
+import com.maxrave.common.fork.isOwnStation
+import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.maxrave.domain.fork.OwnSongFailureMemory
+import com.maxrave.domain.fork.StationTitles
+import com.maxrave.domain.utils.isLive
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.simpmusic.fork.ownmusic.radio.IcyInput
+import org.simpmusic.fork.ownmusic.radio.OwnRadio
+import org.simpmusic.fork.ownmusic.radio.RadioPlaylist
+import org.simpmusic.fork.ownmusic.radio.StationInput
 import org.simpmusic.fork.sources.MusicSource
+import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.Radio
-import org.simpmusic.fork.sources.model.ArtistCredit
+import org.simpmusic.fork.sources.SourceException
+import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.model.ItemKind
-import org.simpmusic.fork.sources.model.Listing
-import org.simpmusic.fork.sources.model.Page
-import org.simpmusic.fork.sources.model.SongOrder
-import org.simpmusic.fork.sources.model.SourceKey
-import org.simpmusic.fork.sources.model.SourceSong
+import org.simpmusic.fork.sources.model.SourceStation
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OwnRadioTest {
-    /** [similar] by item; every song in [library] is called by its item's first letter. */
-    private class Library(
-        private val library: String,
-        private val similar: Map<String, String> = emptyMap(),
-        withRadio: Boolean = true,
-    ) : MusicSource by TestSource({ error("not in this test") }) {
-        override val songOrders = listOf(SongOrder.Name, SongOrder.Random)
-
-        fun named(items: String) = items.split(' ').filter { it.isNotEmpty() }.map { item ->
-            SourceSong(key(item), item.take(1), listOf(ArtistCredit("A")), genres = listOf(if (item.endsWith("r")) "Rock" else "Pop"))
+    private val paths = CopyOnWriteArrayList<String>()
+    private val pages = HashMap<String, (HttpExchange) -> Unit>()
+    private val web = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/") { exchange ->
+            paths += exchange.requestURI.path
+            pages[exchange.requestURI.path]?.invoke(exchange) ?: exchange.sendResponseHeaders(404, -1)
+            exchange.close()
         }
-
-        override suspend fun song(key: SourceKey) = named(key.item).single()
-
-        override suspend fun songs(order: SongOrder, page: Page) = Listing(named(library), next = null)
-
-        override val radio = if (!withRadio) null else object : Radio {
-            override val kinds = setOf(ItemKind.Song, ItemKind.Artist)
-
-            override suspend fun similar(to: SourceKey, count: Int) = named(similar[to.item].orEmpty())
+        start()
+    }
+    private val base = "http://127.0.0.1:${web.address.port}"
+    private val id = key(ItemKind.Radio, "7")
+    private var address = "$base/live"
+    private val server = object : MusicSource by TestLibrary() {
+        override val radio = object : Radio {
+            override suspend fun stations() = listOf(SourceStation(id, "Jazz FM", address))
         }
     }
+    private var offline = false
+    private val radio = OwnRadio(OkHttpClient(), { offline }) { server }
+    private val streams = OwnStreams(LocationOpener(OkHttpClient()), OwnSongFailureMemory(), radio = radio) { server }
 
-    private fun RadioPart?.items() = this?.songs?.joinToString(" ") { it.key.item }
+    private fun page(path: String, type: String, body: ByteArray, vararg headers: Pair<String, String>) {
+        pages[path] = { exchange ->
+            exchange.responseHeaders.add("Content-Type", type)
+            headers.forEach { (name, value) -> exchange.responseHeaders.add(name, value) }
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.write(body)
+        }
+    }
+
+    private fun title(text: String): ByteArray {
+        val bytes = "StreamTitle='$text';".encodeToByteArray()
+        val blocks = (bytes.size + 15) / 16
+        return byteArrayOf(blocks.toByte()) + bytes.copyOf(blocks * 16)
+    }
+
+    private fun hear(count: Int): String = runBlocking {
+        streams.open(id.toString()).use { opened ->
+            assertNull(opened.length)
+            assertFalse(opened.seekable)
+            opened.input.readNBytes(count).decodeToString()
+        }
+    }
+
+    @AfterTest
+    fun stop() = web.stop(0)
 
     @Test
-    fun `an Instant Mix has its song first, the server's order and no recording twice`(): Unit = runBlocking {
-        val source = Library("", mapOf("a1" to "b1 a2 c1 b2 a1", "c1" to "a3 d1 b1 e1", "e1" to "a1"))
-        val radio = OwnRadio { source }
-        val first = assertNotNull(radio.start(key("a1")))
-        assertEquals("a1 b1 c1", first.items())
-        val second = radio.more(key("a1").toString(), first.next)
-        assertEquals("d1 e1", second.items())
-        assertNull(radio.more(key("a1").toString(), second!!.next), "nothing new and no other songs")
+    fun titlesAreTakenOutOfTheSound() {
+        page("/live", "audio/mpeg", "abcd".encodeToByteArray() + title("Miles - So What") + "efgh".encodeToByteArray() + byteArrayOf(0) + "ijkl".encodeToByteArray(), "icy-metaint" to "4")
+        assertEquals("abcdefghijkl", hear(12))
+        assertEquals("Miles - So What", StationTitles.of(id.toString()))
+        assertNull(StationTitles.of("own:radio:test:8"))
     }
 
     @Test
-    fun `without anything similar there is no mix`(): Unit = runBlocking {
-        val source = Library("x1 y1", mapOf("a1" to "a1 a2"))
-        assertNull(OwnRadio { source }.start(key("a1")))
-        assertNull(OwnRadio { source }.start(key("z1")))
-        assertNull(OwnRadio { null }.start(key("a1")))
+    fun theSoundIsFoundBehindPlaylists() {
+        page("/live", "audio/x-scpls", "[playlist]\nNumberOfEntries=1\nTitle1=Jazz\nFile1=$base/list.m3u\n".encodeToByteArray())
+        page("/list.m3u", "text/plain", "#EXTM3U\n#EXTINF:-1,Jazz\nsound\n".encodeToByteArray())
+        page("/sound", "audio/aac", "music".encodeToByteArray())
+        assertEquals("music", hear(5))
     }
 
     @Test
-    fun `an artist's radio goes on under its first song`(): Unit = runBlocking {
-        val source = Library("", mapOf("artist" to "a1 b1", "b1" to "a1 c1"))
-        val radio = OwnRadio { source }
-        val part = assertNotNull(radio.start(SourceKey("test", ItemKind.Artist, "artist")))
-        assertEquals("a1 b1", part.items())
-        assertEquals("c1", radio.more(key("a1").toString(), part.next).items())
+    fun anHlsStationIsOneStream() {
+        page("/live", "application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\nlow.m3u8\n#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=9,BANDWIDTH=128000\nhigh.m3u8\n".encodeToByteArray())
+        var asked = 0
+        pages["/high.m3u8"] = { exchange ->
+            val first = 10 + asked++
+            val body = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:$first\n#EXT-X-MAP:URI=\"head\"\n${(first..first + 4).joinToString("\n") { "#EXTINF:1,\n$it" }}\n"
+            exchange.sendResponseHeaders(200, body.length.toLong())
+            exchange.responseBody.write(body.encodeToByteArray())
+        }
+        page("/head", "video/mp4", "H".encodeToByteArray())
+        (10..20).forEach { page("/$it", "video/mp4", "<$it>".encodeToByteArray()) }
+        // The three newest pieces first, then each new one once.
+        assertEquals("H<12><13><14><15><16>", hear(21))
     }
 
     @Test
-    fun `an endless queue falls back to other songs, the same genre first`(): Unit = runBlocking {
-        val source = Library("b1 c1r a1r d1", withRadio = false)
-        val radio = OwnRadio { source }
-        assertEquals("c1r b1 d1", radio.playOn(key("a1r")).items())
-        assertFalse(radio.canStart(key("a1r")))
-        assertTrue(OwnRadio { Library("") }.canStart(key("a1")))
+    fun aDroppedStationComesBack() {
+        val parts = ArrayDeque(listOf<() -> InputStream>({ ByteArrayInputStream("one".encodeToByteArray()) }, { throw IOException() }, { ByteArrayInputStream("two".encodeToByteArray()) }))
+        val input = StationInput(pauseMs = 1) { (parts.removeFirstOrNull() ?: throw IOException()).invoke() }
+        assertContentEquals("onetwo".encodeToByteArray(), input.readNBytes(6))
+        assertEquals(Problem.Unreachable, assertFailsWith<SourceException> { input.read() }.problem)
     }
 
-    private companion object {
-        fun key(item: String) = SourceKey("test", ItemKind.Song, item)
+    @Test
+    fun aStationThatMovedIsAskedForAgain() {
+        assertFailsWith<SourceException> { hear(1) }
+        address = "$base/new"
+        page("/new", "audio/mpeg", "x".encodeToByteArray())
+        val fresh = OwnStreams(LocationOpener(OkHttpClient()), OwnSongFailureMemory(), radio = radio) { server }
+        assertEquals("x", runBlocking { fresh.open(id.toString()).use { it.input.readNBytes(1).decodeToString() } })
+    }
+
+    @Test
+    fun noRadioInOfflineMode() = runBlocking<Unit> {
+        offline = true
+        assertFailsWith<SourceException> { streams.locate(id.toString()) }
+        assertEquals(emptyList(), paths)
+    }
+
+    @Test
+    fun aStationIsAnOwnBroadcast() {
+        val track = SourceStation(id, "Jazz FM", address).toTrack("Home")
+        assertTrue(isOwnSong(track.videoId) && isOwnStation(track.videoId) && track.isLive)
+        assertTrue(LiveStreamRegistry.isLive(track.videoId))
+        assertFalse(isOwnStation(key(ItemKind.Song, "7").toString()))
+        assertEquals("Home", track.artists?.single()?.name)
+    }
+
+    @Test
+    fun oddTitlesAndTypes() {
+        assertEquals("Guns N' Roses - Don't Cry", IcyInput.titleIn("StreamTitle='Guns N' Roses - Don't Cry';StreamUrl='';"))
+        assertEquals("", IcyInput.titleIn("StreamTitle='';"))
+        assertNull(IcyInput.titleIn("StreamUrl='x';"))
+        assertEquals("Björk", IcyInput.text("Björk".toByteArray(Charsets.ISO_8859_1)))
+        assertEquals("Björk", IcyInput.text("Björk".encodeToByteArray() + ByteArray(3)))
+        assertFalse(RadioPlaylist.isPlaylist("audio/mpeg", "http://x/live.m3u"))
+        assertTrue(RadioPlaylist.isPlaylist("text/plain", "http://x/live.PLS?a=1"))
     }
 }

@@ -28,17 +28,10 @@ import kotlin.math.sin
  */
 object ForkV2BarPhase {
 
-    /**
-     * Whether a song's analysis (by [ForkV2Analysis.fileKey]) is Apple-made (apple-analysis.md rule 5): its grids are
-     * Apple's and [refitWeakGrid] leaves them. Set by each app with the Apple store; null: none is.
-     */
-    @kotlin.concurrent.Volatile
-    var appleMade: ((String) -> Boolean)? = null
-
     /** [a] with a weak grid refitted and each grid's bars on its model downbeats' place, in place; [a] back. */
     fun apply(a: ForkV2Analysis): ForkV2Analysis {
-        val id = a.fileKey
-        if (id.isNullOrBlank() || appleMade?.invoke(id) != true) refitWeakGrid(a)
+        // Apple's own grids stay as they are (apple-analysis.md rule 5)
+        if (a.analysisVersion?.contains("+apple") != true) refitWeakGrid(a)
         a.firstDownbeatSec = voted(a.beatIntervalSec, a.firstDownbeatSec, a.headBeats?.downbeats)
         a.tailGrid?.let { it.firstDownbeatSec = voted(it.beatIntervalSec, it.firstDownbeatSec, a.tailBeats?.downbeats) }
         return a

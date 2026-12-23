@@ -41,6 +41,8 @@ class OwnSources(
     private val sources: Sources,
     private val streams: OwnStreams,
     private val scope: CoroutineScope,
+    /** For whoever keeps something of a source that the user removes. */
+    private val onRemoved: suspend (String) -> Unit = {},
 ) {
     private val states = MutableStateFlow<List<SourceState>>(emptyList())
     private val started = Mutex()
@@ -53,6 +55,9 @@ class OwnSources(
 
     /** Goes up when songs may have come or gone, so lists load again. */
     val version: StateFlow<Int> get() = changes
+
+    /** For when other songs are to be shown although no source changed. */
+    fun refresh() = changes.update { it + 1 }
 
     /** Reads what was added before, and lets the sources that look through files look for new ones. Does that once. */
     suspend fun start() = started.withLock {
@@ -85,6 +90,7 @@ class OwnSources(
     suspend fun remove(id: String) {
         stop(id)
         sources.remove(id)
+        onRemoved(id)
         streams.forget()
         states.update { old -> old.filterNot { it.account.id == id } }
         changes.update { it + 1 }

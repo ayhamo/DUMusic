@@ -122,6 +122,9 @@ internal class AddonClient(
         streams.forget { it.songId == songId }
     }
 
+    /** The song's files are asked for again, because their links have run out. */
+    fun forgetLinks(songId: String) = streams.forget { it.songId == songId }
+
     private companion object {
         const val MINUTE = 60_000L
         const val NOTHING = 404

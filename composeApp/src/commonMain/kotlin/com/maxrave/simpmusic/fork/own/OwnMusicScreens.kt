@@ -46,7 +46,14 @@ expect fun OwnPage(
 
 /** Home: rows with the albums of the user's sources. */
 @Composable
-expect fun OwnHomeShelves(navController: NavController)
+expect fun OwnHomeShelves(
+    source: String,
+    navController: NavController,
+)
+
+/** Id and name of each source the user added. */
+@Composable
+expect fun ownSourceNames(): List<Pair<String, String>>
 
 /** Search: what the user's sources have, above YouTube's results. */
 @Composable
@@ -64,5 +71,17 @@ expect fun ownSearchOnly(
     top: Dp,
     navController: NavController,
 ): Boolean
+
+/** Rows only an own song has in its menu. */
+@Composable
+expect fun OwnSongMenuRows(
+    songId: String,
+    title: String,
+    thumbnail: String?,
+)
+
+/** Over every screen: asks whether to go on with the queue another device saved on the user's server. */
+@Composable
+expect fun OwnContinueOffer()
 
 expect val ownMusicScreensModule: Module

@@ -110,7 +110,7 @@ class EmbySourceTest {
 
     @Test
     fun `an Instant Mix`() = withServer({ Reply(list(song)) }) { source, server ->
-        assertEquals("Song", source.radio.similar(key(ItemKind.Song, "11"), 7).single().title)
+        assertEquals("Song", source.mixes.similar(key(ItemKind.Song, "11"), 7).single().title)
         val request = server.requests.last()
         assertEquals(listOf("/emby/Items/11/InstantMix", "9", "7"), listOf(request.path, request.query("UserId"), request.query("Limit")))
     }

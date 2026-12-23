@@ -5,7 +5,7 @@ import org.simpmusic.fork.sources.Genres
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
-import org.simpmusic.fork.sources.Radio
+import org.simpmusic.fork.sources.Mixes
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
 import org.simpmusic.fork.sources.library.onceIf
@@ -155,7 +155,8 @@ internal class EmbySource(
         override suspend fun songs(playlist: SourceKey, page: Page): Listing<SourceSong> {
             val path = "Playlists/${itemOf(playlist, ItemKind.Playlist)}/Items"
             val rows = list(path, mapOf("UserId" to user, "Fields" to songs["Fields"]), page) { it }
-            return Listing(rows.items.filter { it.type == "Audio" }.map(items::song), rows.next, rows.total)
+            val audio = rows.items.filter { it.type == "Audio" }
+            return Listing(audio.map(items::song), rows.next, rows.total?.minus(rows.items.size - audio.size))
         }
 
         override val editor = EmbyPlaylistEditor(this@EmbySource, client, user)
@@ -178,11 +179,11 @@ internal class EmbySource(
         }
     }
 
-    override val radio = object : Radio {
+    override val mixes = object : Mixes {
         override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
 
         override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> {
-            if (to.kind !in kinds) throw notSupported("radio of ${to.kind}")
+            if (to.kind !in kinds) throw notSupported("mix of ${to.kind}")
             val params = mapOf("UserId" to user, "Fields" to songs["Fields"], "Limit" to count)
             return client.list("Items/${itemOf(to, to.kind)}/InstantMix", params).items.filter { it.type == "Audio" }.map(items::song)
         }

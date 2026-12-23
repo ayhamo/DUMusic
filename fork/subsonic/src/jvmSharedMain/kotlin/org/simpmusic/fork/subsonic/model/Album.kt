@@ -39,6 +39,8 @@ data class AlbumWithSongs(
     @Serializable(BlankAsNull::class) val genre: String? = null,
     val originalReleaseDate: ReleaseDate? = null,
     val releaseDate: ReleaseDate? = null,
+    /** What the server counts; more than [songs] when it left some out. */
+    val songCount: Int? = null,
     @SerialName("song") @Serializable(RowsSerializer::class) val songs: List<Song> = emptyList(),
 ) {
     /** `2014-11-03`, or as much of it as is known; the original release before a reissue. */

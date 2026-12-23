@@ -12,7 +12,7 @@ import org.jetbrains.compose.resources.getString
 import org.simpmusic.fork.ownmusic.OwnLibrary
 import org.simpmusic.fork.ownmusic.OwnPage
 import org.simpmusic.fork.ownmusic.OwnPlaylists
-import org.simpmusic.fork.ownmusic.OwnRadio
+import org.simpmusic.fork.ownmusic.OwnMixes
 import org.simpmusic.fork.ownmusic.OwnSources
 import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
@@ -35,7 +35,7 @@ data class OwnPageState(
 /** One album, artist, playlist or genre. */
 class OwnPageViewModel(
     private val library: OwnLibrary,
-    private val radio: OwnRadio,
+    private val mixes: OwnMixes,
     private val playlists: OwnPlaylists,
     private val sources: OwnSources,
 ) : BaseViewModel() {
@@ -49,7 +49,7 @@ class OwnPageViewModel(
         work { library.page(parsed) }
         viewModelScope.launch {
             // For an album or a list its songs are what one wants to hear; its radio is one of their menus away.
-            val hasRadio = parsed.kind == ItemKind.Artist && radio.canStart(parsed)
+            val hasRadio = parsed.kind == ItemKind.Artist && mixes.canStart(parsed)
             _state.update { it.copy(hasRadio = hasRadio) }
         }
     }
@@ -82,7 +82,7 @@ class OwnPageViewModel(
         val page = _state.value.page ?: return
         if (_state.value.loading) return
         work { now ->
-            val part = radio.start(page.key)
+            val part = mixes.start(page.key)
             if (part == null) makeToast(getString(Res.string.own_no_radio)) else playRadio(part, page.title)
             now
         }

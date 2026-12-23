@@ -5,7 +5,7 @@ import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
 import org.simpmusic.fork.sources.Problem
-import org.simpmusic.fork.sources.Radio
+import org.simpmusic.fork.sources.Mixes
 import org.simpmusic.fork.sources.Ratings
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
@@ -143,7 +143,7 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
     }
 
     /** Songs that sound alike. Only a server that has analysed its music for that knows any. */
-    override val radio = object : Radio {
+    override val mixes = object : Mixes {
         override val kinds = setOf(ItemKind.Song)
 
         override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> =

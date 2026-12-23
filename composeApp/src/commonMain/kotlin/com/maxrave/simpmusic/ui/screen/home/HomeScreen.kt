@@ -19,7 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.home
 
-import com.maxrave.simpmusic.fork.own.OwnHomeShelves // fork
+import com.maxrave.simpmusic.fork.home.HomeParts // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import com.maxrave.ktorext.getEngine
@@ -909,7 +909,7 @@ fun HomeScreen(
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
-                                    if (index == 1) OwnHomeShelves(navController) // fork
+                                    if (index == 0) HomeParts(aboveYouTube = true, side = 0.dp, navController) // fork
                                     if (item.title == stringResource(Res.string.quick_picks)) {
                                         AnimatedVisibility(
                                             visible =
@@ -1067,6 +1067,7 @@ fun HomeScreen(
                                 }
                             }
                         }
+                        item(key = "home_parts") { HomeParts(aboveYouTube = false, side = 15.dp, navController) } // fork
                         item {
                             EndOfPage()
                         }

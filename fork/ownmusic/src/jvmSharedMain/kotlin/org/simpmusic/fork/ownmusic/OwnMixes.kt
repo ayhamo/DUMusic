@@ -10,13 +10,13 @@ import org.simpmusic.fork.sources.model.SourceSong
 import java.util.Collections
 
 /** Some songs of a radio, and the one the next part starts from. */
-class RadioPart(val songs: List<SourceSong>, val next: SourceKey)
+class MixPart(val songs: List<SourceSong>, val next: SourceKey)
 
 /**
  * Radio from the user's own sources. A radio is known by the song it began with, and doesn't play the
  * same recording twice as long as the app runs.
  */
-class OwnRadio(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
+class OwnMixes(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
     /** What each radio has given so far, the latest radios only. */
     private val given = Collections.synchronizedMap(
         object : LinkedHashMap<String, MutableSet<String>>() {
@@ -25,10 +25,10 @@ class OwnRadio(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
     )
 
     /** Whether [start] can begin with [item]. */
-    suspend fun canStart(item: SourceKey): Boolean = sourceOf(item)?.radio?.kinds?.contains(item.kind) == true
+    suspend fun canStart(item: SourceKey): Boolean = sourceOf(item)?.mixes?.kinds?.contains(item.kind) == true
 
     /** Instant Mix. A song comes first in its own; null when the source knows nothing similar. */
-    suspend fun start(from: SourceKey): RadioPart? {
+    suspend fun start(from: SourceKey): MixPart? {
         val source = sourceOf(from) ?: return null
         val similar = source.similar(from).ifEmpty { return null }
         val songs = if (from.kind == ItemKind.Song) listOf(source.song(from)) + similar else similar
@@ -40,7 +40,7 @@ class OwnRadio(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
     }
 
     /** What goes on after [song] without it: similar songs, else others of the source, so a queue doesn't just end. */
-    suspend fun playOn(song: SourceKey): RadioPart? {
+    suspend fun playOn(song: SourceKey): MixPart? {
         val source = sourceOf(song) ?: return null
         val heard = HashSet<String>()
         listOf(source.song(song)).withoutRepeats(heard)
@@ -49,14 +49,14 @@ class OwnRadio(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
     }
 
     /** The next part of the radio that began with [radio], from its last song [next]. */
-    suspend fun more(radio: String, next: SourceKey): RadioPart? {
+    suspend fun more(radio: String, next: SourceKey): MixPart? {
         val source = sourceOf(next) ?: return null
         // Empty after a restart: then a song may come again.
         val heard = given.getOrPut(radio) { HashSet() }
         return go(source, next, heard)
     }
 
-    private suspend fun go(source: MusicSource, from: SourceKey, heard: MutableSet<String>): RadioPart? {
+    private suspend fun go(source: MusicSource, from: SourceKey, heard: MutableSet<String>): MixPart? {
         val similar = try {
             source.similar(from)
         } catch (_: SourceException) {
@@ -66,7 +66,7 @@ class OwnRadio(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
     }
 
     private suspend fun MusicSource.similar(to: SourceKey) =
-        radio?.takeIf { to.kind in it.kinds }?.similar(to, PART).orEmpty().filterNot { it.key == to }
+        mixes?.takeIf { to.kind in it.kinds }?.similar(to, PART).orEmpty().filterNot { it.key == to }
 
     /** Any songs, those of the same genre first. */
     private suspend fun MusicSource.others(from: SourceKey): List<SourceSong> {
@@ -75,7 +75,7 @@ class OwnRadio(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
         return songs(SongOrder.Random, Page(limit = OTHERS)).items.sortedByDescending { it.genres.any(genres::contains) }.take(PART)
     }
 
-    private fun List<SourceSong>.asPart() = RadioPart(this, last().key)
+    private fun List<SourceSong>.asPart() = MixPart(this, last().key)
 
     /** In the source's order, without what is in [heard], which these then join. */
     private fun List<SourceSong>.withoutRepeats(heard: MutableSet<String>) = synchronized(heard) {

@@ -164,6 +164,7 @@ class NowPlayingContentState(
     val dismissIcon: ImageVector,
     /** "154 kbps · 48 kHz" for the stream now playing, or null while unknown — see [toAudioQualityLabel]. */
     val audioQualityLabel: String? = null,
+    val addonBadge: String? = null, // fork: for the styles without that line; null without an addon
     /**
      * The user's lyrics delay, applied at read time. [currentLyricLineIndex] already has it baked in;
      * this is for anything that times WITHIN a line (the Apple Music lyric strip's word sweep).

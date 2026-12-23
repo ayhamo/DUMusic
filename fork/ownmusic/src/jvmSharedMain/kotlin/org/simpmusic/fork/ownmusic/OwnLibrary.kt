@@ -3,6 +3,7 @@ package org.simpmusic.fork.ownmusic
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import org.simpmusic.fork.ownmusic.kept.KeptView
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
@@ -18,6 +19,7 @@ import org.simpmusic.fork.sources.model.SourceGenre
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
+import org.simpmusic.fork.sources.model.SourceStation
 
 /** One row of a list in the library. */
 sealed interface OwnItem {
@@ -42,10 +44,14 @@ sealed interface OwnItem {
     data class Genre(val genre: SourceGenre) : OwnItem {
         override val key get() = genre.key
     }
+
+    data class Station(val station: SourceStation) : OwnItem {
+        override val key get() = station.key
+    }
 }
 
 /** The lists of a source, in the order the library shows them. */
-enum class OwnList { Songs, Albums, Artists, Playlists, Genres }
+enum class OwnList { Songs, Albums, Artists, Playlists, Genres, Radio }
 
 /** The lists this source has. */
 val MusicSource.lists: List<OwnList>
@@ -53,6 +59,7 @@ val MusicSource.lists: List<OwnList>
         when (it) {
             OwnList.Playlists -> playlists != null
             OwnList.Genres -> genres != null
+            OwnList.Radio -> radio != null
             else -> true
         }
     }
@@ -74,19 +81,38 @@ data class OwnPage(
 data class OwnShelf(val source: String, val order: AlbumOrder, val albums: List<SourceAlbum>)
 
 /** Reads the user's sources the way the screens show them. Throws a [SourceException] when a source fails. */
-class OwnLibrary(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
+class OwnLibrary(
+    /** What is kept offline of a source, and which of both to show now. */
+    private val view: KeptView? = null,
+    private val sourceOf: suspend (SourceKey) -> MusicSource?,
+) {
     suspend fun list(source: MusicSource, list: OwnList, songOrder: SongOrder?, albumOrder: AlbumOrder?, page: Page): Listing<OwnItem> =
+        listNow(shown(source), list, songOrder, albumOrder, page)
+
+    private suspend fun listNow(source: MusicSource, list: OwnList, songOrder: SongOrder?, albumOrder: AlbumOrder?, page: Page): Listing<OwnItem> =
         when (list) {
-            OwnList.Songs -> source.songs(songOrder ?: source.songOrders.first(), page).map { OwnItem.Song(it) }
-            OwnList.Albums -> source.albums(albumOrder ?: source.albumOrders.first(), page).map { OwnItem.Album(it) }
+            // Offline a list can't be sorted by what only the server counts.
+            OwnList.Songs -> source.songs(songOrder.takeIf(source.songOrders::contains) ?: source.songOrders.first(), page).map { OwnItem.Song(it) }
+            OwnList.Albums -> source.albums(albumOrder.takeIf(source.albumOrders::contains) ?: source.albumOrders.first(), page).map { OwnItem.Album(it) }
             OwnList.Artists -> source.artists(page).map { OwnItem.Artist(it) }
             OwnList.Playlists -> whole(source.playlists?.all().orEmpty().map { OwnItem.Playlist(it) }, page)
             OwnList.Genres -> whole(source.genres?.all().orEmpty().map { OwnItem.Genre(it) }, page)
+            OwnList.Radio -> whole(source.radio?.stations().orEmpty().map { OwnItem.Station(it) }, page)
         }
 
+    /** Of a server that doesn't answer, what is kept of [key]. */
     suspend fun page(key: SourceKey): OwnPage {
         val source = source(key)
-        return when (key.kind) {
+        return try {
+            page(source, key)
+        } catch (e: SourceException) {
+            if (e.problem != Problem.Unreachable) throw e
+            answerOrNull { view?.keptOf(source)?.let { page(it, key) } } ?: throw e
+        }
+    }
+
+    private suspend fun page(source: MusicSource, key: SourceKey): OwnPage =
+        when (key.kind) {
             ItemKind.Album -> source.album(key).let { found ->
                 val album = found.album
                 val by = album.artists.joinToString(", ") { it.name }
@@ -103,9 +129,8 @@ class OwnLibrary(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
                 val songs = songs(source, key, Page(limit = PAGE))
                 OwnPage(key, genre.name, source.info.name, null, songs.items, next = songs.next)
             }
-            ItemKind.Song, ItemKind.Cover -> throw gone()
+            ItemKind.Song, ItemKind.Cover, ItemKind.Radio -> throw gone()
         }
-    }
 
     /** [page] with the next part of its songs. */
     suspend fun more(page: OwnPage): OwnPage {
@@ -128,20 +153,22 @@ class OwnLibrary(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
 
     /** What every source finds, each in its own order. A source that fails is left out: the others still answer. */
     suspend fun search(sources: List<MusicSource>, query: String): SearchHits = coroutineScope {
-        val hits = sources.map { source -> async { answerOrNull { source.search(query) } } }.awaitAll().filterNotNull()
+        val hits = sources.map(::shown).map { source -> async { answerOrNull { source.search(query) } } }.awaitAll().filterNotNull()
         SearchHits(hits.flatMap { it.songs }, hits.flatMap { it.albums }, hits.flatMap { it.artists })
     }
 
     /** The rows for Home: only what a source can sort by, and none for a source that fails. */
     suspend fun shelves(sources: List<MusicSource>): List<OwnShelf> = coroutineScope {
-        sources.flatMap { source ->
+        sources.map(::shown).flatMap { source ->
             SHELVES.filter { it in source.albumOrders }.map { order ->
                 async { answerOrNull { OwnShelf(source.info.name, order, source.albums(order, Page(limit = SHELF)).items.take(SHELF)) } }
             }
         }.awaitAll().filterNotNull().filter { it.albums.isNotEmpty() }
     }
 
-    private suspend fun source(key: SourceKey) = sourceOf(key)
+    private fun shown(source: MusicSource) = view?.of(source) ?: source
+
+    private suspend fun source(key: SourceKey) = sourceOf(key)?.let(::shown)
         ?: throw SourceException(Problem.Login, "This source was removed, or needs you to sign in again")
 
     private suspend fun songs(source: MusicSource, key: SourceKey, page: Page): Listing<SourceSong> =

@@ -26,7 +26,7 @@ import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
 import org.simpmusic.fork.sources.Problem
-import org.simpmusic.fork.sources.Radio
+import org.simpmusic.fork.sources.Mixes
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
@@ -209,7 +209,8 @@ internal class JellyfinSource(
         override suspend fun songs(playlist: SourceKey, page: Page): Listing<SourceSong> = translated {
             val id = uuid(itemOf(playlist, ItemKind.Playlist))
             val rows = client.playlistApi.getPlaylistItems(id, user, page.offset, page.limit, songs.fields).content.listing(page) { it }
-            Listing(rows.items.filter { it.type == BaseItemKind.AUDIO }.map(items::song), rows.next, rows.total)
+            val audio = rows.items.filter { it.type == BaseItemKind.AUDIO }
+            Listing(audio.map(items::song), rows.next, rows.total?.minus(rows.items.size - audio.size))
         }
 
         override val editor = JellyfinPlaylistEditor(this@JellyfinSource, client, user)
@@ -248,11 +249,11 @@ internal class JellyfinSource(
         ),
     )
 
-    override val radio = object : Radio {
+    override val mixes = object : Mixes {
         override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
 
         override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> {
-            if (to.kind !in kinds) throw notSupported("radio of ${to.kind}")
+            if (to.kind !in kinds) throw notSupported("mix of ${to.kind}")
             val id = uuid(itemOf(to, to.kind))
             return translated { client.instantMixApi.getInstantMixFromItem(id, user, count, songs.fields) }.content.items
                 .filter { it.type == BaseItemKind.AUDIO }.map(items::song)

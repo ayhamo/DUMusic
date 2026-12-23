@@ -1,5 +1,7 @@
 package org.simpmusic.fork.addons.check
 
+import org.simpmusic.fork.addons.check.HlsText.attributes
+import org.simpmusic.fork.addons.check.HlsText.lines
 import org.simpmusic.fork.addons.check.ManifestRefused.Companion.DOLBY_ONLY
 import org.simpmusic.fork.addons.check.ManifestRefused.Companion.ENCRYPTED
 import org.simpmusic.fork.addons.check.ManifestRefused.Companion.INITS
@@ -87,13 +89,13 @@ internal class HlsRead(private val links: ManifestLinks, private val atmos: Bool
         (line.startsWith("#EXT-X-KEY:") || line.startsWith("#EXT-X-SESSION-KEY:")) &&
             attributes(line)["METHOD"].let { it != null && !it.equals("NONE", ignoreCase = true) }
     }
+}
 
-    private fun lines(text: String) = text.trimStart('\uFEFF').lines().map { it.trim() }
+internal object HlsText {
+    private val ATTRIBUTE = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,]*)")
 
-    private fun attributes(line: String): Map<String, String> =
+    fun lines(text: String) = text.trimStart('\uFEFF').lines().map { it.trim() }
+
+    fun attributes(line: String): Map<String, String> =
         ATTRIBUTE.findAll(line.substringAfter(':', "")).associate { it.groupValues[1] to it.groupValues[2].removeSurrounding("\"") }
-
-    private companion object {
-        val ATTRIBUTE = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,]*)")
-    }
 }

@@ -20,11 +20,18 @@ import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.model.SourceKey
+import java.io.File
 import java.io.IOException
 
 /** The pictures of the user's own music. */
-class OwnCovers(private val opener: LocationOpener, private val sourceOf: suspend (SourceKey) -> MusicSource?) {
+class OwnCovers(
+    private val opener: LocationOpener,
+    /** The picture's file, when it was kept on this device. */
+    private val onDevice: (SourceKey) -> File? = { null },
+    private val sourceOf: suspend (SourceKey) -> MusicSource?,
+) {
     suspend fun locate(cover: SourceKey, sizePx: Int?): MediaLocation {
+        onDevice(cover)?.let { return MediaLocation.Local(it.toURI().toString(), "$cover:kept") }
         val source = sourceOf(cover) ?: throw SourceException(Problem.NotFound, "The place this picture is from was removed")
         return source.cover(cover, sizePx)
     }

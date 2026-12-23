@@ -124,7 +124,7 @@ class JellyfinSourceTest {
         }
     }) { source, server ->
         val playlist = source.playlists.songs(key(ItemKind.Playlist, 6))
-        assertEquals(1 to 2, playlist.items.size to playlist.total)
+        assertEquals(1 to 1, playlist.items.size to playlist.total) // the film is no missing song
         val rock = source.genres.all().single()
         source.genres.songs(rock.key)
         assertEquals(id(5), server.requests.last().query("genreIds"))
@@ -171,7 +171,7 @@ class JellyfinSourceTest {
 
     @Test
     fun `an Instant Mix`() = withServer({ Reply(list(song)) }) { source, server ->
-        assertEquals("Song", source.radio.similar(key(ItemKind.Artist, 3), 7).single().title)
+        assertEquals("Song", source.mixes.similar(key(ItemKind.Artist, 3), 7).single().title)
         val request = server.requests.last()
         assertEquals("/Items/${id(3)}/InstantMix" to "7", request.path to request.query("limit"))
     }

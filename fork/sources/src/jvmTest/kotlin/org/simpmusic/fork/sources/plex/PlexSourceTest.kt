@@ -147,7 +147,7 @@ class PlexSourceTest {
     fun `similar songs and ratings`() = withServer({ request ->
         if (request.path == "/:/rate") Reply(200) else answer("\"Metadata\":[${song(8, ""","userRating":7.0""")}]")
     }) { source, server ->
-        assertEquals("8" to 4, source.radio.similar(key(ItemKind.Song, "1")).single().let { it.key.item to it.rating })
+        assertEquals("8" to 4, source.mixes.similar(key(ItemKind.Song, "1")).single().let { it.key.item to it.rating })
         assertEquals("/library/metadata/1/nearest", server.requests.last().path)
         source.ratings.set(key(ItemKind.Song, "1"), 4)
         assertEquals(listOf("PUT", "1", "8"), server.requests.last().let { listOf(it.method, it.query("key"), it.query("rating")) })

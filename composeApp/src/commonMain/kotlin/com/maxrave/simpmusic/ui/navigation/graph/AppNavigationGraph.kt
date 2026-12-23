@@ -38,6 +38,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.fork.spotify.spotifyScreens // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
@@ -175,6 +176,7 @@ fun AppNavigationGraph(
             innerPadding = innerPadding,
             navController = navController,
         )
+        spotifyScreens(innerPadding, navController) // fork
         // List screen graph
         listScreenGraph(
             innerPadding = innerPadding,

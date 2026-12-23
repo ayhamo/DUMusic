@@ -32,6 +32,9 @@ enum class Problem {
     /** Someone else changed it meanwhile, so nothing was done. */
     Changed,
 
+    /** There is no room left on this device. */
+    Space,
+
     /** Asked for something the source has declared it can't do. */
     NotSupported,
 

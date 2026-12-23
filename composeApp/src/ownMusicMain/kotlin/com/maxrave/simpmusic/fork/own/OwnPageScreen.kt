@@ -176,6 +176,7 @@ private fun Header(
                         Icon(SimpIcons.Sensors, contentDescription = stringResource(Res.string.start_radio), modifier = Modifier.size(28.dp))
                     }
                 }
+                KeepPageButton(page)
             }
         }
     }
