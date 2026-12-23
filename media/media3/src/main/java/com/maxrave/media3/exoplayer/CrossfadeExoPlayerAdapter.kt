@@ -65,6 +65,7 @@ import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
+import com.maxrave.media3.fork.analysis.SongAnalyses // fork
 import com.maxrave.media3.fork.automix.Automix // fork
 import com.maxrave.media3.fork.automix.AutomixTest // fork
 import com.maxrave.media3.fork.automix.AutomixVoice // fork
@@ -541,7 +542,8 @@ internal class CrossfadeExoPlayerAdapter(
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The mix that plays inside one player; it stands in for the crossfade where both songs are analysed. */ // fork
-    private val automix = Automix(context, coroutineScope, mediaSourceFactory, AutomixTest::analysis) // fork
+    private val songAnalyses = SongAnalyses(context, coroutineScope, mediaSourceFactory, dataStoreManager) { it.toMedia3MediaItem() } // fork
+    private val automix = Automix(context, coroutineScope, mediaSourceFactory, songAnalyses::get) { songAnalyses.count } // fork
 
     /**
      * Update crossfade state and notify listeners when it changes.
@@ -616,6 +618,14 @@ internal class CrossfadeExoPlayerAdapter(
                 }
             }
     }
+
+    /** The song playing and the next ones, while crossfade is on Auto and something plays on this phone. */ // fork
+    private fun songsToAnalyse(): List<GenericMediaItem> { // fork
+        if (!crossfadeEnabled || crossfadeDurationMs != DataStoreManager.CROSSFADE_DURATION_AUTO || crossfadeSuppressed || isCastActive) return emptyList()
+        if (internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE) return emptyList()
+        val indices = generateSequence(localCurrentMediaItemIndex) { i -> getNextMediaItemIndex(i).takeIf { it != i } }
+        return indices.take(songAnalyses.ahead).distinct().mapNotNull(playlist::getOrNull).filterNot { LiveStreamRegistry.isLive(it.mediaId) }.toList()
+    } // fork
 
     /** A debug build's two test songs as the queue, crossfade on Auto. */ // fork
     private fun playAutomixTest(ids: List<String>, fromSec: Int) { // fork
@@ -3382,6 +3392,8 @@ internal class CrossfadeExoPlayerAdapter(
                                 if (dur > 0) cachedDuration = dur
                                 if (buf >= 0) cachedBufferedPosition = buf
 
+                                if (songAnalyses.on) songAnalyses.want(songsToAnalyse()) // fork
+
                                 // Check if should trigger crossfade.
                                 // Add a preparation buffer (3s) so that if the next track
                                 // is NOT precached, URL resolution + buffering time doesn't
@@ -3394,8 +3406,7 @@ internal class CrossfadeExoPlayerAdapter(
                                     player.isPlaying &&
                                     dur > 0 &&
                                     pos > 0 &&
-                                    !isCurrentTrackVideo() &&
-                                    !isNextTrackVideo() &&
+                                    (songAnalyses.on || (!isCurrentTrackVideo() && !isNextTrackVideo())) && // fork: a mix may have a picture
                                     !isCurrentTrackLive() &&
                                     !isNextTrackLive() &&
                                     !isCurrentTrackTooShortForCrossfade() &&
@@ -3418,7 +3429,10 @@ internal class CrossfadeExoPlayerAdapter(
                                         val turn = automix.tick(player, currentVideoId, nextItem, plain) // fork
                                         if (turn == Automix.Turn.START) triggerCrossfadeTransition(getNextMediaItemIndex()) // fork
                                         if (turn != Automix.Turn.NONE) return@let // fork
+                                    } else { // fork
+                                        automix.cancel() // fork
                                     } // fork
+                                    if (isCurrentTrackVideo() || isNextTrackVideo()) return@let // fork
                                     if (isAutoMode) measureTrackStructures(currentVideoId, nextVideoId ?: "")
                                     val plan = if (isAutoMode) transitionPlan(currentVideoId, nextVideoId ?: "") else null
                                     // In Auto mode, calculate beat-quantized duration for trigger threshold.
@@ -3445,6 +3459,8 @@ internal class CrossfadeExoPlayerAdapter(
                                             triggerCrossfadeTransition(nextIndex)
                                         }
                                     }
+                                } else if (player.isPlaying && !isCrossfading && !automix.mixing) { // fork
+                                    automix.cancel() // fork: no longer allowed, and an armed mix would start by itself
                                 }
                             }
                         }

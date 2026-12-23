@@ -1,0 +1,92 @@
+package com.maxrave.media3.fork.analysis
+
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.source.MediaSource
+import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.fork.BestMix
+import com.maxrave.domain.fork.MixLibrary
+import com.maxrave.domain.fork.MixSorter
+import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.ktorext.network.applyAppNetwork
+import com.maxrave.logger.Logger
+import com.maxrave.media3.fork.automix.AutomixTest
+import fork.analysis.PcmFile
+import fork.analysis.SavedMixes
+import fork.analysis.UpcomingSongs
+import fork.automix.plan.ForkV2Analysis
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import org.simpmusic.fork.addons.Song
+
+/** The song analyses on the phone: made ahead for the songs that play next, while "Mix on the beat" is on. */
+internal class SongAnalyses(
+    context: Context,
+    scope: CoroutineScope,
+    sources: MediaSource.Factory,
+    private val settings: DataStoreManager,
+    private val toMedia3: (GenericMediaItem) -> MediaItem,
+) : MixSorter {
+    @Volatile
+    var on = false
+        private set
+
+    private val items = ConcurrentHashMap<String, GenericMediaItem>()
+    private val decoder = SongDecoder(context, sources)
+
+    private val songs by lazy {
+        UpcomingSongs(
+            kept = File(context.filesDir, "song-analysis"),
+            temporary = File(context.cacheDir, "song-analysis"),
+            client = OkHttpClient.Builder().applyAppNetwork().build(),
+            app =
+                object : UpcomingSongs.App {
+                    override suspend fun decode(id: String, into: File): PcmFile? = items[id]?.let { decoder.decode(toMedia3(it), into) }
+
+                    override suspend fun aboutForApple(id: String, durationSec: Double): Song? {
+                        if (!settings.automixAppleBeats.first()) return null
+                        val about = items[id]?.metadata ?: return null
+                        return Song(id, about.title.orEmpty(), about.artist.orEmpty(), durationSec, about.albumTitle)
+                    }
+
+                    override fun log(line: String) = Logger.i(TAG, line)
+                },
+        )
+    }
+
+    init {
+        BestMix.sorter = this
+        MixLibrary.instance = SavedMixes(File(context.filesDir, "mixes.json"))
+        scope.launch {
+            settings.automixV2.collect {
+                val was = on
+                on = it
+                if (was && !it) want(emptyList())
+            }
+        }
+    }
+
+    /** The songs playing now and next; called at every position update. */
+    fun want(next: List<GenericMediaItem>) {
+        next.forEach { items[it.mediaId] = it }
+        val ids = next.map { it.mediaId }
+        items.keys.retainAll(ids.toSet())
+        songs.want(ids)
+    }
+
+    val count: Int get() = if (on) songs.count else 0
+
+    suspend fun get(id: String): ForkV2Analysis? = AutomixTest.analysis(id) ?: if (on) songs.get(id) else null
+
+    val ahead: Int get() = songs.ahead
+
+    override suspend fun order(before: String?, ids: List<String>): List<Int>? = if (on) songs.order(before, ids) else null
+
+    private companion object {
+        const val TAG = "SongAnalysis"
+    }
+}

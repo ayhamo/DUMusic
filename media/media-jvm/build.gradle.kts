@@ -17,6 +17,8 @@ kotlin {
         implementation(projects.domain)
         // The app's proxy, Secure DNS and "Downloaded music only" for mpv's streams (StreamRelay).
         implementation(projects.ktorExt)
+        implementation(projects.forkAnalysis) // fork
+        implementation(libs.onnxruntime.jvm) // fork
         implementation(libs.okhttp3.okhttp)
         implementation(libs.ktor.server.core)
         implementation(libs.ktor.server.cio)

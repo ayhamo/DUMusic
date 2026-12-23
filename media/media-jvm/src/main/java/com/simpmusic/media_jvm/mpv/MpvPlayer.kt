@@ -700,7 +700,7 @@ class MpvPlayer private constructor(
     private var masterPercent = 100
 
     @Volatile
-    private var fadePercent = 100
+    private var fadePercent = 100.0 // fork: was an Int
 
     @Volatile
     private var sleepPercent = 100
@@ -727,10 +727,24 @@ class MpvPlayer private constructor(
     fun setFadeVolume(volume: Int) {
         if (isReleased) return
         synchronized(volumeLock) {
-            fadePercent = volume.coerceIn(0, 100)
+            fadePercent = volume.coerceIn(0, 100).toDouble() // fork: a Double, for setFadeGain
             applyVolume()
         }
     }
+
+    /** The same ramp as loudness, 0 to 1. mpv's `volume` is cubic: half of it is an eighth of the sound. */ // fork
+    fun setFadeGain(gain: Double) { // fork
+        if (isReleased) return
+        synchronized(volumeLock) {
+            fadePercent = 100 * Math.cbrt(gain.coerceIn(0.0, 1.0))
+            applyVolume()
+        }
+    } // fork
+
+    /** The song second heard now, to a few ms: [time] is the picture's and the interface's. */ // fork
+    val heardSecond: Double get() = if (isReleased) 0.0 else getPropertyDouble("audio-pts") // fork
+
+    val isPaused: Boolean get() = isReleased || getPropertyString("pause") == "yes" // fork
 
     /**
      * The sleep timer's fade-out, 0..100 where 100 means "no attenuation".
@@ -781,7 +795,7 @@ class MpvPlayer private constructor(
         synchronized(volumeLock) {
             val master = masterPercent * sleepPercent / 100.0
             if (setPropertyDouble("ao-volume", master, logFailure = false) >= 0) {
-                setPropertyDouble("volume", fadePercent.toDouble())
+                setPropertyDouble("volume", fadePercent) // fork
             } else {
                 setPropertyDouble("volume", master * fadePercent / 100.0)
             }

@@ -594,6 +594,18 @@ interface DataStoreManager {
 
     suspend fun setCrossfadeSkipAlbum(enabled: Boolean)
 
+    // fork: with crossfade on Auto, songs are analysed ahead and mixed by :fork-automix instead of AutoMix.
+    val automixV2: Flow<Boolean>
+
+    // fork
+    suspend fun setAutomixV2(on: Boolean)
+
+    // fork: Apple Music's own analysis is used where its beats lie on our copy.
+    val automixAppleBeats: Flow<Boolean>
+
+    // fork
+    suspend fun setAutomixAppleBeats(on: Boolean)
+
     /**
      * When on, liking a song also queues it for offline download, at the existing download quality.
      *
