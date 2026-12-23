@@ -1,3 +1,10 @@
+/*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
+ */
 // Starts the portable PC app, and puts a downloaded update in place first. The folder's layout is
 // described in PortableFolder.kt. Built by make-portable.ps1 with the C# compiler that Windows has.
 //
@@ -14,7 +21,7 @@ using System.Windows.Forms;
 
 static class Launcher
 {
-    const string Name = "SimpMusic Fork";
+    const string Name = "MusicFork";
 #if TEST
     const int TrialSeconds = 4;
 #else

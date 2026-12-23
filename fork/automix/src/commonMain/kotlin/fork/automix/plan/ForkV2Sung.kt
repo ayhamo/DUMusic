@@ -1,11 +1,17 @@
+/*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
+ */
 package fork.automix.plan
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Where a song is sung (the extension's spec/automix/versions.md "Where a song is sung", spec
- * fef76a9; automix.js `lineShapes`, `sungSpansFromLines`, `carveSung`), for every Automix v2 check
+ * Where a song is sung (the extension's spec/automix/versions.md "Where a song is sung";
+ * automix.js `lineShapes`, `sungSpansFromLines`, `carveSung`), for every Automix v2 check
  * that asks whether a song is sung somewhere: both singing in a blend, the ladder (drop-in, muffle),
  * the echo out's catch, the bridge, the "where the blend sits" score and the loop mix's bars.
  *
@@ -51,7 +57,7 @@ object ForkV2Sung {
      * return them): "the next line" is the first later one with a strictly later start.
      */
     /**
-     * The loop mix's sung spans, as the baseline reads lines (automix.js loopSpansFromLines, 020f8a1):
+     * The loop mix's sung spans, as the baseline reads lines (automix.js loopSpansFromLines):
      * [ForkLoopSpans] on these shapes. Blends keep [sungSpansFromLines].
      */
     fun loopSpansFromLines(shapes: List<LineShape>): Array<DoubleArray> =
@@ -148,7 +154,7 @@ object ForkV2Sung {
      * The last carves, newest first: [carveSung]'s answer for the same spans, the same vocal mask
      * (each window's curve, the very arrays every copy the planner makes of an analysis shares) and
      * the same beat.
-     * The extension's PC (c42bb5f) keyed its cache on the analysis object, which the planner copies
+     * The extension's PC keyed its cache on the analysis object, which the planner copies
      * on every plan, so it never hit and the mask walk took 77 % of its main thread; here each pair's
      * re-plan (once a second, `ForkV2Automix.planTransition`'s memo) carved both songs again.
      */

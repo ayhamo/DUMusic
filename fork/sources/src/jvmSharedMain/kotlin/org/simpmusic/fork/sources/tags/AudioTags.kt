@@ -1,20 +1,9 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 package org.simpmusic.fork.sources.tags
 
@@ -66,8 +55,9 @@ internal class TagCollector {
     fun picture(): ByteArray? = pictures.sortedByDescending { it.isFrontCover }
         .firstNotNullOfOrNull { found -> unlessDamaged(found.load)?.takeIf(::isImage) }
 
-    /** The lyrics as written, those with word times first. */
-    fun lyrics(): String? = first("WORD_LYRICS", "SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS")
+    /** The lyrics as written, those with word times first: apps save them in a field of their own, `<name>_LYRICS` (ours: WORD_LYRICS). */
+    fun lyrics(): String? =
+        first("WORD_LYRICS", *fields.keys.filter { it.endsWith("_LYRICS") }.sorted().toTypedArray(), "SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS")
 
     fun tags() = AudioTags(
         title = first("TITLE"),

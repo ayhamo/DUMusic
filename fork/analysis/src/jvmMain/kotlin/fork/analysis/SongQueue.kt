@@ -1,26 +1,16 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 package fork.analysis
 
 import fork.analysis.apple.AppleSong
 import fork.automix.plan.ForkV2Analysis
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -116,7 +106,7 @@ class SongQueue(
         return f.times >= TRIES || left(f, retryMs) > 0
     }
 
-    /** Without a connection or room the models fail for every song; each time they are left alone for twice as long. */
+    /** Without room the models fail for every song; each time they are left alone for twice as long. */
     private fun modelsWait(): Long = noModels?.let { left(it, retryMs shl minOf(it.times - 1, MOST_DOUBLED)) } ?: 0L
 
     private fun left(f: Failure, wait: Long) = (f.at + wait - System.currentTimeMillis()).coerceAtMost(wait)
@@ -134,9 +124,7 @@ class SongQueue(
         val started = System.currentTimeMillis()
         current.value = id
         try {
-            val ready = models.ensure()
-            modelsTried(ready)
-            if (!ready) return
+            if (!modelsReady()) return
             temporary.mkdirs()
             val pcm = source.decode(id, File(temporary, "song.pcm")) ?: return failed(id, "can't be decoded")
             pcm.use { song ->
@@ -168,9 +156,15 @@ class SongQueue(
     }
 
     @Synchronized
-    private fun modelsTried(ready: Boolean) {
-        noModels = if (ready) null else Failure((noModels?.times ?: 0) + 1, System.currentTimeMillis())
-        if (!ready) log("no models: ${models.state.value}")
+    private fun modelsTried(why: IOException?) {
+        noModels = if (why == null) null else Failure((noModels?.times ?: 0) + 1, System.currentTimeMillis())
+        if (why != null) log("no models: $why")
+    }
+
+    private fun modelsReady(): Boolean {
+        val why = try { models.ensure(); null } catch (e: IOException) { e }
+        modelsTried(why)
+        return why == null
     }
 
     @Synchronized

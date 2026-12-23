@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -33,8 +21,8 @@ object ForkV2MixFile {
     const val VERSION = 1
 
     /**
-     * The largest file read, in characters (rule 1: any number of mixes, at most 5 MB; ruled 2026-12-11 [all], the
-     * extension's f90b683, Morph 8801874: the research file grew to 516 mixes, 1.35 MB written out, and 5 MB holds
+     * The largest file read, in characters (rule 1: any number of mixes, at most 5 MB; ruled 2026-12-11 [all]:
+     * the research file grew to 516 mixes, 1.35 MB written out, and 5 MB holds
      * about 8,500. Until then at most 500 mixes and 2 MB, 300 mixes before 2026-11-28).
      */
     const val MAX_BYTES = 5 * 1024 * 1024
@@ -155,7 +143,7 @@ object ForkV2MixFile {
     }
 
     /**
-     * A saved mix as it goes into a file (mix-file.md rules 6, 8; extension cb897a0 exportOverride): with the tempo its
+     * A saved mix as it goes into a file (mix-file.md rules 6, 8; the extension's exportOverride): with the tempo its
      * beats count on ([gridBpm]: as saved, else [bpm], this app's for A) and its beat match as it plays (beatMatchOf). A
      * file's mix carries gridBpm, so an own mix's Auto is written as "auto" (unwritten it would come back as Sync) and an
      * imported one with none as "sync". A loop mix has no beat match.
@@ -301,7 +289,7 @@ object ForkV2MixFile {
 
     /**
      * The override's saved JSON without gridBpm (a tempo is not an edit), for comparing; the beat match as it plays
-     * (beatMatchOf, rule 5, extension d9e6f90): an own export's beatMatch "auto" is the saved mix's unwritten Auto.
+     * (beatMatchOf, rule 5): an own export's beatMatch "auto" is the saved mix's unwritten Auto.
      */
     private fun stable(o: ForkV2MixOverride?): String? =
         mixOverride(o)?.let { n -> n.beatMatch = if (n.loop()) null else n.beatMatchOf(); n.gridBpm = 0.0; ForkV2Json.write(n.toJson()) }

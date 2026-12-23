@@ -220,7 +220,7 @@ object WindowsProtocolRegistrar {
 
         if (appDir != null) {
             val exeFile =
-                listOf("SimpMusic.exe", "simpmusic.exe")
+                listOf("MusicFork.exe", "SimpMusic.exe", "simpmusic.exe") // fork
                     .map { java.io.File(appDir, it) }
                     .firstOrNull { it.exists() }
             if (exeFile != null) {

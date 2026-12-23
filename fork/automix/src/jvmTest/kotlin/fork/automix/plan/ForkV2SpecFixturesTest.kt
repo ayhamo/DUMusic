@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -56,7 +44,7 @@ class ForkV2SpecFixturesTest {
                 compare(f.name + " v" + version, golden["v$version"], got, diffs)
                 compared++
             }
-            // the rows planned with lyrics (spec fef76a9, versions.md "Where a song is sung" rule 5)
+            // the rows planned with lyrics (versions.md "Where a song is sung" rule 5)
             for ((row, how) in LYRIC_ROWS) {
                 if (!golden.containsKey(row)) {
                     diffs.add("${f.name}: no $row row in the golden plans")
@@ -91,14 +79,14 @@ class ForkV2SpecFixturesTest {
     }
 
     /**
-     * versions.md "Tempo too far apart" and "Where the blend sits" (automix_fixtures.mjs, spec 9df4da6):
+     * versions.md "Tempo too far apart" and "Where the blend sits" (automix_fixtures.mjs, spec):
      * Stereo Love plays a filter mix, Unethical and Poker Face an echo out; Vaina Loca's blend ends where
      * its outro begins (163.5 s) and starts before Classic's 160.98 s.
      */
     @Test
     fun automixV2PlacesTheBlendAndMixesUnmatchedTempos() {
         val pairs = pairFiles(rulebookDir())
-        // Stereo Love -> Midnight Sun (11%) is within v2's 12% since the extension's ff58096: beat-matched (a glide)
+        // Stereo Love -> Midnight Sun (11%) is within v2's 12% now: beat-matched (a glide)
         val want = mapOf("2-" to "blend", "3-" to "echo", "5-" to "echo")
         var checked = 0
         for (f in pairs) {
@@ -120,7 +108,7 @@ class ForkV2SpecFixturesTest {
     }
 
     /**
-     * spotify-mixes.md rule 10 (b74ce10): no echo out at a song speed [all]. Unethical's pair is an echo out at x1; with
+     * spotify-mixes.md rule 10: no echo out at a song speed [all]. Unethical's pair is an echo out at x1; with
      * both songs at x1.02 (the played tempos as far apart as the BPMs) the ladder skips the echo out's rung and goes
      * from the filter mix to the hand-over, the reason ending "(no echo out at a playlist speed)".
      */
@@ -179,7 +167,7 @@ class ForkV2SpecFixturesTest {
         assertTrue(checked == 6, "both rule pairs present")
     }
 
-    /** versions.md "The loop mix's baseline" rule 2: Vaina Loca's loop as the user's baseline (d26dc16) plans it, by itself. */
+    /** versions.md "The loop mix's baseline" rule 2: Vaina Loca's loop as the user's baseline plans it, by itself. */
     @Test
     fun vainaLocasLoopIsTheBaseline() {
         val f = pairFiles(rulebookDir()).first { it.name.startsWith("1-") }
@@ -236,7 +224,7 @@ class ForkV2SpecFixturesTest {
             sung.out = spansOf(a)
             sung.`in` = spansOf(b)
         }
-        // the loop mix reads lines as the baseline does (automix.js loopSpansFromLines, 020f8a1)
+        // the loop mix reads lines as the baseline does (automix.js loopSpansFromLines)
         val loopSung = if (lyrics != null && lyrics != "old") ForkV2Planner.Sung().also {
             it.out = spansOf(a, ForkV2Sung::loopSpansFromLines)
             it.`in` = if (mixed) null else spansOf(b, ForkV2Sung::loopSpansFromLines)
@@ -264,7 +252,7 @@ class ForkV2SpecFixturesTest {
         // what plays: the loop mix when it found bars (Automix v2: and it scores over the blend)
         val choice = ForkV2Planner.loopOrBlend(version, blend, lp)
         // Automix v2 with no loop mix: the curator blend (analysis-cases.md "The curator blend"), chosen after
-        // the loop-or-blend score, which keeps the usual blend's numbers (automix_fixtures.mjs, fe61438)
+        // the loop-or-blend score, which keeps the usual blend's numbers (automix_fixtures.mjs)
         if (version == 3 && !choice.loop) {
             s.curator = true
             blend = ForkV2Planner.plan(s, a["id"] as String?, b["id"] as String?, from, to, from.durationSec, pos, earliest, if (lyrics == null) null else sung)
@@ -433,7 +421,7 @@ class ForkV2SpecFixturesTest {
         m["bpm"] = p.bpm
         m["outBpm"] = p.outBpm
         m["inBpm"] = p.inBpm
-        // Auto's tools (versions.md "Auto's tools" rule 9, extension 8f31687): the lane move's preset, what was taken and why
+        // Auto's tools (versions.md "Auto's tools" rule 9): the lane move's preset, what was taken and why
         if (p.preset != null) m["preset"] = p.preset
         p.tools?.let { t ->
             val tm = LinkedHashMap<String, Any?>()

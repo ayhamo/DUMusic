@@ -1,3 +1,9 @@
+/*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
+ */
 package fork.automix.plan
 
 import kotlin.math.PI
@@ -187,7 +193,7 @@ class ForkV2MixOverride {
             m["lanes"] = l
         }
         // (bars, window, then beatMatch: automix.js mixOverride's order, so a file round-trips to the extension's very text;
-        // the spec's Y Que Fue? -> I Like To Move It has both since its 50c28fc)
+        // the spec's Y Que Fue? -> I Like To Move It has both there)
         if (bars > 0) m["bars"] = bars
         if (out != null || `in` != null) {
             val w = LinkedHashMap<String, Any?>()
@@ -286,8 +292,8 @@ class ForkV2MixOverride {
         const val DRAW = "draw"
 
         // (No cap on saved overrides since 2026-12-11, editor.md §1 [all]: every override is kept, locked or not. Until then
-        // MAX_UNLOCKED 500, oldest saved first out, and MAX_LOCKED 500, a lock past it refused; the extension's f90b683,
-        // Morph 8801874. The mix file's cap went with them, mix-file.md rule 1.)
+        // MAX_UNLOCKED 500, oldest saved first out, and MAX_LOCKED 500, a lock past it refused.
+        // The mix file's cap went with them, mix-file.md rule 1.)
 
         internal const val CUT_DB = ForkV2Planner.BASS_CUT_DB
         internal const val LP_CLOSED = 400.0
@@ -295,7 +301,7 @@ class ForkV2MixOverride {
         internal const val CUT_RAMP_SEC = 0.008
 
         // -----------------------------------------------------------------------------------------
-        // the bass band (editor.md §3 "The bass band"; the extension's 9834354 and bb7cefe, Morph 82738c5)
+        // the bass band (editor.md §3 "The bass band")
 
         /**
          * The bass band out: Spotify's EQ low at y = 0 (measured 2026-12-08 on Spotify's own playback of its DJ club
@@ -484,7 +490,7 @@ class ForkV2MixOverride {
                 n.out = clean(o.out, late = false)
                 n.`in` = clean(o.`in`, late = true)
             }
-            // a Loop stores no beat match either (editor.md §1, spec 4d14863: "preset: loop stores no bars, window or beatMatch")
+            // a Loop stores no beat match either (editor.md §1, spec: "preset: loop stores no bars, window or beatMatch")
             if (!n.loop() && ("sync" == o.beatMatch || "glide" == o.beatMatch || "off" == o.beatMatch)) n.beatMatch = o.beatMatch
             // an Auto picked on a mix from a file is kept, or it would play as Sync again (mix-file.md rule 6)
             if (!n.loop() && "auto" == o.beatMatch && o.gridBpm in 20.0..400.0) n.beatMatch = "auto"
@@ -593,8 +599,8 @@ class ForkV2MixOverride {
                     c.out["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(1.0, 0.0)))
                     c.`in`["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(1.0, 1.0)))
                 }
-                // Spotify's (editor.md §3, measured 2026-12-11 on DJ club and bearsjourney recordings; the extension's bb4181b,
-                // Morph 35eb056): both songs at full through the window, B from its first moment, A until its last beat and out
+                // Spotify's (editor.md §3, measured 2026-12-11 on DJ club and bearsjourney recordings):
+                // both songs at full through the window, B from its first moment, A until its last beat and out
                 // over it. Until then B faded in over the first quarter and A out over the last: a third of the window with one
                 // song below full that Spotify plays with both
                 "overlap" -> {
@@ -633,10 +639,10 @@ class ForkV2MixOverride {
                 }
                 else -> return null
             }
-            // The bass goes to BASS_KILL_DB, the band out as Spotify plays it (editor.md §3 "The bass band"; the extension's
-            // 9834354, Morph 82738c5; it went to CUT_DB on the 250 Hz shelf before); the highs to C. Every bass ramp moves
+            // The bass goes to BASS_KILL_DB, the band out as Spotify plays it (editor.md §3 "The bass band";
+            // it went to CUT_DB on the 250 Hz shelf before); the highs to C. Every bass ramp moves
             // the EQ knob in a straight line, y 0.5 to 0 or 0 to 0.5, 17 points through bassDbOfY (knob, down, up): -9 dB
-            // at its middle, the band out only at its end (the extension's bb4181b, Morph 35eb056). h2: one beat.
+            // at its middle, the band out only at its end. h2: one beat.
             val K = BASS_KILL_DB
             val h2 = min(0.5, 2 * hb)
             when (lanes[1].toString()) {
@@ -690,8 +696,8 @@ class ForkV2MixOverride {
                     c.out["highpassHz"] = at(D, arrayOf(doubleArrayOf(0.5, 20.0), doubleArrayOf(1.0, HP_CLOSED)))
                     c.`in`["lowpassHz"] = at(D, arrayOf(doubleArrayOf(0.0, LP_CLOSED), doubleArrayOf(0.5, 20000.0)))
                 }
-                // (Spotify's: flat to the window's centre, then up; its editor (2 screenshots) and recordings 2026-12-11, the
-                // extension's bb4181b; it rose from the start before)
+                // (Spotify's: flat to the window's centre, then up; its editor (2 screenshots) and recordings 2026-12-11;
+                // it rose from the start before)
                 "hpOut" -> c.out["highpassHz"] = at(D, arrayOf(doubleArrayOf(0.5, 20.0), doubleArrayOf(1.0, HP_CLOSED)))
                 "lpIn" -> c.`in`["lowpassHz"] = at(D, arrayOf(doubleArrayOf(0.0, LP_CLOSED), doubleArrayOf(1.0, 20000.0)))
                 "hpInLpOut" -> { // (as lpInHpOut above)
@@ -741,7 +747,7 @@ class ForkV2MixOverride {
             if (!(beatSec > 0) || downbeatSec.isNaN() || downbeatSec.isInfinite()) return Resolved(pos.sec, false, false, pos.bar)
             // seconds only (no bar, as another app's mix file gives it): played at the second as saved (the nudge is in it),
             // never snapped nor moved, as Spotify plays its own (editor.md §6, ruled 2026-12-11: snapped to our grid's
-            // nearest beat, B came in 0.1-0.2 s off Spotify's on 4 of 12 recorded pairs, the same in each take; Morph 72d12e1)
+            // nearest beat, B came in 0.1-0.2 s off Spotify's on 4 of 12 recorded pairs, the same in each take)
             val savedBar = pos.bar ?: return Resolved(pos.sec, false, false, null)
             val bar = 4 * beatSec
             val t = downbeatSec + savedBar * bar + pos.beat * beatSec + nudge

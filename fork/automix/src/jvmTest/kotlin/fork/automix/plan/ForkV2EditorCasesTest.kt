@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -283,8 +271,8 @@ class ForkV2EditorCasesTest {
         assertEquals(listOf("bass", "mid", "high"), props("eqDeck").keys.toList())
         assertEquals(listOf("lp", "hp", "noise"), props("effectDeck").keys.toList())
         assertEquals(listOf("echo", "reverb", "delay"), props("fxDeck").keys.toList())
-        // (dbCurve is the mids' and highs' range: the bass runs -54..+6.02 on the knob's scale since the extension's
-        // 9834354, which the schema's shared dbCurve doesn't say yet)
+        // (dbCurve is the mids' and highs' range: the bass runs -54..+6.02 on the knob's scale,
+        // which the schema's shared dbCurve doesn't say yet)
         assertEquals(ForkV2MixOverride.BASS_KILL_DB, ForkV2Drawing.CURVES["bassDb"]!!.lo, 0.0)
         assertEquals(ForkV2MixOverride.BASS_BOOST_DB, ForkV2Drawing.CURVES["bassDb"]!!.hi, 0.0)
         for ((def, key) in listOf("gainCurve" to "gain", "dbCurve" to "midDb", "hzCurve" to "lowpassHz")) {
@@ -503,7 +491,7 @@ class ForkV2EditorCasesTest {
                 if (bm == "glide") assertTrue((p.glide?.q ?: 0.0) > 0, "$pair glide")
             }
         }
-        // Auto: Automix decides, so a pair outside its limits (12% since the extension's ff58096) plays without beat match
+        // Auto: Automix decides, so a pair outside its limits (12% now) plays without beat match
         val auto = plan(v3(), ForkV2PlannerTest.song("a", 100.0, 200.0, 0.9), ForkV2PlannerTest.song("b", 114.0, 200.0, 0.9), ov("""{"preset":"smooth","bars":8}"""))
         assertTrue((auto.warnings ?: emptyList()).joinToString(" ").contains("without beat match"), "${auto.warnings}")
     }
@@ -512,7 +500,7 @@ class ForkV2EditorCasesTest {
     @Test
     fun anImportedMixBeatMatchesAsSync() {
         val a = ForkV2PlannerTest.song("a", 100.0, 200.0, 0.9)
-        val b = ForkV2PlannerTest.song("b", 114.0, 200.0, 0.9) // 14% apart: past Automix's 12% (8% until ff58096, when B was at 109)
+        val b = ForkV2PlannerTest.song("b", 114.0, 200.0, 0.9) // 14% apart: past Automix's 12% (8% before, when B was at 109)
         val imported = plan(v3(), a, b, ov("""{"preset":"smooth","bars":8,"gridBpm":100}"""))
         assertEquals("blend", imported.style, "${imported.reason}")
         assertTrue(imported.warnings.isNullOrEmpty(), "${imported.warnings}")

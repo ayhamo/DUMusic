@@ -255,6 +255,7 @@ Every NEW `.kt`, `.java`, `.swift`, `.c`, `.cpp` or `.h` file, in this repo and 
  * hosting service or app store.
  */
 ```
+- fork: MusicFork's own new files carry MusicFork's header instead (`tools/header.py` in the workspace puts it there); a new file with SimpMusic code in it keeps the header above.
 - Never remove or change it in an existing file. The terms it points to are at the end of `LICENSE` (section 7 (b)-(e) plus the AI training notice), the same in `core/LICENSE`.
 - Code taken from another project (kizzy, the Shazam port, Listen Together's protocol files, `Sonic.kt`, `BetterShuffleOrder.kt`, generated Material Symbols in `ui/icon/`) keeps its own notice and gets no SimpMusic header.
 - Delegated agents (OpenCode, subagents) get this rule in their brief.

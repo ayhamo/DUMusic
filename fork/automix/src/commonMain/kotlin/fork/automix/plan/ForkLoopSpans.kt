@@ -1,3 +1,9 @@
+/*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
+ */
 package fork.automix.plan
 
 import kotlin.math.max
@@ -5,7 +11,7 @@ import kotlin.math.min
 
 /**
  * Fork: where a song is sung, for the loop mix only, as the owner's baseline reads its synced lyrics (the
- * extension's `loopSpansFromLines` at 020f8a1; versions.md "The loop
+ * extension's `loopSpansFromLines`; versions.md "The loop
  * mix's baseline" rule 1). Each line is padded [LoopMix.LYRIC_LEAD_SEC] before and [LoopMix.LYRIC_TAIL_SEC]
  * after; a line with word times ends at its last word, one without at its own end, else at the next line,
  * [LoopMix.LYRIC_OPEN_LINE_SEC] at most. Every span is certain to its end, so a loop it touches (or the 0.3 s

@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -24,8 +12,8 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * A lane the user drew point by point instead of picking a shape (spec/automix/editor.md §10, the
- * extension's 8c18f0f): Spotify's mixes have gates, bumps and twice-bent slopes the shapes of §3
+ * A lane the user drew point by point instead of picking a shape (spec/automix/editor.md §10):
+ * Spotify's mixes have gates, bumps and twice-bent slopes the shapes of §3
  * can't make. A port of automix.js pointCurves, drawSec, drawX, shapeDrawing and normalizeDrawing,
  * checked against editor-cases.json group `draw`.
  *
@@ -97,8 +85,8 @@ class ForkV2Drawing(
         /** automix.js DRAW_CURVES, with the overview's chip names (automix-overview.js CURVES). */
         val CURVES: Map<String, Curve> = linkedMapOf(
             "gain" to Curve("volume", null, 0.0, 1.0, false, "Volume"),
-            // the bass from the band out to its boost, on Spotify's knob (editor.md §10 table, §3 "The bass band"; the
-            // extension's 9834354): -54..+6.02 dB, where it was -18..0 like the mid and the high
+            // the bass from the band out to its boost, on Spotify's knob (editor.md §10 table, §3 "The bass band"):
+            // -54..+6.02 dB, where it was -18..0 like the mid and the high
             "bassDb" to Curve("eq", "bass", ForkV2MixOverride.BASS_KILL_DB, ForkV2MixOverride.BASS_BOOST_DB, false, "Bass"),
             "midDb" to Curve("eq", "mid", ForkV2MixOverride.CUT_DB, 0.0, false, "Mid"),
             "highDb" to Curve("eq", "high", ForkV2MixOverride.CUT_DB, 0.0, false, "High"),

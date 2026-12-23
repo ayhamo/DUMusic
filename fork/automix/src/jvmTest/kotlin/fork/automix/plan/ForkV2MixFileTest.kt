@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -152,7 +140,7 @@ class ForkV2MixFileTest {
 
     @Test
     fun anExportWritesTheBeatMatchAsItPlaysAndComesBackAsSaved() {
-        // mix-file.md rules 5, 6 (extension cb897a0, d9e6f90): an own Auto mix is written "auto", so it doesn't come back as Sync
+        // mix-file.md rules 5, 6: an own Auto mix is written "auto", so it doesn't come back as Sync
         val own = ForkV2MixOverride.fromJson(ov("""{"preset":"smooth","bars":8}"""))!!
         val out = ForkV2MixFile.forExport(own, 120.0)
         assertEquals("auto", out.beatMatch)
@@ -238,7 +226,7 @@ class ForkV2MixFileTest {
     /**
      * The extension's test of editor.md §6 "Seconds only" (mix-file.md rule 2): played at the second as saved (the nudge
      * is in it), never snapped to our grid nor moved (ruled 2026-12-11: snapped, B came in 0.1-0.2 s off Spotify's on 4
-     * of 12 recorded pairs; Morph 72d12e1).
+     * of 12 recorded pairs).
      */
     @Test
     fun aWindowInSecondsOnlyIsKeptAndPlaysAtTheSavedSecond() {

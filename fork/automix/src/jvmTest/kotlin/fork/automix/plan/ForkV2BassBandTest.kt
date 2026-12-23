@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -26,7 +14,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Spotify's bass band (editor.md §3 "The bass band", the extension's 9834354 and bb7cefe; Morph's BassBandTest, case for
+ * Spotify's bass band (editor.md §3 "The bass band"; Morph's BassBandTest, case for
  * case where the shared module has it): the knob to dB, the three filters' gains, the presets' bass, drawings, the import,
  * and the plan's flag the engines read. The decks' filters themselves are the engines' (ForkMixShelf; the PC's tests).
  */
@@ -156,7 +144,7 @@ class ForkV2BassBandTest {
         assertEquals("[16,6.021]", ForkV2Json.write(up.out["bassDb"]!!.last().toList()))
     }
 
-    /** bb7cefe: a segment with start == end is an instant jump, kept as two points at one x (Feel This Moment -> Domino). */
+    /** a segment with start == end is an instant jump, kept as two points at one x (Feel This Moment -> Domino). */
     @Test
     fun anInstantJumpStaysAJump() {
         val eq = """{"from":{"low":[{"start":0,"end":0.5,"points":[[0,0.5],[1,0.5]]},{"start":0.5,"end":0.5,"points":[[0,0.5],[1,0]]},""" +
@@ -201,7 +189,7 @@ class ForkV2BassBandTest {
         assertFalse(fa.outBassBand || fa.inBassBand)
     }
 
-    /** editor.md §6 "Where A ends" (the extension's bfa8ca2): a preset's A fader still up at the window's end closes within 10 ms. */
+    /** editor.md §6 "Where A ends": a preset's A fader still up at the window's end closes within 10 ms. */
     @Test
     fun aIsClosedWithinTenMsAtTheWindowsEnd() {
         val s = ForkV2Planner.Settings().also { it.version = 3 }

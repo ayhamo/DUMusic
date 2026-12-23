@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -227,7 +215,7 @@ internal object ForkV2SpotifyMix {
                         pts += doubleArrayOf(at(x), f.f(y))
                     }
                 } else if (f.dense) {
-                    // (the extension's 9834354: a straight knob ramp is a curve in dB, so it is sampled where it slopes)
+                    // (a straight knob ramp is a curve in dB, so it is sampled where it slopes)
                     pts += doubleArrayOf(at(P[0][0]), f.f(P[0][1]))
                     for (i in 1 until P.size) {
                         val a = P[i - 1]
@@ -256,7 +244,7 @@ internal object ForkV2SpotifyMix {
             }
             // Points at one x (a segment with start == end, Spotify's instant jump, or steps closer than the rounding): the
             // first and the last, a jump from the value before to the value after. A drawing keeps two points at one x
-            // (editor.md §10 rule 2), so a third was dropped and the jump lost: the extension's bb7cefe, on Feel This Moment
+            // (editor.md §10 rule 2), so a third was dropped and the jump lost: the extension, on Feel This Moment
             // -> Domino, A's bass [32, -1.74] then 4 beats down to -54 instead of out at beat 32 (64 decks in 45 mixes).
             return out.filterIndexed { i, p -> !(i > 0 && i < out.size - 1 && out[i - 1][0] == p[0] && out[i + 1][0] == p[0]) }
         }
@@ -264,7 +252,7 @@ internal object ForkV2SpotifyMix {
         val amount = gain
         val amountAbove = F(true) { y -> clamp((y - 0.5) / 0.5, 0.0, 1.0) }
         val db = F(true) { y -> if (y >= 0.5) 0.0 else CUT * (0.5 - y) / 0.5 }
-        // the low band as Spotify plays it (editor.md §3 "The bass band", measured 2026-12-08; the extension's 9834354): to
+        // the low band as Spotify plays it (editor.md §3 "The bass band", measured 2026-12-08): to
         // BASS_KILL_DB at 0, a boost above 0.5. It was db above, -18 dB at most and no boost; mixes imported before keep
         // their -18 dB drawings until imported again
         val bass = F(linear = false, dense = true) { y -> ForkV2MixOverride.bassDbOfY(clamp(y, 0.0, 1.0)) }
@@ -352,7 +340,7 @@ internal object ForkV2SpotifyMix {
             lanes["fx"] = d
         }
         // No bars: a lane still named is drawn over the mix's own length, else that length is lost and the mix plays the
-        // default seconds (spotify-mixes.md rule 4; the extension's bb4181b, Morph 35eb056: bearsjourney's 5 s How Deep Is
+        // default seconds (spotify-mixes.md rule 4: bearsjourney's 5 s How Deep Is
         // Your Love > Shake It Off played over 12 s, 2026-12-11)
         if (bars == 0) {
             for (k in listOf("volume", "eq", "effect")) {

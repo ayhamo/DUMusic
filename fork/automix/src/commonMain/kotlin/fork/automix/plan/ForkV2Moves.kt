@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -22,7 +10,7 @@ import kotlin.concurrent.Volatile
 
 /**
  * The moves Automix v2's mixes were heard as, for "No effect three times in a row" (the extension's
- * versions.md, spec fef76a9; automix.js `heard`, `avoidedMove`; Prism `MixMoves.pick`). The same
+ * versions.md, spec; automix.js `heard`, `avoidedMove`; Prism `MixMoves.pick`). The same
  * effect three mixes running sounds like a trick, so when the last two mixes were the same effect
  * move (a filter mix, an echo out, a drop-in, a muffle) the planner skips it for the next one and
  * takes the next rung of its ladder: a filter mix falls to the echo out, an echo out to the

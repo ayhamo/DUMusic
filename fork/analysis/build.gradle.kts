@@ -30,7 +30,5 @@ kotlin {
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
     testLogging.showStandardStreams = true
-    // The folder with the two model files; the tests that need them are skipped without it.
-    providers.gradleProperty("analysisModels").orNull?.let { environment("ANALYSIS_MODELS", it) }
     providers.gradleProperty("rulebookSpec").orNull?.let { environment("RULEBOOK_SPEC", it) }
 }

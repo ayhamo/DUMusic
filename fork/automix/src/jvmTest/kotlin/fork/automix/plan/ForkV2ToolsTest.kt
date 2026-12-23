@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -30,7 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * versions.md "Auto's tools" (the user, 2026-12-15: "auto should use all new tools"; extension 8f31687): the extension's
+ * versions.md "Auto's tools" (the user, 2026-12-15: "auto should use all new tools"): the extension's
  * scripts/test_automix_plan.mjs "Auto's tools" cases, and its engine audit's (automix_engine_audit_tests.mjs) where they
  * apply here: the tail on Auto's own fader plays its sends and echo time, Auto's cue moves with the kick lock.
  */
@@ -304,7 +292,7 @@ class ForkV2ToolsTest {
         assertEquals(16, plan(song(120.0, 200.0, energy = calmEnd), song(120.0, 200.0, energy = calmStart).apply { introEndSec = 40.0 }).bars)
     }
 
-    /** The engine audit's (8f31687): the tail on Auto's own fader plays its sends and its echo time, on both apps' decks. */
+    /** The engine audit's: the tail on Auto's own fader plays its sends and its echo time, on both apps' decks. */
     @Test
     fun theTailOnAutosOwnFaderPlaysItsSendsAndEchoTime() {
         // untrusted keys: no lane move, Auto's own fader with an echo tail
@@ -324,7 +312,7 @@ class ForkV2ToolsTest {
         assertTrue(!ForkV2Mix.blend(plan(a, b, version = 2), "a", "b", a.durationSec).effects)
     }
 
-    /** The engine audit's (8f31687): the kick lock moves Auto's cue with B's mix-in; a cue from a mix file stays as written. */
+    /** The engine audit's: the kick lock moves Auto's cue with B's mix-in; a cue from a mix file stays as written. */
     @Test
     fun autosCueMovesWithTheKickLock() {
         ForkV2Automix.kickLock = { _, _, _, _ -> ForkV2KickLock.Result().also { it.shift = 0.02; it.score = 0.8; it.gain = 0.3 } }

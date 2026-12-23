@@ -165,7 +165,7 @@
     <string name="albums_inArtist">专辑</string>
     <string name="singles_inArtist">单个</string>
     <string name="fans_might_also_like_inArtist">粉丝可能也喜欢</string>
-    <string name="crash_log">SimpMusic 崩溃了。很抱歉出现此问题。\n将崩溃日志发给开发人员</string>
+    <string name="crash_log">MusicFork 崩溃了。很抱歉出现此问题。\n将崩溃日志发给开发人员</string>
     <string name="crash">崩溃</string>
     <string name="send">发送</string>
     <string name="mail_subject">报告崩溃</string>
@@ -226,7 +226,7 @@
     <string name="save">保存</string>
     <string name="crop_cover">裁剪封面</string>
     <string name="saved">已保存</string>
-    <string name="sponsor_block_intro">SponsorBlock 是一个由众人组成的系统，用于跳过烦人的 YouTube 视频的部分。\n更多信息：https://sponsor.ajay.app/\n在 SimpMusic 中，SponsorBlock 仅在设备在线时可用</string>
+    <string name="sponsor_block_intro">SponsorBlock 是一个由众人组成的系统，用于跳过烦人的 YouTube 视频的部分。\n更多信息：https://sponsor.ajay.app/\n在 MusicFork 中，SponsorBlock 仅在设备在线时可用</string>
     <string name="skip_sponsor_part_of_video">跳过视频赞助部分</string>
     <string name="customactivityoncrash_error_activity_error_occurred_explanation">发生意外错误。很抱歉给您带来不便。</string>
     <string name="customactivityoncrash_error_activity_restart_app">重启应用</string>
@@ -267,7 +267,7 @@
     <string name="saved_to_local_playlist">已保存到本地歌单</string>
     <string name="if_you_want_to_unsync_this_playlist_please_go_to_local_playlist">如果您想要取消同步此歌单，请转到本地歌单</string>
     <string name="log_in_to_get_YouTube_playlist">登录以获取 YouTube 歌单</string>
-    <string name="sync_playlist_warning">SimpMusic 将自动创建 YouTube 音乐歌单。确定吗？</string>
+    <string name="sync_playlist_warning">MusicFork 将自动创建 YouTube 音乐歌单。确定吗？</string>
     <string name="syncing">同步中</string>
     <string name="unsync_playlist_warning">"取消同步此歌单吗？此歌单将不会从 YouTube Music 中删除 "</string>
     <string name="unsyncing">取消同步中</string>
@@ -283,7 +283,7 @@
     <string name="email">邮箱</string>
     <string name="password">密码</string>
     <string name="please_enter_your_email_and_password">请输入你的电子邮箱和密码</string>
-    <string name="translation_language_message">输入语言代码 (例如: en) (2 字符)。如果您想使用 SimpMusic 相同的语言设置，请将编辑框置空。</string>
+    <string name="translation_language_message">输入语言代码 (例如: en) (2 字符)。如果您想使用 MusicFork 相同的语言设置，请将编辑框置空。</string>
     <string name="invalid_language_code">无效的语言代码</string>
     <string name="lyrics_provider_youtube">歌词 by YouTube</string>
     <string name="lyrics_provider_betterlyrics">歌词由 BetterLyrics 提供</string>
@@ -403,7 +403,7 @@
     <string name="enable_spotify_lyrics">启用 Spotify 歌词</string>
     <string name="spotify_lyrícs_info">更多没有翻译的歌词</string>
     <string name="enable_canvas">启用 Canvas</string>
-    <string name="canvas_info">在 SimpMusic 中显示 Spotify Canvas</string>
+    <string name="canvas_info">在 MusicFork 中显示 Spotify Canvas</string>
     <string name="enable_animated_artwork">动态封面</string>
     <string name="animated_artwork_info">播放相册的动画封面而不是画布。无需帐户。专辑不需要保留当前封面。</string>
     <string name="spotify_lyrics_provider">由 Spotify 提供的歌词</string>
@@ -484,7 +484,7 @@
     <string name="loading">加载中</string>
     <string name="updating">更新中</string>
     <string name="go_to_log_in_page">转到登录页面</string>
-    <string name="log_in_warning">YouTube Music现在要求您登录以串流音乐，Piped实例有时也无法正常工作。 您应该登录到 YouTube 以获得更好的 SimpMusic 体验。</string>
+    <string name="log_in_warning">YouTube Music现在要求您登录以串流音乐，Piped实例有时也无法正常工作。 您应该登录到 YouTube 以获得更好的 MusicFork 体验。</string>
     <string name="spotify_canvas_cache">Spotify Canvas 缓存</string>
     <string name="clear_canvas_cache">清除 canvas 缓存</string>
     <string name="listening_history">收听历史</string>
@@ -619,7 +619,7 @@
     <string name="backup_downloaded">备份已下载数据</string>
     <string name="backup_downloaded_description">备份所有已下载的歌曲数据</string>
     <string name="auto_backup">自动备份</string>
-    <string name="auto_backup_description">自动备份您的数据到 Downloads/SimpMusic 文件夹</string>
+    <string name="auto_backup_description">自动备份您的数据到 Downloads/MusicFork 文件夹</string>
     <string name="backup_frequency">备份频率</string>
     <string name="daily">每天</string>
     <string name="weekly">每周</string>
@@ -770,7 +770,7 @@
     <string name="downvote">点踩</string>
     <string name="vote_submitted">感谢您为这份歌词投票！</string>
     <string name="vote_error">发送失败</string>
-    <string name="open_app">打开 SimpMusic</string>
+    <string name="open_app">打开 MusicFork</string>
     <string name="close_miniplayer">关闭迷你播放器</string>
     <string name="open_miniplayer">打开迷你播放器</string>
     <string name="quit_app">退出应用</string>
@@ -868,14 +868,14 @@
     <string name="lt_room_code_incomplete">请输入由 %1$d 位字母和数字组成的房间码</string>
     <string name="lt_show_qr">显示二维码</string>
     <string name="lt_qr_title">扫码加入</string>
-    <string name="lt_qr_desc">在 SimpMusic 中扫码。手机已安装 SimpMusic 时，也可以用系统相机扫码。所有人必须连接同一个服务器。</string>
+    <string name="lt_qr_desc">在 MusicFork 中扫码。手机已安装 MusicFork 时，也可以用系统相机扫码。所有人必须连接同一个服务器。</string>
     <string name="lt_scan_qr">扫描二维码</string>
     <string name="lt_scan_qr_image">识别图片中的二维码</string>
     <string name="lt_scan_hint">将相机对准房间二维码</string>
     <string name="lt_scan_not_a_room">这不是一起听房间的二维码</string>
     <string name="lt_scan_unreadable">图片中未找到一起听房间的二维码</string>
-    <string name="lt_scan_camera_needed">SimpMusic 仅使用相机扫描房间二维码。</string>
-    <string name="lt_scan_camera_blocked">SimpMusic 的相机权限已关闭。请在系统设置中开启权限后扫码。</string>
+    <string name="lt_scan_camera_needed">MusicFork 仅使用相机扫描房间二维码。</string>
+    <string name="lt_scan_camera_blocked">MusicFork 的相机权限已关闭。请在系统设置中开启权限后扫码。</string>
     <string name="lt_already_in_room">加入其他房间前，请先退出当前房间</string>
     <string name="share_lyrics">分享歌词</string>
     <string name="share_lyrics_select_title">选择行</string>
@@ -966,7 +966,7 @@
     <string name="month_full_dec">十二月</string>
     <string name="login_sync_section">设备</string>
     <string name="login_sync_desktop_title">从您的手机登录</string>
-    <string name="login_sync_desktop_description">在 Android 上扫描二维码与 SimpMusic 以便将您的登录信息保存到这里</string>
+    <string name="login_sync_desktop_description">在 Android 上扫描二维码与 MusicFork 以便将您的登录信息保存到这里</string>
     <string name="login_sync_android_title">发送登录信息到桌面</string>
     <string name="login_sync_android_description">扫描计算机上SimpMusic显示的二维码</string>
     <string name="login_sync_desktop_instructions">在您的手机上打开SimpMusic → 设置 -> %1$s，然后扫描此代码。</string>
@@ -988,7 +988,7 @@
     <string name="login_sync_sending">正在发送……</string>
     <string name="login_sync_sent">在 %1$s上登录: %2$s</string>
     <string name="login_sync_nothing_signed_in">您尚未登录到任何服务。</string>
-    <string name="login_sync_camera_needed">SimpMusic 只使用相机扫描您计算机上显示的代码。</string>
+    <string name="login_sync_camera_needed">MusicFork 只使用相机扫描您计算机上显示的代码。</string>
     <string name="login_sync_allow_camera">允许摄像头</string>
     <string name="login_sync_camera_blocked">SimpMusic关闭相机访问权限。在设置中打开相机以扫描代码。</string>
     <string name="login_sync_open_settings">打开设置</string>
@@ -1016,7 +1016,7 @@
     <string name="library_sync_settings_from">来自 %1$s 的设置</string>
     <string name="library_sync_settings_differ_desktop">这些不同于此计算机：</string>
     <string name="library_sync_settings_differ_android">这些不同于此手机：</string>
-    <string name="library_sync_apply_question">应用它们吗？SimpMusic 重启。</string>
+    <string name="library_sync_apply_question">应用它们吗？MusicFork 重启。</string>
     <string name="library_sync_not_now">以后再说</string>
     <string name="library_sync_apply_restart">应用&amp;模式</string>
     <string name="library_sync_desktop_footer">您的手机当SimpMusic打开时和每15分钟同步，而SimpMusic在这台电脑上打开时自动同步了。 每个设备都保持下载和设备设置。</string>
@@ -1034,7 +1034,7 @@
     <string name="library_sync_computer">计算机</string>
     <string name="library_sync_syncs">同步</string>
     <string name="library_sync_syncs_value">喜欢, 艺人, 专辑, 播客, 播放列表, 历史记录</string>
-    <string name="library_sync_first_sync_phone">第一次同步正在进行。请在两个设备上打开 SimpMusic。</string>
+    <string name="library_sync_first_sync_phone">第一次同步正在进行。请在两个设备上打开 MusicFork。</string>
     <string name="library_sync_syncing">正在同步……</string>
     <string name="library_sync_last_synced">最后同步 %1$s · 当SimpMusic打开时和每15分钟同步一次</string>
     <string name="library_sync_sync_now">立即同步</string>
@@ -1066,7 +1066,7 @@
     <string name="taste_regenerate">重新生成</string>
     <string name="taste_share_title">分享你的音乐偏好</string>
     <string name="taste_card_title">我的音乐偏好</string>
-    <string name="taste_card_subtitle">SimpMusic 上的12个月</string>
+    <string name="taste_card_subtitle">MusicFork 上的12个月</string>
     <string name="receipt_open">Listening receipt</string>
     <string name="receipt_share_title">分享您的歌单</string>
     <string name="receipt_order">Order #%1$s for %2$s</string>
@@ -1162,7 +1162,7 @@
     <string name="recognize_listening">正在聆听……</string>
     <string name="recognize_listening_hint">保持您的手机靠近音乐</string>
     <string name="recognize_identifying">正在识别……</string>
-    <string name="recognize_find">在 SimpMusic 中查找</string>
+    <string name="recognize_find">在 MusicFork 中查找</string>
     <string name="recognize_listen_again">再听一遍</string>
     <string name="recognize_no_match">未找到匹配项</string>
     <string name="recognize_no_match_hint">再次尝试靠近音乐</string>
@@ -1177,7 +1177,7 @@
     <string name="browser_login_found">找到 %1$s 登录 cookie</string>
     <string name="browser_login_missing">未找到 %1$s 登录 cookie。 登录此浏览器配置文件，然后刷新。</string>
     <string name="browser_login_permission">读取此配置文件需要权限。允许访问，然后再试一次。</string>
-    <string name="browser_login_full_disk_access">在隐私与安全"&amp;"中允许 SimpMusic → 全部允许访问。如果未列出该应用，请使用“+”添加，然后返回此处。</string>
+    <string name="browser_login_full_disk_access">在隐私与安全"&amp;"中允许 MusicFork → 全部允许访问。如果未列出该应用，请使用“+”添加，然后返回此处。</string>
     <string name="browser_login_open_settings">打开系统设置</string>
     <string name="browser_login_unreadable">无法读取此配置文件。请再试一次或关闭浏览器并刷新。</string>
     <string name="browser_login_unsupported">此配置文件使用不支持的 cookie 加密。使用手动登录或从您的手机发送登录信息。</string>

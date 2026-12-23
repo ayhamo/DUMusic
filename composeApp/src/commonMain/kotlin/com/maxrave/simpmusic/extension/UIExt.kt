@@ -439,7 +439,7 @@ fun NonLazyGrid(
  * (`calcLayout` in packages/core/src/lyric-player/base/index.ts): nothing for the first row still
  * on the page, then 50 ms more per row, the step shrinking by 1/1.05 a row once past the sung line.
  *
- * Done inside a LazyColumn the way BitChord does it: the list itself scrolls by the undelayed
+ * Done inside a LazyColumn: the list itself scrolls by the undelayed
  * curve, and each row draws itself back ([lagPx]) by what its own delayed curve has not covered
  * yet. A row with no delay therefore sits still against the list — the line leaving through the
  * top is clipped like any scroll — and a row with one only ever trails downwards, into space the

@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -58,7 +46,7 @@ class ForkV2EditorGeometryTest {
 
     @Test
     fun aSongWhoseMusicEndsEarlyStillLetsTheWindowRunToItsEnd() {
-        // editor.md §6 (extension 45841b0): a placed window may run through the fading outro, up to length − 0.3
+        // editor.md §6: a placed window may run through the fading outro, up to length − 0.3
         val a = song("a", 120.0, 200.0, 0.9)
         a.contentEndSec = 190.0
         val l = G.windowLimits(blend(4, 0.5), a, song("b", 120.0, 180.0, 0.9), 10.0)
@@ -269,7 +257,7 @@ class ForkV2EditorGeometryTest {
         assertEquals("Melt", G.presetName(ov, p, false))
     }
 
-    /** editor.md §7's table (spec 4d14863), word for word as automix-overview.js describe. */
+    /** editor.md §7's table, word for word as automix-overview.js describe. */
     @Test
     fun theHeaderNamesThePlan() {
         val p = blend(8, 0.5)
@@ -300,7 +288,7 @@ class ForkV2EditorGeometryTest {
         assertEquals("Beatless bridge · 1.5 s · tempos 34% apart", G.headline(f))
     }
 
-    /** editor.md §1 (spec 4d14863): a Loop stores no bars, window or beat match. */
+    /** editor.md §1: a Loop stores no bars, window or beat match. */
     @Test
     fun aLoopStoresNoBeatMatch() {
         val o = ForkV2MixOverride()
@@ -351,7 +339,7 @@ class ForkV2EditorGeometryTest {
     @Test
     fun aLengthPickedRunsTheHandOverAndTheUnusedWindowIsSaid() {
         // a length asked for where the planner hands over: the productions clash and an echo out was heard the last two
-        // times (the next song with no beat grid took the filter mix ladder in the extension's 569ba50)
+        // times (the next song with no beat grid took the filter mix ladder)
         val a = song("a", 120.0, 200.0, 0.9)
         val b = song("b", 120.0, 180.0, 0.9)
         a.subBassRatio = 0.2

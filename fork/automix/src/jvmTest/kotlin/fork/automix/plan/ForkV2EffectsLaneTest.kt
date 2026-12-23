@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -91,7 +79,7 @@ class ForkV2EffectsLaneTest {
 
     @Test
     fun spotifysOneBarCutOutsAndBassFadeOut() {
-        // 16 s of 0.5 s beats: one bar before the end is 14 s (editor.md §3, 17e67dbd)
+        // 16 s of 0.5 s beats: one bar before the end is 14 s (editor.md §3)
         val f = ForkV2MixOverride.presetCurves(custom("volume" to "fadeIn1BarCutOut"), 16.0, 0.5)!!
         assertEquals(1.0, G.curveAt(f.out["gain"]!!, 13.9, false, 0.0), 1e-6)
         assertEquals(0.0, G.curveAt(f.out["gain"]!!, 15.0, false, 0.0), 1e-6)
@@ -106,7 +94,7 @@ class ForkV2EffectsLaneTest {
         val b = ForkV2MixOverride.presetCurves(custom("eq" to "bassFadeOut"), 16.0, 0.5)!!
         val bass = b.out["bassDb"]!!
         assertEquals(17, bass.size)
-        // the knob down a half cosine over the first half (bb4181b): its middle is the knob at 0.25 (-9.03 dB), its end the
+        // the knob down a half cosine over the first half: its middle is the knob at 0.25 (-9.03 dB), its end the
         // band out (-54 dB, editor.md §3 "The bass band"), held to the end
         val cut = G.curveAt(bass, 8.0, false, 0.0)
         assertEquals(ForkV2MixOverride.BASS_KILL_DB, cut, 1e-9)

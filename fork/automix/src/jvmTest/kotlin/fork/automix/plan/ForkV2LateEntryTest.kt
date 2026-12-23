@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -25,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** B's late entry (mix-file.md rule 2 [all], window.in.delaySec; the extension's 0a9559a), as the PC's tests. */
+/** B's late entry (mix-file.md rule 2 [all], window.in.delaySec), as the PC's tests. */
 class ForkV2LateEntryTest {
 
     private fun ov(json: String) = ForkV2MixOverride.fromJson(ForkV2Json.parse(json))!!
@@ -84,7 +72,7 @@ class ForkV2LateEntryTest {
     @Test
     fun aSongNotAnalysedStillPlaysTheSavedLateStart() {
         // A not analysed in time: a saved window is no longer a fallback but the saved mix without beat match (editor.md §6,
-        // the extension's 8556df1), an overlap that plays B's late start; was "B starts with it" on the fallback
+        // the extension), an overlap that plays B's late start; was "B starts with it" on the fallback
         val p = plan(late(2.5), from = null)
         assertTrue(p.unanalysed, p.toString())
         assertFalse(p.fallback)
@@ -95,7 +83,7 @@ class ForkV2LateEntryTest {
 
     @Test
     fun aIsNotTrimmedWhileBIsHeldAndThePlansCurvesShowIt() {
-        // mix-file.md rule 2 "A while B is held" (extension 43578ed), and the plan's curves carry it (0ab9b80 M1)
+        // mix-file.md rule 2 "A while B is held", and the plan's curves carry it
         val n = 1601
         val D = 16.0
         val none = ForkV2Mix.djShape("blend", 0.0, D, 120.0, Double.NaN, n)

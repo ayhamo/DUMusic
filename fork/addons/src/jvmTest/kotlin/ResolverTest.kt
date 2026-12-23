@@ -1,20 +1,9 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 package org.simpmusic.fork.addons
 
@@ -281,7 +270,13 @@ class ResolverTest {
         net.json("bare.example/search", """{"tracks":[]}""")
         assertEquals("bare.example", resolver.discover("https://bare.example").manifest.name)
 
-        net.json("own.example/manifest.json", """{"id":"x","name":"x","ownAppAuth":"yes"}""")
+        net.json("own.example/manifest.json", """{"id":"x","name":"x","someAppAuth":"yes"}""")
+        net.json("open.example/manifest.json", """{"id":"x","name":"Open","otherAppAuth":false,"someauth":true,"settings":[{"key":"x","innerAuth":true}]}""")
+        assertEquals("Open", resolver.discover("https://open.example").manifest.name)
+        net.on("signed.example") { FakeNet.Answer(status = 401, headers = mapOf("WWW-Authenticate" to "SomeApp realm=\"x\"")) }
+        assertEquals("only works in its own app", assertFailsWith<AddonFailure> { resolver.discover("https://signed.example") }.message)
+        net.on("login.example") { FakeNet.Answer(status = 401, headers = mapOf("WWW-Authenticate" to "Bearer realm=\"x\"")) }
+        assertFalse("own app" in assertFailsWith<AddonFailure> { resolver.discover("https://login.example") }.message!!)
         assertEquals("only works in its own app", assertFailsWith<AddonFailure> { resolver.discover("https://own.example") }.message)
         assertEquals("not https", assertFailsWith<AddonFailure> { resolver.discover("http://one.example/x") }.message)
         assertFalse(assertFailsWith<AddonFailure> { resolver.discover("https://nobody.example/SECRETKEY") }.message!!.contains("SECRETKEY"))

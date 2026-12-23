@@ -110,7 +110,6 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.expect.currentAppIcon
 import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
@@ -495,7 +494,6 @@ class SharedViewModel(
                         "system_font" to key(SYSTEM_FONT_KEY),
                         "text_size" to d.getString(TEXT_SIZE_KEY).first().toTextSize().name.lowercase(),
                         "romanization" to d.romanizationLanguages.first().ifEmpty { "none" },
-                        *listOfNotNull(currentAppIcon()?.let { "app_icon" to it.name.lowercase() }).toTypedArray(),
                     ),
                 "settings_content" to
                     Telemetry.attributes(

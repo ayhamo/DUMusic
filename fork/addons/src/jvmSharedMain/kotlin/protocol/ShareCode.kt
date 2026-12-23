@@ -1,20 +1,9 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 package org.simpmusic.fork.addons.protocol
 
@@ -23,16 +12,17 @@ import java.util.Base64
 
 /**
  * The way apps share an addon without showing its host: base64 of `{"url":"…"}`, with or without
- * a `some-app-addon://` in front. People paste these, so they are read; none are made.
+ * a `<name>-addon://` in front. People paste these, so they are read; none are made.
  */
 internal object ShareCode {
+    private val LINK = Regex("^[a-z][a-z0-9+.-]*-addon://", RegexOption.IGNORE_CASE)
     private val BASE64 = Regex("[A-Za-z0-9+/_-]{8,}={0,2}")
 
     /** The address inside [pasted], or null when it isn't a code (a plain address, say). */
     fun decode(pasted: String): String? {
         val raw = pasted.trim()
         if (raw.startsWith("{")) return addressIn(raw)
-        val code = if ("-addon://" in raw) {
+        val code = if (LINK.containsMatchIn(raw)) {
             raw.substringAfter("://").substringAfterLast('#').let { if ('?' in it) it.substringAfter('=') else it }
         } else {
             raw

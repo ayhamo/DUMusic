@@ -118,7 +118,7 @@ fun ShareItemSheet(
     ShareImageSheet(
         title = stringResource(Res.string.share_as_image),
         seedColor = seedColor,
-        fileNamePrefix = "SimpMusic_share",
+        fileNamePrefix = "MusicFork_share", // fork
         onDismiss = onDismiss,
         belowImage = { content ->
             ShareLyricsPalette(

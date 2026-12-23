@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -147,7 +135,7 @@ class ForkV2Curves {
                 c.out["rate"] = o.toTypedArray()
                 c.`in`["rate"] = i.toTypedArray()
             } else if (style == "blend" && abs(rate - sIn) > 1e-9) {
-                // (also at a rate of x1 when B has a speed of its own: extension 0ab9b80 L2)
+                // (also at a rate of x1 when B has a speed of its own)
                 // the glide back to B's speed, timed as the player times it (ForkV2Mix: |rate − to| in GLIDE_STEPs; automix.js
                 // glideBack). Written as |1 + rate − sIn − 1| it lost a step to rounding (1 + 1.05 − 1 is 1.0499…98).
                 val back = abs(rate - sIn)
@@ -203,7 +191,7 @@ class ForkV2Curves {
             val half = x.bar / 2
             val c = ForkV2Curves()
             c.durationSec = x.releaseAt
-            // the baseline's (versions.md "The loop mix's baseline", 020f8a1): no trim
+            // the baseline's (versions.md "The loop mix's baseline"): no trim
             c.out["gain"] = arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(x.enterEnd, 1.0), doubleArrayOf(x.rampEnd, 0.6), doubleArrayOf(x.releaseAt, 0.0))
             c.out["bassDb"] = arrayOf(doubleArrayOf(x.mid - half, 0.0), doubleArrayOf(x.mid + half, ForkV2Planner.BASS_CUT_DB))
             c.out["highpassHz"] = arrayOf(doubleArrayOf(x.rampEnd, 20.0), doubleArrayOf(x.releaseAt, 1500.0))

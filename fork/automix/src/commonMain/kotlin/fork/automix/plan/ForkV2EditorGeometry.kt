@@ -1,3 +1,9 @@
+/*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
+ */
 package fork.automix.plan
 
 import kotlin.math.abs
@@ -284,7 +290,7 @@ object ForkV2EditorGeometry {
 
     /**
      * The header: what the plan is, not which preset asked for it (editor.md §7's table, spec
-     * 4d14863; automix-overview.js describe, word for word). A crossfade names its way and gives the
+     * automix-overview.js describe, word for word). A crossfade names its way and gives the
      * planner's reason; anything else its kind, bars, tempo and seconds.
      */
     fun headline(m: ForkV2Planner.Plan): String {

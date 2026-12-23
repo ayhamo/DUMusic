@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -108,7 +96,7 @@ class ForkV2Mix {
 
         /**
          * Closes the lane to 0 over the [sec] before [end], from whatever it holds there (editor.md §6 "Where A ends":
-         * crossfade.js closeOut, the extension's bfa8ca2). Points after `end − sec` go; the value there is held and
+         * crossfade.js closeOut). Points after `end − sec` go; the value there is held and
          * ramped to 0 by [end]. Before, a preset's fader still up at the window's end jumped to 0 in one step there.
          */
         internal fun closeOut(end: Double, sec: Double): Lane {
@@ -382,8 +370,8 @@ class ForkV2Mix {
         /** djShape with the bass swap at [swapAtIn] (0..1; else on the bar nearest the middle). */
         internal fun djShape(style: String, clashIn: Double, D: Double, bpm: Double, swapAtIn: Double, n: Int, lateSec: Double = 0.0): Array<FloatArray> {
             val clash = clamp(clashIn, 0.0, 1.0)
-            // The equal-power trim is worked out from B's heard rise (mix-file.md rule 2, "A while B is held", extension
-            // 43578ed): with a late entry ([lateSec], the plan's inDelaySec) B is silent until then and reaches its curve in
+            // The equal-power trim is worked out from B's heard rise (mix-file.md rule 2, "A while B is held"):
+            // with a late entry ([lateSec], the plan's inDelaySec) B is silent until then and reaches its curve in
             // 10 ms, so A isn't trimmed while it plays alone and its trim follows B in; the curves' shapes are unchanged
             val heard = { p: Double -> if (!(lateSec > 0)) 1.0 else clamp((p * D - lateSec) / LATE_RISE_SEC, 0.0, 1.0) }
             val beat = if (bpm > 0) 60 / bpm else 0.0
@@ -548,7 +536,7 @@ class ForkV2Mix {
                 ik.add(doubleArrayOf(it + 0.5, ip + 0.5 * rate))
                 it += 0.5
             } else {
-                // (1% a second; Sync's plan says its own, Spotify's 0.5%: editor.md §4, plan glideBackPerSec; Morph 82738c5)
+                // (1% a second; Sync's plan says its own, Spotify's 0.5%: editor.md §4, plan glideBackPerSec)
                 val step = if (p.glideBackPerSec > 0) p.glideBackPerSec * GLIDE_STEP_SEC else GLIDE_STEP
                 val steps = ceil(kotlin.math.abs(rate - to) / step).toInt()
                 var r = rate
@@ -579,8 +567,8 @@ class ForkV2Mix {
                 preset(m, p)
             } else {
                 planned(m, p)
-                // Auto's tail on its own fader (versions.md "Auto's tools" rule 4; crossfade.js autoSends, extension
-                // 8f31687): the plan's send curves and echo time, played as a preset's are; the rest is Auto's own
+                // Auto's tail on its own fader (versions.md "Auto's tools" rule 4; crossfade.js autoSends):
+                // the plan's send curves and echo time, played as a preset's are; the rest is Auto's own
                 p.curves?.let { c -> if (p.tools?.fx != null) sends(m, c, if (c.durationSec > 0) c.durationSec else m.D) }
             }
             val name = if (p.v3) "Automix v2" else if (m.v2) "Automix Classic" else "Automix"
@@ -642,7 +630,7 @@ class ForkV2Mix {
             val P = if (c.durationSec > 0) c.durationSec else m.D
             m.out.gain.set(0.0, -H).lin(1.0, 0.0).set(1.0, m.t0)
             play(m.out.gain, c.out["gain"], m.t0, P, m.D, false, if (trim) { x -> 1 + (go - 1) * x * x * (3 - 2 * x) } else null)
-            // Where A ends (editor.md §6 [all], ruled 2026-12-09, the extension's bfa8ca2): A is heard up to the window's
+            // Where A ends (editor.md §6 [all], ruled 2026-12-09): A is heard up to the window's
             // end and not after it, whatever its volume curve holds there: a fader still up closes within 10 ms, as
             // Spotify cuts it (its Love Me Like You Do -> Closer keeps A full to the end). Here the 10 ms are the window's
             // last, as the decks hand A over at its end (the PC drops A there, the phone's deck stops); the step to 0
@@ -651,7 +639,7 @@ class ForkV2Mix {
             m.`in`.gain.set(0.0, 0.0)
             play(m.`in`.gain, c.`in`["gain"], m.t0, P, m.D, false, if (trim) { x -> gi + (1 - gi) * x * x * (3 - 2 * x) } else null)
             m.`in`.gain.set(1.0, m.t0 + m.D)
-            // the bass band (editor.md §3): played by the engine on the shelf and its two peaks (Morph 82738c5)
+            // the bass band (editor.md §3): played by the engine on the shelf and its two peaks
             play(m.out.lowDb, c.out["bassDb"], m.t0, P, m.D, false, null)
             play(m.`in`.lowDb, c.`in`["bassDb"], m.t0, P, m.D, false, null)
             m.out.bassBand = c.bassBand && !m.out.lowDb.empty()

@@ -144,8 +144,8 @@ tasks.named<hydraulic.conveyor.gradle.WriteConveyorConfigTask>("writeConveyorCon
         // fork: fsname, display-name and rdns-name are ours, so that it installs beside SimpMusic
         destination.get().asFile.appendText(
             """
-            |app.fsname = simpmusic-fork
-            |app.display-name = SimpMusic Fork
+            |app.fsname = musicfork
+            |app.display-name = MusicFork
             |app.rdns-name = app.musicfork
             |
             |// Override the Gradle-detected classpath with the ProGuard'd
@@ -291,7 +291,7 @@ compose.desktop {
             }
             targetFormats(*listTarget.toTypedArray())
             modules("jdk.unsupported")
-            packageName = "SimpMusic Fork" // fork
+            packageName = "MusicFork" // fork
             macOS {
                 val formatedDate =
                     Instant.now().let {
@@ -477,7 +477,7 @@ tasks.register("packageConveyorAppImage") {
 
     doLast {
         // fork: every name below was SimpMusic's, whose AppImage writes the same menu entry and icon
-        val appName = "SimpMusic-Fork"
+        val appName = "MusicFork"
         val conveyorOutput = rootDir.resolve("output")
         if (!conveyorOutput.exists()) {
             throw GradleException(
@@ -522,7 +522,7 @@ tasks.register("packageConveyorAppImage") {
 
         // Ensure top-level PNG icon expected by appimagetool exists.
         val iconSrc = rootDir.resolve("composeApp/icon/circle_app_icon.png")
-        val iconDst = appDir.resolve("simpmusic-fork.png")
+        val iconDst = appDir.resolve("musicfork.png")
         if (!iconDst.exists() && iconSrc.exists()) {
             FileUtils.copyFile(iconSrc, iconDst)
         }
@@ -530,7 +530,7 @@ tasks.register("packageConveyorAppImage") {
         val versionName =
             libs.versions.version.name
                 .get()
-        val desktopFile = appDir.resolve("simpmusic-fork.desktop")
+        val desktopFile = appDir.resolve("musicfork.desktop")
         // This file, not Conveyor's, is what actually reaches the user: AppRun installs it into
         // ~/.local/share/applications and runs update-desktop-database. So every scheme listed in
         // `app.url-schemes` in conveyor.conf has to be repeated here as an x-scheme-handler MIME
@@ -541,13 +541,13 @@ tasks.register("packageConveyorAppImage") {
             """[Desktop Entry]
             |Type=Application
             |Version=1.0
-            |Name=SimpMusic Fork
-            |Comment=SimpMusic Fork v$versionName - FOSS YouTube Music Client
-            |Exec=bin/simpmusic-fork %u
-            |Icon=simpmusic-fork
+            |Name=MusicFork
+            |Comment=MusicFork v$versionName - FOSS YouTube Music Client
+            |Exec=bin/musicfork %u
+            |Icon=musicfork
             |Terminal=false
             |Categories=Audio;AudioVideo;
-            |StartupWMClass=SimpMusic Fork
+            |StartupWMClass=MusicFork
             |MimeType=x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
             |
             """.trimMargin(),
@@ -562,9 +562,9 @@ tasks.register("packageConveyorAppImage") {
             |
             |# Install icon into XDG dirs so GNOME/KDE pick it up the first time.
             |ICON_DIR="${'$'}HOME/.local/share/icons/hicolor/256x256/apps"
-            |if [ ! -f "${'$'}ICON_DIR/simpmusic-fork.png" ] || [ "${'$'}HERE/simpmusic-fork.png" -nt "${'$'}ICON_DIR/simpmusic-fork.png" ]; then
+            |if [ ! -f "${'$'}ICON_DIR/musicfork.png" ] || [ "${'$'}HERE/musicfork.png" -nt "${'$'}ICON_DIR/musicfork.png" ]; then
             |    mkdir -p "${'$'}ICON_DIR"
-            |    cp "${'$'}HERE/simpmusic-fork.png" "${'$'}ICON_DIR/simpmusic-fork.png"
+            |    cp "${'$'}HERE/musicfork.png" "${'$'}ICON_DIR/musicfork.png"
             |    gtk-update-icon-cache -f -t "${'$'}HOME/.local/share/icons/hicolor" 2>/dev/null || true
             |fi
             |
@@ -572,7 +572,7 @@ tasks.register("packageConveyorAppImage") {
             |DESKTOP_DIR="${'$'}HOME/.local/share/applications"
             |mkdir -p "${'$'}DESKTOP_DIR"
             |APPIMAGE_PATH="${'$'}{APPIMAGE:-${'$'}SELF}"
-            |sed "s|Exec=bin/simpmusic-fork|Exec=${'$'}APPIMAGE_PATH|" "${'$'}HERE/simpmusic-fork.desktop" > "${'$'}DESKTOP_DIR/simpmusic-fork.desktop"
+            |sed "s|Exec=bin/musicfork|Exec=${'$'}APPIMAGE_PATH|" "${'$'}HERE/musicfork.desktop" > "${'$'}DESKTOP_DIR/musicfork.desktop"
             |update-desktop-database "${'$'}DESKTOP_DIR" 2>/dev/null || true
             |# Make this entry, which now points at this AppImage, the one that opens our links. With
             |# several versions integrated (AppImageLauncher writes an entry per AppImage, each claiming
@@ -582,7 +582,7 @@ tasks.register("packageConveyorAppImage") {
             |for SCHEME in simpmusic wordbyword; do
             |    case "${'$'}(xdg-mime query default x-scheme-handler/${'$'}SCHEME 2>/dev/null)" in
             |        com-maxrave-simpmusic-MainKt.desktop) ;;
-            |        *) xdg-mime default simpmusic-fork.desktop x-scheme-handler/${'$'}SCHEME 2>/dev/null || true ;;
+            |        *) xdg-mime default musicfork.desktop x-scheme-handler/${'$'}SCHEME 2>/dev/null || true ;;
             |    esac
             |done
             |
@@ -600,14 +600,14 @@ tasks.register("packageConveyorAppImage") {
             |export MALLOC_ARENA_MAX=2
             |
             |cd "${'$'}HERE"
-            |exec bin/simpmusic-fork "${'$'}@"
+            |exec bin/musicfork "${'$'}@"
             |
             """.trimMargin(),
         )
         appRun.setExecutable(true, false)
 
         // Conveyor's launcher lives at output/bin/<app.fsname>.
-        val appExecutable = appDir.resolve("bin/simpmusic-fork")
+        val appExecutable = appDir.resolve("bin/musicfork")
         if (appExecutable.exists() && !appExecutable.canExecute()) {
             appExecutable.setExecutable(true)
         }

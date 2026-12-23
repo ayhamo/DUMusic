@@ -135,7 +135,7 @@ jobs:
           signing_key: ${{ secrets.CONVEYOR_SIGNING_KEY }}
 
       - name: Stage AppImage into output/ for upload
-        run: cp desktopApp/build/appimage/conveyor/SimpMusic-Fork-*.AppImage output/ # fork
+        run: cp desktopApp/build/appimage/conveyor/MusicFork-*.AppImage output/ # fork
 
       - name: Show built artifacts
         run: ls -lh output/
@@ -144,7 +144,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-appimage
-          path: output/SimpMusic-Fork-*.AppImage # fork
+          path: output/MusicFork-*.AppImage # fork
 
       - name: Upload macOS zips to run artifacts
         uses: actions/upload-artifact@v4
@@ -153,7 +153,7 @@ jobs:
           path: output/*-mac-*.zip
           if-no-files-found: error
 
-      # Bundle Windows installer = install.bat + simpmusic-fork.crt + msix.
+      # Bundle Windows installer = install.bat + musicfork.crt + msix.
       # Conveyor's default .exe wrapper + .appinstaller fetch URLs from
       # `site.base-url` (GitHub Releases /latest/download/) which 404 for
       # unreleased builds, so we ship our own scripts/windows/install.bat
@@ -181,11 +181,11 @@ jobs:
           mkdir -p installers/
           stage="$(mktemp -d)"
           cp scripts/windows/install.bat "$stage/"
-          cp "$crt"  "$stage/simpmusic-fork.crt"
-          cp "$msix" "$stage/simpmusic-fork-x64.msix"
+          cp "$crt"  "$stage/musicfork.crt"
+          cp "$msix" "$stage/musicfork-x64.msix"
           ( cd "$stage" && zip -q -j \
-            "${GITHUB_WORKSPACE}/installers/SimpMusic-Fork-Windows-installer.zip" \
-            install.bat simpmusic-fork.crt simpmusic-fork-x64.msix )
+            "${GITHUB_WORKSPACE}/installers/MusicFork-Windows-installer.zip" \
+            install.bat musicfork.crt musicfork-x64.msix )
           rm -rf "$stage"
           ls -lh installers/
 
@@ -193,7 +193,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-windows
-          path: installers/SimpMusic-Fork-Windows-installer.zip # fork
+          path: installers/MusicFork-Windows-installer.zip # fork
 
   wrap-mac-dmg:
     name: Wrap macOS .zip → .dmg (installer UX)
@@ -245,7 +245,7 @@ jobs:
             unzip -q "$zip" -d "$workdir"
             app="$(find "$workdir" -maxdepth 2 -type d -name '*.app' | head -1)"
             [[ -d "$app" ]] || { echo "No .app inside $zip" >&2; exit 1; }
-            out="dist/SimpMusic-Fork-${VERSION}-mac-${arch}.dmg" # fork
+            out="dist/MusicFork-${VERSION}-mac-${arch}.dmg" # fork
             scripts/wrap-mac-dmg.sh \
               "$app" \
               build/dmg/dmg-bg-1400x800.png \

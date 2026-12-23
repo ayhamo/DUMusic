@@ -64,6 +64,7 @@ import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
+import com.maxrave.simpmusic.fork.about.AddedCredits // fork
 import com.maxrave.simpmusic.fork.about.ForkCredit // fork
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
@@ -234,6 +235,8 @@ fun CreditScreen(
                 Text(text = stringResource(Res.string.buy_me_a_coffee))
             }
         }
+
+        AddedCredits() // fork
 
         Spacer(modifier = Modifier.height(10.dp))
 

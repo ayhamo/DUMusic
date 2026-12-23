@@ -1,20 +1,9 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 package org.simpmusic.fork.addons.protocol
 
@@ -50,6 +39,9 @@ data class Manifest(
     companion object {
         internal const val QUALITY = "quality"
 
+        /** `<app>Auth: true`: the addon answers only calls signed by that app (rulebook §2). */
+        private const val OWN_APP_KEY = "Auth"
+
         /** Null when [json] is not a manifest: it has no `id`. */
         internal fun read(json: JsonObject): Manifest? {
             val id = json["id"].text().trim().ifEmpty { return null }
@@ -60,7 +52,7 @@ data class Manifest(
                 resources = json["resources"].items().map { it.text().lowercase() },
                 settings = json["settings"].objects().mapNotNull(::setting),
                 allowDownloads = json["allowDownloads"].flag() ?: true,
-                needsOwnApp = json["ownAppAuth"].flag() ?: false,
+                needsOwnApp = json.any { (key, value) -> key.endsWith(OWN_APP_KEY) && value.flag() == true },
                 limits = StreamLimits.read(json["limits"] as? JsonObject),
             )
         }

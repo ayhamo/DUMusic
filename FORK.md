@@ -5,6 +5,13 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | File | Change |
 |---|---|
 | `settings.gradle.kts` | Includes every module in `fork/` |
+| `composeApp/.../extension/UIExt.kt` | One comment reworded, no code changed |
+| `composeApp/.../values*/strings.xml` | "SimpMusic" is "MusicFork" wherever a text means this app, in every language. `tools/rename.py` in the workspace does it; run it after every merge. SimpMusic's services, credits and import format keep their name |
+| Every app icon, the logo vectors (`mono.xml`, `monochrome.xml`), the "no cover" pictures `holder*.png`, `preview_widget.png`, `dmg-background.png`, `fastlane/.../images/{icon,featureGraphic}.png`, `iosApp/.../AppIcon.appiconset` | Our own drawing, made by `tools/icon.py` in the workspace |
+| `AndroidManifest.xml`, `SettingScreen.kt`, `SharedViewModel.kt`, `expect/AppIcon*.kt` (removed), the `ic_launcher_{old_school,minimalism_*,pixel}` and `app_icon_option_*` files (removed) | No choice of app icons: the others were SimpMusic's |
+| `CrashDialog.kt`, `MiniPlayerWindow.kt`, `ListenTogetherScreen.kt`, `AppLogFiles.kt`, `ShareImage.android.kt`, `Share*Sheet.kt`, `ListeningReceipt.kt`, `WrappedScreen.kt`, `AutoBackupWorker.kt`, `WindowsProtocolRegistrar.kt`, `iosApp/.../Info.plist` | Our name in titles, shared files and the backup folder (`Download/MusicFork`) |
+| core: `Config.kt`, `JvmMediaPlayerHandlerImpl.kt`, `MpvPlayer.kt`, `discord/DiscordRpc.kt`, `kizzy/DiscordRPC.kt`, `CreatePlaylistBody.kt`, `FcastRenderer.kt`, `ListenBrainz.kt`, `Teal.kt`, `LoginSyncServer.kt` | The name other programs and services see |
+| `composeApp/.../ui/screen/other/CreditScreen.kt` | The credit SimpMusic's licence asks for, and what this fork adds (`fork/about/ForkCredit.kt`, the same list as `NOTICES.md`) |
 | core/service/ktorExt/.../CurlLoggerPlugin.kt, core/service/spotify/.../SpotifyClient.kt, core/service/kotlinYtmusicScraper/.../Ytmusic.kt, core/media/media3/.../Media3ServiceModule.kt | Requests are logged without sign-ins and bodies |
 | `composeApp/src/commonMain/composeResources/values/strings.xml` | Names of the new lyrics sources, offset labels, Duet sides |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/component/LyricText.kt` | A duet line stands on its singer's side |
@@ -87,13 +94,13 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB; `openRendered` opens a mix or a preview |
 
 - `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table.
-- Models, 32 MB, downloaded once and checked by SHA-256: Beat This! final0, 8 bit (CPJKU, MIT) and Open-Unmix umxhq vocals, 8 bit (Inria / SigSep, MIT).
+- Models, 32 MB, inside the app (`fork/analysis/src/jvmMain/resources/models`, their SHA-256 is in `ModelFilesTest`), laid out as files on first use: Beat This! final0, 8 bit (CPJKU, MIT) and Open-Unmix umxhq vocals, 8 bit (Inria / SigSep, MIT).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
 - `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions.
 - Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing and it scores over the blend, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
 - "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
 - On the PC a rendered mix carries each song's "Normalize volume" level (`SongLoudness.gain`).
-- Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PanalysisModels=<folder> -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
+- Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
 
 ## Canvas
 
@@ -181,9 +188,8 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `scrobble/Scrobbler.kt`, `domain/.../LiveStreamRegistry.kt` | A station is live and never a play |
 | `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt`, `MergingMediaSourceFactory.kt`, `media/media-jvm/.../MpvPlayerAdapter.kt` | Next own songs fetched early; a station plays as an endless file |
 | `core/` `media/media3/.../SimpleMediaSessionCallback.kt`, `AndroidManifest.xml` | "Your music" in Android Auto (`fork/own/OwnMusicInCar.kt`) and its covers (`OwnCoverProvider.kt`) |
-| `androidApp/build.gradle.kts`, `res/values/app_name.xml`, `res/xml/shortcuts.xml`, `desktopApp/build.gradle.kts`, `composeApp/.../values/app_name.xml`, `DesktopApp.kt` | Own name (for now "SimpMusic Fork") and id `app.musicfork`; the installed PC app keeps its files in `~/.simpmusic-fork`, so SimpMusic can be installed beside it |
+| `androidApp/build.gradle.kts`, `res/values/app_name.xml`, `res/xml/shortcuts.xml`, `desktopApp/build.gradle.kts`, `composeApp/.../values/app_name.xml`, `DesktopApp.kt` | Own name ("MusicFork") and id `app.musicfork`; the installed PC app keeps its files in `~/.simpmusic-fork`, so SimpMusic can be installed beside it |
 | `androidApp/.../MainActivity.kt` | The check for renamed SimpMusic releases is left out |
-| `ui/screen/other/CreditScreen.kt` | "Based on SimpMusic by maxrave-dev" (`fork/about/ForkCredit.kt`), required by the licence |
 | `ui/screen/other/CreditScreen.kt`, `ui/screen/home/SettingScreen.kt` | No links to SimpMusic's bug tracker (`OFFERS_SIMPMUSIC_RELEASES`): our bugs are not theirs |
 | `ui/screen/player/NowPlayingScreen.kt` | A cover left between two songs by an interrupted slide is put in place (`fork/SettledCover.kt`) |
 | `core/media/media-jvm/.../mpv/MpvPlayer.kt` | `catchUp`: exact small speed changes of a silent player, for mixes and addon copies |

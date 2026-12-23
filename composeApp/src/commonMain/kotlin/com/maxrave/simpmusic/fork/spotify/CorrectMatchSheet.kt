@@ -16,6 +16,7 @@
  * Violations will be reported, including DMCA takedown notices to the
  * hosting service or app store.
  */
+// Written for MusicFork in 2026 with code from SimpMusic.
 package com.maxrave.simpmusic.fork.spotify
 
 import androidx.compose.foundation.clickable

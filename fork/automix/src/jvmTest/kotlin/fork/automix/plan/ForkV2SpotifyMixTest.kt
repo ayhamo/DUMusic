@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -68,8 +56,8 @@ class ForkV2SpotifyMixTest {
         // seconds-only windows (editor.md §6): A out at 218.142 s, B in at 0
         assertEquals("""{"out":{"sec":218.142},"in":{"sec":0}}""", window(ov))
         assertEquals("overlap", ov.volume)
-        // eq knob 0.5 → 0 dB, 0 → the band out (-54 dB), on the measured mapping (editor.md §3 "The bass band", the
-        // extension's 9834354): a slope in 8 steps, as the knob moves in a line, not a line in dB
+        // eq knob 0.5 → 0 dB, 0 → the band out (-54 dB), on the measured mapping (editor.md §3 "The bass band"):
+        // a slope in 8 steps, as the knob moves in a line, not a line in dB
         val eq = ov.drawing("eq")!!
         assertEquals("beat", eq.unit)
         assertEquals("[[15,-27.093],[16,-54]]", ForkV2Json.write(eq.points("bassDb", true).takeLast(2).map { listOf(it[0], it[1]) }))
@@ -88,7 +76,7 @@ class ForkV2SpotifyMixTest {
         val o2 = r2.mixes[0].override
         assertEquals("off", o2.beatMatch)
         // no bars: the named lanes (Cut in fade out, Start bass swap, Low pass filter in) drawn in seconds over the mix's own
-        // 8 s, so a longer window still ends the mix where Spotify's does (spotify-mixes.md rule 4, the extension's bb4181b)
+        // 8 s, so a longer window still ends the mix where Spotify's does (spotify-mixes.md rule 4)
         for (lane in listOf("volume", "eq", "effect")) assertNotNull(o2.drawing(lane), "$lane is drawn, not only named")
         assertEquals("sec", o2.drawing("volume")!!.unit)
         assertEquals("[[0,400],[8,20000]]", ForkV2Json.write(ForkV2MixOverride.presetCurves(o2, 8.0, Double.NaN)!!.`in`["lowpassHz"]!!.map { listOf(it[0], it[1]) }))

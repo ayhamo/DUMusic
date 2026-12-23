@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -57,7 +45,7 @@ class ForkSongSpeedTest {
         assertEquals(1.08, p.outRate, 0.0)
         assertEquals(0.96, p.speedIn, 0.0)
         assertEquals(1.08, p.speedOut, 0.0)
-        // B at A's played tempo, 1.08 x 120 / 128 (spotify-mixes.md rule 10, 333b2fc5)
+        // B at A's played tempo, 1.08 x 120 / 128 (spotify-mixes.md rule 10)
         assertEquals("blend", p.style)
         assertEquals(1.08 * 120 / 128, p.rate, 1e-9)
         assertEquals(0, p.rampBeats)
@@ -70,7 +58,7 @@ class ForkSongSpeedTest {
         assertEquals(0.96, inn.last()[1], 0.0)
     }
 
-    /** A blend at x1 with B at a speed of its own: B glides back to its speed after the blend (extension 0ab9b80 L2). */
+    /** A blend at x1 with B at a speed of its own: B glides back to its speed after the blend. */
     @Test
     fun aBlendAtX1GlidesBackToBsOwnSpeed() {
         val p = ForkV2Planner.Plan()

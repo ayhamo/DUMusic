@@ -153,9 +153,6 @@ import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.expect.AppIconStyle
-import com.maxrave.simpmusic.expect.currentAppIcon
-import com.maxrave.simpmusic.expect.setAppIcon
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.LoginSyncDialog
@@ -255,18 +252,6 @@ import simpmusic.composeapp.generated.resources.help_reddit
 import simpmusic.composeapp.generated.resources.help_reddit_description
 import simpmusic.composeapp.generated.resources.help_report_bug
 import simpmusic.composeapp.generated.resources.help_report_bug_description
-import simpmusic.composeapp.generated.resources.app_icon_close_warning
-import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
-import simpmusic.composeapp.generated.resources.app_icon_minimalism_dark
-import simpmusic.composeapp.generated.resources.app_icon_minimalism_light
-import simpmusic.composeapp.generated.resources.app_icon_old_school
-import simpmusic.composeapp.generated.resources.app_icon_option_liquid_glass
-import simpmusic.composeapp.generated.resources.app_icon_option_minimalism_dark
-import simpmusic.composeapp.generated.resources.app_icon_option_minimalism_light
-import simpmusic.composeapp.generated.resources.app_icon_option_old_school
-import simpmusic.composeapp.generated.resources.app_icon_option_pixel
-import simpmusic.composeapp.generated.resources.app_icon_pixel
-import simpmusic.composeapp.generated.resources.app_icon_title
 import simpmusic.composeapp.generated.resources.audio_crossfeed
 import simpmusic.composeapp.generated.resources.audio_crossfeed_description
 import simpmusic.composeapp.generated.resources.audio_distortion
@@ -1117,59 +1102,7 @@ fun SettingScreen(
                                 )
                             },
                         )
-                        // Android only: the launcher entry is an activity-alias the app switches, and
-                        // Desktop keeps its packaged icon, so there currentAppIcon() is null and the row is gone.
-                        val appIcon = remember { currentAppIcon() }
-                        appIcon?.let { current ->
-                            val appIconOptions =
-                                listOf(
-                                    Triple(AppIconStyle.LIQUID_GLASS, stringResource(Res.string.app_icon_liquid_glass), Res.drawable.app_icon_option_liquid_glass),
-                                    Triple(AppIconStyle.OLD_SCHOOL, stringResource(Res.string.app_icon_old_school), Res.drawable.app_icon_option_old_school),
-                                    Triple(AppIconStyle.MINIMALISM_LIGHT, stringResource(Res.string.app_icon_minimalism_light), Res.drawable.app_icon_option_minimalism_light),
-                                    Triple(AppIconStyle.MINIMALISM_DARK, stringResource(Res.string.app_icon_minimalism_dark), Res.drawable.app_icon_option_minimalism_dark),
-                                    Triple(AppIconStyle.PIXEL, stringResource(Res.string.app_icon_pixel), Res.drawable.app_icon_option_pixel),
-                                )
-                            SettingItem(
-                                title = stringResource(Res.string.app_icon_title),
-                                subtitle = appIconOptions.firstOrNull { it.first == current }?.second ?: "",
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.app_icon_title) },
-                                            selectOne =
-                                                SettingAlertState.SelectData(
-                                                    listSelect = appIconOptions.map { (it.first == current) to it.second },
-                                                    icons = appIconOptions.map { it.third },
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    val selected = state.selectOne?.getSelected()
-                                                    appIconOptions.firstOrNull { it.second == selected }?.first?.let { style ->
-                                                        if (style != current) {
-                                                            // iOS switches the icon in place and shows its own notice: nothing closes.
-                                                            if (getPlatform() == Platform.iOS) setAppIcon(style) else
-                                                            // The switch closes the app, so ask first, as a language change does.
-                                                            viewModel.setBasicAlertData(
-                                                                SettingBasicAlertState(
-                                                                    title = runBlocking { getString(Res.string.warning) },
-                                                                    message = runBlocking { getString(Res.string.app_icon_close_warning) },
-                                                                    confirm =
-                                                                        runBlocking { getString(Res.string.change) } to {
-                                                                            viewModel.setBasicAlertData(null)
-                                                                            setAppIcon(style)
-                                                                        },
-                                                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                                                ),
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-                        }
+                        // fork: no app icon row, those were SimpMusic's icons
                         // Hidden outright below Android 12 rather than offered with one option: the Apple
                         // Music treatment IS the blur, and Modifier.blur is a documented no-op there, so
                         // the choice would be between Classic and a broken-looking Classic.

@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.plan
 
@@ -29,8 +17,7 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /**
- * Fork: the bar, the extension's analysis-cases.md "The bar" [all] (dedb2a2d; automix.js `withBarPhase`, extension
- * commit c8dff6a). A grid's bars used to start at the beat model's first downbeat, so one stray downbeat (a pickup
+ * Fork: the bar, the extension's analysis-cases.md "The bar" [all] (automix.js `withBarPhase`). A grid's bars used to start at the beat model's first downbeat, so one stray downbeat (a pickup
  * in the intro, a fill) shifted every bar of the song. Now each of the model's downbeats in the grid's window (head:
  * [ForkV2Analysis.headBeats], tail: [ForkV2Analysis.tailBeats]) votes for its place in the bar, k mod 4 from the
  * first downbeat, when it is within a quarter beat of that grid beat; the most votes win, a tie keeps the first
@@ -39,8 +26,8 @@ import kotlin.math.sin
  * Applying it again changes nothing, so it runs on every analysis as it is loaded ([ForkV2FromTrackAnalysis.map]
  * for the apps' own analyses, [ForkV2Analysis.fromJson] for saved v2 JSON): one saved before it is phased too.
  *
- * Before the vote, [refitWeakGrid] (the extension's 5e103a5 `refitWeakGrid`, analysis-cases.md "A weak grid at the other
- * end's tempo"), so a saved analysis is refitted too. Both are on load (the extension's 7688d93: both sides of the
+ * Before the vote, [refitWeakGrid] (the extension's `refitWeakGrid`, analysis-cases.md "A weak grid at the other
+ * end's tempo"), so a saved analysis is refitted too. Both are on load (the extension: both sides of the
  * analysis cases go through `withBarPhase`); the phone and the PC save [fork.automix.plan.TrackAnalysis]
  * before either, so the same analysis gives the same grids on every load.
  */

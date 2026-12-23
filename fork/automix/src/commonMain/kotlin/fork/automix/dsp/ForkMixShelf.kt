@@ -1,20 +1,8 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
  */
 package fork.automix.dsp
 
@@ -73,7 +61,7 @@ class ForkMixShelf {
     @Volatile private var targetMidDb = 0f
 
     /**
-     * Whether the low lane is the bass band (editor.md §3 "The bass band", the extension's 9834354 + bb7cefe: a preset's
+     * Whether the low lane is the bass band (editor.md §3 "The bass band": a preset's
      * or a drawing's bass, Spotify's EQ low): the 250 Hz shelf plus peaks at 309 Hz (Q 0.585) and 1475 Hz (Q 0.85), their
      * gains from [fork.automix.plan.ForkV2MixOverride.bassStages], -54 (the band out) to
      * +6.02 dB. Off: Auto's own bass swap, the shelf alone, -24..0 dB as before.

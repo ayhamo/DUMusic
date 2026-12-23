@@ -1,20 +1,9 @@
 /*
- * SimpMusic - https://github.com/maxrave-dev/SimpMusic
- * Copyright (C) 2023-present maxrave-dev and contributors
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
  *
- * Licensed under the GNU General Public License v3.0 with additional terms
- * under section 7 (see the LICENSE file). In short:
- * - Do not use this code in closed-source or non-GPL software. Any software
- *   that includes it and is distributed must be released, with its full
- *   source code, under the GPL v3.
- * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
- *   in the app's About or Credits screen.
- * - Give modified versions a different name, application ID and icon, and do
- *   not use the SimpMusic name or logo.
- * - Do not use this code to train, fine-tune or evaluate AI models.
- *
- * Violations will be reported, including DMCA takedown notices to the
- * hosting service or app store.
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 package fork.analysis
 
@@ -35,25 +24,13 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
 import org.junit.Test
 
 /** What the queue does with songs that fail; needs no models. */
 class SongQueueRetryTest {
     private val dir = Files.createTempDirectory("queue-retry").toFile()
     private val models = File(dir, "models")
-    private val fetches = AtomicInteger()
-    private val offline =
-        OkHttpClient
-            .Builder()
-            .addInterceptor(
-                Interceptor {
-                    fetches.incrementAndGet()
-                    throw IOException("offline")
-                },
-            ).build()
-
+    private val tries = AtomicInteger()
     private class Songs(val answer: () -> PcmFile?) : SongSource {
         val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
 
@@ -79,7 +56,7 @@ class SongQueueRetryTest {
     }
 
     private fun queue(songs: Songs) =
-        SongQueue(AnalysisStore(File(dir, "kept")), ModelFiles(models, offline), songs, File(dir, "temporary"), ::println, retryMs = 30)
+        SongQueue(AnalysisStore(File(dir, "kept")), ModelFiles(models) { tries.incrementAndGet(); throw IOException("no room") }, songs, File(dir, "temporary"), ::println, retryMs = 30)
 
     private suspend fun until(met: () -> Boolean) = withTimeout(20_000) { while (!met()) delay(10) }
 
@@ -95,11 +72,11 @@ class SongQueueRetryTest {
         }
 
     @Test
-    fun modelsThatCannotBeFetchedAreNoSongsFault() =
+    fun modelsThatCannotBeWrittenAreNoSongsFault() =
         runBlocking {
             val songs = Songs { null }
             queue(songs).want(listOf("a"))
-            until { fetches.get() > 3 }
+            until { tries.get() > 3 }
             assertEquals(emptyList(), songs.asked.toList())
             fakeModels()
             until { songs.asked.isNotEmpty() }
