@@ -182,8 +182,6 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt`, `MergingMediaSourceFactory.kt`, `media/media-jvm/.../MpvPlayerAdapter.kt` | Next own songs fetched early; a station plays as an endless file |
 | `core/` `media/media3/.../SimpleMediaSessionCallback.kt`, `AndroidManifest.xml` | "Your music" in Android Auto (`fork/own/OwnMusicInCar.kt`) and its covers (`OwnCoverProvider.kt`) |
 | `androidApp/build.gradle.kts`, `res/values/app_name.xml`, `res/xml/shortcuts.xml`, `desktopApp/build.gradle.kts`, `composeApp/.../values/app_name.xml`, `DesktopApp.kt` | Own name (for now "SimpMusic Fork") and id `app.musicfork`; the installed PC app keeps its files in `~/.simpmusic-fork`, so SimpMusic can be installed beside it |
-| `mipmap-*/ic_launcher*`, `drawable/app_icon.png`, `mono.xml`, `monochrome.xml`, `composeApp/icon/*` | Own icon |
-| `composeApp/.../expect/AppIcon.android.kt` | No choice of icons: the others are SimpMusic's logo |
 | `androidApp/.../MainActivity.kt` | The check for renamed SimpMusic releases is left out |
 | `ui/screen/other/CreditScreen.kt` | "Based on SimpMusic by maxrave-dev" (`fork/about/ForkCredit.kt`), required by the licence |
 | `ui/screen/other/CreditScreen.kt`, `ui/screen/home/SettingScreen.kt` | No links to SimpMusic's bug tracker (`OFFERS_SIMPMUSIC_RELEASES`): our bugs are not theirs |
