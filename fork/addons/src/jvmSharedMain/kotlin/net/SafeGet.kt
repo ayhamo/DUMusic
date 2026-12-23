@@ -37,9 +37,4 @@ internal class SafeGet(private val wire: Wire) {
         }
         throw AddonFailure.error("redirected too many times")
     }
-
-    private companion object {
-        const val MAX_REDIRECTS = 5
-        val REDIRECTS = setOf(301, 302, 303, 307, 308)
-    }
 }

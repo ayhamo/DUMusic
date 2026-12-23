@@ -175,6 +175,7 @@ import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.fork.spotify.SpotifySettingsGroup // fork
+import com.maxrave.simpmusic.fork.addons.AddonsSettingsGroup // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasSettingsGroup // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
@@ -2626,6 +2627,7 @@ fun SettingScreen(
                     )
                 }
             }
+            item(key = "addons") { AddonsSettingsGroup() } // fork
             // fork
             item(key = "own_music") { OwnMusicSettings() } // fork
             // fork

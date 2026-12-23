@@ -73,6 +73,25 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
 | `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
+
+## Addons
+
+`fork/addons` finds and checks a song's copy, `fork/addonplay` holds the user's addons and decides when a copy plays, `composeApp/.../fork/addons` is the screens, `core/domain/.../fork/addons` what they talk through. Addresses are encrypted in `addons.json`, outside the backup. iOS has none of it, so its rows stay hidden there.
+
+| File | Change |
+|---|---|
+| `composeApp/.../values/strings.xml` | Addon strings, at the end |
+| `composeApp/.../di/ViewModelModule.kt` | Includes `addonsModule` |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | The Addons group |
+| `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-addonplay` |
+| `core/media/media3/.../di/Media3ServiceModule.kt`, `core/media/media-jvm/.../di/DesktopPlayerModule.kt` | Load the addon module first, and hand its copies to the player |
+| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Lets the addon player swap the playing player, and asks it first when a song fails |
+| `core/media/media3/.../service/mediasourcefactory/MergingMediaSourceFactory.kt` | A song whose copy is ready starts from it |
+| `core/media/media3/.../fork/automix/Automix.kt` | Says when a mix takes over, so no swap happens inside it |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt` | Plays a copy at its offset and level |
+| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt` | The same three things as on the phone |
+| `composeApp/.../ui/screen/player/NowPlayingScreen.kt` | Addon rows in the menu, and the sheet for this song's source |
+| `composeApp/.../ui/screen/player/content/NowPlayingContentState.kt`, `NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `composeApp/.../ui/screen/MiniPlayer.kt` | The quality badge |
 ## Playback extras
 
 Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataStoreManager.getString`.

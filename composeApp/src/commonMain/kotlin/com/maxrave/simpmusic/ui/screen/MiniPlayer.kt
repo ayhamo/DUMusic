@@ -154,7 +154,7 @@ import com.maxrave.simpmusic.ui.icon.QueueMusic
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.VolumeOff
 import com.maxrave.simpmusic.ui.icon.VolumeUp
-import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
+import com.maxrave.simpmusic.fork.addons.qualityLine // fork
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.scaledSp
@@ -929,7 +929,7 @@ fun MiniPlayer(
                             maxLines = 1,
                         )
                         // The Now Playing quality line, centred between the times and a step dimmer.
-                        formatState.toAudioQualityLabel()?.let { quality ->
+                        qualityLine(formatState)?.let { quality -> // fork: was formatState.toAudioQualityLabel()
                             Row(
                                 modifier = Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.Center,

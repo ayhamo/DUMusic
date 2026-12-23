@@ -4,12 +4,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
-import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -48,13 +46,7 @@ internal class OkHttpWire(plain: OkHttpClient) : Wire {
         // Debrid-backed addons can be silent for 30 s; SafeGet ends the call as a whole.
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.SECONDS)
-        .dns(
-            object : Dns {
-                override fun lookup(hostname: String) = plain.dns.lookup(hostname).also { found ->
-                    if (!Links.localTestServer && found.any { ThisMachine.holds(it) }) throw UnknownHostException(Links.THIS_MACHINE)
-                }
-            },
-        )
+        .dns(guarded(plain.dns))
         .build()
 
     override suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int): Reply {
