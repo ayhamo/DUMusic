@@ -83,6 +83,7 @@ import com.maxrave.domain.repository.SearchRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
+import com.maxrave.media3.fork.automix.AutomixTest // fork
 import com.maxrave.media3.cast.CastHandoffManager
 import com.maxrave.media3.lancast.LanCastHandoff
 import com.maxrave.media3.waveform.WaveformReader
@@ -305,6 +306,8 @@ private fun provideResolvingDataSourceFactory(
         // A live broadcast reached a progressive source that was built before it was known to be
         // live; failing it is what gets the track rebuilt as HLS — see LiveStreamDetectedException.
         if (LiveStreamRegistry.isLive(videoId)) throw LiveStreamDetectedException(videoId)
+        // fork: a debug build's test song, whole: a FLAC cut at one chunk would end there
+        AutomixTest.uri(videoId)?.let { return@Factory dataSpec.buildUpon().setUri(it).setKey("test:$mediaId").build() } // fork
         Logger.d("Stream", mediaId)
         Logger.d("Stream", mediaId.startsWith(MERGING_DATA_TYPE.VIDEO).toString())
         if (downloadCache.isFullyCached(mediaId, dataSpec.position)) {

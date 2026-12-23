@@ -49,6 +49,7 @@ import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.data.player.GenericMediaMetadata // fork
 import com.maxrave.domain.data.player.GenericPlaybackParameters
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.mediaservice.automix.TrackStructure
@@ -62,6 +63,9 @@ import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
+import com.maxrave.media3.fork.automix.Automix // fork
+import com.maxrave.media3.fork.automix.AutomixTest // fork
+import com.maxrave.media3.fork.automix.AutomixVoice // fork
 import com.maxrave.media3.audio.BiquadFilter
 import com.maxrave.media3.waveform.WaveformReader
 import com.maxrave.media3.audio.ConvolutionReverbAudioProcessor
@@ -535,10 +539,14 @@ internal class CrossfadeExoPlayerAdapter(
     private val transitionPlans = ConcurrentHashMap<String, TransitionPlan>()
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** The mix that plays inside one player; it stands in for the crossfade where both songs are analysed. */ // fork
+    private val automix = Automix(context, coroutineScope, mediaSourceFactory, AutomixTest::analysis) // fork
+
     /**
      * Update crossfade state and notify listeners when it changes.
      */
     private fun setCrossfading(value: Boolean) {
+        if (!value) automix.cancel() // fork
         if (isCrossfading != value) {
             isCrossfading = value
             listeners.forEach { it.onCrossfadeStateChanged(value) }
@@ -580,6 +588,7 @@ internal class CrossfadeExoPlayerAdapter(
     init {
         currentPlayer = initialPlayerWithFilter.player
         currentPlayerFilter = initialPlayerWithFilter.filter
+        AutomixTest.install(context, ::playAutomixTest) // fork
 
         // Wire up playlist navigation so ForwardingPlayer (and thus MediaSession)
         // can see the full playlist state instead of the single-item ExoPlayer state.
@@ -606,6 +615,20 @@ internal class CrossfadeExoPlayerAdapter(
                 }
             }
     }
+
+    /** A debug build's two test songs as the queue, crossfade on Auto. */ // fork
+    private fun playAutomixTest(ids: List<String>, fromSec: Int) { // fork
+        coroutineScope.launch {
+            dataStoreManager.setCrossfadeEnabled(true)
+            dataStoreManager.setCrossfadeDuration(DataStoreManager.CROSSFADE_DURATION_AUTO)
+            internalPlayWhenReady = true
+            val items = ids.map { GenericMediaItem(it, it, GenericMediaMetadata(it, "Automix test"), it) }
+            setMediaItem(items.first())
+            delay(1500)
+            items.drop(1).forEach { addMediaItem(it) }
+            if (fromSec > 0) seekTo(fromSec * 1000L)
+        }
+    } // fork
 
     // ========== Cast Remote Routing ==========
 
@@ -712,6 +735,7 @@ internal class CrossfadeExoPlayerAdapter(
      * (see the Audio Focus section) so it survives every player swap (#2155).
      */
     private fun createExoPlayerInstance(mediaId: String? = null): PlayerWithFilter {
+        val automixVoice = AutomixVoice() // fork
         val crossfadeFilter = CrossfadeFilterAudioProcessor()
         val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
@@ -748,7 +772,7 @@ internal class CrossfadeExoPlayerAdapter(
                                 // than the other way round. The sleep fade is the master
                                 // attenuation; only 8D and mono/balance, gain matrices it
                                 // commutes with, come after it (see below).
-                                arrayOf(equalizer, colour, echo, reverb, headphone, crossfadeFilter, sleepFade),
+                                arrayOf(automixVoice.processor, equalizer, colour, echo, reverb, headphone, crossfadeFilter, sleepFade), // fork
                                 SilenceSkippingAudioProcessor(
                                     2_000_000,
                                     (20_000 / 2_000_000).toFloat(),
@@ -769,7 +793,7 @@ internal class CrossfadeExoPlayerAdapter(
 
                                 override fun getAudioProcessors(): Array<AudioProcessor> = processorsAfterSonic
                             },
-                        ).build().let { waveformReader.playbackSink(it, mediaId) }
+                        ).build().let { waveformReader.playbackSink(automixVoice.sink(it), mediaId) } // fork
             }
 
         val player =
@@ -792,6 +816,8 @@ internal class CrossfadeExoPlayerAdapter(
                 .setMediaSourceFactory(mediaSourceFactory)
                 .setRenderersFactory(perPlayerRenderers)
                 .build()
+
+        automix.register(player, automixVoice) // fork
 
         // The output the user picked, if any: a player built for the next track, a crossfade or a
         // precache starts where the others are playing rather than back on the system's choice.
@@ -841,6 +867,7 @@ internal class CrossfadeExoPlayerAdapter(
                             player.seekTo(0L)
                         }
                         player.play()
+                        if (automix.mixing) secondaryPlayer?.play() // fork: a mix pauses and goes on as it is
                         transitionToState(InternalState.PLAYING)
                         internalPlayWhenReady = true
                         retryAudioFocusWhilePlaying()
@@ -883,7 +910,7 @@ internal class CrossfadeExoPlayerAdapter(
                 // Direction 1: pausing during a crossfade stays on A+1 (the track the UI already
                 // shows) and freezes it in place via the when(internalState) block below — it does
                 // NOT jump back to A.
-                if (isCrossfading) {
+                if (isCrossfading && !automix.mixing) { // fork
                     Logger.d(TAG, "Pause: committing incoming (A+1) and pausing in place")
                     commitIncomingAsCurrentInternal()
                 }
@@ -892,6 +919,7 @@ internal class CrossfadeExoPlayerAdapter(
                     InternalState.PLAYING, InternalState.READY -> {
                         currentPlayer?.let { player ->
                             player.pause()
+                            if (automix.mixing) secondaryPlayer?.pause() // fork
                             transitionToState(InternalState.PAUSED)
                             internalPlayWhenReady = false
                         }
@@ -1609,9 +1637,11 @@ internal class CrossfadeExoPlayerAdapter(
             internalPlaybackSpeed = value.speed
             internalPlaybackPitch = value.pitch
             val params = PlaybackParameters(value.speed, value.pitch)
-            currentPlayer?.playbackParameters = params
-            // Also apply to secondary player during crossfade
-            secondaryPlayer?.playbackParameters = params
+            if (!automix.mixing) { // fork: a mix ends at its own speed, finalizeCrossfade then applies this
+                currentPlayer?.playbackParameters = params
+                // Also apply to secondary player during crossfade
+                secondaryPlayer?.playbackParameters = params
+            } // fork
             // Receiver support varies (speed only, no pitch) — best-effort while casting.
             castRemotePlayer?.let { remote ->
                 runCatching { remote.playbackParameters = params }
@@ -1696,6 +1726,7 @@ internal class CrossfadeExoPlayerAdapter(
         get() = internalSkipSilence
         set(value) {
             internalSkipSilence = value
+            if (automix.mixing) return // fork: as above
             currentPlayer?.skipSilenceEnabled = value
             // Also apply to secondary player during crossfade
             secondaryPlayer?.skipSilenceEnabled = value
@@ -2440,7 +2471,7 @@ internal class CrossfadeExoPlayerAdapter(
                     } else {
                         null
                     }
-                val incomingStartMs = plan?.incomingStartMs ?: 0L
+                val incomingStartMs = automix.incomingStartMs ?: plan?.incomingStartMs ?: 0L // fork
 
                 // Get or create secondary player
                 val cachedPlayerEntry =
@@ -2470,6 +2501,7 @@ internal class CrossfadeExoPlayerAdapter(
                 // Playback parameters applied below after AutoMix ratios are calculated
                 nextPlayer.skipSilenceEnabled = internalSkipSilence
                 nextPlayer.volume = 0f
+                if (automix.mixing) automix.mute(nextPlayer) // fork
 
                 // === CRITICAL ORDER for MediaSession notification ===
                 // 1. Swap ForwardingPlayer BEFORE play()
@@ -2529,6 +2561,11 @@ internal class CrossfadeExoPlayerAdapter(
                 }
 
                 Logger.d(TAG, "Now playing updated to track $nextIndex during crossfade")
+
+                if (automix.mixing) { // fork
+                    automixHandOver(nextIndex, nextPlayer) // fork
+                    return@launch // fork
+                } // fork
 
                 // Calculate effective crossfade duration based on ACTUAL remaining time.
                 // If the secondary player wasn't precached, URL resolution + buffering may
@@ -2752,6 +2789,17 @@ internal class CrossfadeExoPlayerAdapter(
                 }
             }
     }
+
+    /** The mix plays in the current player: wait for the next one to take over from it. */ // fork
+    private fun automixHandOver(nextIndex: Int, nextPlayer: ExoPlayer) { // fork
+        nextPlayer.volume = internalVolume // its own processor keeps it silent
+        crossfadeJob?.cancel()
+        crossfadeJob =
+            coroutineScope.launch {
+                automix.handOver(nextPlayer)
+                finalizeCrossfade(nextIndex, nextPlayer)
+            }
+    } // fork
 
     // ========== AutoMix Public API ==========
 
@@ -3370,6 +3418,13 @@ internal class CrossfadeExoPlayerAdapter(
                                     val preparationBufferMs = if (isPrecached) 0L else 3000L
                                     val isAutoMode = crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO
                                     val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: ""
+                                    if (isAutoMode) { // fork
+                                        val nextItem = playlist.getOrNull(getNextMediaItemIndex())?.toMedia3MediaItem() // fork
+                                        val plain = internalPlaybackSpeed == 1f && internalPlaybackPitch == 1f && !internalSkipSilence // fork
+                                        val turn = automix.tick(player, currentVideoId, nextItem, plain) // fork
+                                        if (turn == Automix.Turn.START) triggerCrossfadeTransition(getNextMediaItemIndex()) // fork
+                                        if (turn != Automix.Turn.NONE) return@let // fork
+                                    } // fork
                                     if (isAutoMode) measureTrackStructures(currentVideoId, nextVideoId ?: "")
                                     val plan = if (isAutoMode) transitionPlan(currentVideoId, nextVideoId ?: "") else null
                                     // In Auto mode, calculate beat-quantized duration for trigger threshold.

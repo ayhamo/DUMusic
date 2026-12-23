@@ -56,6 +56,7 @@ dependencies {
     implementation(projects.common)
     implementation(projects.domain)
     implementation(projects.ktorExt)
+    implementation(projects.forkAutomix) // fork
 
     // Koin
     implementation(platform(libs.koin.bom))
