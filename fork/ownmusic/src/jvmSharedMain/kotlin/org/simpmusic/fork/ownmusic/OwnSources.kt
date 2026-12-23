@@ -2,6 +2,8 @@ package org.simpmusic.fork.ownmusic
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.ScanResult
 import org.simpmusic.fork.sources.SourceException
@@ -116,7 +119,8 @@ class OwnSources(
                 } catch (e: SourceException) {
                     problem = e.message
                 } finally {
-                    watching.cancel()
+                    // Waited for: a late report of progress would leave it scanning for ever.
+                    withContext(NonCancellable) { watching.cancelAndJoin() }
                     change(id) { it.copy(scanning = false, problem = problem, skippedFolders = result?.skippedFolders?.size ?: 0) }
                 }
                 changes.update { it + 1 }

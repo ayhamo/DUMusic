@@ -34,6 +34,7 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     single { PlexSignInFactory(get()) }
     single { LocationOpener(get<OwnHttp>().client) }
     single { get<Sources>().let { sources -> OwnStreams(get()) { sources.of(it) } } }
+    single { get<Sources>().let { sources -> OwnLibrary { sources.of(it) } } }
     single { OwnSources(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single { get<Sources>().let { sources -> OwnCovers(get()) { sources.of(it) } } }
 }

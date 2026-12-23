@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import com.maxrave.simpmusic.fork.own.OwnPage // fork
+import com.maxrave.common.fork.holdsOwnKey // fork
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +51,7 @@ fun NavGraphBuilder.listScreenGraph(
 ) {
     screen<AlbumDestination> { entry ->
         val data = entry.toRoute<AlbumDestination>()
+        if (holdsOwnKey(data.browseId)) return@screen OwnPage(data.browseId, innerPadding, navController) // fork
         ForceDarkContent {
             AlbumScreen(
                 browseId = data.browseId,
@@ -58,6 +61,7 @@ fun NavGraphBuilder.listScreenGraph(
     }
     screen<ArtistDestination> { entry ->
         val data = entry.toRoute<ArtistDestination>()
+        if (holdsOwnKey(data.channelId)) return@screen OwnPage(data.channelId, innerPadding, navController) // fork
         ForceDarkContent {
             ArtistScreen(
                 channelId = data.channelId,
