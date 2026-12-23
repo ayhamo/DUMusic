@@ -68,9 +68,11 @@ import androidx.navigation.NavController
 import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.fork.SavedQueuesSheet // fork
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
+import com.maxrave.simpmusic.ui.icon.QueueMusic // fork
 import com.maxrave.simpmusic.ui.icon.Sensors
 import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -89,6 +91,8 @@ import simpmusic.composeapp.generated.resources.create_playlist_description
 import simpmusic.composeapp.generated.resources.create_radio_description
 import simpmusic.composeapp.generated.resources.create_room_description
 import simpmusic.composeapp.generated.resources.create_room_live
+import simpmusic.composeapp.generated.resources.fork_saved_queues // fork
+import simpmusic.composeapp.generated.resources.fork_saved_queues_description // fork
 import simpmusic.composeapp.generated.resources.listen_together
 import simpmusic.composeapp.generated.resources.local_playlist
 import simpmusic.composeapp.generated.resources.playlist_name
@@ -115,6 +119,7 @@ fun CreateActions(
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var showPlaylistName by remember { mutableStateOf(false) }
+    var showSavedQueues by remember { mutableStateOf(false) } // fork
     val tint = MaterialTheme.colorScheme.onBackground
 
     val createButton: @Composable () -> Unit = {
@@ -190,8 +195,14 @@ fun CreateActions(
                 showCreate = false
                 navController.navigate(ListenTogetherDestination)
             },
+            // fork
+            onSavedQueues = {
+                showCreate = false
+                showSavedQueues = true
+            },
         )
     }
+    if (showSavedQueues) SavedQueuesSheet(onDismiss = { showSavedQueues = false }) // fork
     if (showPlaylistName) {
         CreateLocalPlaylistSheet(
             onDismiss = { showPlaylistName = false },
@@ -208,6 +219,7 @@ private fun CreateSheet(
     onPlaylist: () -> Unit,
     onRadio: () -> Unit,
     onListenTogether: () -> Unit,
+    onSavedQueues: () -> Unit, // fork
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -246,6 +258,14 @@ private fun CreateSheet(
                     subtitle = stringResource(if (liveRoom) Res.string.create_room_live else Res.string.create_room_description),
                     onClick = onListenTogether,
                 )
+                // fork
+                CreateRow(
+                    icon = SimpIcons.QueueMusic,
+                    title = stringResource(Res.string.fork_saved_queues),
+                    subtitle = stringResource(Res.string.fork_saved_queues_description),
+                    onClick = onSavedQueues,
+                )
+                // end fork
                 EndOfModalBottomSheet()
             }
         }

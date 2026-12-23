@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ui.screen.other
 
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import com.maxrave.simpmusic.fork.PageSortButton // fork
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -868,6 +869,7 @@ fun AlbumScreen(
                                                 style = typo().bodyMedium,
                                                 modifier = Modifier.padding(vertical = 8.dp),
                                             )
+                                            PageSortButton(uiState.sort, viewModel::setSort, Modifier.padding(bottom = 8.dp)) // fork
                                         }
                                     }
                                 }

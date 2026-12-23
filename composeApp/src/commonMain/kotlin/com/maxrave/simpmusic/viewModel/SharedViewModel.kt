@@ -96,6 +96,7 @@ import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
+import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.isEndlessQueueId
@@ -2408,10 +2409,10 @@ class SharedViewModel(
             // on a song row) goes right after the current one instead.
             val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
             if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
-                mediaPlayerHandler.playNext(listTrack.first())
+                queueUndo.change { mediaPlayerHandler.playNext(listTrack.first()) }.join() // fork: in change
                 makeToast(getString(Res.string.play_next))
             } else {
-                mediaPlayerHandler.loadMoreCatalog(listTrack)
+                queueUndo.change { mediaPlayerHandler.loadMoreCatalog(listTrack) }.join() // fork: in change
                 makeToast(getString(Res.string.added_to_queue))
             }
         }
@@ -2572,7 +2573,7 @@ class SharedViewModel(
         _reloadDestination.value = null
     }
 
-    fun shouldCheckForUpdate(): Boolean = runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE }
+    fun shouldCheckForUpdate(): Boolean = OFFERS_SIMPMUSIC_RELEASES && runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE } // fork
 
     private var _downloadFileProgress = MutableStateFlow<DownloadProgress>(DownloadProgress.INIT)
     val downloadFileProgress: StateFlow<DownloadProgress> get() = _downloadFileProgress

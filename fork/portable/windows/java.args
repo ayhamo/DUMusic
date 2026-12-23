@@ -1,0 +1,7 @@
+--add-opens=java.base/java.nio=ALL-UNNAMED
+--enable-native-access=ALL-UNNAMED
+-Xmx512m
+-Dfile.encoding=UTF-8
+-XX:ErrorFile=data/hs_err_%p.log
+-cp app/lib/*
+com.maxrave.simpmusic.MainKt
