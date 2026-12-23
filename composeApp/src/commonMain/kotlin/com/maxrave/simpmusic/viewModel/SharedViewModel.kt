@@ -2111,12 +2111,14 @@ class SharedViewModel(
                     return@launch
                 }
                 val artist =
-                    song.artistName?.firstOrNull()?.takeIf { !it.contains("Various Artists") }
-                        ?: mediaPlayerHandler.nowPlaying
-                            .first()
-                            ?.metadata
-                            ?.artist
-                        ?: ""
+                    (
+                        song.artistName?.firstOrNull()?.takeIf { !it.contains("Various Artists") }
+                            ?: mediaPlayerHandler.nowPlaying
+                                .first()
+                                ?.metadata
+                                ?.artist
+                            ?: ""
+                    ).removeSuffix(" - Topic") // fork: a song opened by link has the channel's name, which no source knows
                 val preferWordSynced = dataStoreManager.preferWordSyncedLyrics.first()
                 // "Video" as the player has it: the item it plays as a video when video playback is on.
                 // Its media id carries the video prefix, so it is matched without it.

@@ -185,7 +185,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `ui/component/FullscreenLyricsContent.kt` | The animated cover plays in the wide fullscreen view too |
 | `androidApp/.../SimpMusicApplication.kt`, `AndroidManifest.xml`, `composeApp/.../DesktopApp.kt` | Kept offline: the worker that fetches (`androidApp/.../fork/KeptMusic*.kt`), its foreground service type, and the same while the PC app runs |
 | `ui/component/ModalBottomSheet.kt`, `viewModel/LibraryDynamicPlaylistViewModel.kt` | Keep an own song offline from its menu; Downloaded removes own songs too |
-| `viewModel/SharedViewModel.kt` | A station's live title in the player |
+| `viewModel/SharedViewModel.kt` | A station's live title in the player; lyrics are searched by the artist without " - Topic" |
 | `App.kt` | `OwnContinueOffer`: asks about the other device's queue |
 | `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `scrobble/Scrobbler.kt`, `domain/.../LiveStreamRegistry.kt` | A station is live and never a play |
 | `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt`, `MergingMediaSourceFactory.kt`, `media/media-jvm/.../MpvPlayerAdapter.kt` | Next own songs fetched early; a station plays as an endless file |
