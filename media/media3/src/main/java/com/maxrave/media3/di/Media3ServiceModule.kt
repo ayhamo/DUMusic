@@ -675,6 +675,7 @@ private fun provideCoilBitmapLoader(
 
 @OptIn(UnstableApi::class)
 fun loadMediaService() {
+    loadKoinModules(com.maxrave.media3.fork.addons.phoneAddonsModule) // fork
     loadKoinModules(mediaServiceModule)
 }
 

@@ -57,6 +57,7 @@ dependencies {
     implementation(projects.domain)
     implementation(projects.ktorExt)
     implementation(projects.forkAutomix) // fork
+    implementation(projects.forkAddonplay) // fork
 
     // Koin
     implementation(platform(libs.koin.bom))

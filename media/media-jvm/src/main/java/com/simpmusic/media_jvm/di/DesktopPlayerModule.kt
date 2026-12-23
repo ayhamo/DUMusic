@@ -90,4 +90,4 @@ private val desktopPlayerModule =
         }
     }
 
-fun loadDesktopPlayerModule() = loadKoinModules(desktopPlayerModule)
+fun loadDesktopPlayerModule() = loadKoinModules(listOf(com.simpmusic.media_jvm.fork.addons.pcAddonsModule, desktopPlayerModule)) // fork
