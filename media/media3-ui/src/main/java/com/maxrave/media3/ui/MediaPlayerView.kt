@@ -87,7 +87,7 @@ import com.maxrave.common.Config
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.ui.ScreenSizeInfo
-import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.logger.Logger
 import com.maxrave.media3.ui.extension.KeepScreenOn
 import org.koin.compose.koinInject
@@ -286,7 +286,7 @@ fun MediaPlayerViewWithSubtitle(
     // correction the lyrics sheet does. timelineState is used for nothing else in this composable,
     // but it is subtracted at each read rather than up front so the parameter keeps meaning "where
     // the player is".
-    val lyricsOffsetMs by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)
+    val lyricsOffsetMs by koinInject<LyricsOffsetRepository>().totalMs.collectAsState(0) // fork: all offsets together
 
     var shouldEnterPipMode by rememberSaveable {
         mutableStateOf(false)

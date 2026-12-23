@@ -19,6 +19,7 @@
 
 package org.simpmusic.lyrics.domain
 
+import com.maxrave.domain.data.model.metadata.LineSide // fork
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -46,6 +47,7 @@ data class Lyrics(
             val syllables: List<String>? = null,
             @SerialName("words")
             val words: String,
+            val side: LineSide? = null, // fork
         )
     }
 }

@@ -463,4 +463,18 @@ class SimpMusicLyrics {
      * edge to treat the request as something it is not.
      */
     suspend fun fetchAMHlsPlaylist(url: String): HttpResponse = httpClient.get(url)
+
+    // fork: for the sources in org.simpmusic.lyrics.fork
+    internal suspend fun fetch(
+        url: String,
+        headers: Map<String, String>,
+    ): HttpResponse = httpClient.get(url) { headers.forEach { (name, value) -> header(name, value) } }
+
+    // fork
+    internal suspend fun fetchPaxSenixLyrics(appleMusicId: String): HttpResponse =
+        httpClient.get("https://lyrics.paxsenix.org/apple-music/lyrics") {
+            buildDefaultHeaders()
+            parameter("id", appleMusicId)
+            parameter("ttml", true)
+        }
 }

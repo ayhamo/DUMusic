@@ -45,6 +45,8 @@ import com.maxrave.domain.data.entities.FollowedArtistSingleAndAlbum
 import com.maxrave.domain.data.entities.GoogleAccountEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.LyricsEntity
+import com.maxrave.domain.data.entities.LyricsOutputOffsetEntity // fork
+import com.maxrave.domain.data.entities.LyricsSongOffsetEntity // fork
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
@@ -76,8 +78,9 @@ import com.maxrave.domain.data.entities.PendingDownloadEntity
         BlockedSongEntity::class, BlockedArtistEntity::class, PlaybackPositionEntity::class, RecognizedSongEntity::class,
         EqualizerPresetEntity::class, EqualizerOutputEntity::class, PendingDownloadEntity::class,
         CarPinnedPlaylistEntity::class,
+        LyricsSongOffsetEntity::class, LyricsOutputOffsetEntity::class, // fork
     ],
-    version = 35,
+    version = 36, // fork
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3), AutoMigration(
@@ -172,6 +175,14 @@ import com.maxrave.domain.data.entities.PendingDownloadEntity
         AutoMigration(31, 35),
         AutoMigration(30, 35),
         AutoMigration(29, 35),
+        // fork: 36 adds lyrics_song_offset and lyrics_output_offset. Two new tables and nothing else.
+        AutoMigration(35, 36),
+        AutoMigration(34, 36),
+        AutoMigration(33, 36),
+        AutoMigration(32, 36),
+        AutoMigration(31, 36),
+        AutoMigration(30, 36),
+        AutoMigration(29, 36),
     ],
 )
 @ConstructedBy(MusicDatabaseConstructor::class)
@@ -180,6 +191,8 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun getDatabaseDao(): DatabaseDao
 
     abstract fun getSyncDao(): SyncDao
+
+    abstract fun getLyricsOffsetDao(): LyricsOffsetDao // fork
 
     /**
      * Rewrite the database file so the pages a bulk delete freed go back to the filesystem.

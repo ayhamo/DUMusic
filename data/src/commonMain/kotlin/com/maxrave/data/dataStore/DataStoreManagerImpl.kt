@@ -568,6 +568,12 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    // fork
+    override val duetSides: Flow<Boolean> = settingsDataStore.data.map { it[LYRICS_DUET_SIDES] != FALSE }.distinctUntilChanged()
+
+    // fork
+    override suspend fun setDuetSides(on: Boolean) = store(LYRICS_DUET_SIDES, if (on) TRUE else FALSE)
+
     override val translationLanguage =
         settingsDataStore.data.map { preferences ->
             val languageValue = language.first()
@@ -2255,6 +2261,7 @@ internal class DataStoreManagerImpl(
         val LYRICS_PREFER_WORD_SYNC = stringPreferencesKey("lyrics_prefer_word_sync")
         val LYRICS_YOUTUBE_TRANSCRIPT_FOR_VIDEOS = stringPreferencesKey("lyrics_youtube_transcript_for_videos")
         val LYRICS_YOUTUBE_AUTO_CAPTIONS = stringPreferencesKey("lyrics_youtube_auto_captions")
+        val LYRICS_DUET_SIDES = stringPreferencesKey("lyrics_duet_sides") // fork
         val TRANSLATION_LANGUAGE = stringPreferencesKey("translation_language")
         val USE_TRANSLATION_LANGUAGE = stringPreferencesKey("use_translation_language")
 

@@ -60,7 +60,7 @@ internal fun List<TimedPiece>.toRichSyncWords(): String {
 }
 
 /** Chinese, Japanese, Thai, Lao, Burmese and Khmer. Korean puts spaces between words, so it is not here. */
-private fun Char.isWrittenWithoutSpaces(): Boolean =
+internal fun Char.isWrittenWithoutSpaces(): Boolean = // fork
     this in '々'..'ヿ' ||
         this in 'ㇰ'..'ㇿ' ||
         this in '㐀'..'䶿' ||

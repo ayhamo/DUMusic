@@ -624,6 +624,8 @@ internal class LyricsCanvasRepositoryImpl(
             LyricsSource.KUGOU -> simpMusicLyrics.findKuGouLyrics(search)
             LyricsSource.NETEASE -> simpMusicLyrics.findNetEaseLyrics(search)
             LyricsSource.LRCLIB -> simpMusicLyrics.findLrclibLyrics(search)
+            LyricsSource.MUSIXMATCH -> simpMusicLyrics.findMusixmatchLyrics(search) // fork
+            LyricsSource.PAXSENIX -> simpMusicLyrics.findPaxSenixLyrics(search) // fork
             else -> throw IllegalArgumentException("$source is not searched by name")
         }
 
@@ -685,7 +687,9 @@ internal class LyricsCanvasRepositoryImpl(
                             ),
                         )
 
-                    LyricsSource.LRCLIB, LyricsSource.LRC_RED, LyricsSource.KUGOU, LyricsSource.NETEASE ->
+                    LyricsSource.LRCLIB, LyricsSource.LRC_RED, LyricsSource.KUGOU, LyricsSource.NETEASE,
+                    LyricsSource.MUSIXMATCH, LyricsSource.PAXSENIX, // fork
+                    ->
                         searchByName(source, LyricsSearch(title, artist, duration, exact = false))
                             .getOrThrow()
                             .map { LyricsCandidate(source, it.title, it.artist, it.durationSeconds, it.lyrics.toLyrics()) }

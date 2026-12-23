@@ -24,7 +24,12 @@ import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
+import org.simpmusic.lyrics.am.AMSearchResponse // fork
 import org.simpmusic.lyrics.domain.Lyrics
+import org.simpmusic.lyrics.fork.Musixmatch // fork
+import org.simpmusic.lyrics.fork.parseMusixmatchLines // fork
+import org.simpmusic.lyrics.fork.parseMusixmatchWords // fork
+import org.simpmusic.lyrics.fork.paxSenixTtml // fork
 import org.simpmusic.lyrics.models.response.KuGouLyricsFileResponse
 import org.simpmusic.lyrics.models.response.KuGouLyricsSearchResponse
 import org.simpmusic.lyrics.models.response.KuGouSongSearchResponse
@@ -188,6 +193,53 @@ internal class LyricsSourceSearch(
                     )
                 }
             }.take(MAX_LRCLIB_RECORDS)
+    }
+
+    // fork
+    private val musixmatch = Musixmatch(service)
+
+    // fork
+    suspend fun musixmatch(search: LyricsSearch): List<FoundLyrics> {
+        val tracks = musixmatch.search(search.title, search.artist).filter { it.hasWordTimes != 0 || it.hasLineTimes != 0 }
+        val ranked = search.rank(tracks) { SongLabel(it.title, it.artist.splitArtists(), it.durationSeconds?.toDouble()) }
+        return search.load(if (search.exact) ranked.sortedByDescending { it.hasWordTimes != 0 } else ranked) { track ->
+            val words = if (track.hasWordTimes != 0) musixmatch.words(track.id)?.let(::parseMusixmatchWords).orEmpty() else emptyList()
+            val lines = words.ifEmpty { musixmatch.lines(track.id)?.let(::parseMusixmatchLines).orEmpty() }
+            if (lines.isEmpty()) return@load null
+            FoundLyrics(track.title, track.artist, track.durationSeconds, lines.toLyrics(track.id.toString(), wordByWord = words.isNotEmpty()))
+        }
+    }
+
+    // fork: Apple Music's lyrics. Apple's public catalogue finds the song, PaxSenix's server has its file.
+    suspend fun paxSenix(search: LyricsSearch): List<FoundLyrics> {
+        val answer = service.searchAMSongs("${search.title} ${search.artist}".trim(), limit = 10)
+        if (answer.status.value !in 200..299) throw IllegalStateException("Apple Music's search answered ${answer.status.value}")
+        val found = answer.body<AMSearchResponse>()
+        val byId = found.resources?.songs.orEmpty()
+        val songs =
+            found.results
+                ?.songs
+                ?.data
+                ?.mapNotNull { byId[it.id] }
+                .orEmpty()
+        val ranked =
+            search.rank(songs) { song ->
+                SongLabel(
+                    song.attributes?.name.orEmpty(),
+                    song.attributes?.artistName.orEmpty().splitArtists(),
+                    song.attributes?.durationInMillis?.let { it / 1_000.0 },
+                )
+            }
+        return search.load(ranked) { song ->
+            val ttml = service.fetchPaxSenixLyrics(song.id).textOrNull()?.let(::paxSenixTtml) ?: return@load null
+            val lyrics = parseTtmlLyrics(ttml).takeUnless { it.lyrics?.lines.isNullOrEmpty() } ?: return@load null
+            FoundLyrics(
+                title = song.attributes?.name.orEmpty(),
+                artist = song.attributes?.artistName.orEmpty(),
+                durationSeconds = song.attributes?.durationInMillis?.let { (it / 1_000).toInt() },
+                lyrics = lyrics.copy(id = song.id),
+            )
+        }
     }
 
     private class SongLabel(

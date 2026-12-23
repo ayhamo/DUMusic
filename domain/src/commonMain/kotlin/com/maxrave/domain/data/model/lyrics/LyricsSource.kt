@@ -33,6 +33,8 @@ enum class LyricsSource(
     KUGOU("kugou", true),
     NETEASE("netease", true),
     YOUTUBE("youtube", false),
+    MUSIXMATCH("musixmatch", true), // fork
+    PAXSENIX("paxsenix", true), // fork
 }
 
 /** One row of the user's list. Sources are asked from the top down; one that is off is never asked. */
@@ -45,6 +47,9 @@ data class LyricsSourceSetting(
 object LyricsSourceOrder {
     /** The four a user could pick as the main provider before there was a list. */
     private val MAIN_PROVIDERS = listOf(LyricsSource.SIMPMUSIC, LyricsSource.YOUTUBE, LyricsSource.LRCLIB, LyricsSource.BETTER_LYRICS)
+
+    /** fork: these start switched off. */
+    private val OFF_AT_FIRST = setOf(LyricsSource.YOUTUBE, LyricsSource.MUSIXMATCH, LyricsSource.PAXSENIX)
 
     /**
      * The list in [stored]. Someone who never changed it gets the [mainProvider] they had picked on top and
@@ -73,7 +78,7 @@ object LyricsSourceOrder {
             LyricsSource.entries
                 .filter { source -> known.none { it.source == source } }
                 .sortedByDescending { untouched && it == main }
-                .map { LyricsSourceSetting(it, enabled = it != LyricsSource.YOUTUBE || (untouched && it == main)) }
+                .map { LyricsSourceSetting(it, enabled = it !in OFF_AT_FIRST || (untouched && it == main)) } // fork
         return (known + added).map { if (it.source == LyricsSource.SPOTIFY) it.copy(enabled = spotifyOn) else it }
     }
 

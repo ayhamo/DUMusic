@@ -179,6 +179,12 @@ interface DataStoreManager {
 
     suspend fun setYoutubeAutoCaptions(on: Boolean)
 
+    // fork: each singer of a duet on their own side of the lyrics.
+    val duetSides: Flow<Boolean>
+
+    // fork
+    suspend fun setDuetSides(on: Boolean)
+
     val translationLanguage: Flow<String>
 
     suspend fun setTranslationLanguage(language: String)

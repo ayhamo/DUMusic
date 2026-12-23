@@ -207,6 +207,12 @@ class SimpMusicLyricsClient {
 
     suspend fun findNetEaseLyrics(search: LyricsSearch): Result<List<FoundLyrics>> = runCatching { sourceSearch.netEase(search) }
 
+    // fork
+    suspend fun findMusixmatchLyrics(search: LyricsSearch): Result<List<FoundLyrics>> = runCatching { sourceSearch.musixmatch(search) }
+
+    // fork
+    suspend fun findPaxSenixLyrics(search: LyricsSearch): Result<List<FoundLyrics>> = runCatching { sourceSearch.paxSenix(search) }
+
     /** Every close LRCLIB record, for the user to choose from; [searchLrclibLyrics] picks one by itself. */
     suspend fun findLrclibLyrics(search: LyricsSearch): Result<List<FoundLyrics>> = runCatching { sourceSearch.lrclib(search) }
 

@@ -58,6 +58,7 @@ import com.maxrave.kotlinytmusicscraper.pages.CommentItem
 import com.maxrave.kotlinytmusicscraper.pages.CommentsPage
 import com.maxrave.spotify.model.response.spotify.CanvasResponse
 import com.maxrave.spotify.model.response.spotify.SpotifyLyricsResponse
+import org.simpmusic.lyrics.fork.withCheckedWordTiming // fork
 import org.simpmusic.lyrics.models.response.LyricsResponse
 import org.simpmusic.lyrics.models.response.TranslatedLyricsResponse
 import org.simpmusic.lyrics.parser.parseRichSyncLyrics
@@ -137,21 +138,23 @@ internal fun Track.toSongItemForDownload(): SongItem =
 
 internal fun org.simpmusic.lyrics.domain.Lyrics.toLyrics(): Lyrics {
     val lines: ArrayList<Line> = arrayListOf()
-    if (this.lyrics != null) {
-        this.lyrics?.lines?.forEach {
+    val checked = this.withCheckedWordTiming().lyrics // fork: wrong word times fall back to line by line
+    if (checked != null) { // fork
+        checked.lines?.forEach { // fork
             lines.add(
                 Line(
                     endTimeMs = it.endTimeMs,
                     startTimeMs = it.startTimeMs,
                     syllables = it.syllables ?: listOf(),
                     words = it.words,
+                    side = it.side, // fork
                 ),
             )
         }
         return Lyrics(
             error = false,
             lines = lines,
-            syncType = this.lyrics!!.syncType,
+            syncType = checked.syncType, // fork
             id = this.id ?: lyricsContentId(lines),
         )
     } else {

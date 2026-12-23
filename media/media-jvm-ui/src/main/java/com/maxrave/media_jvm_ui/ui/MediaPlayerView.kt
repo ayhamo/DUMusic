@@ -61,7 +61,7 @@ import coil3.request.crossfade
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.player.AppOnScreen
-import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import com.simpmusic.media_jvm.mpv.MpvPlayerAdapter
@@ -223,7 +223,7 @@ fun MediaPlayerViewWithSubtitleJvm(
 
     // Subtitles over the video are lyrics like any other, so they take the same audio-delay
     // correction the lyrics sheet does.
-    val lyricsOffsetMs by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)
+    val lyricsOffsetMs by koinInject<LyricsOffsetRepository>().totalMs.collectAsState(0) // fork: all offsets together
 
     val state by mediaPlayerHandler.nowPlayingState.collectAsState()
     val videoFrames by player.currentVideoFrames.collectAsState()

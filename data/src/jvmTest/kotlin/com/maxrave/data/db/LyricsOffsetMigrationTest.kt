@@ -1,0 +1,87 @@
+package com.maxrave.data.db
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import com.maxrave.domain.data.entities.LyricsOutputOffsetEntity
+import com.maxrave.domain.data.entities.LyricsSongOffsetEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** A database as each released version left it opens in this one, keeps its rows and takes offsets. */
+class LyricsOffsetMigrationTest {
+    @Test
+    fun everyReleasedVersionSince29Migrates() {
+        for (version in 29..35) {
+            val folder = File.createTempFile("offsets", "").apply { delete(); mkdirs() }
+            try {
+                val file = File(folder, "music.db").absolutePath
+                createDatabase(file, version)
+                check(file)
+            } finally {
+                folder.deleteRecursively()
+            }
+        }
+    }
+
+    private fun createDatabase(
+        file: String,
+        version: Int,
+    ) {
+        val schema =
+            Json
+                .parseToJsonElement(File("schemas/com.maxrave.data.db.MusicDatabase/$version.json").readText())
+                .jsonObject
+                .getValue("database")
+                .jsonObject
+        val connection = BundledSQLiteDriver().open(file)
+        for (table in schema.getValue("entities").jsonArray.map { it.jsonObject }) {
+            val name = table.text("tableName")
+            connection.execSQL(table.text("createSql").replace("\${TABLE_NAME}", name))
+            table["indices"]?.jsonArray?.forEach { connection.execSQL(it.jsonObject.text("createSql").replace("\${TABLE_NAME}", name)) }
+        }
+        schema["views"]?.jsonArray?.map { it.jsonObject }?.forEach {
+            connection.execSQL(it.text("createSql").replace("\${VIEW_NAME}", it.text("viewName")))
+        }
+        schema.getValue("setupQueries").jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
+        connection.execSQL("INSERT INTO search_history (`query`) VALUES ('kept')")
+        connection.execSQL("PRAGMA user_version = $version")
+        connection.close()
+    }
+
+    private fun check(file: String) =
+        runBlocking {
+            val database =
+                Room
+                    .databaseBuilder<MusicDatabase>(file)
+                    .addTypeConverter(Converters())
+                    .setDriver(BundledSQLiteDriver())
+                    .build()
+            try {
+                val dao = database.getLyricsOffsetDao()
+                assertNull(dao.songOffset("one").first())
+                dao.saveSongOffset(LyricsSongOffsetEntity("one", 300))
+                dao.saveSongOffset(LyricsSongOffsetEntity("one", -200))
+                assertEquals(-200, dao.songOffset("one").first())
+                dao.deleteSongOffset("one")
+                assertNull(dao.songOffset("one").first())
+                val buds = LyricsOutputOffsetEntity("bluetooth:Buds", 250)
+                dao.saveOutputOffset(buds)
+                assertEquals(listOf(buds), dao.outputOffsets().first())
+                assertEquals(listOf("kept"), database.getDatabaseDao().getSearchHistory().map { it.query })
+            } finally {
+                database.close()
+            }
+        }
+
+    private fun JsonObject.text(name: String): String = getValue(name).jsonPrimitive.content
+}

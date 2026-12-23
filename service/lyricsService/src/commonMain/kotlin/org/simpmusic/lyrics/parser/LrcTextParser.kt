@@ -21,6 +21,9 @@ package org.simpmusic.lyrics.parser
 
 import com.maxrave.domain.extension.decodeHtmlEntities
 import org.simpmusic.lyrics.domain.Lyrics
+import org.simpmusic.lyrics.fork.Singer // fork
+import org.simpmusic.lyrics.fork.TtmlSingers // fork
+import org.simpmusic.lyrics.fork.withSides // fork
 
 fun parseSyncedLyrics(data: String): Lyrics {
     val regex = Regex("\\[(\\d{2}):(\\d{2})\\.(\\d{2})\\](.+)")
@@ -89,6 +92,7 @@ fun parseRichSyncLyrics(data: String): Lyrics {
     // into the word content and stick to the first word.
     val voiceMarkerRegex = Regex("""^v\d+:""")
     val linesLyrics = ArrayList<Lyrics.LyricsX.Line>()
+    val singers = ArrayList<Singer?>() // fork
 
     lyricsLines.forEachIndexed { index, line ->
         val matchResult = regex.matchEntire(line.trim())
@@ -111,6 +115,7 @@ fun parseRichSyncLyrics(data: String): Lyrics {
                     .trimStart()
 
             if (content.isNotBlank()) {
+                singers.add(voiceMarkerRegex.find(matchResult.groupValues[4].trimStart())?.let { Singer(it.value.removeSuffix(":")) }) // fork
                 linesLyrics.add(
                     Lyrics.LyricsX.Line(
                         endTimeMs = "0",
@@ -132,7 +137,7 @@ fun parseRichSyncLyrics(data: String): Lyrics {
     return Lyrics(
         lyrics =
             Lyrics.LyricsX(
-                lines = linesLyrics,
+                lines = linesLyrics.withSides(singers), // fork
                 syncType = "RICH_SYNCED",
             ),
     )
@@ -150,6 +155,8 @@ fun parseRichSyncLyrics(data: String): Lyrics {
 fun parseTtmlLyrics(data: String): Lyrics {
     val linesLyrics = ArrayList<Lyrics.LyricsX.Line>()
     var hasWordTiming = false
+    val ttmlSingers = TtmlSingers(data) // fork
+    val singers = ArrayList<Singer?>() // fork
 
     // Match each <p ...>...</p> element (use [\s\S] instead of . with DOT_MATCHES_ALL)
     val pRegex = Regex("""<p\s[^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)</p>""")
@@ -174,6 +181,7 @@ fun parseTtmlLyrics(data: String): Lyrics {
                         TimedPiece(parseTtmlTime(span.groupValues[1]), span.groupValues[3] + if (joined) "" else " ")
                     }.toRichSyncWords()
             if (words.isNotBlank()) {
+                singers.add(ttmlSingers.at(pMatch.range.first)) // fork
                 linesLyrics.add(
                     Lyrics.LyricsX.Line(
                         startTimeMs = lineBegin.toString(),
@@ -187,6 +195,7 @@ fun parseTtmlLyrics(data: String): Lyrics {
             // No spans — extract plain text (strip any remaining tags)
             val plainText = innerContent.replace(Regex("<[^>]*>"), "").trim()
             if (plainText.isNotBlank()) {
+                singers.add(ttmlSingers.at(pMatch.range.first)) // fork
                 linesLyrics.add(
                     Lyrics.LyricsX.Line(
                         startTimeMs = lineBegin.toString(),
@@ -202,7 +211,7 @@ fun parseTtmlLyrics(data: String): Lyrics {
     return Lyrics(
         lyrics =
             Lyrics.LyricsX(
-                lines = linesLyrics,
+                lines = linesLyrics.withSides(singers), // fork
                 syncType = if (hasWordTiming) "RICH_SYNCED" else "LINE_SYNCED",
             ),
     )

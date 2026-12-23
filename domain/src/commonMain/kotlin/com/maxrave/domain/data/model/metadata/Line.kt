@@ -27,4 +27,5 @@ data class Line(
     val startTimeMs: String,
     val syllables: List<String>? = null,
     val words: String,
+    val side: LineSide? = null, // fork: a duet's sides; null keeps the usual one
 )
