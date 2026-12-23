@@ -1563,4 +1563,8 @@
     <string name="fork_save_queue">Save this queue</string>
     <string name="fork_saved_queue_place">Song %1$d of %2$d, at %3$s</string>
     <string name="fork_undo">Undo</string>
+    <string name="fork_sort_original">Original order</string>
+    <string name="fork_sort_reversed">Reversed, last added first</string>
+    <string name="fork_sort_title">Title, A to Z</string>
+    <string name="fork_sort_title_reversed">Title, Z to A</string>
 </resources>

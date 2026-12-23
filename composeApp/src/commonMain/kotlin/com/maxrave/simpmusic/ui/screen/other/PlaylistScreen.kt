@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ui.screen.other
 
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import com.maxrave.simpmusic.fork.PageSortButton // fork
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -205,7 +206,8 @@ fun PlaylistScreen(
     val listColors by viewModel.listColors.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val liked by viewModel.liked.collectAsStateWithLifecycle()
-    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle() // fork
+    val tracks by viewModel.sortedTracks.collectAsStateWithLifecycle()
     val tracksListState by viewModel.tracksListState.collectAsStateWithLifecycle()
 
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
@@ -1053,6 +1055,7 @@ fun PlaylistScreen(
                                                     style = typo().bodyMedium,
                                                     modifier = Modifier.padding(vertical = 8.dp),
                                                 )
+                                                if (!data.isRadio) PageSortButton(sort, viewModel::setSort, Modifier.padding(bottom = 8.dp)) // fork
                                             }
                                         }
                                     }

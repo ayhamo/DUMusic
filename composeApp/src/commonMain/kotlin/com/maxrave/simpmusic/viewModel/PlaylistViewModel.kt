@@ -22,6 +22,12 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.compose.ui.graphics.Color
+import com.maxrave.domain.fork.PageSort // fork
+import com.maxrave.domain.fork.pageSort // fork
+import com.maxrave.domain.fork.setPageSort // fork
+import com.maxrave.domain.manager.DataStoreManager // fork
+import kotlinx.coroutines.flow.SharingStarted // fork
+import kotlinx.coroutines.flow.combine // fork
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
@@ -105,6 +111,37 @@ class PlaylistViewModel(
 
     private var _tracks = MutableStateFlow<List<Track>>(emptyList())
     val tracks: StateFlow<List<Track>> = _tracks
+
+    // fork
+    private val dataStoreManager: DataStoreManager by inject<DataStoreManager>()
+    private val _sort = MutableStateFlow(PageSort.ORIGINAL)
+    val sort: StateFlow<PageSort> = _sort
+
+    /** The songs in the order the page shows and plays them. [tracks] keeps the playlist's own, which is what gets saved. */
+    val sortedTracks: StateFlow<List<Track>> =
+        combine(_tracks, _sort) { tracks, sort -> sort.of(tracks) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private var sortJob: Job? = null
+
+    private fun followSort(id: String) {
+        sortJob?.cancel()
+        _sort.value = PageSort.ORIGINAL
+        // A radio has no end to load, so it has no order either.
+        if (id.isRadioPlaylistId()) return
+        sortJob =
+            viewModelScope.launch {
+                launch { dataStoreManager.pageSort(id).collect { _sort.value = it } }
+                // A sorted page needs every song, not only the ones scrolled to.
+                combine(_sort, _continuation, _tracksListState) { sort, next, state ->
+                    next.takeIf { sort != PageSort.ORIGINAL && state == ListState.IDLE && !it.isNullOrEmpty() }
+                }.collect { next -> if (next != null) getContinuationTrack(id, next) }
+            }
+    }
+
+    fun setSort(sort: PageSort) {
+        val id = uiState.value.data?.id ?: return
+        viewModelScope.launch { dataStoreManager.setPageSort(id, sort) }
+    }
+    // end fork
 
     private var _tracksListState = MutableStateFlow<ListState>(ListState.IDLE)
     val tracksListState: StateFlow<ListState> = _tracksListState
@@ -210,6 +247,9 @@ class PlaylistViewModel(
 
     fun getData(id: String) {
         resetData()
+        _continuation.value = null // fork: the last page's, which a sorted page would load at once
+        _tracksListState.value = ListState.IDLE // fork
+        followSort(id) // fork
         viewModelScope.launch {
             // Check radio
             if (id.isRadioPlaylistId()) {
@@ -313,6 +353,7 @@ class PlaylistViewModel(
                 _tracksListState.value = ListState.PAGINATION_EXHAUST
                 return@launch
             } else {
+                if (_tracksListState.value == ListState.PAGINATING) return@launch // fork: sorting and scrolling can both ask
                 _tracksListState.value = ListState.PAGINATING
                 songRepository
                     .getContinueTrack(
@@ -496,7 +537,7 @@ class PlaylistViewModel(
         when (event) {
             is PlaylistUIEvent.ItemClick -> {
                 val videoId = event.videoId
-                val loadedList = tracks.value
+                val loadedList = sortedTracks.value // fork: was tracks
                 val clickedSong = loadedList.first { it.videoId == videoId }
                 val index = loadedList.indexOf(clickedSong)
                 setQueueData(
@@ -517,7 +558,7 @@ class PlaylistViewModel(
             }
 
             PlaylistUIEvent.PlayAll -> {
-                val loadedList = tracks.value
+                val loadedList = sortedTracks.value // fork: was tracks
                 if (loadedList.isEmpty()) {
                     makeToast(
                         getString(Res.string.playlist_is_empty),
