@@ -1,0 +1,125 @@
+package fork.automix.mix
+
+import fork.automix.plan.ForkV2Mix
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToLong
+import kotlin.math.sqrt
+
+/**
+ * One song played along a plan's beat knots with its pitch kept: a WSOLA whose grains are placed from the knots, never
+ * from each other, so an error can't add up. Each grain may move [tolerance] frames to continue the one before it. At
+ * rate 1 the output is the source sample for sample, which is what makes both hand-overs clean.
+ *
+ * Frames are at [rate]; mix frame 0 is the plan's mix second 0.
+ */
+class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, private val rate: Int) {
+    val hop = (rate / 48).coerceAtLeast(64)
+    private val window = FloatArray(hop * 2) { (0.5 - 0.5 * cos(PI * it / hop)).toFloat() }
+    private val tolerance = (rate * TOLERANCE_SEC).toInt().coerceAtLeast(8)
+
+    // the two newest grains: [k - 1, k], and where each reads from
+    private var k = Long.MIN_VALUE
+    private var older = 0L
+    private var newer = 0L
+
+    /** The song frame the plan wants heard at mix frame [t]. */
+    fun wanted(t: Double): Double = deck.unwrappedAt(t / rate) * rate
+
+    /** The first song frame not needed to play up to mix frame [t]. */
+    fun needs(t: Long): Long = wanted((t + hop).toDouble()).toLong() + 2 * hop + 2 * tolerance
+
+    /** The song frame really playing at the last mix frame rendered, plus one: at rate 1, what comes next. */
+    var next = 0L
+        private set
+
+    /** Writes [frames] stereo frames from mix frame [at] over [out]. Blocks must follow each other. */
+    fun render(at: Long, frames: Int, out: FloatArray) {
+        for (n in 0 until frames) {
+            val f = at + n
+            val grain = f.floorDiv(hop.toLong())
+            if (grain != k) advance(grain)
+            val i = (f - grain * hop).toInt()
+            val a = newer + i
+            val b = older + i + hop
+            val wa = window[i]
+            val wb = window[i + hop]
+            out[2 * n] = pcm.left(a) * wa + pcm.left(b) * wb
+            out[2 * n + 1] = pcm.right(a) * wa + pcm.right(b) * wb
+        }
+        next = newer + (at + frames - k * hop)
+    }
+
+    private fun advance(grain: Long) {
+        if (grain != k + 1) newer = target(grain - 1).roundToLong()
+        older = newer
+        newer = place(grain, older)
+        k = grain
+    }
+
+    /** Where grain [g] starts so that its middle is heard where the knots say. */
+    private fun target(g: Long): Double = wanted(((g + 1) * hop).toDouble()) - hop
+
+    private fun place(g: Long, previous: Long): Long {
+        val target = target(g)
+        val natural = previous + hop
+        val gap = abs(target - natural)
+        val speed = deck.rateAt((g + 1) * hop / rate.toDouble())
+        return when {
+            gap <= 1.0 -> natural
+            abs(speed - 1.0) < 1e-6 && gap <= tolerance -> natural
+            gap > tolerance * 4.0 || speed <= 0.0 -> target.roundToLong()
+            else -> search(natural, target.roundToLong())
+        }
+    }
+
+    private val ref = FloatArray(hop)
+    private val near = FloatArray(hop + 2 * tolerance + 1)
+
+    /** The start within [tolerance] of [around] that best continues the last grain ([natural]); on a tie the plan's own. */
+    private fun search(natural: Long, around: Long): Long {
+        for (i in ref.indices) ref[i] = pcm.mono(natural + i)
+        for (i in near.indices) near[i] = pcm.mono(around - tolerance + i)
+        var best = tolerance
+        var bestScore = score(best, 4)
+        for (lag in 0..2 * tolerance) {
+            val s = score(lag, 4)
+            if (s > bestScore + 1e-9) {
+                bestScore = s
+                best = lag
+            }
+        }
+        val coarse = best
+        bestScore = score(best, 1)
+        for (lag in (coarse - 2).coerceAtLeast(0)..(coarse + 2).coerceAtMost(2 * tolerance)) {
+            val s = score(lag, 1)
+            if (s > bestScore + 1e-9) {
+                bestScore = s
+                best = lag
+            }
+        }
+        return around - tolerance + best
+    }
+
+    /** How well the grain at [lag] matches, less the further it is off the plan (at most [OFF_PLAN]). */
+    private fun score(lag: Int, stride: Int): Double {
+        var dot = 0.0
+        var energy = 0.0
+        var i = 0
+        while (i < hop) {
+            val c = near[lag + i].toDouble()
+            dot += ref[i] * c
+            energy += c * c
+            i += stride
+        }
+        if (energy <= 1e-12) return 0.0
+        val off = (lag - tolerance).toDouble() / tolerance
+        return dot / sqrt(energy) * (1 - OFF_PLAN * off * off)
+    }
+
+    private companion object {
+        const val TOLERANCE_SEC = 0.005
+        const val OFF_PLAN = 0.1
+    }
+}
