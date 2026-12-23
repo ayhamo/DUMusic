@@ -1,0 +1,386 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+package org.simpmusic.fork.addonplay
+
+import com.maxrave.domain.fork.addons.QualityBadge
+import com.maxrave.domain.fork.addons.SaveFailure
+import com.maxrave.domain.fork.addons.SavingSong
+import com.maxrave.domain.fork.addons.SongToSave
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import org.simpmusic.fork.addonplay.play.AddonFollower
+import org.simpmusic.fork.addonplay.play.AddonPlayer
+import org.simpmusic.fork.addonplay.play.CopyFinder
+import org.simpmusic.fork.addonplay.play.Now
+import org.simpmusic.fork.addonplay.play.PlayingChoice
+import org.simpmusic.fork.addonplay.play.ReadyCopy
+import org.simpmusic.fork.addonplay.play.Sound
+import org.simpmusic.fork.addonplay.play.SoundReader
+import org.simpmusic.fork.addonplay.play.Swap
+import org.simpmusic.fork.addonplay.play.Track
+import org.simpmusic.fork.addonplay.save.SongSaver
+import org.simpmusic.fork.addonplay.store.AddonBook
+import org.simpmusic.fork.addonplay.store.AddonFile
+import org.simpmusic.fork.addonplay.store.LimitFile
+import org.simpmusic.fork.addons.AddonCopy
+import org.simpmusic.fork.addons.AddonResolver
+import org.simpmusic.fork.addons.Song
+import org.simpmusic.fork.addons.check.Decoders
+import org.simpmusic.fork.addons.fit.WindowFit
+import org.simpmusic.fork.sources.account.SecretCipher
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.util.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+class FollowerTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+    private val net = MockAddons()
+    private val scope = CoroutineScope(Dispatchers.Default)
+    private var clock = 1_000_000L
+    private val player = FakePlayer()
+    private val reader = FakeReader()
+
+    private val plainCipher = object : SecretCipher {
+        override fun encrypt(plain: ByteArray) = plain
+
+        override fun decrypt(encrypted: ByteArray) = encrypted
+    }
+    private val limits by lazy { LimitFile(File(folder.root, "limits.json"), scope) }
+    private val resolver by lazy { AddonResolver(net.client, scope, limits, Decoders { true }) }
+    private val book by lazy { AddonBook(AddonFile(File(folder.root, "addons.json"), plainCipher), limits, resolver, scope) }
+    private val follower by lazy { AddonFollower(book, resolver, CopyFinder(resolver, reader) { clock }, player, scope) { clock } }
+
+    private val first = Song("v1", "Blinding Lights", "The Weeknd", 200.0)
+    private val second = Song("v2", "Save Your Tears", "The Weeknd", 200.0)
+
+    @After
+    fun close() = scope.cancel()
+
+    private inner class FakePlayer : AddonPlayer {
+        var track: Track? = null
+        var following: Track? = null
+        var source: ReadyCopy? = null
+        var at = 10.0
+        var stalled = false
+        var answer = Swap.DONE
+        val swaps = ArrayList<ReadyCopy?>()
+        val reloadedNext = ArrayList<String>()
+        var reloads = 0
+
+        override suspend fun now() = track?.let { Now(it, source, playing = true, stalled, at, 200.0, 200.0 - at) }
+
+        override suspend fun next() = following
+
+        override suspend fun swap(videoId: String, to: ReadyCopy?): Swap {
+            swaps += to
+            if (answer == Swap.DONE) source = to
+            return answer
+        }
+
+        override suspend fun reloadNext(videoId: String) {
+            reloadedNext += videoId
+        }
+
+        override suspend fun reload() {
+            reloads++
+            source = follower.readyFor(track!!.song.id)
+        }
+    }
+
+    /** Every song is its own noise; a copy begins [shiftSec] later in its file. */
+    private inner class FakeReader : SoundReader {
+        var shiftSec = 0.4
+        var copyIsAnother = false
+        var broken = false
+
+        override suspend fun youtube(videoId: String, fromSec: Double, seconds: Double) = Sound(noise(1, fromSec, seconds))
+
+        override suspend fun copy(copy: AddonCopy, fromSec: Double, seconds: Double): Sound? =
+            when {
+                broken -> null
+                copy.format.atmos -> Sound(noise(1, fromSec - shiftSec - 0.03, seconds, mix = 3, volume = 0.25f), "eac3-joc", 200.0, 48_000, 16, 2)
+                else -> Sound(noise(if (copyIsAnother) 2 else 1, fromSec - shiftSec, seconds), "flac", 200.0, 44_100, 16, 2)
+            }
+
+        /** @param mix the same instruments, but louder and quieter at other moments. */
+        private fun noise(seed: Int, fromSec: Double, seconds: Double, mix: Int = seed, volume: Float = 1f): FloatArray {
+            val from = Math.round(fromSec * WindowFit.RATE)
+            var level = 0f
+            return FloatArray((seconds * WindowFit.RATE).toInt()) { i ->
+                val at = from + i
+                if (i == 0 || at % 5512 == 0L) level = 0.05f + 0.2f * Random(mix * 7919L + Math.floorDiv(at, 5512L)).also { it.nextInt() }.nextFloat()
+                // One value for each place in the song, whatever part is asked for.
+                volume * level * (((at * 2654435761L + seed * 40503L xor (at shr 3) * 97531L) ushr 7 and 0xFFFF) / 32768f - 1f)
+            }
+        }
+    }
+
+    private fun flac(): ByteArray = ByteArrayOutputStream().also {
+        DataOutputStream(it).apply {
+            writeBytes("fLaC")
+            writeInt(0x80000022.toInt())
+            writeShort(4096)
+            writeShort(4096)
+            write(ByteArray(6))
+            writeLong((44_100L shl 44) or (1L shl 41) or (15L shl 36) or (200L * 44_100))
+            write(ByteArray(16 + 20_000_000))
+        }
+    }.toByteArray()
+
+    private suspend fun addon(name: String) {
+        net.json("$name.example/manifest.json", """{"id":"$name","name":"$name","version":"1","resources":["search","stream"]}""")
+        net.on("$name.example/search") { request ->
+            val song = if ("Tears" in request.url.toString()) second else first
+            "application/json" to """{"tracks":[{"id":"$name-${song.id}","title":"${song.title}","artist":"${song.artist}","duration":200}]}""".toByteArray()
+        }
+        net.on("$name.example/stream/") { "application/json" to """{"url":"https://cdn.example/$name?sig=1","format":"flac"}""".toByteArray() }
+        val file = flac()
+        net.on("cdn.example/$name") { "audio/flac" to file }
+        assertNull(book.add("https://$name.example"))
+    }
+
+    /** Looks at the player, as every second, until [done] or for long enough. */
+    private suspend fun follow(done: () -> Boolean = { false }) {
+        repeat(if (done()) 0 else 300) {
+            follower.tick(book.active.value.map { it.addon })
+            if (done()) return
+            delay(10)
+        }
+    }
+
+    @Test
+    fun `the playing song moves to its copy, on YouTube's clock`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        val copy = assertNotNull(player.source)
+        assertEquals(0.4, copy.offsetSec, 0.001)
+        assertEquals(0.0, copy.gainDb, 0.2)
+        follower.tick(book.active.value.map { it.addon })
+        assertEquals(QualityBadge.LOSSLESS, follower.quality.value?.badge)
+        assertEquals("one", follower.quality.value?.addonName)
+        assertEquals(1, player.swaps.size)
+    }
+
+    @Test
+    fun `another recording never plays and is asked for once`() = runBlocking<Unit> {
+        addon("one")
+        reader.copyIsAnother = true
+        player.track = Track(first, usable = true)
+        repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertTrue(player.swaps.isEmpty())
+        assertEquals(1, net.count("/stream/"))
+        assertNull(follower.quality.value?.badge)
+    }
+
+    @Test
+    fun `a copy this device can't decode is left`() = runBlocking<Unit> {
+        addon("one")
+        reader.broken = true
+        player.track = Track(first, usable = true)
+        repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertTrue(player.swaps.isEmpty())
+    }
+
+    @Test
+    fun `the next song is only searched for until 25 s before it`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        player.following = Track(second, usable = true)
+        follow { player.source != null && net.count("Tears") > 0 }
+        delay(50)
+        assertEquals(1, net.count("/stream/"))
+        player.at = 176.0
+        follow { player.reloadedNext.isNotEmpty() }
+        assertEquals(listOf("v2"), player.reloadedNext.toList())
+        assertEquals(2, net.count("/stream/"))
+        assertEquals("v2", follower.readyFor("v2")?.song?.id)
+        clock += 5 * 60_000
+        assertNull(follower.readyFor("v2"))
+    }
+
+    @Test
+    fun `downloads, own files and videos are left alone`() = runBlocking<Unit> {
+        addon("one")
+        val before = net.asked.size
+        player.track = Track(first, usable = false)
+        player.following = Track(second, usable = false)
+        repeat(20) { follower.tick(book.active.value.map { it.addon }); delay(5) }
+        assertEquals(before, net.asked.size)
+        assertEquals(false, follower.quality.value?.changeable)
+    }
+
+    @Test
+    fun `a copy that stalls or stops gives way to YouTube`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        player.stalled = true
+        repeat(7) { follower.tick(book.active.value.map { it.addon }) }
+        assertEquals(1, player.reloads)
+        assertNull(player.source)
+        player.stalled = false
+        val asked = net.count("/stream/")
+        repeat(10) { follower.tick(book.active.value.map { it.addon }); delay(5) }
+        assertEquals(asked, net.count("/stream/"))
+        assertNull(player.source)
+    }
+
+    @Test
+    fun `a swap that isn't possible yet is tried again, one that fails isn't`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        player.answer = Swap.LATER
+        follow { player.swaps.size == 2 }
+        assertSame(player.swaps[0], player.swaps[1])
+        player.answer = Swap.FAILED
+        repeat(20) { follower.tick(book.active.value.map { it.addon }); delay(5) }
+        assertEquals(3, player.swaps.size)
+    }
+
+    @Test
+    fun `the user's choice of source holds`() = runBlocking<Unit> {
+        addon("one")
+        addon("two")
+        val choice = PlayingChoice(book, scope).apply { follow(follower, player) }
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        val (one, two) = book.addons.value.map { it.id }
+        val other = if (player.source!!.copy.addonId == one) two else one
+
+        choice.choose(other)
+        follow { player.source?.copy?.addonId == other }
+        assertEquals(other, player.source?.copy?.addonId)
+
+        choice.choose(AddonBook.YOUTUBE)
+        follow { player.source == null }
+        assertNull(player.source)
+        repeat(20) { follower.tick(book.active.value.map { it.addon }); delay(5) }
+        assertNull(player.source)
+
+        choice.upgrade()
+        assertNull(choice.choice("v1"))
+        follow { player.source != null }
+        assertNotNull(player.source)
+    }
+
+    @Test
+    fun `an Atmos mix is placed by the stereo copy, and only wanted when switched on`() = runBlocking<Unit> {
+        addon("one")
+        net.on("one.example/search") {
+            "application/json" to """{"tracks":[
+                {"id":"dolby","title":"${first.title}","artist":"${first.artist}","duration":200,"atmos":true},
+                {"id":"plain","title":"${first.title}","artist":"${first.artist}","duration":200}]}""".toByteArray()
+        }
+        net.json("one.example/stream/dolby", """{"url":"https://cdn.example/dolby","codec":"eac3"}""")
+        net.on("cdn.example/dolby") { "audio/mp4" to byteArrayOf(0, 0, 0, 16) + "ftypmp42".toByteArray() + ByteArray(8_000_000) }
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        assertEquals("plain", player.source?.copy?.rowId)
+        assertEquals(0, net.count("/stream/dolby"))
+
+        book.setAtmos(true)
+        PlayingChoice(book, scope).apply { follow(follower, player) }.upgrade()
+        follow { player.source?.format?.atmos == true }
+        val mix = assertNotNull(player.source)
+        assertEquals("dolby", mix.copy.rowId)
+        assertEquals(0.43, mix.offsetSec, 0.001)
+        assertEquals(12.0, mix.gainDb, 1.5)
+        follower.tick(book.active.value.map { it.addon })
+        assertEquals(QualityBadge.ATMOS, follower.quality.value?.badge)
+
+        book.setAtmos(false)
+        follow { player.source?.format?.atmos != true }
+        assertNull(player.source)
+        follow { player.source != null }
+        assertEquals("plain", player.source?.copy?.rowId)
+    }
+
+    @Test
+    fun `a song is saved as a tagged file, on mobile data only when asked twice`() = runBlocking<Unit> {
+        addon("one")
+        val target = folder.newFolder("Downloads")
+        var metered = true
+        val saver = SongSaver(book, { CopyFinder(resolver, reader) { clock } }, { net.client }, net.client, File(folder.root, "work"), { metered }, scope)
+        val song = SongToSave("v1", first.title, listOf(first.artist), "After Hours", 200.0, "https://covers.example/x=w60-h60-l90", null, target.path)
+        net.on("covers.example/x=w1000-h1000") { "image/jpeg" to byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2) }
+
+        saver.save(song)
+        assertEquals(SavingSong.AskMobileData("v1"), saver.state.value)
+        assertEquals(0, net.count("/stream/"))
+        saver.save(song)
+        withTimeout(20_000) { saver.state.first { it is SavingSong.Done || it is SavingSong.Failed } }
+        assertEquals(SavingSong.Done("v1", "The Weeknd - Blinding Lights.flac"), saver.state.value)
+        val saved = target.listFiles()!!.single().readBytes()
+        assertTrue("ALBUM=After Hours" in String(saved, 0, 1000) && "image/jpeg" in String(saved, 0, 1000))
+        assertTrue(!File(folder.root, "work").exists())
+
+        metered = false
+        saver.save(song)
+        withTimeout(20_000) { saver.state.first { it is SavingSong.Done } }
+        assertEquals(setOf("The Weeknd - Blinding Lights.flac", "The Weeknd - Blinding Lights (2).flac"), target.list()!!.toSet())
+
+        reader.copyIsAnother = true
+        saver.save(song)
+        withTimeout(20_000) { saver.state.first { it is SavingSong.Failed } }
+        assertEquals(SavingSong.Failed("v1", SaveFailure.NO_LOSSLESS_COPY), saver.state.value)
+        assertEquals(2, target.list()!!.size)
+    }
+
+    @Test
+    fun `asking again keeps the same file playing without a swap`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        val before = player.source
+        val opened = net.count("/stream/")
+        PlayingChoice(book, scope).apply { follow(follower, player) }.upgrade()
+        follow { net.count("/stream/") > opened && follower.readyFor("v1") === before }
+        assertEquals(opened + 1, net.count("/stream/"))
+        assertSame(before, player.source)
+        assertEquals(1, player.swaps.size)
+    }
+
+    @Test
+    fun `an old link is renewed only for the same file`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        val copy = player.source!!
+        net.json("one.example/stream/", """{"url":"https://cdn.example/one?sig=2","format":"flac"}""")
+        assertTrue(follower.renew(copy))
+        assertTrue(copy.copy.url.endsWith("sig=2"))
+    }
+}

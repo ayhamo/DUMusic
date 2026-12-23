@@ -95,6 +95,9 @@ class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, stor
         refused.forget(song.id)
     }
 
+    /** The links given for [song] no longer open: [open] asks for new ones, searches and refusals kept. */
+    fun forgetLinks(song: Song) = client.forgetLinks(song.id)
+
     /** Why and how long an addon is left alone, or null. */
     fun setAside(addon: Addon): SetAside? = health.setAside(addon.id)
 
@@ -104,5 +107,8 @@ class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, stor
     private fun lanes(addons: List<Addon>, song: Song, options: AddonOptions) =
         addons.map { Lane(tools, it, song, options, atmosWanted(options)) }
 
-    private fun atmosWanted(options: AddonOptions) = options.atmos && decoders.anyAtmos()
+    /** Whether this device has a decoder for any Dolby Atmos format. The first answer takes a moment. */
+    fun playsAtmos(): Boolean = decoders.anyAtmos()
+
+    private fun atmosWanted(options: AddonOptions) = options.atmos && playsAtmos()
 }

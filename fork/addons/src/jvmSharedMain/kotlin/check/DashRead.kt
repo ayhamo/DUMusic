@@ -6,11 +6,10 @@ import org.simpmusic.fork.addons.check.ManifestRefused.Companion.LIVE
 import org.simpmusic.fork.addons.check.ManifestRefused.Companion.NOT_ATMOS
 import org.simpmusic.fork.addons.check.ManifestRefused.Companion.PERIODS
 import org.simpmusic.fork.addons.check.ManifestRefused.Companion.UNREADABLE
+import org.simpmusic.fork.addons.check.Xml.children
+import org.simpmusic.fork.addons.check.Xml.name
+import org.simpmusic.fork.addons.check.Xml.seconds
 import org.w3c.dom.Element
-import org.xml.sax.InputSource
-import org.xml.sax.helpers.DefaultHandler
-import java.io.StringReader
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** DASH manifests by the rulebook (§8.1.5). */
 internal class DashRead(private val links: ManifestLinks, private val atmos: Boolean) {
@@ -23,7 +22,7 @@ internal class DashRead(private val links: ManifestLinks, private val atmos: Boo
     }
 
     fun read(url: String, text: String): ManifestPick {
-        val root = parse(text)
+        val root = Xml.parse(text)
         if (root.name != "MPD") throw ManifestRefused(UNREADABLE)
         if (root.getAttribute("type").equals("dynamic", ignoreCase = true)) throw ManifestRefused(LIVE)
         if (root.getElementsByTagNameNS("*", "ContentProtection").length > 0) throw ManifestRefused(ENCRYPTED)
@@ -82,29 +81,5 @@ internal class DashRead(private val links: ManifestLinks, private val atmos: Boo
         val length = templates.firstNotNullOfOrNull { it.getAttribute("duration").toDoubleOrNull() } ?: 0.0
         val some = if (timeline != null) timeline.children("S").isNotEmpty() else length > 0 && seconds != null
         if (!some || templates.none { it.getAttribute("media").isNotBlank() }) throw ManifestRefused(UNREADABLE)
-    }
-
-    private fun seconds(iso: String): Double? {
-        val (days, hours, minutes, secs) = LENGTH.matchEntire(iso.trim())?.destructured ?: return null
-        fun String.n() = toDoubleOrNull() ?: 0.0
-        return (((days.n() * 24 + hours.n()) * 60 + minutes.n()) * 60 + secs.n()).takeIf { it > 0 }
-    }
-
-    private fun parse(text: String): Element {
-        // A manifest has no use for a doctype, and one can make the parser read files or eat the memory.
-        if (text.contains("<!DOCTYPE", ignoreCase = true) || text.contains("<!ENTITY", ignoreCase = true)) throw ManifestRefused(UNREADABLE)
-        val builder = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
-        // The default one prints to the console.
-        builder.setErrorHandler(DefaultHandler())
-        return builder.parse(InputSource(StringReader(text))).documentElement
-    }
-
-    private val Element.name: String get() = localName ?: tagName.substringAfter(':')
-
-    private fun Element.children(name: String? = null): List<Element> =
-        (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }.filter { name == null || it.name == name }
-
-    private companion object {
-        val LENGTH = Regex("P(?:([0-9.]+)D)?(?:T(?:([0-9.]+)H)?(?:([0-9.]+)M)?(?:([0-9.]+)S)?)?")
     }
 }

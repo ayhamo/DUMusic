@@ -84,7 +84,14 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 | `composeApp/.../di/ViewModelModule.kt` | Includes `addonsModule` |
 | `composeApp/.../ui/screen/home/SettingScreen.kt` | The Addons group |
 | `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-addonplay` |
-| `core/media/media3/.../di/Media3ServiceModule.kt`, `core/media/media-jvm/.../di/DesktopPlayerModule.kt` | Load the addon module first |
+| `core/media/media3/.../di/Media3ServiceModule.kt`, `core/media/media-jvm/.../di/DesktopPlayerModule.kt` | Load the addon module first, and hand its copies to the player |
+| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Lets the addon player swap the playing player, and asks it first when a song fails |
+| `core/media/media3/.../service/mediasourcefactory/MergingMediaSourceFactory.kt` | A song whose copy is ready starts from it |
+| `core/media/media3/.../fork/automix/Automix.kt` | Says when a mix takes over, so no swap happens inside it |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt` | Plays a copy at its offset and level |
+| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt` | The same three things as on the phone |
+| `composeApp/.../ui/screen/player/NowPlayingScreen.kt` | Addon rows in the menu, and the sheet for this song's source |
+| `composeApp/.../ui/screen/player/content/NowPlayingContentState.kt`, `NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `composeApp/.../ui/screen/MiniPlayer.kt` | The quality badge |
 ## Playback extras
 
 Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataStoreManager.getString`.
