@@ -6,6 +6,8 @@ import com.simpmusic.media_jvm.fork.analysis.MpvSongDecoder
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import fork.analysis.OnnxModels
 import fork.analysis.SongAnalyzer
+import fork.automix.plan.ForkV2MixOverride
+import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -26,6 +28,7 @@ import org.junit.Test
 /**
  * A whole mix with real players that send their sound nowhere. Needs libmpv (`mpv.bundled.path`) and a folder
  * (`fork.mix.test`) with a.wav and b.wav, 100 s or longer, and the two model files; skipped without them.
+ * `fork.mix.style` picks a style, such as loop.
  */
 class MpvAutomixTest {
     private val folder = System.getProperty("fork.mix.test")?.let(::File)
@@ -52,6 +55,7 @@ class MpvAutomixTest {
         assumeTrue("no libmpv or no songs", folder != null && System.getProperty("mpv.bundled.path") != null)
         val service = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(SupervisorJob() + service)
+        System.getProperty("fork.mix.style")?.let { style -> ForkV2OverrideStore.put("a", "b", ForkV2MixOverride().apply { preset = style }) }
         runBlocking {
             val analyses =
                 OnnxModels(File(folder, "model_beat_this_final0_q8.onnx"), File(folder, "model_vocals_umxhq_int8.onnx")).use { m ->

@@ -135,8 +135,7 @@ internal class Automix(
 
     private fun decode(m: Mix, item: MediaItem) {
         val rate = m.voice.processor.sampleRate
-        val probe = m.transition.mix.`in`
-        val seconds = probe.unwrappedAt(m.transition.mix.elementAt) - m.transition.incomingCue + OnePlayerMixer.PRE_ROLL_SEC + OnePlayerMixer.HAND_OVER_ROOM_SEC + 2
+        val seconds = m.transition.incomingLast - m.transition.incomingFirst + OnePlayerMixer.PRE_ROLL_SEC + OnePlayerMixer.HAND_OVER_ROOM_SEC + 2
         if (seconds * rate * 8 > MAX_BYTES) {
             giveUp("the mix is too long to hold (${seconds.toInt()} s at $rate Hz)")
             return

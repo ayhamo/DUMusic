@@ -4,11 +4,14 @@ import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.fork.BestMix
 import com.maxrave.domain.fork.MixLibrary
 import com.maxrave.domain.fork.MixSorter
+import com.maxrave.domain.fork.TransitionStudio
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.ktorext.network.applyAppNetwork
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.automix.PreviewPlayer
 import fork.analysis.PcmFile
 import fork.analysis.SavedMixes
+import fork.analysis.SavedTransitions
 import fork.analysis.UpcomingSongs
 import fork.automix.plan.ForkV2Analysis
 import java.io.File
@@ -21,9 +24,10 @@ import org.simpmusic.fork.addons.Song
 
 /** The song analyses on the PC: made ahead for the songs that play next, while "Mix on the beat" is on. */
 internal class SongAnalyses(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val settings: DataStoreManager,
     private val audioUrl: suspend (GenericMediaItem) -> String?,
+    private val preview: PreviewPlayer,
 ) : MixSorter {
     @Volatile
     var on = false
@@ -40,7 +44,7 @@ internal class SongAnalyses(
             client = OkHttpClient.Builder().applyAppNetwork().build(),
             app =
                 object : UpcomingSongs.App {
-                    override suspend fun decode(id: String, into: File): PcmFile? = items[id]?.let { decode(it, into) }
+                    override suspend fun decode(id: String, into: File) = decodeKnown(id, into)
 
                     override suspend fun aboutForApple(id: String, durationSec: Double): Song? {
                         if (!settings.automixAppleBeats.first()) return null
@@ -53,6 +57,23 @@ internal class SongAnalyses(
         )
     }
 
+    /** Shows and changes the transitions; there while the switch is on. */
+    private val transitions by lazy {
+        SavedTransitions(
+            scope = scope,
+            analysed = songs.changes,
+            temporary = File(temporary, "preview"),
+            app =
+                object : SavedTransitions.App {
+                    override suspend fun analysis(id: String) = get(id)
+
+                    override suspend fun decode(id: String, into: File) = decodeKnown(id, into)
+
+                    override suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) = preview.play(file, startSec, endSec, at)
+                },
+        )
+    }
+
     init {
         BestMix.sorter = this
         MixLibrary.instance = SavedMixes(File(System.getProperty("user.home"), ".simpmusic/mixes.json"))
@@ -60,12 +81,15 @@ internal class SongAnalyses(
             settings.automixV2.collect {
                 val was = on
                 on = it
+                TransitionStudio.instance = if (it) transitions else null
                 if (was && !it) want(emptyList())
             }
         }
     }
 
     suspend fun decode(item: GenericMediaItem, into: File): PcmFile? = audioUrl(item)?.let { MpvSongDecoder.decode(it, into) }
+
+    private suspend fun decodeKnown(id: String, into: File): PcmFile? = items[id]?.let { decode(it, into) }
 
     /** The songs playing now and next; called at every position update. */
     fun want(next: List<GenericMediaItem>) {
@@ -75,7 +99,7 @@ internal class SongAnalyses(
         songs.want(ids)
     }
 
-    val count: Int get() = if (on) songs.count else 0
+    val count: Int get() = if (on) songs.changes.value else 0
 
     suspend fun get(id: String): ForkV2Analysis? = if (on) songs.get(id) else null
 

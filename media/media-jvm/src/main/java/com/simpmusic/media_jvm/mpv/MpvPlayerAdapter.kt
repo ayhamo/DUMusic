@@ -54,6 +54,7 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.fork.analysis.SongAnalyses // fork
 import com.simpmusic.media_jvm.fork.automix.MpvAutomix // fork
+import com.simpmusic.media_jvm.fork.automix.PreviewPlayer // fork
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
 import com.simpmusic.media_jvm.fork.SongLoudness // fork
@@ -377,7 +378,7 @@ class MpvPlayerAdapter(
     private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository) // fork
 
     // fork: "Mix on the beat", in place of the Auto crossfade where both songs are analysed
-    private val songAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis) // fork
+    private val songAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered)) // fork
     private val automix = // fork
         MpvAutomix(
             scope = coroutineScope,
@@ -385,16 +386,18 @@ class MpvPlayerAdapter(
             analysed = { songAnalyses.count },
             decode = songAnalyses::decode,
             gain = songLoudness::gain,
-            open = { file, startSec ->
-                createMediaPlayerInternal(PlayableSource(isVideo = false, url = file.absolutePath))?.apply {
-                    applyPlaybackLevels()
-                    setFadeGain(0.0)
-                    loadFile(file.absolutePath, startPaused = true, startMs = (startSec * 1000).toLong())
-                }
-            },
+            open = ::openRendered,
             temporary = songAnalyses.temporary,
             enter = { triggerCrossfadeTransition(getNextMediaItemIndex()) },
         ) // fork
+
+    /** A player with the user's sound settings, holding a rendered mix paused and silent. */ // fork
+    private fun openRendered(file: File, startSec: Double): MpvPlayer? = // fork
+        createMediaPlayerInternal(PlayableSource(isVideo = false, url = file.absolutePath))?.apply {
+            applyPlaybackLevels()
+            setFadeGain(0.0)
+            loadFile(file.absolutePath, startPaused = true, startMs = (startSec * 1000).toLong())
+        } // fork
 
     // Retry system - mirrors Android CrossfadeExoPlayerAdapter retry logic
     private val recovery = ForkRecovery() // fork: replaces retryCount, retryVideoId and maxRetryCount
