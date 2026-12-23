@@ -73,3 +73,15 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
 | `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
+
+## Addons
+
+`fork/addons` finds and checks a song's copy, `fork/addonplay` holds the user's addons and decides when a copy plays, `composeApp/.../fork/addons` is the screens, `core/domain/.../fork/addons` what they talk through. Addresses are encrypted in `addons.json`, outside the backup. iOS has none of it, so its rows stay hidden there.
+
+| File | Change |
+|---|---|
+| `composeApp/.../values/strings.xml` | Addon strings, at the end |
+| `composeApp/.../di/ViewModelModule.kt` | Includes `addonsModule` |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | The Addons group |
+| `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-addonplay` |
+| `core/media/media3/.../di/Media3ServiceModule.kt`, `core/media/media-jvm/.../di/DesktopPlayerModule.kt` | Load the addon module first |

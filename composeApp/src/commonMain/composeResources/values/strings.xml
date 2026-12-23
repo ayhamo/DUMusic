@@ -1583,4 +1583,27 @@
     <string name="best_part_now">Now</string>
     <string name="best_part_listen">Listen from here</string>
     <string name="best_part_forget">Back to the part people replay</string>
+    <!-- fork: addons -->
+    <string name="addons">Addons</string>
+    <string name="addons_yours">Your addons</string>
+    <string name="addons_info">Add an addon to play lossless copies of your songs. YouTube plays on when it has none.</string>
+    <string name="addons_all_off">All switched off</string>
+    <string name="addons_address">Addon address</string>
+    <string name="addons_add">Add</string>
+    <string name="addons_added">Added</string>
+    <string name="addons_add_again">Its address can't be read on this device. Remove it and add it again.</string>
+    <string name="addons_order_info">All are asked together. The higher one wins when both have the song.</string>
+    <string name="addons_quality">Quality</string>
+    <string name="addons_best_quality">Best</string>
+    <string name="addons_limits">Request limits</string>
+    <string name="addons_limits_info">How often the addon is asked for a song, so your account there isn't blocked.</string>
+    <string name="addons_limits_auto">Automatic</string>
+    <string name="addons_limits_gentle">Gentle</string>
+    <string name="addons_limits_none">None</string>
+    <string name="addons_agent">User-Agent</string>
+    <string name="addons_agent_info">The browser the addon sees. Try the other one if it refuses every song.</string>
+    <string name="addons_paused">Set aside for %1$s min: %2$s</string>
+    <string name="addons_retry">Ask it again now</string>
+    <string name="addons_remove">Remove</string>
+    <string name="addons_remove_sure">Tap again to remove</string>
 </resources>
