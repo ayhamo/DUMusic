@@ -35,6 +35,7 @@ enum class LyricsSource(
     YOUTUBE("youtube", false),
     MUSIXMATCH("musixmatch", true), // fork
     PAXSENIX("paxsenix", true), // fork
+    OWN("own", true), // fork: what the user's own server or file has, for own songs only
 }
 
 /** One row of the user's list. Sources are asked from the top down; one that is off is never asked. */
@@ -79,7 +80,9 @@ object LyricsSourceOrder {
                 .filter { source -> known.none { it.source == source } }
                 .sortedByDescending { untouched && it == main }
                 .map { LyricsSourceSetting(it, enabled = it !in OFF_AT_FIRST || (untouched && it == main)) } // fork
-        return (known + added).map { if (it.source == LyricsSource.SPOTIFY) it.copy(enabled = spotifyOn) else it }
+        val (own, others) = added.partition { it.source == LyricsSource.OWN } // fork: on top until the user moves it
+        return (own + known + others) // fork
+            .map { if (it.source == LyricsSource.SPOTIFY) it.copy(enabled = spotifyOn) else it }
     }
 
     fun write(sources: List<LyricsSourceSetting>): String = sources.joinToString(",") { "${it.source.id}:${if (it.enabled) 1 else 0}" }

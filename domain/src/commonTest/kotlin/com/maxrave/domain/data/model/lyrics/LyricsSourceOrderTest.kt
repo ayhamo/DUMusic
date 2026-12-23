@@ -25,6 +25,7 @@ import com.maxrave.domain.data.model.lyrics.LyricsSource.LRCLIB
 import com.maxrave.domain.data.model.lyrics.LyricsSource.LRC_RED
 import com.maxrave.domain.data.model.lyrics.LyricsSource.MUSIXMATCH // fork
 import com.maxrave.domain.data.model.lyrics.LyricsSource.NETEASE
+import com.maxrave.domain.data.model.lyrics.LyricsSource.OWN // fork
 import com.maxrave.domain.data.model.lyrics.LyricsSource.PAXSENIX // fork
 import com.maxrave.domain.data.model.lyrics.LyricsSource.SIMPMUSIC
 import com.maxrave.domain.data.model.lyrics.LyricsSource.SPOTIFY
@@ -41,14 +42,14 @@ class LyricsSourceOrderTest {
     @Test
     fun theOldMainProviderStaysOnTop() {
         val default = LyricsSourceOrder.read(null, "simpmusic", spotifyOn = false)
-        val order = listOf(SIMPMUSIC, SPOTIFY, LRCLIB, BETTER_LYRICS, LRC_RED, KUGOU, NETEASE, YOUTUBE, MUSIXMATCH, PAXSENIX) // fork
+        val order = listOf(OWN, SIMPMUSIC, SPOTIFY, LRCLIB, BETTER_LYRICS, LRC_RED, KUGOU, NETEASE, YOUTUBE, MUSIXMATCH, PAXSENIX) // fork
         assertEquals(order, default.map { it.source }) // fork
         assertFalse(default.enabled(MUSIXMATCH) || default.enabled(PAXSENIX)) // fork
         assertFalse(default.enabled(YOUTUBE))
         assertFalse(default.enabled(SPOTIFY))
 
         val youtube = LyricsSourceOrder.read("", "youtube", spotifyOn = true)
-        assertEquals(YOUTUBE, youtube.first().source)
+        assertEquals(listOf(OWN, YOUTUBE), youtube.take(2).map { it.source }) // fork
         assertTrue(youtube.enabled(YOUTUBE))
         assertTrue(youtube.enabled(SPOTIFY))
     }
@@ -56,7 +57,7 @@ class LyricsSourceOrderTest {
     @Test
     fun aSavedListComesBackAsItWas() {
         val saved =
-            listOf(KUGOU, LRCLIB, YOUTUBE, PAXSENIX, SIMPMUSIC, BETTER_LYRICS, SPOTIFY, LRC_RED, NETEASE, MUSIXMATCH) // fork
+            listOf(KUGOU, LRCLIB, YOUTUBE, PAXSENIX, SIMPMUSIC, BETTER_LYRICS, SPOTIFY, LRC_RED, NETEASE, MUSIXMATCH, OWN) // fork
                 .map { LyricsSourceSetting(it, enabled = it != LRCLIB) }
         assertEquals(saved, LyricsSourceOrder.read(LyricsSourceOrder.write(saved), "lrclib", spotifyOn = true))
         assertEquals("youtube", LyricsSourceOrder.mainProvider(saved))
@@ -65,7 +66,7 @@ class LyricsSourceOrderTest {
     @Test
     fun unknownNamesGoAndMissingSourcesJoinAtTheBottom() {
         val list = LyricsSourceOrder.read("gone:1,lrclib:0,lrclib:1,simpmusic:1", "simpmusic", spotifyOn = false)
-        assertEquals(listOf(LRCLIB, SIMPMUSIC), list.take(2).map { it.source })
+        assertEquals(listOf(OWN, LRCLIB, SIMPMUSIC), list.take(3).map { it.source }) // fork
         assertFalse(list.enabled(LRCLIB))
         assertEquals(LyricsSource.entries.size, list.size)
         assertTrue(list.enabled(KUGOU))

@@ -2,19 +2,27 @@ package com.maxrave.data.fork.own
 
 import com.maxrave.common.fork.isOwnSong
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.lyrics.LyricsCandidate
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.LyricsSourceAnswer
 import com.maxrave.domain.data.model.metadata.Lyrics
+import com.maxrave.domain.fork.OwnMusicLink
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.utils.Resource
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.merge
 
-/** Lyrics services that go by video id aren't asked about the user's own songs; those that go by name are. */
+/** The user's own server or file answers for their own songs. Lyrics services that go by video id aren't asked about the user's own songs; those that go by name are. */
 internal class OwnLyricsRepository(
     private val online: LyricsCanvasRepository,
+    private val link: () -> OwnMusicLink? = ::ownMusicLink,
 ) : LyricsCanvasRepository by online {
+    override suspend fun getOwnLyrics(videoId: String): Lyrics? = if (isOwnSong(videoId)) link()?.lyrics(videoId)?.toLyrics() else null
+
     override fun getYouTubeCaption(
         preferLang: String,
         videoId: String,
@@ -30,7 +38,24 @@ internal class OwnLyricsRepository(
         artist: String,
         duration: Int?,
     ): Flow<LyricsSourceAnswer> =
-        online.searchLyrics(dataStoreManager, if (isOwnSong(videoId)) sources - BY_ID else sources, videoId, title, artist, duration)
+        if (!isOwnSong(videoId)) {
+            online.searchLyrics(dataStoreManager, sources - LyricsSource.OWN, videoId, title, artist, duration)
+        } else {
+            merge(
+                ownAnswer(videoId, title, artist, duration).takeIf { LyricsSource.OWN in sources } ?: emptyFlow(),
+                online.searchLyrics(dataStoreManager, sources - BY_ID - LyricsSource.OWN, videoId, title, artist, duration),
+            )
+        }
+
+    private fun ownAnswer(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Int?,
+    ) = flow {
+        val found = getOwnLyrics(videoId)?.let { LyricsCandidate(LyricsSource.OWN, title, artist, duration, it) }
+        emit(LyricsSourceAnswer(LyricsSource.OWN, listOfNotNull(found)))
+    }
 
     override fun getSimpMusicLyrics(videoId: String): Flow<Resource<Lyrics>> =
         if (isOwnSong(videoId)) nothing() else online.getSimpMusicLyrics(videoId)

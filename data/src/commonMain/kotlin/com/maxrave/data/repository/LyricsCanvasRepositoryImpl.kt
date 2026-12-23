@@ -671,6 +671,8 @@ internal class LyricsCanvasRepositoryImpl(
                                 }
                             }
 
+                    LyricsSource.OWN -> emptyList() // fork: OwnLyricsRepository answers
+
                     LyricsSource.SPOTIFY ->
                         listOfNotNull(
                             candidate(

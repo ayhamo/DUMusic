@@ -22,7 +22,7 @@ package org.simpmusic.lyrics.parser
 import org.simpmusic.lyrics.domain.Lyrics
 
 /** A piece of a line and when it is sung. [text] keeps its own spaces: they say where a word ends. */
-internal data class TimedPiece(
+data class TimedPiece( // fork: public
     val startMs: Long,
     val text: String,
 )
@@ -34,7 +34,7 @@ internal data class TimedPiece(
  * them. The reader puts a gap after every piece, so the syllables of one word are joined here and light
  * up together. Scripts written without spaces have no such mark, and keep a time per piece.
  */
-internal fun List<TimedPiece>.toRichSyncWords(): String {
+fun List<TimedPiece>.toRichSyncWords(): String { // fork: public
     val words = ArrayList<Pair<Long, StringBuilder>>()
     var insideWord = false
     for (piece in this) {

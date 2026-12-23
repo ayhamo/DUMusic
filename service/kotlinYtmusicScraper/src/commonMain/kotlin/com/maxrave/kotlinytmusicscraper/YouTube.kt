@@ -1797,6 +1797,14 @@ class YouTube {
         )
     }
 
+    /** fork: where a play of [videoId] is reported and the id that names this play, without looking for its audio. */
+    suspend fun playbackTracking(videoId: String): Result<Pair<String, PlayerResponse.PlaybackTracking?>> =
+        runCatching {
+            val letters = ('a'..'z') + ('A'..'Z') + ('0'..'9') + '-' + '_'
+            val cpn = List(16) { letters.random() }.joinToString("")
+            cpn to ytMusic.player(WEB_REMIX, videoId, null, cpn).body<PlayerResponse>().playbackTracking
+        }
+
     @OptIn(ExperimentalTime::class)
     suspend fun player(
         videoId: String,

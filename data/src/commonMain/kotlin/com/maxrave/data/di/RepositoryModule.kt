@@ -73,6 +73,7 @@ import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.data.fork.own.OwnLyricsRepository // fork
 import com.maxrave.data.fork.own.OwnSongRepository // fork
 import com.maxrave.data.fork.own.OwnStreamRepository // fork
+import com.maxrave.data.fork.own.ownHistory // fork
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
@@ -160,7 +161,7 @@ val repositoryModule =
         }
 
         single<SongRepository>(createdAtStart = true) {
-            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get())) { getKoin().getOrNull() } // fork
+            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get()), get(), onDevice = { getKoin().getOrNull() }) // fork
         }
 
         single<OutputSwitcher> { LanCastManager(get(), get(), get()) }
@@ -198,6 +199,7 @@ val repositoryModule =
         single<SavedQueues> { SavedQueuesImpl(get<MusicDatabase>().getSavedQueueDao(), get()) }
 
         // fork
+        single { ownHistory(get(), get(), get(), createLocalDataStore("own_history")) }
         single<LyricsOffsetRepository> {
             LyricsOffsetRepositoryImpl(get<MusicDatabase>().getLyricsOffsetDao(), get(), get())
         }

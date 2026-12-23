@@ -71,6 +71,7 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.extension.toSongEntity
 import com.maxrave.data.network.canReachYouTube // fork
+import com.maxrave.data.fork.own.OwnPlays // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
@@ -355,6 +356,7 @@ class JvmMediaPlayerHandlerImpl(
     private var systemOutputMuted = false
     private val longTrackResume = LongTrackResume(player, playbackPositionRepository)
     private val heardTrack = HeardTrack(player)
+    private val ownPlays = OwnPlays(coroutineScope) // fork
 
     // SponsorBlock skip segments
     private val _skipSegments: MutableStateFlow<List<SponsorSkipSegments>?> = MutableStateFlow<List<SponsorSkipSegments>?>(null)
@@ -1178,6 +1180,7 @@ class JvmMediaPlayerHandlerImpl(
                         // and the 100ms loop stays as cheap as it was.
                         scrobbler.onProgress(player.currentPosition, player.isPlaying)
                         if (player.isPlaying) skipLimit.onProgress(player.currentMediaItem?.mediaId, player.currentPosition) // fork
+                        if (player.isPlaying) ownPlays.onProgress(player.currentMediaItem?.mediaId) // fork
                     }
                 }
             }
@@ -2952,6 +2955,7 @@ class JvmMediaPlayerHandlerImpl(
             lastPlayed.videoId != dislikedSongs.unheardVideoId
         ) {
             mayBeTrackingListeningLocal(lastPlayed, currentState.progress)
+            ownPlays.onListenEnded(lastPlayed, currentState.progress) // fork
         }
         Logger.w(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
         mayBeNormalizeVolume()
