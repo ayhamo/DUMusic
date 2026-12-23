@@ -20,6 +20,10 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.compose.ui.graphics.Color
+import com.maxrave.domain.fork.PageSort // fork
+import com.maxrave.domain.fork.pageSort // fork
+import com.maxrave.domain.fork.setPageSort // fork
+import com.maxrave.domain.manager.DataStoreManager // fork
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.DownloadState
@@ -64,7 +68,22 @@ class AlbumViewModel(
     private var job: Job? = null
     private var collectDownloadStateJob: Job? = null
 
+    // fork
+    private val dataStoreManager: DataStoreManager by inject<DataStoreManager>()
+    private var sortJob: Job? = null
+
+    private fun followSort(browseId: String) {
+        sortJob?.cancel()
+        sortJob = viewModelScope.launch { dataStoreManager.pageSort(browseId).collect { sort -> _uiState.update { it.copy(sort = sort) } } }
+    }
+
+    fun setSort(sort: PageSort) {
+        viewModelScope.launch { dataStoreManager.setPageSort(uiState.value.browseId, sort) }
+    }
+    // end fork
+
     fun updateBrowseId(browseId: String) {
+        followSort(browseId) // fork
         viewModelScope.launch {
             _uiState.update { it.copy(browseId = browseId) }
             albumRepository.getAlbumData(browseId).collectLatest { res ->
@@ -87,7 +106,7 @@ class AlbumViewModel(
                                     trackCount = data.trackCount,
                                     description = data.description,
                                     length = data.duration ?: "",
-                                    listTrack = data.tracks,
+                                    pageTracks = data.tracks, // fork: was listTrack
                                     otherVersion = data.otherVersion,
                                     loadState = LocalPlaylistState.PlaylistLoadState.Success,
                                 )
@@ -146,7 +165,7 @@ class AlbumViewModel(
                                         trackCount = albumEntity.trackCount,
                                         description = albumEntity.description,
                                         length = albumEntity.duration ?: "",
-                                        listTrack =
+                                        pageTracks = // fork: was listTrack
                                             (
                                                 songRepository
                                                     .getSongsByListVideoId(albumEntity.tracks ?: emptyList())
@@ -234,7 +253,7 @@ class AlbumViewModel(
                 firstPlayedTrack = track,
                 playlistId = uiState.value.browseId.replaceFirst("VL", ""),
                 playlistName = "${getString(Res.string.album)} \"${uiState.value.title}\"",
-                playlistType = PlaylistType.ALBUM,
+                playlistType = if (uiState.value.sort == PageSort.ORIGINAL) PlaylistType.ALBUM else PlaylistType.PLAYLIST, // fork: sorted, as in shuffle()
                 continuation = null,
             ),
         )
@@ -317,10 +336,14 @@ data class AlbumUIState(
     val trackCount: Int = 0,
     val description: String? = null,
     val length: String = "",
-    val listTrack: List<Track> = emptyList(),
+    val pageTracks: List<Track> = emptyList(), // fork: was listTrack
+    val sort: PageSort = PageSort.ORIGINAL, // fork
     val otherVersion: List<ResultAlbum> = emptyList(),
     val loadState: LocalPlaylistState.PlaylistLoadState = LocalPlaylistState.PlaylistLoadState.Loading,
 ) {
+    /** fork: the songs in the order the page shows and plays them. */
+    val listTrack: List<Track> = sort.of(pageTracks)
+
     companion object {
         fun initial(): AlbumUIState = AlbumUIState()
     }

@@ -1606,4 +1606,24 @@
     <string name="addons_retry">Ask it again now</string>
     <string name="addons_remove">Remove</string>
     <string name="addons_remove_sure">Tap again to remove</string>
+    <!-- fork: from here on -->
+    <string name="fork_surround">Surround and Dolby passthrough</string>
+    <string name="fork_surround_description">Sends 5.1 and 7.1 songs out with all their channels, and Dolby or DTS untouched to a receiver. The equalizer, effects, crossfade and this app's volume leave an untouched song alone. Counts from the next song</string>
+    <string name="fork_saved_queues">Saved queues</string>
+    <string name="fork_saved_queues_description">Put a queue aside and return to the same second</string>
+    <string name="fork_save_queue">Save this queue</string>
+    <string name="fork_saved_queue_place">Song %1$d of %2$d, at %3$s</string>
+    <string name="fork_undo">Undo</string>
+    <string name="fork_sort_original">Original order</string>
+    <string name="fork_sort_reversed">Reversed, last added first</string>
+    <string name="fork_sort_title">Title, A to Z</string>
+    <string name="fork_sort_title_reversed">Title, Z to A</string>
+    <string name="fork_crossfade_on_skip">Crossfade on Next and Previous</string>
+    <string name="fork_crossfade_on_skip_description">Blend into the song you skip to instead of cutting. Pressing again during the blend cuts</string>
+    <string name="fork_update_auto_description">Look for a new version when the app starts, and download it</string>
+    <string name="fork_update_idle">Downloads the newest version if there is one</string>
+    <string name="fork_update_newest">You have the newest version</string>
+    <string name="fork_update_downloading">Downloading version %1$s: %2$s</string>
+    <string name="fork_update_ready">Version %1$s is ready. It opens the next time you start the app</string>
+    <string name="fork_update_failed">The update could not be downloaded. Nothing was changed</string>
 </resources>

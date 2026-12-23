@@ -56,6 +56,9 @@ import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.notification.DesktopNotificationManager
 import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.simpmusic.fork.afterPortableStart // fork
+import com.maxrave.simpmusic.fork.updaterModule // fork
+import org.simpmusic.fork.portable.PortableFolder // fork
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.expect.DesktopFullscreen
@@ -142,6 +145,7 @@ private val DEEP_LINK_ARG = Regex("^[A-Za-z][A-Za-z0-9+.\\-]*://.+")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalCoilApi::class)
 fun runDesktopApp(args: Array<String> = emptyArray()) {
     // Install crash dialog handler first — catches all uncaught exceptions
+    PortableFolder.install() // fork: before anything reads user.home
     CrashDialog.install()
 
     // Force AWT to probe the Desktop API now, BEFORE anything can load libmpv.
@@ -229,6 +233,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     // scheme (the installed SimpMusic) is not the one running, e.g. a hot reload run during a Discord or
     // Last.fm login. It now waits for the link before the request is moved into place. Only a second
     // instance runs this block, so a normal launch never waits.
+    // fork: the portable app is one of its own, beside an installed SimpMusic or another folder
+    PortableFolder.current?.let { SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockFilesDir = it.data.toPath()) }
     val isSingleInstance =
         SingleInstanceManager.isSingleInstance(
             onRestoreFileCreated = {
@@ -273,6 +279,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             ),
         )
         loadKoinModules(viewModelModule)
+        loadKoinModules(updaterModule) // fork
     }
 
     val language =
@@ -472,6 +479,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 }
             },
         ) {
+            LaunchedEffect(Unit) { afterPortableStart(getKoin().getOrNull(), getKoin().get()) } // fork
             DisposableEffect(window, windowState) {
                 DesktopFullscreen.attach(window, windowState)
                 onDispose { DesktopFullscreen.detach() }
