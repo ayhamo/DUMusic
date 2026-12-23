@@ -72,7 +72,10 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
         val length = copy.durationSec ?: song.durationSec ?: 0.0
         for (part in PARTS) {
             val at = max(0.0, length * part - WindowFit.WINDOW_SEC / 2)
-            val ours = reader.copy(copy, at, WindowFit.WINDOW_SEC) ?: return Verdict.Bad(Refusal("couldn't be decoded"))
+            // A slow server looks the same as a broken file, so once more before it is refused for good.
+            val ours = reader.copy(copy, at, WindowFit.WINDOW_SEC)
+                ?: reader.copy(copy, at, WindowFit.WINDOW_SEC)
+                ?: return Verdict.Bad(Refusal("couldn't be decoded"))
             CopyVerdict.refusal(copy.format, ours.codec, hasVideo = false, ours.durationSec, song.durationSec, slackSec)?.let { return Verdict.Bad(it) }
             // A pause in the song says nothing about it.
             if (isQuiet(ours.mono) && part != PARTS.last()) continue
