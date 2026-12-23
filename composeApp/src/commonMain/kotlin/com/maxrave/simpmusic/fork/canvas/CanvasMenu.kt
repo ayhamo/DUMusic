@@ -21,7 +21,8 @@ fun CanvasMenuRows(
     settings: CanvasSettingsViewModel = koinViewModel(),
 ) {
     val bestPart by settings.bestPart.collectAsStateWithLifecycle()
-    if (isSong) ActionButton(icon = SimpIcons.Movie, text = Res.string.canvas_on_this_song, onClick = onCanvas)
+    val sources by settings.sources.collectAsStateWithLifecycle()
+    if (isSong && sources.isNotEmpty()) ActionButton(icon = SimpIcons.Movie, text = Res.string.canvas_on_this_song, onClick = onCanvas)
     if (bestPart) ActionButton(icon = SimpIcons.Star, text = Res.string.your_best_part, onClick = onBestPart)
 }
 

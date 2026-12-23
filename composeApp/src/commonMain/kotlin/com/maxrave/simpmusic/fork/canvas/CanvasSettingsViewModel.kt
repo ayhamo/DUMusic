@@ -17,6 +17,7 @@ class CanvasSettingsViewModel(
     val makesLoops = canvas.makesLoops
     val musicVideo: StateFlow<Boolean> = settings.musicVideo.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val bestPart: StateFlow<Boolean> = settings.bestPart.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val sources: StateFlow<Set<CanvasSource>> = settings.sources.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val order: StateFlow<List<CanvasSource>> = settings.order.stateIn(viewModelScope, SharingStarted.Eagerly, CanvasSource.DEFAULT_ORDER)
     val limitMb: StateFlow<Int?> = settings.limitMb.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

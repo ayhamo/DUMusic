@@ -8,6 +8,7 @@ import com.maxrave.fork.canvas.Misses
 import com.maxrave.fork.canvas.SavedLines
 import com.maxrave.fork.canvas.SongChoice
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -34,12 +35,16 @@ class CanvasSettings(
     suspend fun setLimitMb(megabytes: Int) = store.putString(LIMIT, megabytes.toString())
 
     /** The sources that are on. Apple and Spotify follow SimpMusic's own switches. */
-    suspend fun sourcesOn(): Set<CanvasSource> =
-        buildSet {
-            if (musicVideo.first()) add(CanvasSource.MUSIC_VIDEO)
-            if (store.amAnimatedArtwork.first() == TRUE) add(CanvasSource.APPLE)
-            if (store.spotifyCanvas.first() == TRUE) add(CanvasSource.SPOTIFY)
-        }
+    val sources: Flow<Set<CanvasSource>> =
+        combine(musicVideo, store.amAnimatedArtwork, store.spotifyCanvas) { video, apple, spotify ->
+            buildSet {
+                if (video) add(CanvasSource.MUSIC_VIDEO)
+                if (apple == TRUE) add(CanvasSource.APPLE)
+                if (spotify == TRUE) add(CanvasSource.SPOTIFY)
+            }
+        }.distinctUntilChanged()
+
+    suspend fun sourcesOn(): Set<CanvasSource> = sources.first()
 
     suspend fun choice(songId: String): SongChoice = SongChoice.parse(line(CHOICES, songId))
 
