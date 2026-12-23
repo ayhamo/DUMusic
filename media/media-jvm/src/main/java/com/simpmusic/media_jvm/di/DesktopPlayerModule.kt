@@ -54,6 +54,7 @@ private val desktopPlayerModule =
                 coroutineScope = get(named(SERVICE_SCOPE)),
                 dataStoreManager = get(),
                 streamRepository = get(),
+                copies = get(), // fork
             )
         }
 
@@ -91,4 +92,4 @@ private val desktopPlayerModule =
         }
     }
 
-fun loadDesktopPlayerModule() = loadKoinModules(listOf(ownMusicModule, desktopPlayerModule)) // fork
+fun loadDesktopPlayerModule() = loadKoinModules(listOf(ownMusicModule, com.simpmusic.media_jvm.fork.addons.pcAddonsModule, desktopPlayerModule)) // fork

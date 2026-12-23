@@ -197,6 +197,7 @@ private val mediaServiceModule =
                 get(),
                 get(named(SERVICE_SCOPE)),
                 get(),
+                get(), // fork: addon copies
             )
         }
 
@@ -246,6 +247,7 @@ private val mediaServiceModule =
                 audioAttributes = get(),
                 streamRepository = get(),
                 waveformReader = get(),
+                copies = get(), // fork
             )
         }
 
@@ -566,6 +568,7 @@ private fun provideMergingMediaSource(
     streamRepository: StreamRepository,
     coroutineScope: CoroutineScope,
     dataStoreManager: DataStoreManager,
+    copies: com.maxrave.media3.fork.addons.PhoneCopies, // fork
 ): MergingMediaSourceFactory =
     MergingMediaSourceFactory(
         provideMediaSourceFactory(
@@ -580,7 +583,8 @@ private fun provideMergingMediaSource(
         dataStoreManager,
         context,
         downloadCache,
-    )
+        copies, // fork
+    ).also { copies.usual = it::createMediaSource } // fork
 
 @UnstableApi
 private fun provideRendererFactory(context: Context): DefaultRenderersFactory =
@@ -697,7 +701,7 @@ private fun provideCoilBitmapLoader(
 
 @OptIn(UnstableApi::class)
 fun loadMediaService() {
-    loadKoinModules(listOf(ownMusicModule, mediaServiceModule)) // fork
+    loadKoinModules(listOf(com.maxrave.media3.fork.addons.phoneAddonsModule, ownMusicModule, mediaServiceModule)) // fork
 }
 
 @OptIn(UnstableApi::class)

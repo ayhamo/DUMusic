@@ -139,6 +139,9 @@ internal class Automix(
         m.decoder = IncomingDecoder(context, sources, item, song, mixer.incomingFrom)
     }
 
+    /** The moment of the playing song where the planned mix begins, or null without one. */
+    val takeoverMs: Long? get() = mix?.let { (it.transition.mix.takeoverSong * 1000).toLong() }
+
     /** Where the incoming song's own player starts, or null outside a mix. */
     val incomingStartMs: Long? get() = mix?.takeIf { mixing }?.let { (it.transition.incomingCue * 1000).toLong() }
 
