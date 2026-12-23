@@ -268,7 +268,7 @@ internal class SyncEngine(
 
         suspend fun meta(found: LocalPlaylistEntity) =
             metas.getOrPut(found.id) {
-                PlaylistMeta(found.title, found.thumbnail?.takeUnless(::holdsOwnKey), found.youtubePlaylistId, songSetKey(dao.playlistOrder(found.id).filterNot(::isOwnSong))) // fork: without the user's own songs
+                PlaylistMeta(found.title, found.thumbnail?.takeUnless(::holdsOwnKey), found.youtubePlaylistId, songSetKey(dao.playlistOrder(found.id).filterNot(::isOwnSong)), ownCover = found.thumbnail?.let(::holdsOwnKey) == true) // fork: without the user's own songs
             }
         changes.forEach { change ->
             when (change.entity) {

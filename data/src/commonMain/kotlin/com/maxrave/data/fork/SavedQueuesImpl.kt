@@ -82,6 +82,7 @@ internal class SavedQueuesImpl(
             ),
         )
         handler.onSongChosen(track.videoId)
+        handler.onStartsAtOwnPosition(track.videoId)
         // Silent until it stands at the saved second, and playing before the queue behind it is loaded.
         handler.addMediaItem(track.toGenericMediaItem(), playWhenReady = false)
         awaitOnly(track.videoId)

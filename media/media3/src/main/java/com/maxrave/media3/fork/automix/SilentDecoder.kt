@@ -25,6 +25,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -108,12 +109,20 @@ internal class SilentDecoder(
                 override fun onPlayerError(error: PlaybackException) {
                     failed = error.errorCodeName
                 }
+
+                // ExoPlayer says nothing then and plays on without sound
+                override fun onTracksChanged(tracks: Tracks) {
+                    if (!tracks.isEmpty && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)) failed = "no sound this device can decode"
+                }
             },
         )
         player.setMediaItem(item, (fromSec * 1000).toLong())
         player.prepare()
         player.play()
     }
+
+    /** The song's length, null before it is known. */
+    val durationSec: Double? get() = player.duration.takeIf { it != C.TIME_UNSET }?.let { it / 1000.0 }
 
     fun release() = player.release()
 

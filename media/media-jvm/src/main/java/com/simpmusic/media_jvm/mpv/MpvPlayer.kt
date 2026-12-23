@@ -920,10 +920,19 @@ class MpvPlayer private constructor(
         if (isReleased) return
         this.rate = rate // fork
         if (isPassedThrough) return // fork
-        setPropertyDouble("speed", rate.toDouble())
+        setPropertyDouble("speed", rate.toDouble() * songSpeed) // fork: songSpeed
     }
 
     // fork
+    /** This song's speed in its playlist, on top of [setRate]'s. */
+    @Volatile
+    var songSpeed = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            setRate(rate)
+        }
+
     /**
      * [setRate] for a silent player that has to move by a few ms. mpv's own way of keeping the pitch simply plays on
      * through so small a change; plain resampling follows it exactly. 1 puts the pitch back under mpv's care.

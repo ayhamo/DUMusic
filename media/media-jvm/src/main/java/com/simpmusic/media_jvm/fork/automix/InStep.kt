@@ -37,23 +37,60 @@ internal interface Deck {
 
 /** Brings a silent player in step with another, and passes the sound from one to the other where both play the same. */
 internal object InStep {
+    /** Waits until [deck] is at [second]. False when it stands still on the way, unless that is because it is [paused]. */
+    suspend fun reach(deck: Deck, second: Double, paused: () -> Boolean): Boolean {
+        var last = deck.position
+        var still = 0L
+        while (last < second) {
+            if (still >= STILL_MS) return false
+            delay(EVERY_MS)
+            val now = deck.position
+            still = if (now > last || paused()) 0L else still + EVERY_MS
+            last = now
+        }
+        return true
+    }
+
     /**
      * Until [follower] is within [CLOSE_SEC] of [target] (its position as the leader has it). Returns how far off it is,
      * or null when [timeLeft] seconds ran out first.
+     *
+     * [stretched]: one of the two plays at another speed than x1 with its pitch kept. mpv then plays in pieces, some ms
+     * early or late, and starts anew after each correction, always about as far off. So that is learned and corrected
+     * along, and after [EXACT_TRIES] corrections [NEAR_SEC] will do.
      */
-    suspend fun bring(follower: Deck, target: () -> Double, timeLeft: () -> Double, log: (String) -> Unit): Double? {
+    suspend fun bring(follower: Deck, target: () -> Double, timeLeft: () -> Double, stretched: Boolean = false, log: (String) -> Unit): Double? {
         delay(SETTLE_MS)
-        while (timeLeft() > SETTLE_MS / 1000.0 + READINGS * EVERY_MS / 1000.0) {
-            val off = offset(follower, target)
-            log("%+.1f ms off, %.1f s left".format(off * 1000, timeLeft()))
-            if (abs(off) < CLOSE_SEC) return off
+        val readings = if (stretched) 2 * READINGS else READINGS
+        var corrections = 0
+        var expected: Double? = null
+        var landing = 0.0
+        while (timeLeft() > SETTLE_MS / 1000.0 + readings * EVERY_MS / 1000.0) {
+            val seen = offset(follower, target, readings)
+            if (timeLeft() <= 0) return null // the leader went away during the readings
+            log("%+.1f ms off, %.1f s left".format(seen * 1000, timeLeft()))
+            if (abs(seen) < CLOSE_SEC) return seen
+            if (stretched) {
+                // no time for another round: near enough is better than no mix
+                val last = corrections >= EXACT_TRIES || timeLeft() < MIN_NUDGE_SEC + 2 * SETTLE_MS / 1000.0 + readings * EVERY_MS / 1000.0
+                if (last && abs(seen) < NEAR_SEC) return seen
+                expected?.let { landing = seen - it }
+            }
+            val off = seen + landing
+            expected = null
             if (abs(off) > SEEK_SEC) {
                 follower.seek(target() + SETTLE_MS / 10_000.0)
             } else {
                 val forSec = maxOf(MIN_NUDGE_SEC, abs(off) / MOST_NUDGE)
-                follower.speed(1 - off / forSec)
-                delay((forSec * 1000).toLong())
-                follower.speed(1.0)
+                if (forSec > timeLeft()) return null
+                try {
+                    follower.speed(1 - off / forSec)
+                    delay((forSec * 1000).toLong())
+                } finally {
+                    follower.speed(1.0) // also when cancelled: the user may be about to hear it
+                }
+                corrections++
+                expected = -landing
             }
             delay(SETTLE_MS)
         }
@@ -61,16 +98,16 @@ internal object InStep {
     }
 
     /** The middle one of many readings: a single one can be some ms off. */
-    suspend fun offset(follower: Deck, target: () -> Double): Double {
+    suspend fun offset(follower: Deck, target: () -> Double, readings: Int = READINGS): Double {
         val seen =
-            List(READINGS) {
+            List(readings) {
                 delay(EVERY_MS)
                 // read around the leader, so the time between the readings falls out
                 val before = follower.position
                 val t = target()
                 (before + follower.position) / 2 - t
             }
-        return seen.sorted()[READINGS / 2]
+        return seen.sorted()[readings / 2]
     }
 
     /** Both play the same samples, so their gains add up to 1 throughout. */
@@ -85,8 +122,11 @@ internal object InStep {
 
     private const val SETTLE_MS = 500L
     private const val EVERY_MS = 20L
+    private const val STILL_MS = 3000L
     private const val READINGS = 25
     const val CLOSE_SEC = 0.002
+    const val NEAR_SEC = 0.015
+    private const val EXACT_TRIES = 3
     private const val SEEK_SEC = 0.5
     private const val MIN_NUDGE_SEC = 0.4
     private const val MOST_NUDGE = 0.25

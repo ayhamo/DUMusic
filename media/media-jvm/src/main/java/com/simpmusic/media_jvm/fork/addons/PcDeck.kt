@@ -30,6 +30,9 @@ internal interface PcDeck {
     val wantsToPlay: Boolean
     val speed: Float
 
+    /** Whether [player] is the current one and no crossfade sets its level, also while it is paused. */
+    fun isAlone(player: MpvPlayer): Boolean
+
     /** Whether the item plays as a video, live or on another device. */
     fun isOffLimits(item: GenericMediaItem): Boolean
 

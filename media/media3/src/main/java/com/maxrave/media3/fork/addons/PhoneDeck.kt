@@ -32,6 +32,9 @@ internal interface PhoneDeck {
     val wantsToPlay: Boolean
     val volume: Float
 
+    /** Whether [player] is the current one and no crossfade sets its level, also while it is paused. */
+    fun isAlone(player: ExoPlayer): Boolean
+
     /** Whether the item plays as a video, live or on another device. */
     fun isOffLimits(item: GenericMediaItem): Boolean
 

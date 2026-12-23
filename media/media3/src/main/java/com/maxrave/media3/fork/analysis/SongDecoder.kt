@@ -30,6 +30,7 @@ import com.maxrave.media3.fork.automix.SilentDecoder
 import fork.analysis.PcmFile
 import fork.analysis.PcmWriter
 import fork.analysis.SongAnalyzer
+import fork.analysis.SongTooLong
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -43,7 +44,7 @@ import kotlinx.coroutines.withContext
 internal class SongDecoder(private val context: Context, private val sources: MediaSource.Factory) {
     private val thread by lazy { HandlerThread("song-decoder", Process.THREAD_PRIORITY_BACKGROUND).apply { start() } }
 
-    /** Null when the song can't be loaded or decoded. */
+    /** Null when the song can't be loaded or decoded. Throws [SongTooLong] as soon as that is known. */
     suspend fun decode(item: MediaItem, file: File): PcmFile? {
         val done = CompletableDeferred<Boolean>()
         val writer = PcmWriter(file, SongAnalyzer.LONGEST_SEC)
@@ -70,7 +71,10 @@ internal class SongDecoder(private val context: Context, private val sources: Me
             withContext(Dispatchers.Main) {
                 val decoder = SilentDecoder(context, sources, item, into, 0.0, thread.looper)
                 try {
-                    while (!done.isCompleted && decoder.failed == null) delay(100)
+                    while (!done.isCompleted && decoder.failed == null) {
+                        if ((decoder.durationSec ?: 0.0) > SongAnalyzer.LONGEST_SEC) throw SongTooLong()
+                        delay(100)
+                    }
                     if (decoder.failed != null) done.complete(false)
                 } finally {
                     withContext(NonCancellable) { decoder.release() }

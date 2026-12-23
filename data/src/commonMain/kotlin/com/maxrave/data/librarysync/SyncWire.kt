@@ -80,6 +80,8 @@ internal data class PlaylistMeta(
      * empty playlist.
      */
     val songs: String? = null,
+    /** fork: the sender's cover is one of its own songs', which it can't send. The receiver keeps the cover it has. */
+    val ownCover: Boolean = false, // fork
 )
 
 // The rows a change points at, so the other device can show them. Only the columns that describe the

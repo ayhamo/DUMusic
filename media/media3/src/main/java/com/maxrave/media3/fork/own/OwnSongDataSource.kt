@@ -35,6 +35,8 @@ import kotlinx.coroutines.runBlocking
 import org.simpmusic.fork.ownmusic.OwnStreams
 import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.media.OpenedBytes
+import org.simpmusic.fork.sources.media.holdsMessage
+import java.io.IOException
 
 /** Opens the user's own songs by itself and leaves every other one to [youTube]. */
 @UnstableApi
@@ -71,6 +73,7 @@ internal class OwnSongDataSource private constructor(
             } else if (isOwnStation(id)) {
                 OwnBytesDataSource(id, found, streams.value) // never into the cache: it has no end
             } else {
+                dropMessage(found.cacheKey)
                 CacheDataSource
                     .Factory()
                     .setCache(cache)
@@ -79,6 +82,18 @@ internal class OwnSongDataSource private constructor(
                     .createDataSource()
             }
         return source.also { new -> listeners.forEach(new::addTransferListener) }
+    }
+
+    /** An older version stored a server's error as the song; then it is asked for anew. */
+    private fun dropMessage(key: String) {
+        val start = cache.getCachedSpans(key).firstOrNull()?.takeIf { it.position == 0L }?.file ?: return
+        val isMessage =
+            try {
+                start.holdsMessage()
+            } catch (_: IOException) {
+                false // the cache has just let go of it
+            }
+        if (isMessage) cache.removeResource(key)
     }
 
     /** The cache keeps addresses beside the bytes, so it is given the song's id and never the real one, which can hold a login. */

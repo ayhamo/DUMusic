@@ -141,6 +141,15 @@ class PcCopyTest {
     }
 
     @Test
+    fun `comparisons don't push out the song that plays`() {
+        files["/a"] = ByteArray(1000) { it.toByte() }
+        val relay = relay()
+        val playing = relay.link(ready(copy("/a")))
+        repeat(100) { relay.link(copy("/a")) }
+        assertArrayEquals(files["/a"], get(playing))
+    }
+
+    @Test
     fun `a server that stalls is asked for the rest`() {
         files["/a"] = ByteArray(400_000) { (it * 31 shr 3).toByte() }
         stalls = 3

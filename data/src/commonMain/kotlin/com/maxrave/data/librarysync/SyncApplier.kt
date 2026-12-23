@@ -19,6 +19,7 @@
 
 package com.maxrave.data.librarysync
 
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.data.db.SyncDao
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
@@ -114,7 +115,7 @@ internal class SyncApplier(
         if (existing == null) {
             ensurePlaylist(change.key, meta, sendWhole, canAdopt)
         } else {
-            dao.setLocalPlaylistMeta(existing.id, meta.title, meta.thumbnail)
+            dao.setLocalPlaylistMeta(existing.id, meta.title, meta.coverOver(existing.thumbnail)) // fork
             dao.setLocalPlaylistLink(existing.id, meta.youtubePlaylistId, linkState(meta.youtubePlaylistId))
         }
         return true
@@ -140,7 +141,7 @@ internal class SyncApplier(
         if (twin != null) {
             twin.syncId?.let { old -> dao.deletePlaylistChanges(old, "$old|") }
             dao.setLocalPlaylistSyncId(twin.id, syncId)
-            dao.setLocalPlaylistMeta(twin.id, meta.title, meta.thumbnail)
+            dao.setLocalPlaylistMeta(twin.id, meta.title, meta.coverOver(twin.thumbnail)) // fork
             sendWhole += twin.id
             return dao.localPlaylistBySyncId(syncId)
         }
@@ -165,7 +166,7 @@ internal class SyncApplier(
         val songs = meta.songs ?: return null
         return dao
             .localPlaylistsByTitle(meta.title)
-            .filter { songSetKey(dao.playlistOrder(it.id)) == songs }
+            .filter { songSetKey(dao.playlistOrder(it.id).filterNot(::isOwnSong)) == songs } // fork: the sender counts no own songs
             .sortedWith(keptCopyOrder)
             .firstOrNull { canAdopt(it) }
     }
@@ -269,7 +270,7 @@ internal class SyncApplier(
         val present = current.toSet()
         val ordered = wanted.filter { it in present }.distinct()
         val rest = current.filterNot { it in ordered.toSet() }
-        val next = ordered + rest
+        val next = keepOwnSongs(current, ordered + rest) // fork
         if (next == current) return true
         next.forEachIndexed { index, videoId -> dao.setPosition(playlist.id, videoId, index) }
         local.updateLocalPlaylistTracks(next, playlist.id)

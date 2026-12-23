@@ -19,6 +19,7 @@
 package com.simpmusic.media_jvm.fork.automix
 
 import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import fork.analysis.PcmFile
@@ -26,6 +27,7 @@ import fork.analysis.RenderedMix
 import fork.analysis.at
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2Moves
 import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Transition
 import java.io.File
@@ -64,6 +66,7 @@ internal class MpvAutomix(
 ) {
     private var asked: String? = null
     private var askedAt = 0
+    private var lyricsAt = 0
     private var missing = false
     private var job: Job? = null
     private var rendered: RenderedMix? = null
@@ -98,7 +101,7 @@ internal class MpvAutomix(
      */
     fun tick(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Boolean {
         if (to == null || !plainSpeed) return drop()
-        val key = "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}"
+        val key = "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}#${current.songSpeed}"
         val pos = current.time / 1000.0
         val duration = current.length / 1000.0
         if (duration <= 0) return drop()
@@ -106,7 +109,7 @@ internal class MpvAutomix(
         if (now - seenAt < 1 && abs(pos - seenPos - (now - seenAt)) > JUMP_SEC && !heard) asked = null
         seenAt = now
         seenPos = pos
-        if (leaving !== current || key != asked || (missing && analysed() != askedAt)) {
+        if (leaving !== current || key != asked || outOfDate(pos)) {
             drop()
             if (!mayPlan) {
                 asked = null
@@ -115,6 +118,7 @@ internal class MpvAutomix(
             leaving = current
             asked = key
             askedAt = analysed()
+            lyricsAt = SavedLyrics.changes.value
             job = scope.launch { run(key, current, from, to, duration) }
         }
         if (mixing) return true
@@ -126,20 +130,31 @@ internal class MpvAutomix(
         return job?.isActive == true
     }
 
+    /** An analysis or lyrics have come since the pair was planned. A mix that is being rendered or played stays as it is. */
+    private fun outOfDate(pos: Double): Boolean {
+        val takeover = transition?.mix?.takeoverSong
+        if (takeover != null && pos >= takeover - PREPARE_SEC) return false
+        return (missing && analysed() != askedAt) || (job?.isActive == true && SavedLyrics.changes.value != lyricsAt)
+    }
+
     private suspend fun run(key: String, current: MpvPlayer, fromItem: GenericMediaItem, toItem: GenericMediaItem, duration: Double) {
         try {
             missing = true
-            val from = analysis(fromItem.mediaId) ?: return stop()
-            val to = analysis(toItem.mediaId) ?: return stop()
-            missing = false
+            val from = analysis(fromItem.mediaId)
+            val to = analysis(toItem.mediaId)
+            missing = from == null || to == null
             val saved = ForkV2OverrideStore.get(fromItem.mediaId, toItem.mediaId)
             val planned =
                 withContext(Dispatchers.Default) {
-                    runCatching { ForkV2Automix.planBlend(fromItem.mediaId, toItem.mediaId, from, to, duration, current.time / 1000.0, saved) }
+                    runCatching { ForkV2Automix.planPlayed(fromItem.mediaId, toItem.mediaId, from, to, duration, current.time / 1000.0, saved) }
                 }
             planned.onFailure { Logger.w(TAG, "no plan for $key: $it") }
             val plan = planned.getOrNull() ?: return stop()
             Logger.i(TAG, "plan $key: $plan")
+            if (abs(plan.pace - current.songSpeed) > 1e-4) {
+                Logger.w(TAG, "no mix: planned at x${plan.pace}, but the song plays at x${current.songSpeed}")
+                return stop()
+            }
             transition = plan
             while (current.time / 1000.0 < plan.mix.takeoverSong - PREPARE_SEC) delay(200)
             val mix = render(plan, fromItem, toItem) ?: return stop()
@@ -175,8 +190,8 @@ internal class MpvAutomix(
                     try {
                         val job = currentCoroutineContext()
                         withContext(Dispatchers.Default) { RenderedMix.render(first, second, plan, file) { job.ensureActive() } }
-                    } catch (e: CancellationException) {
-                        file.delete()
+                    } catch (e: Throwable) {
+                        file.delete() // also a half one, for want of room
                         throw e
                     }
                 if (mix == null) file.delete()
@@ -194,11 +209,12 @@ internal class MpvAutomix(
         val from = fileSecond() + HEAD_START_SEC
         val beside = open(mix.file, from) ?: return
         player = beside
+        beside.songSpeed = mix.pace.toFloat()
         val deck = HandleDeck(beside)
         while (fileSecond() < from) delay(5)
         beside.play()
-        val timeLeft = { fileSecond().let { if (it < 0) 0.0 else mix.takeover - it - 0.3 } } // none after a seek back
-        InStep.bring(deck, ::fileSecond, timeLeft) { Logger.i(TAG, "mix: $it") } ?: return Logger.w(TAG, "no mix: not in step in time")
+        val timeLeft = { fileSecond().let { if (it < 0) 0.0 else (mix.takeover - it) / mix.pace - 0.3 } } // none after a seek back
+        InStep.bring(deck, ::fileSecond, timeLeft, stretched = mix.pace != 1.0) { Logger.i(TAG, "mix: $it") } ?: return Logger.w(TAG, "no mix: not in step in time")
         if (current.isPaused) return askAgain()
         InStep.pass(out, deck)
         heard = true
@@ -221,8 +237,12 @@ internal class MpvAutomix(
         val from = player?.let(::HandleDeck) ?: return
         val to = HandleDeck(incoming)
         try {
-            while (from.position < mix.settled) delay(20)
-            val off = InStep.bring(to, { from.position + mix.incomingShift }, { mix.end - from.position - 1 }) { Logger.i(TAG, "next song: $it") }
+            val there = InStep.reach(from, mix.settled) { player?.run { !isReleased && isPaused } == true }
+            if (!there) Logger.w(TAG, "the mix stopped on the way")
+            if (there) transition?.let { ForkV2Moves.ended(it, it.plan, reachedEnd = true) }
+            // a mix that has ended is nowhere: no time is left then
+            val timeLeft = { from.position.let { if (it < mix.settled) 0.0 else (mix.end - it) / mix.pace - 1 } }
+            val off = InStep.bring(to, { mix.incomingAt(from.position) }, timeLeft, stretched = mix.pace != 1.0 || incoming.songSpeed != 1f) { Logger.i(TAG, "next song: $it") }
             if (off == null) Logger.w(TAG, "the next song's player didn't get in step")
             InStep.pass(from, to)
             Logger.i(TAG, "handed over at ${to.position} s of the next song")

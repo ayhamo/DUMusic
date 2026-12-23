@@ -24,6 +24,7 @@ import com.simpmusic.media_jvm.fork.analysis.MpvSongDecoder
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import fork.analysis.OnnxModels
 import fork.analysis.SongAnalyzer
+import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
@@ -54,7 +55,8 @@ import org.simpmusic.fork.addons.Transport
  * A whole mix with real players that send their sound nowhere. Needs libmpv (`mpv.bundled.path`) and a folder
  * (`fork.mix.test`) with a.wav and b.wav, 100 s or longer, and the two model files; skipped without them.
  * `fork.mix.style` picks a style, such as loop; `fork.mix.songs` names two others than a and b. `fork.mix.copy` plays the
- * first song from an addon's copy, the file a-copy.wav, which starts that many seconds later.
+ * first song from an addon's copy, the file a-copy.wav, which starts that many seconds later. `fork.mix.speeds` gives
+ * both songs a playlist speed, such as "1.03 0.97".
  */
 class MpvAutomixTest {
     private val folder = System.getProperty("fork.mix.test")?.let(::File)
@@ -64,6 +66,8 @@ class MpvAutomixTest {
     private val fromId = songs.keys.first()
     private val toId = songs.keys.last()
     private val copyLaterSec = System.getProperty("fork.mix.copy")?.toDouble()
+
+    private val speeds = System.getProperty("fork.mix.speeds")?.split(" ")?.map { it.toDouble() } ?: listOf(1.0, 1.0)
 
     private fun file(id: String) = File(folder, "$id.wav").absolutePath
 
@@ -94,6 +98,12 @@ class MpvAutomixTest {
         val service = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(SupervisorJob() + service)
         System.getProperty("fork.mix.style")?.let { style -> ForkV2OverrideStore.put(fromId, toId, ForkV2MixOverride().apply { preset = style }) }
+        if (speeds != listOf(1.0, 1.0)) {
+            val saved = ForkV2OverrideStore.get(fromId, toId) ?: ForkV2MixOverride()
+            ForkV2OverrideStore.put(fromId, toId, saved.apply { speedOut = speeds[0]; speedIn = speeds[1] })
+            ForkSongSpeed.on = true
+            ForkSongSpeed.playing(null, fromId, toId, null)
+        }
         runBlocking {
             val analyses =
                 OnnxModels(File(folder, "model_beat_this_final0_q8.onnx"), File(folder, "model_vocals_umxhq_int8.onnx")).use { m ->
@@ -117,6 +127,7 @@ class MpvAutomixTest {
                         enter = {
                             scope.launch {
                                 val next = open(file(toId), automix!!.incomingStartMs!! / 1000.0)
+                                next.songSpeed = speeds[1].toFloat()
                                 next.play()
                                 automix!!.handOver(next)
                                 over.complete(next)
@@ -124,6 +135,7 @@ class MpvAutomixTest {
                         },
                     )
                 val first = copyLaterSec?.let { copy(it) }.let { open(it?.copy?.url ?: file(fromId), 20.0, it) }
+                first.songSpeed = speeds[0].toFloat()
                 first.setFadeGain(1.0)
                 ready(first)
                 first.play()
@@ -149,7 +161,7 @@ class MpvAutomixTest {
                 delay(2000)
                 val played = next.heardSecond - at
                 println("PC the next song plays on: %.3f s in %.3f s".format(played, (System.nanoTime() - started) / 1e9))
-                assertTrue(abs(played - (System.nanoTime() - started) / 1e9) < 0.1)
+                assertTrue(abs(played - (System.nanoTime() - started) / 1e9 * speeds[1]) < 0.1)
                 first.release()
                 next.release()
                 delay(3000)

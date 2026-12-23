@@ -33,13 +33,14 @@ import kotlinx.coroutines.withContext
 /** Plays a rendered transition by itself, beside the app's own players. */
 internal class PreviewPlayer(private val context: Context) {
     /** From [startSec] to [endSec], saying where it is. Cancel to stop. */
-    suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) =
+    suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) =
         withContext(Dispatchers.Main) {
             val player = ExoPlayer.Builder(context).build()
             try {
                 val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
                 player.setAudioAttributes(music, true)
                 player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)), (startSec * 1000).toLong())
+                player.setPlaybackSpeed(speed.toFloat())
                 player.prepare()
                 player.play()
                 // it stops by itself for a call or another app: the preview is then over

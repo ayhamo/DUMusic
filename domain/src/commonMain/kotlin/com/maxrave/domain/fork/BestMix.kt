@@ -19,8 +19,10 @@
 package com.maxrave.domain.fork
 
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Orders songs by how well each goes into the next. Set by the player that has the song analyses; iOS has none. */
 interface MixSorter {
@@ -34,8 +36,9 @@ object BestMix {
 
     private val previous = MutableStateFlow<List<String>?>(null)
 
-    /** The coming songs as they were before Best Mix, while that can be brought back. */
-    val undo: StateFlow<List<String>?> = previous
+    /** Whether the order from before Best Mix can be brought back. */
+    fun canRestore(handler: MediaPlayerHandler): Flow<Boolean> =
+        combine(previous, handler.queueData) { old, _ -> old != null && isRestorable(handler.playingAndComing().second, old) }.distinctUntilChanged()
 
     /** False when too few of the coming songs are analysed; the sorter then works on that. */
     suspend fun sort(handler: MediaPlayerHandler): Boolean {
@@ -65,6 +68,12 @@ object BestMix {
     private suspend fun MediaPlayerHandler.reorderComing(order: List<Int>) {
         val first = currentOrderIndex() + 1
         for ((from, to) in moves(order)) swap(first + from, first + to)
+    }
+
+    /** Whether [now] is still the queue [old] was, songs a radio added aside, and stands in another order. */
+    internal fun isRestorable(now: List<String>, old: List<String>): Boolean {
+        val known = old.toSet()
+        return now.count { it in known } * 2 > now.size && oldOrder(now, old) != now.indices.toList()
     }
 
     /** The songs of [old] in that order, then the ones added since, as indices into [now]. */

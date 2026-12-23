@@ -67,6 +67,9 @@ import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
 import com.maxrave.domain.data.entities.PendingDownloadEntity
 
+/** fork: also what a backup is checked against (canOpenBackupDatabase). */
+internal const val MUSIC_DATABASE_VERSION = 37 // fork
+
 @Database(
     entities = [
         NewFormatEntity::class, SongInfoEntity::class, SearchHistory::class, SongEntity::class, ArtistEntity::class,
@@ -81,7 +84,7 @@ import com.maxrave.domain.data.entities.PendingDownloadEntity
         CarPinnedPlaylistEntity::class,
         LyricsSongOffsetEntity::class, LyricsOutputOffsetEntity::class, SavedQueueEntity::class, // fork
     ],
-    version = 37, // fork
+    version = MUSIC_DATABASE_VERSION, // fork
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3), AutoMigration(

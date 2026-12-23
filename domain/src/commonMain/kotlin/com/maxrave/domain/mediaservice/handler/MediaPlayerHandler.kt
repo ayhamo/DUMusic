@@ -80,6 +80,9 @@ interface MediaPlayerHandler {
     /** The user asked for [videoId] itself, outside [loadMediaItem]: "Skip disliked songs" lets it play. */
     fun onSongChosen(videoId: String)
 
+    /** fork: [videoId] is about to start at a position the caller sets: "Resume podcasts and long tracks" leaves it there. */
+    fun onStartsAtOwnPosition(videoId: String) = Unit // fork
+
     /** The user disliked [videoId] by hand: "Skip disliked songs" may now leave it even if they picked it themselves. */
     fun onSongDisliked(videoId: String)
 

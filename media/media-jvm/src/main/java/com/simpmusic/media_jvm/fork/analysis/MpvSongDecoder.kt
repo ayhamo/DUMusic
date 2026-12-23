@@ -25,8 +25,10 @@ import com.simpmusic.media_jvm.mpv.MpvEventEndFile
 import com.simpmusic.media_jvm.mpv.MpvEventId
 import com.simpmusic.media_jvm.mpv.MpvLibrary
 import com.simpmusic.media_jvm.mpv.StreamRelay
+import com.sun.jna.Pointer
 import fork.analysis.PcmFile
 import fork.analysis.SongAnalyzer
+import fork.analysis.SongTooLong
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,23 +40,40 @@ internal object MpvSongDecoder {
     const val RATE = 44_100
     private const val TAG = "SongDecoder"
     private const val TIMEOUT_MS = 180_000L
+    private const val MISSING_SEC = 3.0
 
-    /** Null when mpv can't open or decode [url]. The file's first sample is the song's second 0. */
+    /** A song decoded to its end, and how long it said it was, if it did. */
+    private class Ended(val durationSec: Double?)
+
+    /**
+     * Null when mpv can't open or decode [url], or lost the connection on the way. The file's first sample is the song's
+     * second 0. Throws [SongTooLong] as soon as that is known.
+     */
     suspend fun decode(url: String, into: File): PcmFile? =
         withContext(Dispatchers.IO) {
             into.delete()
             var done = false
             try {
-                done = run(url, into) && into.length() >= 4
+                val ended = run(url, into)
+                val seconds = into.length() / 4.0 / RATE
+                done = ended != null && into.length() >= 4 && isWhole(url, seconds, ended.durationSec)
+                if (ended != null && !done) Logger.w(TAG, "only $seconds of ${ended.durationSec} s came")
             } finally {
                 if (!done) into.delete()
             }
             if (done) PcmFile(into, RATE) else null
         }
 
-    private suspend fun run(url: String, into: File): Boolean {
-        val lib = MpvLibrary.INSTANCE ?: return false
-        val ctx = lib.mpv_create() ?: return false
+    /**
+     * mpv calls a lost connection the song's end too, so what came is held against the song's own length. Not for a file
+     * opened by its path: that is all there, and its length can be a guess or a longer video's.
+     */
+    internal fun isWhole(url: String, decodedSec: Double, durationSec: Double?): Boolean =
+        durationSec == null || !url.startsWith("http", ignoreCase = true) || decodedSec >= durationSec - MISSING_SEC
+
+    private suspend fun run(url: String, into: File): Ended? {
+        val lib = MpvLibrary.INSTANCE ?: return null
+        val ctx = lib.mpv_create() ?: return null
         try {
             lib.mpv_set_option_string(ctx, "ytdl", "no") // unknown to builds without lua
             val options =
@@ -74,29 +93,42 @@ internal object MpvSongDecoder {
                 val rc = lib.mpv_set_option_string(ctx, name, value)
                 if (rc < 0) {
                     Logger.w(TAG, "mpv refused $name: ${lib.mpv_error_string(rc)}")
-                    return false
+                    return null
                 }
             }
-            if (lib.mpv_initialize(ctx) < 0) return false
-            if (lib.mpv_command(ctx, arrayOf("loadfile", StreamRelay.wrap(url), null)) < 0) return false
+            if (lib.mpv_initialize(ctx) < 0) return null
+            if (lib.mpv_command(ctx, arrayOf("loadfile", StreamRelay.wrap(url), null)) < 0) return null
+            var duration: Double? = null
             val deadline = System.currentTimeMillis() + TIMEOUT_MS
             while (System.currentTimeMillis() < deadline) {
                 currentCoroutineContext().ensureActive()
+                duration = lib.duration(ctx) ?: duration
+                if ((duration ?: 0.0) > SongAnalyzer.LONGEST_SEC) throw SongTooLong()
                 val event = MpvEvent(lib.mpv_wait_event(ctx, 0.25) ?: continue).apply { read() }
                 when (event.event_id) {
                     MpvEventId.END_FILE -> {
                         val end = event.data?.let { MpvEventEndFile(it).apply { read() } }
-                        if (end?.reason == MpvEndFileReason.EOF) return true
+                        if (end?.reason == MpvEndFileReason.EOF) return Ended(duration)
                         Logger.w(TAG, "stopped early: reason ${end?.reason}, ${end?.error?.let { lib.mpv_error_string(it) }}")
-                        return false
+                        return null
                     }
-                    MpvEventId.SHUTDOWN -> return false
+                    MpvEventId.SHUTDOWN -> return null
                 }
             }
             Logger.w(TAG, "gave up after ${TIMEOUT_MS / 1000} s")
-            return false
+            return null
         } finally {
             lib.mpv_terminate_destroy(ctx)
         }
     }
+
+    /** The song's length, null before it is known. */
+    private fun MpvLibrary.duration(ctx: Pointer): Double? =
+        mpv_get_property_string(ctx, "duration")?.let { text ->
+            try {
+                text.getString(0, "UTF-8").toDoubleOrNull()?.takeIf { it > 0 }
+            } finally {
+                mpv_free(text)
+            }
+        }
 }

@@ -58,6 +58,7 @@ import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.fork.analysis.SongAnalyses // fork
 import com.simpmusic.media_jvm.fork.automix.MpvAutomix // fork
 import com.simpmusic.media_jvm.fork.automix.PreviewPlayer // fork
+import fork.automix.plan.ForkSongSpeed // fork
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
 import com.simpmusic.media_jvm.fork.SongLoudness // fork
@@ -405,6 +406,28 @@ class MpvPlayerAdapter(
             setFadeGain(0.0)
             loadFile(file.absolutePath, startPaused = true, startMs = (startSec * 1000).toLong())
         } // fork
+
+    /** Whether songs play at the speed a playlist's mixes gave them: "Mix on the beat" is in charge, and the user's own speed is normal. */ // fork
+    private fun playsSongSpeeds(): Boolean = // fork
+        songAnalyses.on && crossfadeEnabled && crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO && !crossfadeSuppressed &&
+            internalPlaybackSpeed == 1f && internalPlaybackPitch == 1f && remote == null && currentPlayer?.isPassedThrough != true
+
+    /** The speed of the song playing now, told to the mix's planner too. */ // fork
+    private fun currentSongSpeed(): Float { // fork
+        ForkSongSpeed.on = playsSongSpeeds()
+        val at = localCurrentMediaItemIndex
+        val next = if (hasNextMediaItem()) getNextMediaItemIndex() else at
+        fun id(index: Int, from: Int) = playlist.getOrNull(index)?.mediaId?.takeIf { index != from }
+        return ForkSongSpeed.playing(id(getPreviousMediaItemIndex(), at), playlist.getOrNull(at)?.mediaId, id(next, at), id(getNextMediaItemIndex(next), next)).toFloat()
+    } // fork
+
+    /** The next song's, as it will go on after a transition. */ // fork
+    private fun nextSongSpeed(index: Int): Float { // fork
+        ForkSongSpeed.on = playsSongSpeeds()
+        val from = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
+        val after = getNextMediaItemIndex(index).takeIf { it != index }?.let(playlist::getOrNull)?.mediaId
+        return ForkSongSpeed.of(playlist.getOrNull(index)?.mediaId, from, after).toFloat()
+    } // fork
 
     // Retry system - mirrors Android CrossfadeExoPlayerAdapter retry logic
     private val recovery = ForkRecovery() // fork: replaces retryCount, retryVideoId and maxRetryCount
@@ -1731,6 +1754,7 @@ class MpvPlayerAdapter(
 
         coroutineScope.cancel()
         cleanupCurrentPlayerInternal()
+        automix.cancel() // fork: a mix has a player of its own
         clearAllPrecacheInternal()
         listeners.clear()
 
@@ -2026,6 +2050,7 @@ class MpvPlayerAdapter(
                     currentPlayerIsVideo = player.videoFrames != null
                     _currentVideoFrames.value = player.videoFrames
                     setupPlayerEventsInternal(player)
+                    player.songSpeed = currentSongSpeed() // fork
                     player.applyPlaybackLevels()
                     songLoudness.follow(player, videoId) // fork
 
@@ -2576,6 +2601,7 @@ class MpvPlayerAdapter(
                             },
                         )
                         nextPlayer.setMute(true)
+                        nextPlayer.songSpeed = nextSongSpeed(nextIndex) // fork
                         nextPlayer.applyPlaybackLevels()
                         songLoudness.follow(nextPlayer, nextVideoId) // fork
                         nextPlayer.setFadeVolume(0)
@@ -3440,6 +3466,7 @@ class MpvPlayerAdapter(
                             }
 
                             if (songAnalyses.on) songAnalyses.want(songsToAnalyse()) // fork
+                            if (!isCrossfading && !automix.mixing) currentPlayer?.songSpeed = currentSongSpeed() // fork
 
                             // Check if should trigger crossfade.
                             // Use currentPlayer's time (not the timeline player) for trigger detection.
@@ -3534,7 +3561,9 @@ class MpvPlayerAdapter(
             override val nextItem
                 get() = playlist.getOrNull(getNextMediaItemIndex())?.takeIf { hasNextMediaItem() && internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE }
             override val wantsToPlay get() = internalPlayWhenReady
-            override val speed get() = internalPlaybackSpeed
+            override val speed get() = internalPlaybackSpeed * (currentPlayer?.songSpeed ?: 1f)
+
+            override fun isAlone(player: MpvPlayer) = currentPlayer === player && !isCrossfading
 
             override fun isOffLimits(item: GenericMediaItem) =
                 remote != null || LiveStreamRegistry.isLive(item.mediaId) || (watchVideoEnabled && item.isVideo())
@@ -3550,7 +3579,7 @@ class MpvPlayerAdapter(
                         else -> crossfadeDurationMs
                     }
                 val end = automix.startsAtMs ?: transitionPlans["$from>$to"]?.outgoingStartMs ?: (player.length - fadeMs)
-                return ((end - player.time) / internalPlaybackSpeed.coerceAtLeast(0.1f)).toLong()
+                return ((end - player.time) / speed.coerceAtLeast(0.1f)).toLong()
             }
 
             override fun knownDurationMs(videoId: String) = precachedPlayers[videoId]?.player?.length?.takeIf { it > 0 }
@@ -3558,6 +3587,7 @@ class MpvPlayerAdapter(
             override fun build(videoId: String): MpvPlayer? =
                 MpvPlayer.create(audioOnly = true)?.also {
                     it.setFadeVolume(0)
+                    it.songSpeed = currentPlayer?.songSpeed ?: 1f
                     it.applyPlaybackLevels()
                     songLoudness.follow(it, videoId)
                 }

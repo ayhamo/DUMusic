@@ -1180,7 +1180,7 @@ class JvmMediaPlayerHandlerImpl(
                         // and the 100ms loop stays as cheap as it was.
                         scrobbler.onProgress(player.currentPosition, player.isPlaying)
                         if (player.isPlaying) skipLimit.onProgress(player.currentMediaItem?.mediaId, player.currentPosition) // fork
-                        if (player.isPlaying) ownPlays.onProgress(player.currentMediaItem?.mediaId) // fork
+                        if (player.isPlaying) ownPlays.onProgress(player.currentMediaItem?.mediaId, player.currentPosition) // fork
                     }
                 }
             }
@@ -1426,6 +1426,8 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun onSongChosen(videoId: String) = dislikedSongs.onChosen(videoId)
+
+    override fun onStartsAtOwnPosition(videoId: String) = longTrackResume.leaveNext(videoId) // fork
 
     override fun onSongDisliked(videoId: String) = dislikedSongs.onDisliked(videoId)
 
@@ -2892,6 +2894,7 @@ class JvmMediaPlayerHandlerImpl(
             }
 
             PlayerConstants.STATE_ENDED -> {
+                ownPlays.onPlayerEnded(nowPlayingState.value.songEntity, maxOf(player.currentPosition, (_simpleMediaState.value as? SimpleMediaState.Progress)?.progress ?: 0L)) // fork
                 _simpleMediaState.value = SimpleMediaState.Ended
                 Logger.d(TAG, "onPlaybackStateChanged: Ended")
             }
@@ -3146,7 +3149,8 @@ class JvmMediaPlayerHandlerImpl(
         coroutineScope.launch {
             // The player reports the error first and settles in its error state after; skip after both.
             delay(200)
-            val online = evenOffline || canReachYouTube() // offline, skipping would only lose the place in the queue
+            // Offline, skipping would only lose the place in the queue. A downloaded song never needed the network.
+            val online = evenOffline || isDownloaded(failed.first) || canReachYouTube()
             if (player.currentMediaItem?.mediaId to player.currentMediaItemIndex != failed) return@launch
             val wanted = player.playWhenReady && player.repeatMode != PlayerConstants.REPEAT_MODE_ONE
             if (wanted && online && player.hasNextMediaItem() && skipLimit.trySkip()) {
@@ -3156,6 +3160,11 @@ class JvmMediaPlayerHandlerImpl(
                 player.pause()
             }
         }
+    }
+
+    private suspend fun isDownloaded(mediaId: String?): Boolean {
+        val videoId = mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO) ?: return false
+        return songRepository.getSongById(videoId).first()?.downloadState == DownloadState.STATE_DOWNLOADED
     }
     // end fork
 

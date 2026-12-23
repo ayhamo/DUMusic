@@ -19,6 +19,7 @@
 package com.simpmusic.media_jvm.fork.analysis
 
 import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.fork.BestMix
 import com.maxrave.domain.fork.MixLibrary
 import com.maxrave.domain.fork.MixSorter
@@ -30,6 +31,7 @@ import com.simpmusic.media_jvm.fork.automix.PreviewPlayer
 import fork.analysis.PcmFile
 import fork.analysis.SavedMixes
 import fork.analysis.SavedTransitions
+import fork.analysis.SungLyrics
 import fork.analysis.UpcomingSongs
 import fork.automix.plan.ForkV2Analysis
 import java.io.File
@@ -62,7 +64,10 @@ internal class SongAnalyses(
             client = OkHttpClient.Builder().applyAppNetwork().build(),
             app =
                 object : UpcomingSongs.App {
-                    override suspend fun decode(id: String, into: File) = decodeKnown(id, into)
+                    override suspend fun decode(id: String, into: File): PcmFile? {
+                        OnnxFiles.keepIn(File(kept, "onnxruntime")) // here: off the player's thread, and always before the first model
+                        return decodeKnown(id, into)
+                    }
 
                     override suspend fun aboutForApple(id: String, durationSec: Double): Song? {
                         if (!settings.automixAppleBeats.first()) return null
@@ -87,7 +92,7 @@ internal class SongAnalyses(
 
                     override suspend fun decode(id: String, into: File) = decodeKnown(id, into)
 
-                    override suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) = preview.play(file, startSec, endSec, at)
+                    override suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) = preview.play(file, speed, startSec, endSec, at)
                 },
         )
     }
@@ -119,7 +124,13 @@ internal class SongAnalyses(
 
     val count: Int get() = if (on) songs.changes.value else 0
 
-    suspend fun get(id: String): ForkV2Analysis? = if (on) songs.get(id) else null
+    suspend fun get(id: String): ForkV2Analysis? = if (on) songs.get(id)?.also { learnLyrics(id) } else null
+
+    /** A video's sound often isn't the song's own, whose times the lyrics have. */
+    private suspend fun learnLyrics(id: String) {
+        val item = items[id]?.takeUnless { it.isVideo() } ?: return
+        SungLyrics.learn(id, item.metadata.title.orEmpty(), item.metadata.artist.orEmpty())
+    }
 
     val ahead: Int get() = songs.ahead
 

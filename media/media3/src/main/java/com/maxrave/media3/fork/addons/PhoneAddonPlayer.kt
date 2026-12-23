@@ -117,13 +117,17 @@ internal class PhoneAddonPlayer(private val deck: PhoneDeck, private val media: 
             try {
                 val spare = deck.build(videoId).also { built = it }
                 val result = withTimeoutOrNull(SWAP_MS) { blend(from, spare, item.toMedia3MediaItem(), to) } ?: Swap.FAILED
-                taken = result == Swap.DONE
+                if (result == Swap.DONE) {
+                    // Not inside the timeout: cancelled there, this would release the player that plays by then.
+                    taken = true
+                    deck.take(spare)
+                }
                 result
             } finally {
                 swapping = false
                 if (!taken) {
                     built?.player?.release()
-                    if (deck.steady === from) from.volume = deck.volume
+                    if (deck.isAlone(from)) from.volume = deck.volume
                 }
             }
         }
@@ -183,9 +187,7 @@ internal class PhoneAddonPlayer(private val deck: PhoneDeck, private val media: 
             from.volume = deck.volume * (1 - part)
             delay(FADE_STEP_MS)
         }
-        if (!undisturbed()) return Swap.LATER
-        deck.take(spare)
-        return Swap.DONE
+        return if (undisturbed()) Swap.DONE else Swap.LATER
     }
 
     /** Changes with every seek, and with nothing else while a song plays. */

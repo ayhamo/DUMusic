@@ -92,16 +92,48 @@ class OwnPlaysTest {
     fun `only own songs are told of and each play once`() {
         val told = Told()
         val plays = OwnPlays(CoroutineScope(Dispatchers.Unconfined), { told }, { null }, { 1_000_000 })
-        plays.onProgress("dQw4w9WgXcQ")
+        plays.onProgress("dQw4w9WgXcQ", 5_000)
         plays.onListenEnded(song("dQw4w9WgXcQ"), 90_000)
-        plays.onProgress("own:radio:nd:1")
+        plays.onProgress("own:radio:nd:1", 5_000)
         plays.onListenEnded(song("own:radio:nd:1"), 90_000)
-        plays.onProgress(OWN)
-        plays.onProgress(OWN)
+        plays.onProgress(OWN, 5_000)
+        plays.onProgress(OWN, 10_000)
         plays.onListenEnded(song(OWN), 90_000)
-        plays.onProgress(OWN)
+        plays.onProgress(OWN, 5_000)
         plays.onListenEnded(song(OWN), 5_000)
         assertEquals(listOf("start", "playing $OWN", "heard $OWN at 910000", "playing $OWN"), told.news)
+    }
+
+    private fun heard(listen: OwnPlays.() -> Unit): Int {
+        val told = Told()
+        OwnPlays(CoroutineScope(Dispatchers.Unconfined), { told }, { null }, { 1_000_000 }).listen()
+        return told.news.count { it.startsWith("heard") }
+    }
+
+    private fun OwnPlays.playToTheEnd() {
+        onProgress(OWN, 5_000)
+        onProgress(OWN, 95_000)
+        onPlayerEnded(song(OWN), 100_000)
+    }
+
+    @Test
+    fun `the last song of the queue counts once`() {
+        assertEquals(1, heard { playToTheEnd() })
+        assertEquals(1, heard { playToTheEnd(); onListenEnded(song(OWN), 100_000) }, "another song after it")
+        assertEquals(1, heard { playToTheEnd(); onPlayerEnded(song(OWN), 100_000) }, "told twice")
+        assertEquals(1, heard { playToTheEnd(); onProgress(OWN, 80_000); onPlayerEnded(song(OWN), 100_000) }, "sought back a little")
+    }
+
+    @Test
+    fun `a song played again counts again, once it was heard`() {
+        assertEquals(2, heard { playToTheEnd(); playToTheEnd() })
+        assertEquals(1, heard { playToTheEnd(); onProgress(OWN, 5_000); onListenEnded(song(OWN), 6_000) })
+    }
+
+    @Test
+    fun `a song that never played doesn't count at its end`() {
+        assertEquals(0, heard { onPlayerEnded(song(OWN), 100_000) })
+        assertEquals(0, heard { onProgress("dQw4w9WgXcQ", 5_000); onPlayerEnded(song("dQw4w9WgXcQ"), 100_000) })
     }
 
     private companion object {

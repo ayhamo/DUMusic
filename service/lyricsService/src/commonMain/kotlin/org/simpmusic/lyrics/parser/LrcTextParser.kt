@@ -35,7 +35,7 @@ fun parseSyncedLyrics(data: String): Lyrics {
             val minutes = matchResult.groupValues[1].toLong()
             val seconds = matchResult.groupValues[2].toLong()
             val milliseconds = matchResult.groupValues[3].toLong()
-            val timeInMillis = minutes * 60_000L + seconds * 1000L + milliseconds
+            val timeInMillis = minutes * 60_000L + seconds * 1000L + milliseconds * 10 // fork: two digits are hundredths
             // Trim, don't drop a fixed first character. Most providers leave a space after
             // "]", but LRCLIB packs the text right against it — "[00:27.12]boy, you got me"
             // — so removeRange(0, 1) ate the first letter of every single line.

@@ -107,7 +107,7 @@ internal class PcAddonPlayer(private val deck: PcDeck, private val copies: PcCop
                 swapping = false
                 if (!taken) {
                     built?.release()
-                    from.setFadeVolume(100)
+                    if (deck.isAlone(from)) from.setFadeVolume(100)
                 }
             }
         }
@@ -196,7 +196,10 @@ internal class Blend(
         }
         // The faded sound is still on its way to the speaker.
         delay(OUTPUT_MS)
-        return if (undisturbed()) Swap.DONE else Swap.LATER
+        // A seek still goes to [from]. While it lasts nothing is heard there, and then it shows as a jump.
+        var misses = 0
+        while (from.heardSec == null && misses++ < READINGS) delay(POLL_MS)
+        return if (from.heardSec != null && steady()) Swap.DONE else Swap.LATER
     }
 
     private var seen: Pair<Long, Double>? = null
@@ -239,7 +242,7 @@ internal class Blend(
         when {
             abs(off) <= NUDGE_SEC -> {
                 // another speed than 1 needs mpv's pitch correction all the time
-                val rate = { x: Float -> if (speed == 1f) to.catchUp(x) else to.setRate(speed * x) }
+                val rate = { x: Float -> if (speed == 1f) to.catchUp(x) else to.setRate(speed / to.songSpeed * x) }
                 rate(if (off > 0) 1 - NUDGE else 1 + NUDGE)
                 delay((abs(off) / NUDGE / speed * 1000).toLong())
                 rate(1f)

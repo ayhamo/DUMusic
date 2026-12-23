@@ -22,6 +22,7 @@ import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.source.MediaSource
 import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.fork.BestMix
 import com.maxrave.domain.fork.MixLibrary
 import com.maxrave.domain.fork.MixSorter
@@ -34,6 +35,7 @@ import com.maxrave.media3.fork.automix.PreviewPlayer
 import fork.analysis.PcmFile
 import fork.analysis.SavedMixes
 import fork.analysis.SavedTransitions
+import fork.analysis.SungLyrics
 import fork.analysis.UpcomingSongs
 import fork.automix.plan.ForkV2Analysis
 import java.io.File
@@ -93,7 +95,7 @@ internal class SongAnalyses(
 
                     override suspend fun decode(id: String, into: File) = decodeKnown(id, into)
 
-                    override suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) = preview.play(file, startSec, endSec, at)
+                    override suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) = preview.play(file, speed, startSec, endSec, at)
                 },
         )
     }
@@ -123,7 +125,13 @@ internal class SongAnalyses(
 
     val count: Int get() = if (on) songs.changes.value else 0
 
-    suspend fun get(id: String): ForkV2Analysis? = AutomixTest.analysis(id) ?: if (on) songs.get(id) else null
+    suspend fun get(id: String): ForkV2Analysis? = AutomixTest.analysis(id) ?: if (on) songs.get(id)?.also { learnLyrics(id) } else null
+
+    /** A video's sound often isn't the song's own, whose times the lyrics have. */
+    private suspend fun learnLyrics(id: String) {
+        val item = items[id]?.takeUnless { it.isVideo() } ?: return
+        SungLyrics.learn(id, item.metadata.title.orEmpty(), item.metadata.artist.orEmpty())
+    }
 
     val ahead: Int get() = songs.ahead
 

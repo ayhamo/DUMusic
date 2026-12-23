@@ -54,6 +54,19 @@ internal class LongTrackResume(
     @Volatile
     private var pendingMs: Long? = null
 
+    // fork
+    /** The track about to start at a position of its own. */
+    @Volatile
+    private var leftAlone: String? = null
+
+    /** [videoId] is about to start at a position the caller sets, such as a saved queue's: it stays there. */
+    fun leaveNext(videoId: String) {
+        leftAlone = videoId
+        // Already playing, it does not start again.
+        if (currentVideoId == videoId) pendingMs = null
+    }
+    // end fork
+
     @Volatile
     private var startedAt: TimeSource.Monotonic.ValueTimeMark? = null
 
@@ -71,6 +84,9 @@ internal class LongTrackResume(
         currentVideoId = videoId
         pendingMs = null
         startedAt = TimeSource.Monotonic.markNow()
+        val leave = leftAlone == videoId // fork
+        leftAlone = null // fork
+        if (leave) return // fork
         // A Listen Together room decides the position.
         if (!enabled || player.crossfadeSuppressed) return
         scope.launch(onFailure) {

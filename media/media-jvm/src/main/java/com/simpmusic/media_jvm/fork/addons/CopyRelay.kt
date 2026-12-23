@@ -71,25 +71,30 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
     private val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
     /** Enough for the songs loaded at any time; older ones have been played. */
-    private val entries =
-        object : LinkedHashMap<Int, Entry>(16, 0.75f, true) {
-            override fun removeEldestEntry(eldest: Map.Entry<Int, Entry>) = size > KEPT
-        }
+    private class Latest : LinkedHashMap<Int, Entry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Int, Entry>) = size > KEPT
+    }
+
+    private val entries = Latest()
+
+    /** Apart, so that many comparisons don't push out the song that plays. */
+    private val compared = Latest()
     private var count = 0
 
     private val port: Int by lazy(::start)
 
     /** What mpv opens for [ready]. */
-    fun link(ready: ReadyCopy): String = add(ready.copy, Entry(CopyLink({ ready.copy }, { renew(ready) })))
+    fun link(ready: ReadyCopy): String = add(entries, ready.copy, Entry(CopyLink({ ready.copy }, { renew(ready) })))
 
     /** For the comparison, before a copy is anyone's. */
-    fun link(copy: AddonCopy): String = add(copy, Entry(CopyLink({ copy }, { false })))
+    fun link(copy: AddonCopy): String = add(compared, copy, Entry(CopyLink({ copy }, { false })))
 
     private fun add(
+        to: Latest,
         copy: AddonCopy,
         entry: Entry,
     ): String {
-        val id = synchronized(entries) { (++count).also { entries[it] = entry } }
+        val id = synchronized(entries) { (++count).also { to[it] = entry } }
         return "http://127.0.0.1:$port/$token/$id/" + if (copy.transport == Transport.FILE) "file" else "list.m3u8"
     }
 
@@ -108,7 +113,7 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
     }
 
     private suspend fun answer(call: ApplicationCall) {
-        val entry = call.parameters["id"]?.toIntOrNull()?.let { synchronized(entries) { entries[it] } }
+        val entry = call.parameters["id"]?.toIntOrNull()?.let { synchronized(entries) { entries[it] ?: compared[it] } }
         if (call.parameters["token"] != token || entry == null) return call.respond(HttpStatusCode.NotFound)
         val name = call.parameters["name"].orEmpty()
         try {

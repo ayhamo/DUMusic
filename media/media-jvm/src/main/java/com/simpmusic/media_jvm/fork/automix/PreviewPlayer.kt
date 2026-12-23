@@ -25,9 +25,10 @@ import kotlinx.coroutines.delay
 /** Plays a rendered transition by itself, on a player that [open] gives paused and silent. */
 internal class PreviewPlayer(private val open: (File, startSec: Double) -> MpvPlayer?) {
     /** From [startSec] to [endSec], saying where it is. Cancel to stop. */
-    suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) {
+    suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) {
         val player = open(file, startSec) ?: return
         try {
+            player.songSpeed = speed.toFloat()
             player.setFadeGain(1.0)
             player.play()
             var last = startSec

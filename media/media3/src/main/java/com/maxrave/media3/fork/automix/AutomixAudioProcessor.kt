@@ -65,6 +65,7 @@ internal class AutomixAudioProcessor : BaseAudioProcessor() {
 
     @Volatile
     private var armed: OnePlayerMixer? = null
+    private var playing: OnePlayerMixer? = null // the one [listening] and [mixing] are about
     private var listening = false
     private var mixing = false
     private var block = FloatArray(0)
@@ -143,11 +144,22 @@ internal class AutomixAudioProcessor : BaseAudioProcessor() {
         muted = false
     }
 
+    /** What is armed; a mixer that took another's place, or none, starts afresh. */
+    private fun current(): OnePlayerMixer? {
+        val mixer = armed
+        if (mixer !== playing) {
+            playing = mixer
+            listening = false
+            mixing = false
+        }
+        return mixer
+    }
+
     override fun queueInput(inputBuffer: ByteBuffer) {
         val available = inputBuffer.remaining() / inputAudioFormat.bytesPerFrame
         if (available == 0) return
         if (frames == 0L) head = Math.round(anchorUs * inputAudioFormat.sampleRate / 1e6)
-        val mixer = armed
+        val mixer = current()
         when {
             mixer != null -> outgoing(mixer, inputBuffer, available)
             muted -> incoming(inputBuffer, available)
@@ -224,7 +236,7 @@ internal class AutomixAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun getOutput(): ByteBuffer {
-        val mixer = armed
+        val mixer = current()
         if (mixing && mixer != null && !hasPendingOutput() && !mixer.wantsOutgoing() && !(inputEnded && mixer.finished)) {
             if (block.size < mixer.blockFrames * 2) block = FloatArray(mixer.blockFrames * 2)
             mixer.render(block)
@@ -237,10 +249,14 @@ internal class AutomixAudioProcessor : BaseAudioProcessor() {
 
     override fun onQueueEndOfStream() {
         inputEnded = true
-        if (mixing) armed?.endOutgoing()
+        val mixer = current()
+        if (mixing) mixer?.endOutgoing()
     }
 
-    override fun isEnded(): Boolean = super.isEnded() && (!mixing || armed?.finished != false)
+    override fun isEnded(): Boolean {
+        val mixer = current()
+        return super.isEnded() && (!mixing || mixer?.finished != false)
+    }
 
     private fun advance(n: Int) {
         frames += n

@@ -27,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
 import org.simpmusic.fork.ownmusic.OwnCovers
+import org.simpmusic.fork.sources.media.holdsMessage
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
 import java.io.File
@@ -49,6 +50,8 @@ class OwnCoverProvider : ContentProvider() {
         if (mode != "r" || (caller != context.packageName && caller !in CAR_APPS)) throw FileNotFoundException("Not for this app")
         val cover = uri.lastPathSegment?.let(SourceKey::parse)?.takeIf { it.kind == ItemKind.Cover } ?: throw FileNotFoundException()
         val file = File(File(context.cacheDir, "owncovers").apply { mkdirs() }, name(cover))
+        // A server's error, stored as the picture by an older version.
+        if (file.exists() && file.holdsMessage()) file.delete()
         if (!file.exists()) fetch(cover, file)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }

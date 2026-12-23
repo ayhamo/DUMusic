@@ -113,7 +113,7 @@ class AutomixAudioProcessorTest {
 
     /** Two songs nobody analysed: the planner's plain crossfade, both at their own speed. */
     private fun mixer(rate: Int, inRate: Int = rate): OnePlayerMixer {
-        val plan = ForkV2Automix.planBlend("a", "b", null, null, seconds, 5.0)
+        val plan = ForkV2Automix.planShown("a", "b", null, null, seconds, 5.0)
         val song = IncomingSong(rate, 60.0)
         val mixer = OnePlayerMixer(plan, rate, song)
         song.begin(0.0, inRate)
@@ -221,6 +221,24 @@ class AutomixAudioProcessorTest {
         assertFalse(sink.processor.holdsMix)
         for (f in sink.out.indices) assertEquals(a(m.startFrame + 10 + f, rate), sink.out[f], 2e-5f)
         assertFalse(sink.processor.arm(mixer(44_100)))
+    }
+
+    @Test
+    fun aMixPlannedAnewAfterACancelledOneDoesNotGoOnInItsPlace() {
+        val rate = 48_000
+        val frames = (seconds * rate).toLong()
+        val sink = Sink(rate, 2, false, 0, frames, ::a)
+        val m = mixer(rate)
+        sink.processor.arm(m)
+        sink.playTo((m.startFrame + 4096).toInt())
+        assertTrue(sink.processor.holdsMix)
+        // cancelled inside it, and another one armed before the audio thread comes by again
+        sink.processor.cancel()
+        assertTrue(sink.processor.arm(mixer(rate)))
+        sink.playTo(Int.MAX_VALUE)
+        assertTrue(sink.isEnded)
+        assertFalse("too late for the new one", sink.processor.holdsMix)
+        for (back in 1..rate) assertEquals(a(frames - back, rate), sink.out[sink.out.size - back], 2e-5f)
     }
 
     @Test

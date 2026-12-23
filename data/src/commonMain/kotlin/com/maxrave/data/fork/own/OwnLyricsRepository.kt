@@ -19,17 +19,21 @@
 package com.maxrave.data.fork.own
 
 import com.maxrave.common.fork.isOwnSong
+import com.maxrave.domain.data.entities.LyricsEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.lyrics.LyricsCandidate
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.LyricsSourceAnswer
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.fork.OwnMusicLink
+import com.maxrave.domain.fork.SavedLine
+import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.utils.Resource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
@@ -39,6 +43,20 @@ internal class OwnLyricsRepository(
     private val online: LyricsCanvasRepository,
     private val link: () -> OwnMusicLink? = ::ownMusicLink,
 ) : LyricsCanvasRepository by online {
+    init {
+        SavedLyrics.read = { id -> online.getSavedLyrics(id).first()?.syncedLines() }
+    }
+
+    override suspend fun insertLyrics(lyricsEntity: LyricsEntity) {
+        online.insertLyrics(lyricsEntity)
+        SavedLyrics.saved()
+    }
+
+    override suspend fun insertPickedLyrics(lyricsEntity: LyricsEntity) {
+        online.insertPickedLyrics(lyricsEntity)
+        SavedLyrics.saved()
+    }
+
     override suspend fun getOwnLyrics(videoId: String): Lyrics? = if (isOwnSong(videoId)) link()?.lyrics(videoId)?.toLyrics() else null
 
     override fun getYouTubeCaption(
@@ -104,3 +122,10 @@ internal class OwnLyricsRepository(
         val BY_ID = setOf(LyricsSource.SIMPMUSIC, LyricsSource.YOUTUBE)
     }
 }
+
+internal fun LyricsEntity.syncedLines(): List<SavedLine>? =
+    if (error || syncType == null || syncType == "UNSYNCED") {
+        null
+    } else {
+        lines.orEmpty().mapNotNull { line -> line.startTimeMs.toLongOrNull()?.let { SavedLine(it, line.endTimeMs.toLongOrNull(), line.words) } }
+    }

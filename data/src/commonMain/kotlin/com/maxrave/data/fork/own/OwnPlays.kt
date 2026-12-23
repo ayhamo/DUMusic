@@ -37,6 +37,9 @@ internal fun ownMusicLink(): OwnMusicLink? = KoinPlatform.getKoinOrNull()?.getOr
 /** As much of a song as SimpMusic's own statistics want before they count it. */
 private const val HEARD_PART = 0.2f
 
+/** A song seen this close to its start is played anew. More than the time between two calls of `onProgress`. */
+private const val NEW_PLAY_MS = 20_000L
+
 internal fun isHeard(
     positionMs: Long,
     durationSeconds: Int,
@@ -54,15 +57,37 @@ internal class OwnPlays(
 ) {
     private var shown: String? = null
 
+    /** The song whose end was already told, until it plays from its start again. */
+    private var ended: String? = null
+
     init {
         scope.launch { link()?.start() }
     }
 
     /** Every few seconds while [mediaId] plays. */
-    fun onProgress(mediaId: String?) {
+    fun onProgress(
+        mediaId: String?,
+        positionMs: Long,
+    ) {
+        if (mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO) != ended || positionMs < NEW_PLAY_MS) ended = null
         if (mediaId == shown) return
         shown = mediaId
         if (mediaId != null && isCounted(mediaId)) link()?.playing(mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO))
+    }
+
+    /**
+     * The player came to the end of [song]. No other song may follow, so the server is told now, and
+     * [onListenEnded] doesn't tell it again. Not for a song that never played, such as one sought to its end.
+     */
+    fun onPlayerEnded(
+        song: SongEntity?,
+        positionMs: Long,
+    ) {
+        if (song == null || song.videoId == ended || shown?.removePrefix(MERGING_DATA_TYPE.VIDEO) != song.videoId) return
+        if (!isCounted(song.videoId) || !isHeard(positionMs, song.durationSeconds)) return
+        shown = null
+        ended = song.videoId
+        link()?.heard(song.videoId, now() - positionMs)
     }
 
     /** [song] played until [positionMs] and is over. */
@@ -72,7 +97,7 @@ internal class OwnPlays(
     ) {
         shown = null
         if (!isCounted(song.videoId) || !isHeard(positionMs, song.durationSeconds)) return
-        link()?.heard(song.videoId, now() - positionMs)
+        if (song.videoId != ended) link()?.heard(song.videoId, now() - positionMs)
         history()?.let { history ->
             scope.launch(Dispatchers.Default) {
                 try {

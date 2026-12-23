@@ -43,6 +43,7 @@ internal class AutomixVoice {
 
     private inner class Sink(delegate: AudioSink) : ForwardingAudioSink(delegate) {
         private val clock = SongClock()
+        private var bufferUs = C.TIME_UNSET
 
         override fun configure(audioSinkConfig: AudioSinkConfig) {
             clock.configured(audioSinkConfig.format)
@@ -59,7 +60,14 @@ internal class AutomixVoice {
             presentationTimeUs: Long,
             encodedAccessUnitCount: Int,
         ): Boolean {
-            clock.first(presentationTimeUs)?.let { processor.anchorUs = it }
+            // a change of speed flushes the processors alone: they then count on from the buffer that comes next
+            val first = clock.first(presentationTimeUs)
+            if (first != null) {
+                processor.anchorUs = first
+            } else if (presentationTimeUs != bufferUs) {
+                processor.anchorUs = clock.raw(presentationTimeUs)
+            }
+            bufferUs = presentationTimeUs
             return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         }
 
