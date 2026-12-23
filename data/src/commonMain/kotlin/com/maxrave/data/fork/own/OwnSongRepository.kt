@@ -9,6 +9,7 @@ import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.genre.SongGenre
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.fork.OwnMusicLink
+import com.maxrave.domain.fork.OwnRadioPart
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
@@ -21,6 +22,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 internal const val NOT_ON_YOUTUBE = "This song is your own, YouTube doesn't have it"
+
+private const val NOTHING_SIMILAR = "Your music has nothing that goes with this song, or its server didn't answer"
 
 private const val SONG_RADIO = "RDAMVM"
 
@@ -55,7 +58,14 @@ internal class OwnSongRepository(
         continuation: String,
         fromPlaylist: Boolean,
     ): Flow<Pair<ArrayList<Track>?, String?>> =
-        if (isOwnRadio(playlistId)) flowOf(null to null) else youTube.getContinueTrack(playlistId, continuation, fromPlaylist)
+        if (isOwnRadio(playlistId) || isOwnSong(continuation)) {
+            flow {
+                val part = link()?.moreRadio(playlistId.removePrefix(SONG_RADIO), continuation)
+                emit(part?.tracks?.let(::ArrayList) to part?.next)
+            }
+        } else {
+            youTube.getContinueTrack(playlistId, continuation, fromPlaylist)
+        }
 
     override fun getSongInfo(videoId: String): Flow<SongInfoEntity?> = if (isOwnSong(videoId)) flowOf(null) else youTube.getSongInfo(videoId)
 
@@ -103,16 +113,23 @@ internal class OwnSongRepository(
         if (isOwnSong(videoId)) flowOf(DownloadProgress.failed(NOT_ON_YOUTUBE)) else youTube.downloadToFile(track, path, videoId, isVideo)
 
     override fun getRelatedData(videoId: String): Flow<Resource<Pair<List<Track>, String?>>> =
-        if (isOwnSong(videoId)) flowOf(Resource.Error(NOT_ON_YOUTUBE)) else youTube.getRelatedData(videoId)
+        if (isOwnSong(videoId)) radio { it.playOn(videoId) } else youTube.getRelatedData(videoId)
 
     override fun getComments(videoId: String): Flow<Resource<YouTubeCommentsPage?>> =
         if (isOwnSong(videoId)) flowOf(Resource.Error(NOT_ON_YOUTUBE)) else youTube.getComments(videoId)
 
     override fun getRadioFromEndpoint(endpoint: YouTubeWatchEndpoint): Flow<Resource<Pair<List<Track>, String?>>> =
         if (isOwnSong(endpoint.videoId) || isOwnRadio(endpoint.playlistId)) {
-            flowOf(Resource.Error(NOT_ON_YOUTUBE))
+            val seed = endpoint.videoId?.takeIf(::isOwnSong) ?: endpoint.playlistId.orEmpty().removePrefix(SONG_RADIO)
+            radio { it.startRadio(seed) }
         } else {
             youTube.getRadioFromEndpoint(endpoint)
+        }
+
+    private fun radio(ask: suspend (OwnMusicLink) -> OwnRadioPart?): Flow<Resource<Pair<List<Track>, String?>>> =
+        flow {
+            val part = link()?.let { ask(it) }
+            emit(if (part == null) Resource.Error(NOTHING_SIMILAR) else Resource.Success(part.tracks to part.next))
         }
 
     private companion object {
