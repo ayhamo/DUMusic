@@ -4,7 +4,10 @@ import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.fork.isOwnSong
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.fork.OwnMusicLink
+import com.maxrave.logger.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform
 import kotlin.time.Clock
@@ -22,8 +25,9 @@ internal fun isHeard(
 
 /** Tells the servers of the user's own songs what plays and what was heard. */
 internal class OwnPlays(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val link: () -> OwnMusicLink? = ::ownMusicLink,
+    private val history: () -> OwnHistory? = { KoinPlatform.getKoinOrNull()?.getOrNull() },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private var shown: String? = null
@@ -45,6 +49,18 @@ internal class OwnPlays(
         positionMs: Long,
     ) {
         shown = null
-        if (isOwnSong(song.videoId) && isHeard(positionMs, song.durationSeconds)) link()?.heard(song.videoId, now() - positionMs)
+        if (!isOwnSong(song.videoId) || !isHeard(positionMs, song.durationSeconds)) return
+        link()?.heard(song.videoId, now() - positionMs)
+        history()?.let { history ->
+            scope.launch(Dispatchers.Default) {
+                try {
+                    history.heard(song)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.w("OwnPlays", "Not counted on YouTube: ${e::class.simpleName}")
+                }
+            }
+        }
     }
 }

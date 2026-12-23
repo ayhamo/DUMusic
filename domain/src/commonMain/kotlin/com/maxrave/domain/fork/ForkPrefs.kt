@@ -34,6 +34,9 @@ object ForkPrefs {
 
     /** Portable PC app: look for a new version at every start. */
     const val AUTO_UPDATE = "fork_auto_update"
+
+    /** Songs of the user's own that YouTube has too count in its history. */
+    const val OWN_IN_YOUTUBE_HISTORY = "fork_own_in_youtube_history"
 }
 
 fun DataStoreManager.forkSwitch(key: String): Flow<Boolean> = getString(key).map { it == DataStoreManager.TRUE }.distinctUntilChanged()
