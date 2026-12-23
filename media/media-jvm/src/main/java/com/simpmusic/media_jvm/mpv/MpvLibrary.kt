@@ -151,6 +151,22 @@ interface MpvLibrary : Library {
      */
     fun mpv_wakeup(ctx: Pointer)
 
+    // fork
+    /** `int mpv_hook_add(mpv_handle *ctx, uint64_t reply_userdata, const char *name, int priority);` */
+    fun mpv_hook_add(
+        ctx: Pointer,
+        replyUserdata: Long,
+        name: String,
+        priority: Int,
+    ): Int
+
+    /** `int mpv_hook_continue(mpv_handle *ctx, uint64_t id);` mpv waits at the hook until this is called. */
+    fun mpv_hook_continue(
+        ctx: Pointer,
+        id: Long,
+    ): Int
+    // end fork
+
     // ---- render API (render.h) ----
 
     /**
@@ -598,6 +614,18 @@ open class MpvEventEndFile(
 
     @JvmField var error: Int = 0
 }
+
+// fork
+/** `struct mpv_event_hook` - client.h. LP64 layout: name@0, id@8. */
+@Structure.FieldOrder("name", "id")
+open class MpvEventHook(
+    pointer: Pointer? = null,
+) : Structure(pointer) {
+    @JvmField var name: Pointer? = null
+
+    @JvmField var id: Long = 0
+}
+// end fork
 
 /**
  * `enum mpv_render_param_type` — render.h. Values read literally; the SW block is 17..20.

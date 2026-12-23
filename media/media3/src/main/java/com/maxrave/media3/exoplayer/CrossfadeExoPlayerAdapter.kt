@@ -65,6 +65,9 @@ import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
+import com.maxrave.domain.fork.ForkPrefs // fork
+import com.maxrave.domain.fork.SkipFade // fork
+import com.maxrave.domain.fork.forkSwitch // fork
 import com.maxrave.media3.fork.automix.Automix // fork
 import com.maxrave.media3.fork.automix.AutomixTest // fork
 import com.maxrave.media3.fork.automix.AutomixVoice // fork
@@ -150,6 +153,7 @@ internal class CrossfadeExoPlayerAdapter(
     // ========== Crossfade Settings (loaded from DataStore) ==========
 
     init {
+        coroutineScope.launch { dataStoreManager.forkSwitch(ForkPrefs.CROSSFADE_ON_SKIP).collect { crossfadeOnSkip = it } } // fork
         coroutineScope.launch {
             dataStoreManager.crossfadeEnabled.collect { enabled ->
                 crossfadeEnabled = (enabled == DataStoreManager.TRUE)
@@ -485,6 +489,7 @@ internal class CrossfadeExoPlayerAdapter(
 
     @Volatile
     private var crossfadeDurationMs = 5000
+    private var crossfadeOnSkip = false // fork
 
     @Volatile
     private var djCrossfadeEnabled = true
@@ -1050,7 +1055,7 @@ internal class CrossfadeExoPlayerAdapter(
                 commitIncomingAsCurrentInternal()
             }
             if (hasNextMediaItem()) {
-                seekTo(getNextMediaItemIndex(), 0)
+                skipTo(getNextMediaItemIndex(), wasCrossfading) // fork: was seekTo(index, 0)
             } else if (wasCrossfading) {
                 // A+1 was the last track — stay on it (already promoted), just refresh metadata.
                 forwardingPlayer.notifyMediaItemChanged()
@@ -1062,6 +1067,7 @@ internal class CrossfadeExoPlayerAdapter(
         coroutineScope.launch {
             // During a crossfade, commit the incoming track (A+1) as current FIRST, so the
             // 3-second rule below evaluates against A+1's position/index (Direction 1).
+            val wasCrossfading = isCrossfading // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekToPrevious: committing incoming (A+1) first")
                 commitIncomingAsCurrentInternal()
@@ -1079,7 +1085,7 @@ internal class CrossfadeExoPlayerAdapter(
             } else if (hasPreviousMediaItem()) {
                 Logger.d(TAG, "seekToPrevious: pos=${position}ms <= ${positionThresholdMs}ms — going to previous track")
                 val prevIndex = getPreviousMediaItemIndex()
-                seekTo(prevIndex, 0)
+                skipTo(prevIndex, wasCrossfading) // fork: was seekTo(prevIndex, 0)
             } else if (!isCurrentTrackLive()) {
                 Logger.d(TAG, "seekToPrevious: No previous item, seeking to start")
                 seekTo(0)
@@ -1090,6 +1096,7 @@ internal class CrossfadeExoPlayerAdapter(
     override fun seekToPreviousMediaItem() {
         coroutineScope.launch {
             // Mirror seekToPrevious(): commit the incoming track (A+1) as current first.
+            val wasCrossfading = isCrossfading // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekToPreviousMediaItem: committing incoming (A+1) first")
                 commitIncomingAsCurrentInternal()
@@ -1100,12 +1107,33 @@ internal class CrossfadeExoPlayerAdapter(
             if (hasPreviousMediaItem()) {
                 val prevIndex = getPreviousMediaItemIndex()
                 Logger.d(TAG, "seekToPreviousMediaItem: jumping to previous index=$prevIndex")
-                seekTo(prevIndex, 0)
+                skipTo(prevIndex, wasCrossfading) // fork: was seekTo(prevIndex, 0)
             } else {
                 Logger.d(TAG, "seekToPreviousMediaItem: No previous item — no-op")
             }
         }
     }
+
+    // fork
+    /** Next and Previous: a blend when the user wants one, else the cut. A press during a blend always cuts. */
+    private fun skipTo(
+        index: Int,
+        duringBlend: Boolean,
+    ) {
+        if (crossfadeOnSkip && !duringBlend && isSkipBlendable(index)) triggerCrossfadeTransition(index, skip = true) else seekTo(index, 0)
+    }
+
+    private fun isSkipBlendable(index: Int): Boolean {
+        val from = currentMediaItem ?: return false
+        val to = playlist.getOrNull(index) ?: return false
+        val sameAlbum = skipCrossfadeInAlbum && from.mediaId in internalAlbumTrackIds && to.mediaId in internalAlbumTrackIds
+        val video = watchVideoEnabled && (from.isVideo() || to.isVideo())
+        val live = LiveStreamRegistry.isLive(from.mediaId) || LiveStreamRegistry.isLive(to.mediaId)
+        return crossfadeEnabled && currentPlayer?.isPlaying == true && !crossfadeSuppressed && !crossfadeHeldBySleepTimer && !isCastActive &&
+            from.mediaId != to.mediaId && !sameAlbum && !video && !live &&
+            SkipFade.enoughLeft(currentPlayer?.currentPosition ?: 0L, currentPlayer?.duration ?: 0L)
+    }
+    // end fork
 
     /**
      * An empty playlist that gains an item points at it, as ExoPlayer's own does. clearMediaItems()
@@ -2440,7 +2468,7 @@ internal class CrossfadeExoPlayerAdapter(
      * from the current player to the next player. The old player's STATE_ENDED
      * event is then ignored (no listener to fire).
      */
-    private fun triggerCrossfadeTransition(nextIndex: Int) {
+    private fun triggerCrossfadeTransition(nextIndex: Int, skip: Boolean = false) { // fork: skip
         if (nextIndex !in playlist.indices || isCrossfading || isCastActive) return
 
         // Pinned now, not inside the launch: the target is already chosen, and an append that runs
@@ -2457,7 +2485,7 @@ internal class CrossfadeExoPlayerAdapter(
 
                 // The placed transition, if the outgoing track is at its window. The end-of-file
                 // path and a fade begun after a seek past the window get the plain fade from 0.
-                val isAutoMode = crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO
+                val isAutoMode = crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO && !skip // fork: && !skip
                 val plan =
                     if (isAutoMode) {
                         val outgoingVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: ""
@@ -2465,7 +2493,7 @@ internal class CrossfadeExoPlayerAdapter(
                     } else {
                         null
                     }
-                val incomingStartMs = automix.incomingStartMs ?: plan?.incomingStartMs ?: 0L // fork
+                val incomingStartMs = automix.incomingStartMs?.takeUnless { skip } ?: plan?.incomingStartMs ?: 0L // fork
 
                 // Get or create secondary player
                 val cachedPlayerEntry =
@@ -2531,7 +2559,7 @@ internal class CrossfadeExoPlayerAdapter(
                     } else if (isAutoMode) {
                         resolveAutoCrossfadeDurationMs(currentVideoId, nextVideoId)
                     } else {
-                        crossfadeDurationMs
+                        SkipFade.durationMs(crossfadeDurationMs) // fork: was crossfadeDurationMs
                     }
                 val bpmSpeedRatio = if (isAutoMode) calculateBpmSpeedRatio(currentVideoId, nextVideoId) else 1.0f
                 val keyPitchRatio = if (isAutoMode) calculateKeyPitchRatio(currentVideoId, nextVideoId) else 1.0f
