@@ -99,4 +99,10 @@ project(":media-jvm-ui").projectDir = File(mediaDir, "media-jvm-ui")
 project(":media3").projectDir = File(mediaDir, "media3")
 project(":media3-ui").projectDir = File(mediaDir, "media3-ui")
 
+// fork: every folder in fork/ with a build file is a module, named :fork-<folder>
+File(rootDir, "fork").listFiles().orEmpty().filter { File(it, "build.gradle.kts").exists() }.sorted().forEach { // fork
+    include(":fork-${it.name}") // fork
+    project(":fork-${it.name}").projectDir = it // fork
+} // fork
+
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
