@@ -19,6 +19,7 @@ import org.simpmusic.fork.sources.model.SourceGenre
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
+import org.simpmusic.fork.sources.model.SourceStation
 
 /** One row of a list in the library. */
 sealed interface OwnItem {
@@ -43,10 +44,14 @@ sealed interface OwnItem {
     data class Genre(val genre: SourceGenre) : OwnItem {
         override val key get() = genre.key
     }
+
+    data class Station(val station: SourceStation) : OwnItem {
+        override val key get() = station.key
+    }
 }
 
 /** The lists of a source, in the order the library shows them. */
-enum class OwnList { Songs, Albums, Artists, Playlists, Genres }
+enum class OwnList { Songs, Albums, Artists, Playlists, Genres, Radio }
 
 /** The lists this source has. */
 val MusicSource.lists: List<OwnList>
@@ -54,6 +59,7 @@ val MusicSource.lists: List<OwnList>
         when (it) {
             OwnList.Playlists -> playlists != null
             OwnList.Genres -> genres != null
+            OwnList.Radio -> radio != null
             else -> true
         }
     }
@@ -89,6 +95,7 @@ class OwnLibrary(
             OwnList.Artists -> source.artists(page).map { OwnItem.Artist(it) }
             OwnList.Playlists -> whole(source.playlists?.all().orEmpty().map { OwnItem.Playlist(it) }, page)
             OwnList.Genres -> whole(source.genres?.all().orEmpty().map { OwnItem.Genre(it) }, page)
+            OwnList.Radio -> whole(source.radio?.stations().orEmpty().map { OwnItem.Station(it) }, page)
         }
 
     /** Of a server that doesn't answer, what is kept of [key]. */
@@ -120,7 +127,7 @@ class OwnLibrary(
                 val songs = songs(source, key, Page(limit = PAGE))
                 OwnPage(key, genre.name, source.info.name, null, songs.items, next = songs.next)
             }
-            ItemKind.Song, ItemKind.Cover -> throw gone()
+            ItemKind.Song, ItemKind.Cover, ItemKind.Radio -> throw gone()
         }
 
     /** [page] with the next part of its songs. */

@@ -63,6 +63,7 @@ internal fun OwnRow(
             LocalPlaylistEntity(title = item.playlist.name, thumbnail = ownCoverText(item.playlist.cover, item.key)),
             onClickListener = open,
         )
+        is OwnItem.Station -> OwnTrackRow(item.station.toTrack(""), playingId, navController, onPlay)
         is OwnItem.Genre -> Text(
             text = item.genre.name,
             style = typo().titleSmall,

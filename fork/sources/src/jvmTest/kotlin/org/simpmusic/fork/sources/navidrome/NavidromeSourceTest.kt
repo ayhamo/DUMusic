@@ -126,4 +126,36 @@ class NavidromeSourceTest {
             assertProblem(Problem.NotFound) { source.album(key(ItemKind.Album, "x")) }
         }
     }
+
+    @Test
+    fun `radio stations with a logo`() = withServer(
+        "getInternetRadioStations" to """"internetRadioStations":{"internetRadioStation":[{"id":"r1","name":"Jazz","streamUrl":"http://radio/jazz"},
+            {"id":"r2","name":"Rock","streamUrl":"http://radio/rock.pls","coverArt":"logo"}]}""",
+    ) { source, _ ->
+        val stations = source.radio.stations()
+        assertEquals(listOf("own:radio:nav:r1", "own:radio:nav:r2"), stations.map { it.key.toString() })
+        assertEquals(listOf("ra-r1", "logo"), stations.map { it.cover?.item })
+        assertEquals("http://radio/jazz", stations.first().streamUrl)
+    }
+
+    @Test
+    fun `the queue another device saved`() = withServer(
+        "getPlayQueue" to """"playQueue":{"entry":[{"id":"s0","title":"First"},$song],"current":"s1","position":61000,"changed":"2026-01-01T00:00:00Z","changedBy":"Phone"}""",
+        "savePlayQueue" to "",
+    ) { source, server ->
+        val place = checkNotNull(source.queue.read())
+        assertEquals("Song", place.songs[place.index].title)
+        assertEquals(61_000, place.positionMs)
+        assertEquals(1_767_225_600_000, place.savedAtMs)
+        source.queue.save(listOf(key(ItemKind.Song, "s0"), key(ItemKind.Song, "s1")), key(ItemKind.Song, "s1"), 5_000)
+        assertTrue(server.requests.last().path.endsWith("savePlayQueue"))
+    }
+
+    @Test
+    fun `a saved place in a song that was deleted starts at the beginning`() = withServer(
+        "getPlayQueue" to """"playQueue":{"entry":[$song],"current":"gone","position":61000}""",
+    ) { source, _ ->
+        val place = checkNotNull(source.queue.read())
+        assertEquals(0 to 0L, place.index to place.positionMs)
+    }
 }

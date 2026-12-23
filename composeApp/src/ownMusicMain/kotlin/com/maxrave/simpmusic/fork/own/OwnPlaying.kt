@@ -17,7 +17,15 @@ internal fun BaseViewModel.playOwn(
     name: String,
     from: SourceKey? = null,
 ) {
-    val tracks: List<Track> = songs.map { it.toTrack() }
+    playOwnTracks(songs.map { it.toTrack() }, first, name, from)
+}
+
+internal fun BaseViewModel.playOwnTracks(
+    tracks: List<Track>,
+    first: Int,
+    name: String,
+    from: SourceKey? = null,
+) {
     val track = tracks.getOrNull(first) ?: return
     // An album in its own order plays without crossfade, as YouTube's do.
     val asAlbum = from?.kind == ItemKind.Album

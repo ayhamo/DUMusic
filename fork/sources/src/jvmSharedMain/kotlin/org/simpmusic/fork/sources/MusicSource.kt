@@ -19,13 +19,14 @@ import org.simpmusic.fork.sources.model.SourceGenre
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
+import org.simpmusic.fork.sources.model.SourceStation
 import java.io.Closeable
 
 /**
  * One place the user's own music lives: a server account, a network folder or the device itself.
  *
  * Every source can do what the functions here say. What only some can do is a part of its own that is
- * null when this one can't ([genres], [playlists], [favourites], [plays], [lyrics], [scan]) or a set
+ * null when this one can't ([genres], [playlists], [favourites], [plays], [lyrics], [scan], [radio], [queue]) or a set
  * of what it knows ([songOrders], [albumOrders]), so a screen can leave it out instead of failing.
  *
  * Every call suspends, can be made from any thread, and reports what went wrong as a [SourceException].

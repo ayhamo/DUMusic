@@ -97,6 +97,13 @@ class OwnLibraryViewModel(
         playOwn(songs, songs.indexOf(item.song), _state.value.source?.account?.name.orEmpty())
     }
 
+    /** Next goes to the next station. */
+    fun play(item: OwnItem.Station) {
+        val name = _state.value.source?.account?.name.orEmpty()
+        val stations = _state.value.items.filterIsInstance<OwnItem.Station>()
+        playOwnTracks(stations.map { it.station.toTrack(name) }, stations.indexOf(item), name)
+    }
+
     private fun load(page: Page) {
         loading?.cancel()
         val now = _state.value

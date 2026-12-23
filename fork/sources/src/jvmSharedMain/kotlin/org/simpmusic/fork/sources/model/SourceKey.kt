@@ -8,7 +8,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 /**
- * Names one song, album, artist, playlist, genre or cover of one source, the same after every restart.
+ * Names one song, album, artist, playlist, genre, cover or radio station of one source, the same after every restart.
  *
  * As text it is `own:song:<source>:<item>`, ready for a queue, a database or a playlist. It can't be
  * mistaken for a YouTube id: those are letters, digits, `-` and `_` only, and this always has colons.
@@ -47,6 +47,7 @@ enum class ItemKind(internal val code: String) {
     Playlist("playlist"),
     Genre("genre"),
     Cover("cover"),
+    Radio("radio"),
 }
 
 internal object SourceKeySerializer : KSerializer<SourceKey> {

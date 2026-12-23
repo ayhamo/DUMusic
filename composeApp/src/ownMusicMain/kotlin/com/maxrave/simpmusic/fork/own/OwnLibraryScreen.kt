@@ -61,6 +61,7 @@ import simpmusic.composeapp.generated.resources.own_order_recent
 import simpmusic.composeapp.generated.resources.own_order_unsorted
 import simpmusic.composeapp.generated.resources.own_sign_in_again
 import simpmusic.composeapp.generated.resources.playlists
+import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.recently_added
 import simpmusic.composeapp.generated.resources.retry
 import simpmusic.composeapp.generated.resources.songs
@@ -93,7 +94,13 @@ internal fun OwnLibraryScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             items(state.items, key = { it.key.toString() }) { item ->
-                OwnRow(item, playingId, navController) { if (item is OwnItem.Song) viewModel.play(item) }
+                OwnRow(item, playingId, navController) {
+                    when (item) {
+                        is OwnItem.Song -> viewModel.play(item)
+                        is OwnItem.Station -> viewModel.play(item)
+                        else -> Unit
+                    }
+                }
             }
             item(key = "end") {
                 val problem = state.problem
@@ -189,6 +196,7 @@ private fun OwnList.label() =
         OwnList.Artists -> Res.string.artists
         OwnList.Playlists -> Res.string.playlists
         OwnList.Genres -> Res.string.genres
+        OwnList.Radio -> Res.string.radio
     }
 
 private fun SongOrder.label() =
