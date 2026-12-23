@@ -64,6 +64,7 @@ actual val ownMusicScreensModule: Module =
         viewModel { AddSourceViewModel(get(), get()) }
         viewModel { OwnLibraryViewModel(get(), get()) }
         viewModel { OwnPageViewModel(get()) }
+        viewModel { KeptViewModel(get(), get()) }
         viewModel { OwnHomeViewModel(get(), get()) }
         viewModel { OwnSearchViewModel(get(), get()) }
     }

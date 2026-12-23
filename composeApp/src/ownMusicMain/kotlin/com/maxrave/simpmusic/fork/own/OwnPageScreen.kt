@@ -132,6 +132,7 @@ private fun Header(
                 IconButton(onClick = { viewModel.playAll(shuffled = false) }, modifier = Modifier.size(56.dp)) {
                     Icon(SimpIcons.PlayCircle, contentDescription = stringResource(Res.string.play_all), modifier = Modifier.size(56.dp))
                 }
+                KeepPageButton(page)
             }
         }
     }

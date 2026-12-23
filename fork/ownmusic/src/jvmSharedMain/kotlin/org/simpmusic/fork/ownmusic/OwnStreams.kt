@@ -9,7 +9,10 @@ import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.media.OpenedBytes
+import org.simpmusic.fork.sources.media.StreamQuality
+import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -22,7 +25,8 @@ class OwnStreams(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val sourceOf: suspend (SourceKey) -> MusicSource?,
 ) {
-    private class Found(val location: MediaLocation, val at: Long)
+    /** Changes when the song is asked for again, even if its address is asked for anew. */
+    private class Found(val location: MediaLocation, val quality: StreamQuality, val durationMs: Long?, val at: Long, @Volatile var usedAt: Long = at)
 
     private class Failed(val reason: SourceException, val at: Long)
 
@@ -34,12 +38,17 @@ class OwnStreams(
     suspend fun locate(id: String): MediaLocation {
         val song = id.removePrefix(MERGING_DATA_TYPE.VIDEO)
         failed[song]?.let { if (nowMs() - it.at < FAILURE_MS) throw it.reason else failed.remove(song) }
-        found[song]?.let { if (nowMs() - it.at < LOCATION_MS) return it.location }
+        playing?.let { if (nowMs() - it.at < LOCATION_MS) return it.location }
         return try {
             val key = SourceKey.parse(song) ?: throw SourceException(Problem.NotFound, "That isn't one of your songs")
             val source = sourceOf(key)
                 ?: throw SourceException(Problem.Login, "The place this song is from was removed, or needs you to sign in again")
-            source.stream(key).also { remember(song, it) }
+            val quality = playing?.quality ?: qualityOf(source)
+            val location = source.stream(key, quality)
+            if (offline() && location !is MediaLocation.Local) throw SourceException(Problem.Unreachable, "That song isn't on this device")
+            val duration = if (quality is StreamQuality.Converted) playing?.durationMs ?: source.song(key).durationMs else null
+            remember(song, Found(location, quality, duration, nowMs()))
+            location
         } catch (e: SourceException) {
             throw failure(song, e)
         }
@@ -51,7 +60,7 @@ class OwnStreams(
     fun open(id: String, location: MediaLocation, position: Long): OpenedBytes {
         val song = id.removePrefix(MERGING_DATA_TYPE.VIDEO)
         return try {
-            opener.open(location, position, onGiveUp = { failure(song, it) }).also { failures.answered(song) }
+            openAnything(song, location, position).also { failures.answered(song) }
         } catch (e: SourceException) {
             throw failure(song, e)
         }
@@ -63,9 +72,12 @@ class OwnStreams(
         failed.clear()
     }
 
-    private fun remember(song: String, location: MediaLocation) {
+    /** How long a song is that the server converts: its bytes don't say so before the last one. */
+    fun durationMs(id: String): Long? = found[id.removePrefix(MERGING_DATA_TYPE.VIDEO)]?.durationMs
+
+    private fun remember(song: String, new: Found) {
         if (found.size >= MAX_SONGS) found.clear()
-        found[song] = Found(location, nowMs())
+        found[song] = new
     }
 
     private fun failure(song: String, reason: SourceException): SourceException {
@@ -78,6 +90,9 @@ class OwnStreams(
 
     private companion object {
         const val LOCATION_MS = 5 * 60_000L
+
+        /** A player may still be in the middle of a song it hasn't asked bytes of for this long. */
+        const val PLAYING_MS = 30 * 60_000L
         const val FAILURE_MS = 3_000L
         const val MAX_SONGS = 200
     }
