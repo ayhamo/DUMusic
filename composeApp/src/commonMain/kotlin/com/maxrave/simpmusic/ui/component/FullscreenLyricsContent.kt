@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import com.maxrave.simpmusic.ui.tips.FeatureTip
+import com.maxrave.simpmusic.fork.canvas.MovingCover // fork
 import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
@@ -912,6 +913,7 @@ private fun FullscreenLyricsLandscape(
                                 .verticalScroll(rememberScrollState()),
                     ) {
                         var artworkUrl by remember(state.screenData.thumbnailURL) { mutableStateOf(state.screenData.thumbnailURL) }
+                        Box(Modifier.padding(horizontal = 20.dp).size(artworkSize).clip(ArtworkShape)) { // fork
                         AsyncImage(
                             model =
                                 ImageRequest
@@ -933,10 +935,10 @@ private fun FullscreenLyricsLandscape(
                             },
                             modifier =
                                 Modifier
-                                    .padding(horizontal = 20.dp)
-                                    .size(artworkSize)
-                                    .clip(ArtworkShape),
+                                    .fillMaxSize(), // fork: the Box has the size and shape
                         )
+                            MovingCover(state.screenData.canvasData) // fork
+                        } // fork
                         Spacer(modifier = Modifier.height(20.dp))
                         when (nowPlayingStyle) {
                             DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
