@@ -181,6 +181,7 @@ import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.PromoBanner
 import com.maxrave.simpmusic.ui.component.PromoBannerData
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
+import com.maxrave.simpmusic.fork.SHOWS_SIMPMUSIC_MESSAGES // fork
 import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
@@ -482,16 +483,17 @@ fun HomeScreen(
     }
     LaunchedEffect(openAppTime, shareLyricsPermissions) {
         Logger.w("HomeScreen", "openAppTime: $openAppTime, shareLyricsPermissions: $shareLyricsPermissions")
-        if (openAppTime >= 10 && openAppTime % 10 == 0 && openAppTime <= 50) {
+        if (SHOWS_SIMPMUSIC_MESSAGES && openAppTime >= 10 && openAppTime % 10 == 0 && openAppTime <= 50) { // fork
             showReviewDialog = true
         } else if ((openAppTime == 1 || openAppTime % 15 == 0) && openAppTime <= 60 && !shareLyricsPermissions) {
             showRequestShareLyricsPermissions = true
-        } else if (openAppTime == 5) {
+        } else if (SHOWS_SIMPMUSIC_MESSAGES && openAppTime == 5) { // fork
             // Blog promo: one-shot after 5 app opens, bump key suffix to re-promote later
             if (sharedViewModel.getString(BLOG_PROMO_KEY) != "true") {
                 showBlogPromoDialog = true
             }
-        } else if (openAppTime % 10 == 6 &&
+        } else if (SHOWS_SIMPMUSIC_MESSAGES && // fork
+            openAppTime % 10 == 6 &&
             openAppTime <= 46 &&
             sharedViewModel.getString(FOOTGUNS_STAR_KEY) != "true"
         ) {
