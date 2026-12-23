@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.fork.own.OwnMusicSettings // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
 import simpmusic.composeapp.generated.resources.android_auto
@@ -2585,6 +2586,8 @@ fun SettingScreen(
                     )
                 }
             }
+            // fork
+            item(key = "own_music") { OwnMusicSettings() } // fork
             // fork
             item(key = "canvas") {
                 CanvasSettingsGroup(onAlert = viewModel::setAlertData, onConfirm = viewModel::setBasicAlertData)

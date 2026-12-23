@@ -1,6 +1,9 @@
 package org.simpmusic.fork.ownmusic
 
 import com.maxrave.ktorext.network.applyAppNetwork
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import org.koin.core.module.Module
 import org.koin.core.scope.Scope
@@ -28,8 +31,10 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
             device = here.device,
         )
     }
+    single { PlexSignInFactory(get()) }
     single { LocationOpener(get<OwnHttp>().client) }
     single { get<Sources>().let { sources -> OwnStreams(get()) { sources.of(it) } } }
+    single { OwnSources(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single { get<Sources>().let { sources -> OwnCovers(get()) { sources.of(it) } } }
 }
 
