@@ -1,0 +1,63 @@
+package org.simpmusic.fork.sources.files
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.SourceException
+
+/** Every song file in the tree, without its tags. Folders that couldn't be listed are in [skipped]. */
+internal class Walk(val files: List<FileRecord>, val skipped: List<String>)
+
+/** Lists the tree level by level, [parallel] folders at once: a network drive answers each in its own time. */
+internal suspend fun walk(tree: FileTree, parallel: Int): Walk {
+    val files = LinkedHashMap<String, FileRecord>()
+    val skipped = mutableListOf<String>()
+    var level = tree.roots.map { Folder(it, cover = null) }
+    var depth = 0
+    while (level.isNotEmpty() && depth++ < MAX_DEPTH) {
+        val lists = level.mapParallel(parallel) { folder ->
+            try {
+                runInterruptible(Dispatchers.IO) { tree.list(folder.path) }
+            } catch (e: SourceException) {
+                if (folder.path.isEmpty() || e.isAboutTheWholeSource) throw e
+                null
+            }
+        }
+        level = level.zip(lists).flatMap { (folder, entries) ->
+            if (entries == null) skipped += folder.path
+            val useful = entries.orEmpty().filterNot { isJunk(it.path) }
+            val (folders, plain) = useful.partition { it.isFolder }
+            val cover = coverAmong(plain.map { it.path }) ?: folder.cover
+            songsOf(plain, cover).associateByTo(files) { it.path }
+            folders.map { Folder(it.path, cover.takeIf { _ -> discOfFolder(it.path) != null }) }
+        }
+    }
+    return Walk(files.values.toList(), skipped)
+}
+
+/** [cover] is the album's, from the folder above. */
+private class Folder(val path: String, val cover: String?)
+
+private fun songsOf(entries: List<TreeEntry>, cover: String?): List<FileRecord> {
+    val lyrics = entries.filter { it.path.extension() == "lrc" }.associate { it.path.withoutExtension().lowercase() to it.path }
+    return entries.filter { isAudioFile(it.path) }.map {
+        FileRecord(it.path, it.size, it.modifiedMs, it.etag, cover, lyrics[it.path.withoutExtension().lowercase()])
+    }
+}
+
+/** No use trying the other files: they would fail the same way, each after its own timeout. */
+internal val SourceException.isAboutTheWholeSource: Boolean
+    get() = problem == Problem.Unreachable || problem == Problem.Login || problem == Problem.Permission
+
+internal suspend fun <A, B> List<A>.mapParallel(limit: Int, change: suspend (A) -> B): List<B> = coroutineScope {
+    val free = Semaphore(limit)
+    map { async { free.withPermit { change(it) } } }.awaitAll()
+}
+
+/** Deeper than anyone sorts music, and an end for folders that contain themselves. */
+private const val MAX_DEPTH = 40

@@ -1,0 +1,66 @@
+package com.maxrave.fork.canvas
+
+/** A small map kept as text in one setting, a line per entry. Past [limit] the oldest entry goes. */
+class SavedLines(
+    private val limit: Int,
+) {
+    private val entries = LinkedHashMap<String, String>()
+
+    val size: Int get() = entries.size
+
+    operator fun get(key: String): String? = entries[clean(key)]
+
+    /** Null removes the entry. */
+    operator fun set(
+        key: String,
+        value: String?,
+    ) {
+        val name = clean(key)
+        entries.remove(name)
+        if (value != null) entries[name] = clean(value)
+        while (entries.size > limit) entries.remove(entries.keys.first())
+    }
+
+    fun load(text: String?) {
+        entries.clear()
+        text.orEmpty().lineSequence().forEach { line ->
+            val tab = line.indexOf('\t')
+            if (tab > 0) set(line.substring(0, tab), line.substring(tab + 1))
+        }
+    }
+
+    fun text(): String = entries.entries.joinToString("\n") { "${it.key}\t${it.value}" }
+
+    private fun clean(text: String) = text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+}
+
+/** Songs a source had nothing for. They are asked again after a day; a failed request must never be put here. */
+class Misses(
+    limit: Int = 500,
+) {
+    private val saved = SavedLines(limit)
+
+    fun load(text: String?) = saved.load(text)
+
+    fun text(): String = saved.text()
+
+    fun add(
+        key: String,
+        nowMs: Long,
+    ) {
+        saved[key] = nowMs.toString()
+    }
+
+    fun forget(key: String) {
+        saved[key] = null
+    }
+
+    fun has(
+        key: String,
+        nowMs: Long,
+    ): Boolean = saved[key]?.toLongOrNull()?.let { nowMs - it in 0 until KEEP_MS } == true
+
+    companion object {
+        const val KEEP_MS = 24L * 60 * 60 * 1000
+    }
+}

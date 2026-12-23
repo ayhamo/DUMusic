@@ -1,0 +1,36 @@
+package org.simpmusic.fork.sources.model
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SourceKeyTest {
+    @Test
+    fun `any path survives the way through text`() {
+        for (item in listOf("D:/Müsik/AC:DC/100%.flac", "a b/c?d#e&f=g", "日本語/🎵.mp3", "%2F", "x")) {
+            val key = SourceKey("webdav-12ab", ItemKind.Song, item)
+            assertEquals(key, SourceKey.parse(key.toString()), item)
+            assertFalse('/' in key.toString())
+        }
+    }
+
+    @Test
+    fun `the text stays as it is, because databases keep it`() {
+        assertEquals("own:song:device:C%3A%2Fa%20b.mp3", SourceKey("device", ItemKind.Song, "C:/a b.mp3").toString())
+    }
+
+    @Test
+    fun `a YouTube id is never a key`() {
+        for (id in listOf("dQw4w9WgXcQ", "own-song_01", "MPREb_abc", "")) assertFalse(SourceKey.isOwn(id), id)
+        assertTrue(SourceKey("a", ItemKind.Song, "dQw4w9WgXcQ").toString().any { it !in "-_" && !it.isLetterOrDigit() })
+    }
+
+    @Test
+    fun `damaged text is no key`() {
+        for (text in listOf("own:song:a", "own:song:a:", "own:film:a:b", "own:song::b", "own:song:a:%2", "own:song:a:%zz", "own:song:a:b:c")) {
+            assertNull(SourceKey.parse(text), text)
+        }
+    }
+}

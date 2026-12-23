@@ -293,13 +293,13 @@ class NowPlayingBottomSheetViewModel(
 
                 is NowPlayingBottomSheetUIEvent.PlayNext -> {
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
-                    mediaPlayerHandler.playNext(songEntity.toTrack())
+                    queueUndo.change { mediaPlayerHandler.playNext(songEntity.toTrack()) }.join() // fork: in change
                     makeToast(getString(Res.string.play_next))
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToQueue -> {
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
-                    mediaPlayerHandler.loadMoreCatalog(arrayListOf(songEntity.toTrack()), isAddToQueue = true)
+                    queueUndo.change { mediaPlayerHandler.loadMoreCatalog(arrayListOf(songEntity.toTrack()), isAddToQueue = true) }.join() // fork: in change
                     makeToast(getString(Res.string.added_to_queue))
                 }
 

@@ -19,4 +19,6 @@
 
 package com.maxrave.simpmusic.expect
 
-actual fun getDownloadFolderPath(): String = System.getProperty("user.home") + "/Downloads"
+import org.simpmusic.fork.portable.PortableFolder // fork
+
+actual fun getDownloadFolderPath(): String = PortableFolder.userHome + "/Downloads" // fork: was System.getProperty("user.home")

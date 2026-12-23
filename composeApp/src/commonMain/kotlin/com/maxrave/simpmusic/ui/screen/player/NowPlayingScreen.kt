@@ -78,6 +78,7 @@ import com.maxrave.common.Config.MAIN_PLAYER
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -88,6 +89,8 @@ import com.maxrave.simpmusic.extension.KeepScreenOn
 import com.maxrave.simpmusic.extension.getColorFromPalette
 import com.maxrave.simpmusic.extension.parseTimestampToMilliseconds
 import com.maxrave.simpmusic.extension.rememberIsInPipMode
+import com.maxrave.simpmusic.fork.canvas.CanvasMenuRows // fork
+import com.maxrave.simpmusic.fork.canvas.CanvasSheets // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
@@ -199,6 +202,7 @@ fun NowPlayingScreen(
 fun NowPlayingScreenContent(
     sharedViewModel: SharedViewModel = koinInject(),
     mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+    queueUndo: QueueUndo = koinInject(), // fork
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
@@ -432,6 +436,9 @@ fun NowPlayingScreenContent(
     // theme change recreates the activity mid-typing.
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
     // The same for Find other lyrics, with the first artist only: a source searched for all of them finds less.
+    // fork: the songs the canvas and best part sheets are open for
+    var canvasFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var bestPartFor by rememberSaveable { mutableStateOf<String?>(null) }
     var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     var showInfoBottomSheet by rememberSaveable {
@@ -748,12 +755,10 @@ fun NowPlayingScreenContent(
             onDismiss = onDismiss,
             onToolbarVisibilityChange = { shouldShowToolbar = it },
             onMoveQueueItem = { from, to ->
-                coroutineScope.launch {
-                    mediaPlayerHandler.swap(from, to)
-                }
+                queueUndo.change { mediaPlayerHandler.swap(from, to) } // fork: was coroutineScope.launch
             },
             onRemoveQueueItem = { index ->
-                mediaPlayerHandler.removeMediaItem(index)
+                queueUndo.change { mediaPlayerHandler.removeMediaItem(index) } // fork
             },
             onQueueItemMore = { index, track -> queueMoreFor = index to track },
         )
@@ -867,6 +872,23 @@ fun NowPlayingScreenContent(
                         { addLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.joinToString(", ").orEmpty()) }
                     },
             onDeleteLyrics = screenDataState.lyricsData?.let { shown -> { sharedViewModel.deleteLyrics(shown) } },
+            // fork
+            canvasRows =
+                nowPlayingState?.songEntity?.videoId?.let { songId ->
+                    { hide ->
+                        CanvasMenuRows(
+                            isSong = !screenDataState.isVideo,
+                            onCanvas = {
+                                hide()
+                                canvasFor = songId
+                            },
+                            onBestPart = {
+                                hide()
+                                bestPartFor = songId
+                            },
+                        )
+                    }
+                },
             youTubeDislike =
                 when {
                     !isUserLoggedIn -> null
@@ -877,6 +899,21 @@ fun NowPlayingScreenContent(
             onYouTubeDislike = { videoId -> sharedViewModel.toggleYouTubeDislike(videoId) },
         )
     }
+
+    // fork: each closes once another song plays
+    val playingId = nowPlayingState?.songEntity?.videoId
+    CanvasSheets(
+        canvasFor = canvasFor?.takeIf { it == playingId },
+        bestPartFor = bestPartFor?.takeIf { it == playingId },
+        durationMs = timelineState.total,
+        onSeek = { startMs ->
+            if (timelineState.total > 0) sharedViewModel.onUIEvent(UIEvent.UpdateProgress(startMs * 100f / timelineState.total))
+        },
+        onDismiss = {
+            canvasFor = null
+            bestPartFor = null
+        },
+    )
 
     if (showQueueBottomSheet) {
         QueueBottomSheet(

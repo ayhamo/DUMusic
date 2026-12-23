@@ -1036,7 +1036,7 @@ class LocalPlaylistViewModel(
             showLoadingDialog(getString(Res.string.add_to_queue))
             val fullTracks = localPlaylistRepository.getFullPlaylistTracks(id = uiState.value.id)
             if (fullTracks.isNotEmpty()) {
-                mediaPlayerHandler.loadMoreCatalog(fullTracks.toArrayListTrack(), true)
+                queueUndo.change { mediaPlayerHandler.loadMoreCatalog(fullTracks.toArrayListTrack(), true) }.join() // fork: in change
                 makeToast(getString(Res.string.added_to_queue))
                 hideLoadingDialog()
             } else {

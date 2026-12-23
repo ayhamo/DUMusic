@@ -41,6 +41,23 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | A song nothing can play is skipped (three in a row at most) instead of pausing; without a connection it still pauses |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Retries go through `ForkRecovery` and ask another way; lost connections are retried too |
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same, and it keeps the position, no longer reuses a link marked expired, and retries a song that was cut off |
+| `androidApp/src/debug/AndroidManifest.xml` | New: the Automix phone test's receiver, debug builds only |
+| `core/media/media3/build.gradle.kts` | Uses `:fork-automix` |
+| `core/media/media3/.../di/Media3ServiceModule.kt` | A debug build's test songs come from the app's files |
+| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
+| `composeApp/build.gradle.kts` | Uses `:fork-canvas`, and `:media-jvm` on desktop (reads a loop's frames) |
+| `composeApp/.../values/strings.xml` | Canvas and best part strings, at the end |
+| `di/ViewModelModule.kt` | Includes `canvasModule` |
+| `viewModel/SharedViewModel.kt` | The canvas lookup moved to `fork/canvas/SongCanvas.kt`; starts and stops it and the best part |
+| `ui/component/LyricsSourcesSheet.kt` | `SwitchRow` is internal, for the canvas sheet |
+| `ui/component/ModalBottomSheet.kt` | `canvasRows` slot in the song menu |
+| `ui/screen/home/SettingScreen.kt` | The Canvas group |
+| `ui/screen/player/NowPlayingScreen.kt` | Canvas menu rows and their sheets |
+| `ui/screen/player/content/NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `applemusic/AppleMusicShared.kt`, `NowPlayingContentSoundCloud.kt` | Best part button between the times; its dot on the seek bar (not on SoundCloud's moving waveform) |
+| `core/` `data/.../LyricsCanvasRepositoryImpl.kt` | Spotify: only this very song and Spotify's own media. Apple: no wrong-length match. "Nothing there" is told apart from a failed request |
+| `core/` `domain/.../CacheRepository.kt`, `data/.../CacheRepositoryImpl.kt` | `trimCache` |
+| `core/` `media/media3-ui/.../MediaPlayerView.kt`, `media/media-jvm-ui/.../MediaPlayerView.kt` | Loops are drawn without their black bars; local files skip the canvas cache |
+| `core/` `media/media-jvm/.../mpv/MpvPlayer.kt` | `setPlacement` (zoom and pan) |
 
 ## YouTube playback (`fork/resolver`)
 
@@ -49,10 +66,6 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 - `core/service/kotlinYtmusicScraper/.../ForkPlayer.kt`: puts our link into SimpMusic's player response.
 - Order for one song: one InnerTubeX client (two when signed in), then PipePipe on the device, pipepipe.dev, BravePipe. Video pictures, casting and iOS go straight to SimpMusic's own way.
 - Check against YouTube: `tools/build.sh resolver :fork-resolver:jvmTest -PliveStreams`
-| `androidApp/src/debug/AndroidManifest.xml` | New: the Automix phone test's receiver, debug builds only |
-| `core/media/media3/build.gradle.kts` | Uses `:fork-automix` |
-| `core/media/media3/.../di/Media3ServiceModule.kt` | A debug build's test songs come from the app's files |
-| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
 
 New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/automix/`.
 
@@ -73,8 +86,32 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 | `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused` |
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB |
 
-- `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table: the version stays 36.
+- `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table.
 - Models, 32 MB, downloaded once and checked by SHA-256: Beat This! final0, 8 bit (CPJKU, MIT) and Open-Unmix umxhq vocals, 8 bit (Inria / SigSep, MIT).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
 - `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported transitions.
 - Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PanalysisModels=<folder> -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
+## Canvas
+
+`fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
+| `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
+## Playback extras
+
+Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataStoreManager.getString`.
+
+| File | Change |
+|---|---|
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt`, `MpvPlayerAdapter.kt` | Normalize volume: each handle carries its song's level (`media-jvm/.../fork/SongLoudness.kt`). Surround and Dolby passthrough (`SurroundOutput.kt`): mpv's own options, a hook that reads the codec before the output opens, no fades or filters on a passed-through song |
+| `core/media/media-jvm/.../mpv/MpvLibrary.kt` | mpv's hook calls |
+| `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
+| `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
+| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt`, `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Crossfade on Next and Previous: `skipTo` starts SimpMusic's own crossfade, a plain one when it is set to Auto (`core/domain/.../fork/SkipFade.kt`) |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough. Under Crossfade: Crossfade on Next and Previous |
+| `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
+| `core/data/.../db/MusicDatabase.kt`, `core/data/.../di/RepositoryModule.kt` | Database 37: one table, `saved_queue` (`SavedQueueEntity`, `SavedQueueDao`, `SavedQueuesImpl`) |
+| `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |
+| `NowPlayingScreen.kt`, `ModalBottomSheet.kt`, `SharedViewModel.kt`, `LocalPlaylistViewModel.kt`, `SongSelectionViewModel.kt`, `NowPlayingBottomSheetViewModel.kt` | Every change the user makes to the queue runs inside `QueueUndo.change` (`core/domain/.../fork/QueueUndo.kt`; the rule is Metrolist's) |
+| `AlbumViewModel.kt`, `PlaylistViewModel.kt`, `AlbumScreen.kt`, `PlaylistScreen.kt` | Sort by title or reversed, kept per page, and the queue follows it (`core/domain/.../fork/PageSort.kt`, `fork/PageSortButton.kt`) |
+| `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is empty, so there is no updater yet |
+| `SettingScreen.kt`, `SharedViewModel.kt` | SimpMusic's own update check is off (`OFFERS_SIMPMUSIC_RELEASES`): it offers SimpMusic's releases |
+| `composeApp/.../ui/component/CreateSheet.kt` | "Saved queues" in the + sheet, for when nothing plays |

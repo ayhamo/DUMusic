@@ -77,6 +77,7 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.mediaservice.handler.RepeatState
 import com.maxrave.simpmusic.expect.ui.DeviceVolumeController
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.fork.QueueTools // fork
 import com.maxrave.simpmusic.ui.component.DraggableItem
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
 import com.maxrave.simpmusic.ui.component.rememberDragDropState
@@ -189,6 +190,7 @@ internal fun AppleMusicQueueView(
             activePillContent = activePillContent,
             modifier = Modifier.padding(bottom = 8.dp),
         )
+        QueueTools(Modifier.padding(horizontal = 10.dp)) // fork
 
         val lazyListState = rememberLazyListState()
         // rememberDragDropState stores this lambda in remember(lazyListState), so it is frozen at

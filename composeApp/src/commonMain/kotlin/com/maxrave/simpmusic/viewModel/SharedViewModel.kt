@@ -96,6 +96,7 @@ import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
+import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.isEndlessQueueId
@@ -111,6 +112,7 @@ import com.maxrave.simpmusic.expect.currentAppIcon
 import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
+import com.maxrave.simpmusic.fork.canvas.PlayingCanvas // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
 import com.maxrave.simpmusic.ui.theme.TextSize
@@ -293,7 +295,7 @@ class SharedViewModel(
     private var _canvas: MutableStateFlow<CanvasResult?> = MutableStateFlow(null)
     val canvas: StateFlow<CanvasResult?> = _canvas
 
-    private var canvasJob: Job? = null
+    private val playingCanvas: PlayingCanvas by inject() // fork
 
     private val _intent: MutableStateFlow<GenericIntent?> = MutableStateFlow(null)
     val intent: StateFlow<GenericIntent?> = _intent
@@ -646,6 +648,7 @@ class SharedViewModel(
         }
         viewModelScope.launch {
             log("SharedViewModel init")
+            playingCanvas.attach(viewModelScope, ::showCanvas) // fork
             // Before the stored version is overwritten below: which version this install came from
             // decides which tooltips it is shown ("0" = a fresh install, every tip).
             if (dataStoreManager.getString(FeatureTipKeys.BASELINE).first() == null) {
@@ -691,10 +694,11 @@ class SharedViewModel(
                                 // timeline reports a placeholder, then the player's exact length.
                                 val durationSeconds = song.durationSeconds.takeIf { it > 0 } ?: (timeline.total / 1000).toInt()
                                 if (!metadataRequested.add("${song.videoId}:$durationSeconds")) return@collectLatest
+                                playingCanvas.findBestPart() // fork
                                 if (nowPlaying.mediaItem.isSong() && nowPlayingScreenData.value.canvasData == null) {
                                     Logger.w(tag, "Duration is ${timeline.total}")
                                     Logger.w(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
-                                    getCanvas(nowPlaying.mediaItem.mediaId, durationSeconds)
+                                    playingCanvas.findCanvas(durationSeconds) // fork
                                 }
                                 if (nowPlayingScreenData.value.lyricsData == null) {
                                     Logger.w(tag, "Get lyrics from format")
@@ -766,7 +770,7 @@ class SharedViewModel(
                 .distinctUntilChangedBy {
                     it.songEntity?.videoId
                 }.collectLatest { state ->
-                    canvasJob?.cancel()
+                    playingCanvas.stop() // fork
                     metadataRequested.clear()
                     _nowPlayingState.value = state
 
@@ -1073,70 +1077,24 @@ class SharedViewModel(
             }
     }
 
-    private fun getCanvas(
+    // fork: the lookup itself is in fork/canvas (SongCanvas)
+    private fun showCanvas(
         videoId: String,
-        duration: Int,
+        canvas: CanvasResult?,
     ) {
-        Logger.w(tag, "Start getCanvas: $videoId $duration")
-//        canvasJob?.cancel()
-        viewModelScope.launch {
-            // Both sources fill the same slot, so they are tried in order rather than raced:
-            // animated artwork first, and a Spotify canvas only if that found nothing AND the user
-            // has that switch on too. Neither switch touches the other — a track with no animated
-            // artwork still gets its canvas, and turning Spotify off still means no canvas at all.
-            val sources =
-                buildList {
-                    if (dataStoreManager.amAnimatedArtwork.first() == TRUE) {
-                        add(lyricsCanvasRepository.getAMAnimatedArtwork(videoId))
-                    }
-                    if (dataStoreManager.spotifyCanvas.first() == TRUE) {
-                        add(lyricsCanvasRepository.getCanvas(dataStoreManager, videoId, duration))
-                    }
-                }
-            if (sources.isEmpty()) return@launch
-
-            var resolved = false
-            for (source in sources) {
-                if (resolved) break
-                source.cancellable().collect { response ->
-                    val data = response.data
-                    if (response is Resource.Success && data != null && nowPlayingState.value?.mediaItem?.mediaId == videoId) {
-                        resolved = true
-                        _canvas.value = data
-                        _nowPlayingScreenData.update {
-                            it.copy(
-                                canvasData =
-                                    NowPlayingScreenData.CanvasData(
-                                        isVideo = data.isVideo,
-                                        url = data.canvasUrl,
-                                        thumbUrl = data.canvasThumbUrl,
-                                    ),
-                            )
-                        }
-                        // Save canvas video url
-                        if (data.isVideo) lyricsCanvasRepository.updateCanvasUrl(videoId, data.canvasUrl)
-                        // Save canvas thumb url
-                        data.canvasThumbUrl?.let { lyricsCanvasRepository.updateCanvasThumbUrl(videoId, it) }
-                    } else {
-                        log("Get canvas miss from a source: ${response.message}")
-                    }
-                }
-            }
-
-            if (!resolved) {
-                nowPlayingState.value?.songEntity?.canvasUrl?.let { url ->
-                    _nowPlayingScreenData.update {
-                        it.copy(
-                            canvasData =
-                                NowPlayingScreenData.CanvasData(
-                                    isVideo = url.isCanvasVideoUrl(),
-                                    url = url,
-                                    thumbUrl = nowPlayingState.value?.songEntity?.canvasThumbUrl,
-                                ),
+        if (nowPlayingState.value?.songEntity?.videoId != videoId) return
+        _canvas.value = canvas
+        _nowPlayingScreenData.update {
+            it.copy(
+                canvasData =
+                    canvas?.let { found ->
+                        NowPlayingScreenData.CanvasData(
+                            isVideo = found.isVideo,
+                            url = found.canvasUrl,
+                            thumbUrl = found.canvasThumbUrl,
                         )
-                    }
-                }
-            }
+                    },
+            )
         }
     }
 
@@ -2451,10 +2409,10 @@ class SharedViewModel(
             // on a song row) goes right after the current one instead.
             val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
             if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
-                mediaPlayerHandler.playNext(listTrack.first())
+                queueUndo.change { mediaPlayerHandler.playNext(listTrack.first()) }.join() // fork: in change
                 makeToast(getString(Res.string.play_next))
             } else {
-                mediaPlayerHandler.loadMoreCatalog(listTrack)
+                queueUndo.change { mediaPlayerHandler.loadMoreCatalog(listTrack) }.join() // fork: in change
                 makeToast(getString(Res.string.added_to_queue))
             }
         }
@@ -2615,7 +2573,7 @@ class SharedViewModel(
         _reloadDestination.value = null
     }
 
-    fun shouldCheckForUpdate(): Boolean = runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE }
+    fun shouldCheckForUpdate(): Boolean = OFFERS_SIMPMUSIC_RELEASES && runBlocking { dataStoreManager.autoCheckForUpdates.first() == TRUE } // fork
 
     private var _downloadFileProgress = MutableStateFlow<DownloadProgress>(DownloadProgress.INIT)
     val downloadFileProgress: StateFlow<DownloadProgress> get() = _downloadFileProgress
@@ -2942,16 +2900,6 @@ sealed class VoteState {
     ) : VoteState()
 }
 
-/**
- * Whether a stored canvas url points at something a player should open rather than an image.
- *
- * The column holds whatever the active source wrote: a Spotify canvas is an `.mp4`, while AM
- * animated artwork is an HLS `.m3u8` master playlist. Testing only for `.mp4` — as this did before
- * AM existed — sends every AM artwork down the still-image branch, and because the branch that
- * reads this is the one that restores a *cached* url, the failure only appears from the second play
- * of a track onwards.
- */
-private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
 
 /** When downloaded playlists were last checked for new songs (epoch millis), a single value. */
 private const val PLAYLIST_UPDATES_LAST_RUN_KEY = "downloaded_playlists_last_check"

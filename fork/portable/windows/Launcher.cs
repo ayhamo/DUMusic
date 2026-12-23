@@ -1,0 +1,196 @@
+// Starts the portable PC app, and puts a downloaded update in place first. The folder's layout is
+// described in PortableFolder.kt. Built by make-portable.ps1 with the C# compiler that Windows has.
+//
+// Every state can be read from the folders alone, so a power cut at any point is picked up at the next start:
+//   app missing, old there    the exchange, or going back, was cut off: old goes back
+//   old there, started there  the new version works: old is removed
+//   old there, no started     the new version is still on trial
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+static class Launcher
+{
+    const string Name = "SimpMusic";
+#if TEST
+    const int TrialSeconds = 4;
+#else
+    const int TrialSeconds = 180;
+#endif
+
+    static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+    static readonly string App = Path.Combine(Root, "app");
+    static readonly string Update = Path.Combine(Root, "update");
+    static readonly string New = Path.Combine(Update, "new");
+    static readonly string Old = Path.Combine(Update, "old");
+    static readonly string Failed = Path.Combine(Update, "failed");
+    static readonly string Started = Path.Combine(Update, "started");
+    static readonly string Kept = Path.Combine(Update, "data-before");
+    static readonly string Data = Path.Combine(Root, "data", ".simpmusic");
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        try
+        {
+            // A second click while the app runs: it only comes to the front.
+            if (IsRunning()) { Start(args); return 0; }
+            // And a double click too many is not a second start.
+            bool first;
+            using (new Mutex(true, Name + Root.ToLowerInvariant().Replace('\\', '/'), out first))
+            {
+                if (!first) return 0;
+                PutUpdateInPlace();
+                Process app = Start(args);
+                if (Directory.Exists(Old)) Watch(app, args);
+            }
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Say(Name + " could not start.\n\n" + e.Message);
+            return 1;
+        }
+    }
+
+    static void PutUpdateInPlace()
+    {
+        if (!Directory.Exists(App) && Directory.Exists(Old))
+        {
+            if (Directory.Exists(Failed)) RestoreData();
+            Move(Old, App);
+        }
+        if (File.Exists(Started)) FinishTrial();
+        Remove(Failed);
+        if (!Directory.Exists(New) || Directory.Exists(Old)) return;
+        try
+        {
+            KeepData();
+            Move(App, Old);
+        }
+        catch (Exception e)
+        {
+            // Nothing has changed yet: the old version starts, and the next start tries again.
+            if (!(e is IOException || e is UnauthorizedAccessException)) throw;
+            return;
+        }
+        try { Move(New, App); }
+        catch { Move(Old, App); throw; }
+    }
+
+    // The new version is kept once it says it has started, and goes when it stops with an error or never says so.
+    static void Watch(Process app, string[] args)
+    {
+        Stopwatch time = Stopwatch.StartNew();
+        while (time.Elapsed.TotalSeconds < TrialSeconds)
+        {
+            bool stopped = app.WaitForExit(250);
+            if (File.Exists(Started)) { FinishTrial(); return; }
+            // Closed by the user before it could say so: the trial goes on at the next start.
+            if (stopped && app.ExitCode == 0) return;
+            if (stopped) break;
+        }
+        if (!app.HasExited) { app.Kill(); app.WaitForExit(); }
+        GoBack();
+        Start(args);
+        Say("The new version did not start, so the version before it is back. Your music and settings are as they were.");
+    }
+
+    static void GoBack()
+    {
+        string build = Path.Combine(App, "build.txt");
+        if (File.Exists(build)) File.Copy(build, Path.Combine(Update, "failed.txt"), true);
+        Move(App, Failed);
+        RestoreData();
+        Move(Old, App);
+        Remove(Failed);
+    }
+
+    static void FinishTrial()
+    {
+        Remove(Old);
+        Remove(Kept);
+        if (!Directory.Exists(Old)) File.Delete(Started);
+    }
+
+    // A new version may change the database so that the old one can no longer open it.
+    static void KeepData()
+    {
+        Remove(Kept);
+        if (Directory.Exists(Data)) CopyData(Data, Kept);
+    }
+
+    static void RestoreData()
+    {
+        if (!Directory.Exists(Kept)) return;
+        Remove(Path.Combine(Data, "db"));
+        CopyData(Kept, Data);
+        Remove(Kept);
+    }
+
+    // The settings files and the database. Songs, covers and logs are not touched by a version change.
+    static void CopyData(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
+        string db = Path.Combine(from, "db");
+        if (!Directory.Exists(db)) return;
+        Directory.CreateDirectory(Path.Combine(to, "db"));
+        foreach (string file in Directory.GetFiles(db)) File.Copy(file, Path.Combine(to, "db", Path.GetFileName(file)), true);
+    }
+
+    static Process Start(string[] args)
+    {
+        StringBuilder line = new StringBuilder("@app\\java.args");
+        foreach (string arg in args) line.Append(" \"").Append(arg.Replace("\"", "")).Append('"');
+        ProcessStartInfo info = new ProcessStartInfo(Java(), line.ToString());
+        info.WorkingDirectory = Root;
+        info.UseShellExecute = false;
+        info.EnvironmentVariables["SIMPMUSIC_PORTABLE"] = Root;
+        return Process.Start(info);
+    }
+
+    static string Java() { return Path.Combine(App, "runtime", "bin", "javaw.exe"); }
+
+    // Windows lets nobody write to a program that is running.
+    static bool IsRunning()
+    {
+        if (!File.Exists(Java())) return false;
+        try { using (File.Open(Java(), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false; }
+        catch (IOException) { return true; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    // A virus scanner can hold a new file for a moment.
+    static void Move(string from, string to)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { Directory.Move(from, to); return; }
+            catch (Exception e)
+            {
+                if (!(e is IOException || e is UnauthorizedAccessException) || attempt == 20) throw;
+                Thread.Sleep(250);
+            }
+        }
+    }
+
+    static void Remove(string folder)
+    {
+        try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    static void Say(string text)
+    {
+#if TEST
+        File.AppendAllText(Path.Combine(Root, "said.txt"), text + "\n");
+#else
+        MessageBox.Show(text, Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+#endif
+    }
+}

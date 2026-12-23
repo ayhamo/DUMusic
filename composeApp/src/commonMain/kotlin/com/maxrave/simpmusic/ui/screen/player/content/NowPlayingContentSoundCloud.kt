@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.fork.canvas.BestPartButton // fork
+import com.maxrave.simpmusic.fork.canvas.bestPartAhead // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -697,7 +699,7 @@ private fun NowPlayingSoundCloudLayout(
                         )
                     }
                 }
-                SoundCloudPlaybackStatus(state = state)
+                SoundCloudPlaybackStatus(state = state, actions = actions) // fork
                 Spacer(modifier = Modifier.height(12.dp))
                 CommentBox(
                     backdrop = backdrop,
@@ -759,12 +761,13 @@ private fun NowPlayingSoundCloudLayout(
 
 /** One stable slot by the waveform: crossfade status takes the stream-quality line's place. */
 @Composable
-private fun SoundCloudPlaybackStatus(state: NowPlayingContentState) =
+private fun SoundCloudPlaybackStatus(state: NowPlayingContentState, actions: NowPlayingContentActions) = // fork
     LeftToRight {
         val colors = MaterialTheme.colorScheme
         val crossfading = state.timelineState.isCrossfading
+        val bestPart = state.bestPartAhead() // fork
         val qualityAlpha by animateFloatAsState(
-            targetValue = if (crossfading) 0f else 1f,
+            targetValue = if (crossfading || bestPart != null) 0f else 1f, // fork
             animationSpec = lineSwapSpec(entering = !crossfading),
             label = "soundCloudQualityAlpha",
         )
@@ -789,6 +792,7 @@ private fun SoundCloudPlaybackStatus(state: NowPlayingContentState) =
                     }
                 }
             }
+            bestPart?.let { BestPartButton(it, state, actions, typo().labelSmall, colors.primary) } // fork
             CrossfadeLabel(
                 crossfading = crossfading,
                 outgoingCover = state.outgoingCover,

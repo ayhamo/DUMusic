@@ -200,6 +200,8 @@ import com.maxrave.simpmusic.extension.greyScale
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
+import com.maxrave.domain.fork.QueueUndo // fork
+import com.maxrave.simpmusic.fork.QueueTools // fork
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.AddPhotoAlternate
@@ -1092,6 +1094,7 @@ fun QueueBottomSheet(
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
     dataStoreManager: DataStoreManager = koinInject(),
 ) {
+    val queueUndo = koinInject<QueueUndo>() // fork
     val coroutineScope = rememberCoroutineScope()
     val localDensity = LocalDensity.current
     val windowInsets = WindowInsets.systemBars
@@ -1102,9 +1105,7 @@ fun QueueBottomSheet(
     val lazyListState = rememberLazyListState()
     val dragDropState =
         rememberDragDropState(lazyListState) { from, to ->
-            coroutineScope.launch {
-                musicServiceHandler.swap(from, to)
-            }
+            queueUndo.change { musicServiceHandler.swap(from, to) } // fork: was coroutineScope.launch
         }
     var overscrollJob by remember { mutableStateOf<Job?>(null) }
     // The row whose ⋯ was tapped, as its queue position and the track that was there.
@@ -1296,6 +1297,7 @@ fun QueueBottomSheet(
                             Spacer(modifier = Modifier.width(10.dp))
                         }
                     }
+                    QueueTools(Modifier.padding(horizontal = 10.dp)) // fork
                     BestMixButton() // fork
                     Spacer(modifier = Modifier.height(10.dp))
                     val queueRowKeys =
@@ -1445,7 +1447,7 @@ private fun QueueItemActions(
     onDone: () -> Unit,
     musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
+    val queueUndo = koinInject<QueueUndo>() // fork
     val index = position.index
     val queueSize =
         musicServiceHandler.queueData.value
@@ -1460,7 +1462,7 @@ private fun QueueItemActions(
                 ?.listTracks
                 ?.getOrNull(index)
                 ?.videoId == position.videoId
-        if (stillThere) coroutineScope.launch { action() }
+        if (stillThere) queueUndo.change(action) // fork: was coroutineScope.launch
         onDone()
     }
     if (index > 0) {
@@ -1504,6 +1506,8 @@ fun NowPlayingBottomSheet(
     onAddLyrics: (() -> Unit)? = null,
     /** Set while lyrics are on screen: adds Delete lyrics in the same place, behind a confirm. */
     onDeleteLyrics: (() -> Unit)? = null,
+    /** fork: rows of the song playing, under the lyrics ones. A row calls hide to close this sheet. */
+    canvasRows: (@Composable (hide: () -> Unit) -> Unit)? = null, // fork
     /** Set when opened from a queue row: adds that row's move and delete actions at the top. */
     queuePosition: QueuePosition? = null,
     /**
@@ -1897,6 +1901,7 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
+                    if (!uiState.songUIState.isLive) canvasRows?.invoke(hideModalBottomSheet) // fork
                     if (onAddLyrics != null) {
                         ActionButton(
                             icon = SimpIcons.Edit,

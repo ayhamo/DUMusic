@@ -142,7 +142,11 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
+import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.simpmusic.fork.ForkSwitchItem // fork
+import com.maxrave.simpmusic.fork.ForkUpdateItems // fork
+import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
@@ -169,6 +173,7 @@ import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.fork.canvas.CanvasSettingsGroup // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.AmbientThemeGlow
@@ -519,6 +524,10 @@ import simpmusic.composeapp.generated.resources.maxrave_dev
 import simpmusic.composeapp.generated.resources.monthly
 import simpmusic.composeapp.generated.resources.never
 import simpmusic.composeapp.generated.resources.no_account
+import simpmusic.composeapp.generated.resources.fork_crossfade_on_skip // fork
+import simpmusic.composeapp.generated.resources.fork_crossfade_on_skip_description // fork
+import simpmusic.composeapp.generated.resources.fork_surround // fork
+import simpmusic.composeapp.generated.resources.fork_surround_description // fork
 import simpmusic.composeapp.generated.resources.normalize_volume
 import simpmusic.composeapp.generated.resources.not_available_while_casting
 import simpmusic.composeapp.generated.resources.now_playing_style
@@ -1843,6 +1852,24 @@ fun SettingScreen(
                     }
                 }
             }
+            // fork
+            if (getPlatform() == Platform.Desktop) {
+                item(key = "audio") {
+                    SettingGroup(title = stringResource(Res.string.audio)) {
+                        SettingItem(
+                            title = stringResource(Res.string.normalize_volume),
+                            subtitle = stringResource(Res.string.balance_media_loudness),
+                            switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                        )
+                        ForkSwitchItem(
+                            key = ForkPrefs.SURROUND_PASSTHROUGH,
+                            title = stringResource(Res.string.fork_surround),
+                            subtitle = stringResource(Res.string.fork_surround_description),
+                        )
+                    }
+                }
+            }
+            // end fork
             if (getPlatform() == Platform.Android) {
                 item(key = "audio") {
                     SettingGroup(title = stringResource(Res.string.audio)) {
@@ -2190,6 +2217,19 @@ fun SettingScreen(
                                 switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
                                 isEnable = !castState.isRemote,
                             )
+                            // fork
+                            ForkSwitchItem(
+                                key = ForkPrefs.CROSSFADE_ON_SKIP,
+                                title = stringResource(Res.string.fork_crossfade_on_skip),
+                                subtitle =
+                                    if (castState.isRemote) {
+                                        stringResource(Res.string.not_available_while_casting)
+                                    } else {
+                                        stringResource(Res.string.fork_crossfade_on_skip_description)
+                                    },
+                                enabled = !castState.isRemote,
+                            )
+                            // end fork
     //                        }
                         }
                     }
@@ -2609,6 +2649,10 @@ fun SettingScreen(
                         switch = (amAnimatedArtwork to { viewModel.setAMAnimatedArtwork(it) }),
                     )
                 }
+            }
+            // fork
+            item(key = "canvas") {
+                CanvasSettingsGroup(onAlert = viewModel::setAlertData, onConfirm = viewModel::setBasicAlertData)
             }
             item(key = "discord") {
                 SettingGroup(title = stringResource(Res.string.discord_integration)) {
@@ -3217,7 +3261,8 @@ fun SettingScreen(
                             navController.navigate(CreditDestination)
                         },
                     )
-                    SettingItem(
+                    ForkUpdateItems() // fork
+                    if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork
                         title = stringResource(Res.string.auto_check_for_update),
                         subtitle = stringResource(Res.string.auto_check_for_update_description),
                         switch = (autoCheckUpdate to { viewModel.setAutoCheckUpdate(it) }),
@@ -3230,7 +3275,7 @@ fun SettingScreen(
                             switch = (usageStatistics to { viewModel.setUsageStatistics(it) }),
                         )
                     }
-                    SettingItem(
+                    if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork
                         title = stringResource(Res.string.update_channel),
                         subtitle =
                             if (updateChannel == DataStoreManager.FDROID) {
@@ -3265,7 +3310,7 @@ fun SettingScreen(
                             )
                         },
                     )
-                    SettingItem(
+                    if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork
                         title = stringResource(Res.string.check_for_update),
                         subtitle = checkForUpdateSubtitle,
                         onClick = {

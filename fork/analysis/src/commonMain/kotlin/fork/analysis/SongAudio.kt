@@ -72,3 +72,13 @@ internal fun SongAudio.stereo(target: Int, from: Double, to: Double): FloatArray
     }
     return out
 }
+
+/** The same song with every sample times [gain]. */
+fun SongAudio.at(gain: Double): SongAudio = if (gain == 1.0) this else Quieter(this, gain.toFloat())
+
+private class Quieter(private val song: SongAudio, private val gain: Float) : SongAudio by song {
+    override fun read(from: Long, count: Int, into: FloatArray) {
+        song.read(from, count, into)
+        for (i in 0 until count * 2) into[i] *= gain
+    }
+}

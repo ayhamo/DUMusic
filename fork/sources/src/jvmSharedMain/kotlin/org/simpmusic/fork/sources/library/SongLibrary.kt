@@ -1,0 +1,131 @@
+package org.simpmusic.fork.sources.library
+
+import org.simpmusic.fork.sources.model.AlbumOrder
+import org.simpmusic.fork.sources.model.AlbumPage
+import org.simpmusic.fork.sources.model.ArtistCredit
+import org.simpmusic.fork.sources.model.ArtistPage
+import org.simpmusic.fork.sources.model.ItemKind
+import org.simpmusic.fork.sources.model.SearchHits
+import org.simpmusic.fork.sources.model.SongOrder
+import org.simpmusic.fork.sources.model.SourceAlbum
+import org.simpmusic.fork.sources.model.SourceArtist
+import org.simpmusic.fork.sources.model.SourceGenre
+import org.simpmusic.fork.sources.model.SourceKey
+import org.simpmusic.fork.sources.model.SourceSong
+
+/**
+ * Albums, artists, genres and search made from a plain list of songs, for sources that only have files.
+ * Never changes; a new scan makes a new one.
+ */
+internal class SongLibrary(private val source: String, songs: List<SourceSong>) {
+    private val byName by lazy { songs.sortedBy { it.title.folded() } }
+    private val byKey by lazy { songs.associateBy { it.key } }
+
+    private val albumPages: Map<SourceKey, AlbumPage> by lazy {
+        byName.filter { it.albumKey != null }.groupBy { it.albumKey!! }.mapValues { (key, songs) -> albumPage(key, songs) }
+    }
+    private val albumsByName by lazy { albumPages.values.map { it.album }.sortedBy { it.name.folded() } }
+
+    private val artistPages: Map<SourceKey, ArtistPage> by lazy { makeArtistPages() }
+
+    val artists: List<SourceArtist> by lazy { artistPages.values.map { it.artist }.sortedBy { it.name.folded() } }
+
+    private val songsByGenre: Map<SourceKey, Pair<String, List<SourceSong>>> by lazy {
+        byName.flatMap { song -> song.genres.map { it to song } }
+            .groupBy { (genre, _) -> SourceKey(source, ItemKind.Genre, genre.folded().ifEmpty { genre }) }
+            .mapValues { (_, rows) -> rows.first().first to rows.map { it.second }.distinct() }
+    }
+    val genres: List<SourceGenre> by lazy {
+        songsByGenre.map { (key, value) -> SourceGenre(key, value.first, value.second.size) }.sortedBy { it.name.folded() }
+    }
+
+    private val searchTexts by lazy { byName.associateWith { it.searchText() } }
+
+    fun songs(order: SongOrder): List<SourceSong> = when (order) {
+        SongOrder.Newest -> byName.sortedByDescending { it.addedAtMs ?: 0 }
+        SongOrder.Random -> byName.shuffled()
+        else -> byName
+    }
+
+    fun albums(order: AlbumOrder): List<SourceAlbum> = when (order) {
+        AlbumOrder.Artist -> albumsByName.sortedBy { it.artists.firstOrNull()?.name.orEmpty().folded() }
+        AlbumOrder.Newest -> albumsByName.sortedByDescending { it.addedAtMs ?: 0 }
+        AlbumOrder.Random -> albumsByName.shuffled()
+        else -> albumsByName
+    }
+
+    fun song(key: SourceKey): SourceSong? = byKey[key]
+
+    fun album(key: SourceKey): AlbumPage? = albumPages[key]
+
+    fun artist(key: SourceKey): ArtistPage? = artistPages[key]
+
+    fun songsOfGenre(key: SourceKey): List<SourceSong> = songsByGenre[key]?.second.orEmpty()
+
+    /** Everything that has every word of [query] somewhere; what starts with it comes first. */
+    fun search(query: String): SearchHits {
+        val whole = query.folded()
+        val words = whole.split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return SearchHits()
+        fun <T> List<T>.matching(name: (T) -> String, text: (T) -> String) =
+            filter { row -> text(row).let { text -> words.all { it in text } } }
+                .sortedBy { row -> if (name(row).folded().startsWith(whole)) 0 else 1 }
+        return SearchHits(
+            songs = byName.matching({ it.title }, { searchTexts.getValue(it) }),
+            albums = albumsByName.matching({ it.name }, { album -> "${album.name} ${album.artists.joinToString(" ") { it.name }}".folded() }),
+            artists = artists.matching({ it.name }, { it.name.folded() }),
+        )
+    }
+
+    private fun SourceSong.searchText() =
+        (listOf(title, album.orEmpty(), albumArtist.orEmpty()) + artists.map { it.name }).joinToString(" ").folded()
+
+    private fun albumPage(key: SourceKey, songs: List<SourceSong>): AlbumPage {
+        val ordered = songs.sortedWith(compareBy({ it.disc ?: 1 }, { it.track ?: Int.MAX_VALUE }))
+        val album = SourceAlbum(
+            key = key,
+            name = ordered.first().album.orEmpty(),
+            artists = albumArtists(ordered),
+            year = ordered.mapNotNull { it.year }.minOrNull(),
+            songCount = ordered.size,
+            cover = ordered.firstNotNullOfOrNull { it.cover },
+            addedAtMs = ordered.mapNotNull { it.addedAtMs }.maxOrNull(),
+        )
+        return AlbumPage(album, ordered)
+    }
+
+    /** The tagged album artist, else the one artist of every song; an unmarked mix of artists has none. */
+    private fun albumArtists(songs: List<SourceSong>): List<ArtistCredit> {
+        songs.firstNotNullOfOrNull { it.albumArtist }?.let { return listOf(credit(source, it)) }
+        return songs.map { song -> song.artists.firstOrNull() }.distinct().singleOrNull()?.let(::listOf).orEmpty()
+    }
+
+    /** Everyone credited on a song or album, with the albums they are on. */
+    private fun makeArtistPages(): Map<SourceKey, ArtistPage> {
+        val names = LinkedHashMap<SourceKey, String>()
+        val albums = HashMap<SourceKey, LinkedHashSet<SourceAlbum>>()
+        for (song in byName) {
+            val album = song.albumKey?.let { albumPages[it]?.album }
+            for (credit in song.artists + album?.artists.orEmpty()) {
+                val key = credit.key ?: continue
+                names.putIfAbsent(key, credit.name)
+                val own = albums.getOrPut(key) { LinkedHashSet() }
+                if (album != null) own += album
+            }
+        }
+        return names.mapValues { (key, name) ->
+            val own = albums[key].orEmpty().sortedWith(compareByDescending<SourceAlbum> { it.year ?: 0 }.thenBy { it.name.folded() })
+            ArtistPage(SourceArtist(key, name, own.size, own.firstNotNullOfOrNull { it.cover }), own)
+        }
+    }
+
+    companion object {
+        /** An artist who is only known by name; the same name in any spelling of case or accents is the same artist. */
+        fun credit(source: String, name: String) =
+            ArtistCredit(name, SourceKey(source, ItemKind.Artist, name.folded().ifEmpty { name }))
+
+        /** Albums have no id in files. [owner] is the album artist, or the folder when there is none, which keeps two "Greatest Hits" apart. */
+        fun albumKey(source: String, album: String, owner: String) =
+            SourceKey(source, ItemKind.Album, "${owner.folded()}/${album.folded()}")
+    }
+}

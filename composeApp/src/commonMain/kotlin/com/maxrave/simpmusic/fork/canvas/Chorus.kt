@@ -1,0 +1,28 @@
+package com.maxrave.simpmusic.fork.canvas
+
+import com.maxrave.domain.data.entities.LyricsEntity
+import com.maxrave.domain.repository.LyricsCanvasRepository
+import com.maxrave.fork.canvas.BestPart
+import com.maxrave.fork.canvas.TimedLine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+/** A song's synced lyrics as saved on this device. Nothing is fetched for them here. */
+class Chorus(
+    private val repository: LyricsCanvasRepository,
+) {
+    fun lines(songId: String): Flow<List<TimedLine>> = repository.getSavedLyrics(songId).map { it?.timedLines().orEmpty() }
+
+    suspend fun startMs(
+        songId: String,
+        durationMs: Long,
+    ): Long? = BestPart.chorusMs(lines(songId).first(), durationMs)
+
+    private fun LyricsEntity.timedLines(): List<TimedLine> =
+        if (error || syncType == null || syncType == "UNSYNCED") {
+            emptyList()
+        } else {
+            lines.orEmpty().mapNotNull { line -> line.startTimeMs.toLongOrNull()?.let { TimedLine(it, line.words) } }
+        }
+}

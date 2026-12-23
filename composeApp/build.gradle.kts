@@ -133,6 +133,7 @@ kotlin {
             api(projects.domain)
             api(projects.ktorExt)
             implementation(projects.data)
+            implementation(projects.forkCanvas) // fork
 
             // Last.fm (gated: real scrobbler for full builds, no-op stub for FOSS builds).
             // `api` rather than `implementation` so :androidApp can hand it the credentials from
@@ -205,6 +206,7 @@ kotlin {
             implementation(libs.kotlin.test)
         }
         jvmMain.dependencies {
+            implementation(projects.forkPortable) // fork
             implementation(libs.commons.io)
             // Was in commonMain; androidx ui-tooling-preview ships no iOS variant.
             implementation(libs.ui.tooling.preview)
@@ -219,6 +221,7 @@ kotlin {
             implementation(libs.native.tray)
             implementation(libs.nucleus.core.runtime)
             implementation(projects.mediaJvmUi)
+            implementation(projects.mediaJvm) // fork
             // Native desktop window handling: AppKit drags and Win32 borderless fullscreen.
             implementation(libs.jna)
             implementation(libs.jna.platform)
@@ -863,6 +866,7 @@ buildkonfig {
                 .toInt()
         buildConfigField(STRING, "versionName", versionName)
         buildConfigField(INT, "versionCode", "$versionCode")
+        buildConfigField(STRING, "forkUpdateAddress", providers.gradleProperty("fork.updateAddress").getOrElse("")) // fork
 
         if (isFullBuild) {
             try {
