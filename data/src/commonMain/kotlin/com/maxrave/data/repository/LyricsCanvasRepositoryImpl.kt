@@ -38,6 +38,8 @@ import com.maxrave.domain.data.model.lyrics.LyricsSourceAnswer
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.metadata.SimpMusicLyrics
 import com.maxrave.domain.data.model.metadata.lyricsContentId
+import com.maxrave.domain.fork.CanvasMatch // fork
+import com.maxrave.domain.fork.NO_CANVAS // fork
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LyricsCanvasRepository
@@ -240,7 +242,10 @@ internal class LyricsCanvasRepositoryImpl(
                             .searchSpotifyTrack(q, authToken, spotifyClientToken)
                             .onSuccess { searchResponse ->
                                 Logger.d("Canvas", "Spotify search: ${searchResponse.data?.searchV2?.tracksV2?.items?.size ?: 0} tracks")
-                                val track = searchResponse.trackMatching(duration, song?.title, song?.artistName.orEmpty())
+                                val track =
+                                    searchResponse
+                                        .trackMatching(duration, song?.title, song?.artistName.orEmpty())
+                                        ?.takeIf { it.isVerySong(song?.title, song?.artistName.orEmpty(), duration) } // fork
                                 if (track != null) {
                                     Logger.d("Canvas", "Spotify track: ${track.item?.data?.id}")
                                     spotify
@@ -250,10 +255,10 @@ internal class LyricsCanvasRepositoryImpl(
                                             spotifyClientToken,
                                         ).onSuccess {
                                             Logger.d("Canvas", "Spotify canvas: ${it.canvases.size} found")
-                                            it.toCanvasResult()?.let {
+                                            it.toCanvasResult()?.takeIf { found -> CanvasMatch.trustedSpotifyMedia(found.canvasUrl) }?.let { // fork
                                                 emit(Resource.Success(it))
                                             } ?: run {
-                                                emit(Resource.Error<CanvasResult>("Not found"))
+                                                emit(Resource.Error<CanvasResult>(NO_CANVAS)) // fork
                                             }
                                         }.onFailure {
                                             Logger.e("Canvas", "Error: ${it.message}")
@@ -261,7 +266,7 @@ internal class LyricsCanvasRepositoryImpl(
                                             emit(Resource.Error<CanvasResult>(it.message ?: "Not found"))
                                         }
                                 } else {
-                                    emit(Resource.Error<CanvasResult>("Not found"))
+                                    emit(Resource.Error<CanvasResult>(NO_CANVAS)) // fork
                                 }
                             }.onFailure { throwable ->
                                 throwable.printStackTrace()
@@ -323,6 +328,7 @@ internal class LyricsCanvasRepositoryImpl(
             val albumName = song.albumName?.takeIf { it.isNotBlank() && it != PLACEHOLDER_ALBUM_NAME }
             Logger.d(AM_ARTWORK_TAG, "resolving $videoId — album=$albumName title=${song.title} artist=$artist")
 
+            var searchFailed = false // fork
             try {
                 // Tier 1 — the album name, which is what AM indexes one animated artwork against.
                 // Only an exact answer is taken: see pickAlbumMatch for why a near-miss is worse
@@ -332,6 +338,7 @@ internal class LyricsCanvasRepositoryImpl(
                         simpMusicLyrics
                             .searchAMAlbum("$name $artist".cleanForSearch(), limit = AM_SEARCH_LIMIT)
                             .onFailure { Logger.e(AM_ARTWORK_TAG, "album search failed: ${it.message}") }
+                            .onFailure { searchFailed = true } // fork
                             .getOrNull()
                             ?.pickAlbumMatch(name, artist)
                     }
@@ -344,7 +351,9 @@ internal class LyricsCanvasRepositoryImpl(
                     byAlbum ?: simpMusicLyrics
                         .searchAMSongsWithAlbums("${song.title} $artist".cleanForSearch(), limit = AM_SEARCH_LIMIT)
                         .onFailure { Logger.e(AM_ARTWORK_TAG, "song search failed: ${it.message}") }
+                        .onFailure { searchFailed = true } // fork
                         .getOrNull()
+                        ?.filter { CanvasMatch.appleLength(song.durationSeconds * 1000L, it.durationInMillis) } // fork
                         ?.pickSongMatch(
                             title = song.title,
                             artist = artist,
@@ -361,7 +370,7 @@ internal class LyricsCanvasRepositoryImpl(
                         ?.video
                 Logger.d(AM_ARTWORK_TAG, "Matched ${album?.attributes?.name} for $videoId --> $master")
                 if (master == null) {
-                    emit(Resource.Error<CanvasResult>("No animated artwork"))
+                    emit(Resource.Error<CanvasResult>(if (searchFailed) "No animated artwork" else NO_CANVAS)) // fork
                     return@flow
                 }
                 // Resolve the ladder down to one rendition here, so neither player has to choose:
@@ -1295,6 +1304,32 @@ private fun SpotifySearchResponse.trackMatching(
         // The first of the best, so Spotify's own order breaks a tie.
         .maxByOrNull { it.second }
         ?.first
+
+// fork: a canvas needs a closer match than lyrics do, and only this path uses it.
+private fun SpotifySearchResponse.Data.Search.TracksV2.Items.isVerySong(
+    title: String?,
+    artists: List<String>,
+    durationSeconds: Int,
+): Boolean {
+    val track = item?.data ?: return false
+    val credited = track.artists?.items?.mapNotNull { it.profile?.name }.orEmpty()
+    return CanvasMatch.spotify(
+        wanted =
+            CanvasMatch.Song(
+                title = title.orEmpty(),
+                artists = artists.joinToString(", "),
+                primaryArtist = artists.firstOrNull()?.let(CanvasMatch::primaryArtist),
+                durationMs = durationSeconds * 1000L,
+            ),
+        hit =
+            CanvasMatch.Song(
+                title = track.name.orEmpty(),
+                artists = credited.joinToString(", "),
+                primaryArtist = credited.firstOrNull(),
+                durationMs = track.duration?.totalMilliseconds?.toLong(),
+            ),
+    )
+}
 
 /**
  * Whether a credited name is the artist being played. Blank means the row carried no artist at all,
