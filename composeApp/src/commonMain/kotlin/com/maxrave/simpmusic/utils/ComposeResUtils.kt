@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.utils
 
+import simpmusic.composeapp.generated.resources.own_song_undecodable // fork
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.simpmusic.extension.displayRes
 import org.jetbrains.compose.resources.getString
@@ -53,6 +54,8 @@ object ComposeResUtils {
                 getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, *format)
             }
 
+            StringType.OWN_SONG_UNDECODABLE -> getString(Res.string.own_song_undecodable) // fork
+
             StringType.NEW_SINGLES -> {
                 getString(Res.string.new_singles)
             }
@@ -78,5 +81,6 @@ object ComposeResUtils {
         NEW_SINGLES,
         NEW_ALBUMS,
         SPONSOR_BLOCK_SKIP,
+        OWN_SONG_UNDECODABLE, // fork
     }
 }

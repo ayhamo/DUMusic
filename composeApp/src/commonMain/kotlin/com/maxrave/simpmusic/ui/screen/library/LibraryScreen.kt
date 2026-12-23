@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.library
 
+import com.maxrave.simpmusic.fork.own.OwnLibraryRow // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -85,6 +86,7 @@ import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
+import com.maxrave.simpmusic.fork.spotify.SpotifyLibraryChip // fork
 import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
@@ -317,6 +319,8 @@ fun LibraryScreen(
                                 showReplayMix = localTrackingEnabled,
                             )
                         }
+
+                        item(key = "own_music") { OwnLibraryRow(navController) } // fork
 
                         // The reading is drawn from playback_event, so the card follows the same
                         // setting the Wrapped chip and the Analytics tab do.
@@ -594,6 +598,7 @@ fun LibraryScreen(
                     }
                 }
             }
+            SpotifyLibraryChip(navController, chipBackdrop) // fork
         }
         if (showSelectionSheet) {
             val selectedIds = selectionState.selected.toList()

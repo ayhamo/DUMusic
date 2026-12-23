@@ -71,6 +71,14 @@ kotlin {
     applyDefaultHierarchyTemplate()
 
     sourceSets {
+        // fork: the user's own music, on Android and the PC only
+        val ownMusicMain = create("ownMusicMain") {
+            dependsOn(commonMain.get())
+            dependencies { api(projects.forkOwnmusic) }
+        }
+        androidMain.get().dependsOn(ownMusicMain)
+        jvmMain.get().dependsOn(ownMusicMain)
+        // end fork
         dependencies {
             val composeBom = project.dependencies.platform(libs.compose.bom)
             val koinBom = project.dependencies.platform(libs.koin.bom)
@@ -134,6 +142,7 @@ kotlin {
             api(projects.ktorExt)
             implementation(projects.data)
             implementation(projects.forkCanvas) // fork
+            implementation(projects.forkSpotifyapp) // fork
 
             // Last.fm (gated: real scrobbler for full builds, no-op stub for FOSS builds).
             // `api` rather than `implementation` so :androidApp can hand it the credentials from

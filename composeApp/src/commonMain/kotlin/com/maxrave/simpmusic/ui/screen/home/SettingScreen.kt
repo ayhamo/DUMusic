@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.fork.own.OwnMusicSettings // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
 import simpmusic.composeapp.generated.resources.android_auto
@@ -173,6 +174,8 @@ import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.fork.spotify.SpotifySettingsGroup // fork
+import com.maxrave.simpmusic.fork.addons.AddonsSettingsGroup // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasSettingsGroup // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
@@ -2650,10 +2653,15 @@ fun SettingScreen(
                     )
                 }
             }
+            item(key = "addons") { AddonsSettingsGroup() } // fork
+            // fork
+            item(key = "own_music") { OwnMusicSettings() } // fork
             // fork
             item(key = "canvas") {
                 CanvasSettingsGroup(onAlert = viewModel::setAlertData, onConfirm = viewModel::setBasicAlertData)
             }
+            // fork
+            item(key = "spotify_library") { SpotifySettingsGroup(navController) }
             item(key = "discord") {
                 SettingGroup(title = stringResource(Res.string.discord_integration)) {
                     SettingItem(

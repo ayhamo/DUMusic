@@ -99,6 +99,25 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
 | `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
+
+## Addons
+
+`fork/addons` finds and checks a song's copy, `fork/addonplay` holds the user's addons and decides when a copy plays, `composeApp/.../fork/addons` is the screens, `core/domain/.../fork/addons` what they talk through. Addresses are encrypted in `addons.json`, outside the backup. iOS has none of it, so its rows stay hidden there.
+
+| File | Change |
+|---|---|
+| `composeApp/.../values/strings.xml` | Addon strings, at the end |
+| `composeApp/.../di/ViewModelModule.kt` | Includes `addonsModule` |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | The Addons group |
+| `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-addonplay` |
+| `core/media/media3/.../di/Media3ServiceModule.kt`, `core/media/media-jvm/.../di/DesktopPlayerModule.kt` | Load the addon module first, and hand its copies to the player |
+| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Lets the addon player swap the playing player, and asks it first when a song fails |
+| `core/media/media3/.../service/mediasourcefactory/MergingMediaSourceFactory.kt` | A song whose copy is ready starts from it |
+| `core/media/media3/.../fork/automix/Automix.kt` | Says when a mix takes over, so no swap happens inside it; plans none while a swap runs (`mayPlan`). `MpvAutomix.kt` does the same on the PC |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt` | Plays a copy at its offset and level |
+| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt` | The same three things as on the phone |
+| `composeApp/.../ui/screen/player/NowPlayingScreen.kt` | Addon rows in the menu, and the sheet for this song's source |
+| `composeApp/.../ui/screen/player/content/NowPlayingContentState.kt`, `NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `composeApp/.../ui/screen/MiniPlayer.kt` | The quality badge |
 ## Playback extras
 
 Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataStoreManager.getString`.
@@ -119,3 +138,34 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is empty, so there is no updater yet |
 | `SettingScreen.kt`, `SharedViewModel.kt` | SimpMusic's own update check is off (`OFFERS_SIMPMUSIC_RELEASES`): it offers SimpMusic's releases |
 | `composeApp/.../ui/component/CreateSheet.kt` | "Saved queues" in the + sheet, for when nothing plays |
+| `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Own music: keep smbj |
+| `androidApp/src/main/AndroidManifest.xml` | `READ_EXTERNAL_STORAGE` up to Android 12L, asked for when the user adds the phone's music |
+| `androidApp/.../MainActivity.kt`, `composeApp/.../DesktopApp.kt`, `MainViewController.kt`, `utils/ComposeResUtils.kt` | Message when an own song can't be played |
+| `androidApp/.../SimpMusicApplication.kt`, `composeApp/.../DesktopApp.kt` | Own covers load through `OwnCoverFetcher` |
+| `composeApp/build.gradle.kts` | Source set `ownMusicMain` (Android and PC) with `:fork-ownmusic` |
+| `composeApp/.../values/strings.xml` | Own music strings, at the end |
+| `ui/screen/home/SettingScreen.kt`, `di/ViewModelModule.kt` | The Your music group and `ownMusicScreensModule` |
+| `ui/component/ModalBottomSheet.kt`, `viewModel/NowPlayingBottomSheetViewModel.kt` | No dislike, download, radio, share or YouTube link for an own song |
+| `core/` `service/ktorExt/.../AppOkHttp.kt` (both), `build.gradle.kts` | `OwnSongGuard`: a request with an own key in it never leaves the device |
+| `core/` `data/.../di/RepositoryModule.kt` | Song, stream and lyrics repositories wrapped so own songs never reach YouTube |
+| `core/` `data/.../librarysync/SyncChangeRecorder.kt`, `SyncSnapshot.kt`, `SyncEngine.kt`, `repository/LocalPlaylistRepositoryImpl.kt`, `genre/SongGenreFetcher.kt`, `scrobble/Scrobbler.kt` | Own songs are left out |
+| `core/` `service/listenTogether/.../ListenTogetherSession.kt`, `service/discord/.../DiscordRpc.kt`, `service/kizzy/.../DiscordRPC.kt` | Own ids and covers are not sent |
+| `core/` `domain/.../mediaservice/handler/MediaPlayerHandler.kt`, `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | `ToastType.OwnSong`; a file that can't be decoded is skipped |
+| `core/` `media/media3/build.gradle.kts`, `.../Media3ServiceModule.kt`, `LiveStreamPlayback.kt`, `WaveformReader.kt`, `CrossfadeExoPlayerAdapter.kt`, `DownloadUtils.kt` | Own songs play through `OwnSongDataSource`; not retried or downloaded as YouTube songs |
+| `core/` `media/media-jvm/build.gradle.kts`, `.../StreamRelay.kt`, `MpvPlayerAdapter.kt`, `DesktopPlayerModule.kt`, `DownloadUtils.kt` | The same on the PC, through the relay's `/own` address |
+| `ui/screen/library/LibraryScreen.kt`, `ui/screen/home/HomeScreen.kt`, `ui/screen/other/SearchScreen.kt` | Own music: the row in Library, shelves on Home, results above YouTube's |
+| `ui/navigation/graph/LibraryScreenGraph.kt`, `ListScreenGraph.kt` | Pages of the own library; an own album or artist opens there |
+
+## Spotify
+
+`fork/spotify` is the logic. `fork/spotifyapp` joins it to SimpMusic: sign-ins, YouTube Music, statistics, background work, and its own database file `fork_spotify.db`, so `MusicDatabase` has no table for it. `composeApp/.../fork/spotify` holds the screens. iOS has none of it, and its rows stay hidden there.
+
+| File | Change |
+|---|---|
+| `composeApp/build.gradle.kts` | Depends on `:fork-spotifyapp` |
+| `composeApp/.../di/ViewModelModule.kt` | Includes `spotifyUiModule` |
+| `composeApp/.../ui/navigation/graph/AppNavigationGraph.kt` | `spotifyScreens` |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Spotify library |
+| `composeApp/.../ui/screen/home/HomeScreen.kt` | "Made for you" shelf |
+| `composeApp/.../ui/screen/library/LibraryScreen.kt` | Chip for Spotify playlists |
+| `composeApp/.../composeResources/values/strings.xml` | `spotify_…` texts at the end |

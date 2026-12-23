@@ -1,0 +1,51 @@
+package org.simpmusic.fork.spotifyapp
+
+import com.maxrave.domain.data.model.browse.album.Track
+import kotlinx.coroutines.flow.Flow
+
+data class SpotifyListInfo(
+    val id: String,
+    val name: String,
+    val owner: String? = null,
+    val imageUrl: String? = null,
+    val isLikedSongs: Boolean = false,
+)
+
+/** A song of a Spotify playlist and what is known of it on YouTube Music. */
+data class SpotifyRow(
+    val title: String,
+    val artists: String,
+    val imageUrl: String?,
+    val found: Found,
+    /** What plays: the match, or the best guess. */
+    val track: Track?,
+    /** For [SpotifyLists.correct]. Null for a song without an artist, which can't be looked up. */
+    val key: String?,
+)
+
+enum class Found { Looking, Sure, Guess, Missing }
+
+/** The user's Spotify playlists, Liked Songs and mixes, playable. Failures are a [SpotifyTrouble]. */
+interface SpotifyLists {
+    /** Liked Songs first. */
+    suspend fun playlists(): List<SpotifyListInfo>
+
+    /** What Spotify makes for the user: Discover Weekly, Daily Mixes… */
+    suspend fun mixes(): List<SpotifyListInfo>
+
+    /** The rows as they arrive, then again as their songs are found. */
+    fun open(id: String): Flow<List<SpotifyRow>>
+
+    /** Up to three results the search found for the song. */
+    suspend fun suggestions(key: String): List<Track>
+
+    suspend fun search(query: String): List<Track>
+
+    /** The user's choice for this song, everywhere and in the imported history. Null: YouTube Music doesn't have it. */
+    suspend fun correct(key: String, track: Track?)
+}
+
+/** What went wrong, as far as the user can do something about it. */
+class SpotifyTrouble(val kind: Kind) : Exception(kind.name) {
+    enum class Kind { SignedOut, TooManyRequests, Offline, Other }
+}
