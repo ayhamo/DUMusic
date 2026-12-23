@@ -2006,7 +2006,8 @@ class SharedViewModel(
                 dataStoreManager.helpBuildLyricsDatabase.first() == TRUE
             } &&
                 contribute &&
-                lyricsProvider != LyricsProvider.SIMPMUSIC
+                lyricsProvider != LyricsProvider.SIMPMUSIC &&
+                lyricsProvider != LyricsProvider.MUSIXMATCH && lyricsProvider != LyricsProvider.PAXSENIX // fork: not ours to publish
         if (_nowPlayingState.value?.songEntity?.videoId == videoId) {
             val track = _nowPlayingState.value?.track
             when (isTranslatedLyrics) {
