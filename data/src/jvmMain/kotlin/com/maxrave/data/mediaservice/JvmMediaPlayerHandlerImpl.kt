@@ -23,6 +23,7 @@ import com.simpmusic.media_jvm.fork.own.openableCover // fork
 import com.maxrave.domain.fork.OwnSongFailures // fork
 import com.maxrave.domain.fork.OwnSongFailure // fork
 import com.maxrave.common.fork.isOwnSong // fork
+import com.maxrave.common.fork.isOwnStation // fork
 import com.maxrave.common.ASC
 import com.maxrave.common.CUSTOM_ORDER
 import com.maxrave.common.Config.ALBUM_CLICK
@@ -3012,6 +3013,7 @@ class JvmMediaPlayerHandlerImpl(
         song: SongEntity,
         currentPositionMillis: Long,
     ) {
+        if (isOwnStation(song.videoId)) return // fork: listening to a station isn't a play
         coroutineScope.launch {
             val trackingEnabled = dataStoreManager.localTrackingEnabled.first() == TRUE
             if (!trackingEnabled) {

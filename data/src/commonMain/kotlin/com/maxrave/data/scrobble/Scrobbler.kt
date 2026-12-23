@@ -19,6 +19,7 @@
 
 package com.maxrave.data.scrobble
 
+import com.maxrave.common.fork.isOwnStation // fork
 import com.maxrave.common.fork.youTubeIdOrNull // fork
 import com.maxrave.data.dataStore.createLocalDataStore
 import com.maxrave.data.scrobble.ScrobbleQueue.Service
@@ -196,7 +197,7 @@ class Scrobbler(
             }
             val now = Clock.System.now()
             currentVideoId = song.videoId
-            currentSong = song
+            currentSong = song.takeUnless { isOwnStation(it.videoId) } // fork: a station has no plays to send
             currentDurationSeconds = song.durationSeconds
             startedAtEpochSeconds = now.epochSeconds
             scrobbled = false
@@ -208,6 +209,7 @@ class Scrobbler(
             wasPlaying = false
         }
         if (ended != null && !ended.fadedOut) finishShortTealPlay(ended)
+        if (isOwnStation(song.videoId)) return // fork
 
         coroutineScope {
             launch {

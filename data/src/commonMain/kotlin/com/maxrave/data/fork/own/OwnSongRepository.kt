@@ -2,6 +2,8 @@ package com.maxrave.data.fork.own
 
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.fork.isOwnSong
+import com.maxrave.common.fork.isOwnStation
+import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.comments.YouTubeCommentsPage
@@ -35,6 +37,39 @@ internal class OwnSongRepository(
     /** Null where there is no own music (iOS), or before it is loaded. */
     private val onDevice: () -> OwnOnDevice? = { null },
 ) : SongRepository by youTube {
+    // An own song on this device counts as downloaded; the database knows nothing of its file.
+    override fun getSongById(id: String): Flow<SongEntity?> =
+        if (isOwnSong(id)) youTube.getSongById(id).map { withFile(id, it) } else youTube.getSongById(id)
+
+    override fun getSongAsFlow(id: String): Flow<SongEntity?> {
+        val device = onDevice().takeIf { isOwnSong(id) } ?: return youTube.getSongAsFlow(id)
+        return combine(youTube.getSongAsFlow(id), device.kept) { stored, _ -> withFile(id, stored) }.distinctUntilChanged()
+    }
+
+    override fun getDownloadedSongs(): Flow<List<SongEntity>?> {
+        val device = onDevice() ?: return youTube.getDownloadedSongs()
+        return youTube.getDownloadedSongs().map { downloaded -> downloaded.orEmpty() + device.kept.first() }
+    }
+
+    override suspend fun updateDownloadState(
+        videoId: String,
+        downloadState: Int,
+    ) {
+        if (!isOwnSong(videoId)) youTube.updateDownloadState(videoId, downloadState)
+    }
+
+    override suspend fun updateListenCount(videoId: String) {
+        if (!isOwnStation(videoId)) youTube.updateListenCount(videoId)
+    }
+
+    private suspend fun withFile(
+        id: String,
+        stored: SongEntity?,
+    ): SongEntity? {
+        val here = onDevice()?.find(id.removePrefix(MERGING_DATA_TYPE.VIDEO)) ?: return stored
+        return stored?.copy(downloadState = here.downloadState) ?: here
+    }
+
     override fun requestGenres(
         videoId: String,
         stored: List<SongGenre>?,

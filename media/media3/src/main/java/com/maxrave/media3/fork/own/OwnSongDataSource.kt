@@ -12,6 +12,7 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import com.maxrave.common.fork.isOwnSong
+import com.maxrave.common.fork.isOwnStation
 import kotlinx.coroutines.runBlocking
 import org.simpmusic.fork.ownmusic.OwnStreams
 import org.simpmusic.fork.sources.media.MediaLocation
@@ -49,6 +50,8 @@ internal class OwnSongDataSource private constructor(
         val source =
             if (found is MediaLocation.Local) {
                 DefaultDataSource(context, false)
+            } else if (isOwnStation(id)) {
+                OwnBytesDataSource(id, found, streams.value) // never into the cache: it has no end
             } else {
                 CacheDataSource
                     .Factory()
