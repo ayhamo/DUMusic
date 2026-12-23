@@ -73,3 +73,17 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
 | `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
+
+## Spotify
+
+`fork/spotify` is the logic. `fork/spotifyapp` joins it to SimpMusic: sign-ins, YouTube Music, statistics, background work, and its own database file `fork_spotify.db`, so `MusicDatabase` has no table for it. `composeApp/.../fork/spotify` holds the screens. iOS has none of it, and its rows stay hidden there.
+
+| File | Change |
+|---|---|
+| `composeApp/build.gradle.kts` | Depends on `:fork-spotifyapp` |
+| `composeApp/.../di/ViewModelModule.kt` | Includes `spotifyUiModule` |
+| `composeApp/.../ui/navigation/graph/AppNavigationGraph.kt` | `spotifyScreens` |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Spotify library |
+| `composeApp/.../ui/screen/home/HomeScreen.kt` | "Made for you" shelf |
+| `composeApp/.../ui/screen/library/LibraryScreen.kt` | Chip for Spotify playlists |
+| `composeApp/.../composeResources/values/strings.xml` | `spotify_…` texts at the end |
