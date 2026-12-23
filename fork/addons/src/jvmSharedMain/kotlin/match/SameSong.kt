@@ -10,7 +10,7 @@ object SameSong {
     /** The surest of [rows], or null when none is [song]. */
     fun of(song: Song, rows: List<Row>): Row? {
         val searched = rows.map { SearchRow(id = it.id, title = it.title, artist = it.artist, album = it.album, durationSec = it.durationSec, explicit = it.explicit) }
-        val best = TrackMatcher.ranked(searched, song).firstOrNull() ?: return null
+        val best = TrackMatcher.ranked(searched, ChannelName.tidy(song)).firstOrNull() ?: return null
         return rows.first { it.id == best.id }
     }
 }

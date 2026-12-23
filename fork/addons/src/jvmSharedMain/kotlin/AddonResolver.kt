@@ -10,6 +10,7 @@ import org.simpmusic.fork.addons.check.Decoders.Companion.anyAtmos
 import org.simpmusic.fork.addons.check.OfferCheck
 import org.simpmusic.fork.addons.check.Refusal
 import org.simpmusic.fork.addons.limits.LimitStore
+import org.simpmusic.fork.addons.match.ChannelName
 import org.simpmusic.fork.addons.limits.StreamLimiter
 import org.simpmusic.fork.addons.net.JsonGet
 import org.simpmusic.fork.addons.net.OkHttpWire
@@ -105,7 +106,7 @@ class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, stor
     fun retry(addon: Addon) = health.clear(addon.id)
 
     private fun lanes(addons: List<Addon>, song: Song, options: AddonOptions) =
-        addons.map { Lane(tools, it, song, options, atmosWanted(options)) }
+        ChannelName.tidy(song).let { tidy -> addons.map { Lane(tools, it, tidy, options, atmosWanted(options)) } }
 
     /** Whether this device has a decoder for any Dolby Atmos format. The first answer takes a moment. */
     fun playsAtmos(): Boolean = decoders.anyAtmos()
