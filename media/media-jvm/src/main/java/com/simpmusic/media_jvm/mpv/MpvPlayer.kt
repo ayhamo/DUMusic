@@ -23,9 +23,11 @@ import com.maxrave.domain.data.player.AudioEffects
 import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.mpvVolumeFactor // fork
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import java.util.Locale
+import kotlinx.coroutines.Job // fork
 
 private const val TAG = "MpvPlayer"
 
@@ -768,6 +770,27 @@ class MpvPlayer private constructor(
         }
     }
 
+    // fork
+    /** This song's own level, see SongLoudness. Rides on the software volume, which belongs to this handle alone. */
+    @Volatile
+    private var loudnessFactor = 1.0
+    private var loudnessJob: Job? = null
+
+    fun setLoudnessGain(gainDb: Float) {
+        if (isReleased) return
+        synchronized(volumeLock) {
+            loudnessFactor = mpvVolumeFactor(gainDb)
+            applyVolume()
+        }
+    }
+
+    /** [job] sets this handle's level and is cancelled with the handle. */
+    fun followLoudness(job: Job) {
+        loudnessJob?.cancel()
+        loudnessJob = job
+    }
+    // end fork
+
     /**
      * `volume` is mpv's *software* volume: applied inside the filter chain, so audio already queued
      * in the audio-output buffer keeps playing at the previous level — audible as a couple of
@@ -781,9 +804,9 @@ class MpvPlayer private constructor(
         synchronized(volumeLock) {
             val master = masterPercent * sleepPercent / 100.0
             if (setPropertyDouble("ao-volume", master, logFailure = false) >= 0) {
-                setPropertyDouble("volume", fadePercent.toDouble())
+                setPropertyDouble("volume", fadePercent * loudnessFactor) // fork: loudnessFactor
             } else {
-                setPropertyDouble("volume", master * fadePercent / 100.0)
+                setPropertyDouble("volume", master * fadePercent / 100.0 * loudnessFactor) // fork: loudnessFactor
             }
         }
 
@@ -1345,6 +1368,7 @@ class MpvPlayer private constructor(
     fun release() {
         if (isReleased) return
         isReleased = true
+        loudnessJob?.cancel() // fork
         eventListener = null
         pumpRunning = false
         // Kick a concurrent mpv_wait_event awake so the pump sees pumpRunning=false now

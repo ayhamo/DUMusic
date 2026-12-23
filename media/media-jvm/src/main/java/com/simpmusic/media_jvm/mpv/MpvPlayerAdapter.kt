@@ -51,6 +51,7 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
+import com.simpmusic.media_jvm.fork.SongLoudness // fork
 import com.simpmusic.media_jvm.memory.MemoryTrimmer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -351,6 +352,8 @@ class MpvPlayerAdapter(
             notifyListeners { onCrossfadeStateChanged(value) }
         }
     }
+
+    private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository) // fork
 
     // Retry system - mirrors Android CrossfadeExoPlayerAdapter retry logic
     private val recovery = ForkRecovery() // fork: replaces retryCount, retryVideoId and maxRetryCount
@@ -1953,6 +1956,7 @@ class MpvPlayerAdapter(
                     _currentVideoFrames.value = player.videoFrames
                     setupPlayerEventsInternal(player)
                     player.applyPlaybackLevels()
+                    songLoudness.follow(player, videoId) // fork
 
                     if (cachedPrecache != null) {
                         // The precached handle already has the file loaded and held paused;
@@ -2451,6 +2455,7 @@ class MpvPlayerAdapter(
                         )
                         nextPlayer.setMute(true)
                         nextPlayer.applyPlaybackLevels()
+                        songLoudness.follow(nextPlayer, nextVideoId) // fork
                         nextPlayer.setFadeVolume(0)
                         nextPlayer.play()
                         delay(50)
@@ -3437,6 +3442,7 @@ class MpvPlayerAdapter(
                                     Logger.w(TAG, "Precaching skipped for ${mediaItem.mediaId}: could not create mpv player")
                                 } else {
                                     player.applyPlaybackLevels()
+                                    songLoudness.follow(player, mediaItem.mediaId) // fork
                                     player.loadFile(buildPlaybackUrl(source), startPaused = true)
                                     precachedPlayers[mediaItem.mediaId] =
                                         PrecachedPlayer(player, mediaItem, source)
