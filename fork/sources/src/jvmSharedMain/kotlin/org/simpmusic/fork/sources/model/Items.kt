@@ -1,6 +1,9 @@
 package org.simpmusic.fork.sources.model
 
+import kotlinx.serialization.Serializable
+
 /** A song as its source describes it. What the source doesn't say is null, never a made-up value. */
+@Serializable
 data class SourceSong(
     val key: SourceKey,
     val title: String,
@@ -26,9 +29,11 @@ data class SourceSong(
 )
 
 /** An artist's name as a song or album credits it; [key] is null when the source has no page for them. */
+@Serializable
 data class ArtistCredit(val name: String, val key: SourceKey? = null)
 
 /** The original file. [bitRate] is in kbit/s. */
+@Serializable
 data class FileFacts(
     val sizeBytes: Long? = null,
     /** The file name's ending, e.g. `flac`. */
@@ -67,6 +72,18 @@ data class SourcePlaylist(
 )
 
 data class SourceGenre(val key: SourceKey, val name: String, val songCount: Int? = null)
+
+/** An internet radio station. [streamUrl] is some other server's, so it never gets the source's login. */
+data class SourceStation(val key: SourceKey, val name: String, val streamUrl: String, val cover: SourceKey? = null)
+
+/** A queue saved on a server: [positionMs] inside the song at [index]. [savedBy] is the name of the app that did it. */
+data class SavedPlace(
+    val songs: List<SourceSong>,
+    val index: Int,
+    val positionMs: Long,
+    val savedAtMs: Long? = null,
+    val savedBy: String? = null,
+)
 
 /** An album with its songs in order (disc, then track). */
 data class AlbumPage(val album: SourceAlbum, val songs: List<SourceSong>)

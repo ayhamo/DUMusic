@@ -51,4 +51,14 @@ actual fun ownSearchOnly(
     navController: NavController,
 ): Boolean = false
 
+@Composable
+actual fun OwnSongMenuRows(
+    songId: String,
+    title: String,
+    thumbnail: String?,
+) = Unit
+
+@Composable
+actual fun OwnContinueOffer() = Unit
+
 actual val ownMusicScreensModule: Module = module {}

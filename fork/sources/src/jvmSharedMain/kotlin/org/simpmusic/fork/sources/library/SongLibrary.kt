@@ -96,7 +96,10 @@ internal class SongLibrary(private val source: String, songs: List<SourceSong>) 
 
     /** The tagged album artist, else the one artist of every song; an unmarked mix of artists has none. */
     private fun albumArtists(songs: List<SourceSong>): List<ArtistCredit> {
-        songs.firstNotNullOfOrNull { it.albumArtist }?.let { return listOf(credit(source, it)) }
+        songs.firstNotNullOfOrNull { it.albumArtist }?.let { name ->
+            // A server's artists have ids of its own, which the songs credit.
+            return listOf(songs.flatMap { it.artists }.find { it.key != null && it.name == name } ?: credit(source, name))
+        }
         return songs.map { song -> song.artists.firstOrNull() }.distinct().singleOrNull()?.let(::listOf).orEmpty()
     }
 

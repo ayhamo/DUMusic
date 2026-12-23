@@ -25,6 +25,9 @@ import com.maxrave.common.Config.REMOVED_SONG_DATE_TIME
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.common.fork.isOwnSong // fork
+import com.maxrave.domain.fork.OwnOnDevice // fork
+import org.koin.mp.KoinPlatform.getKoin // fork
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
@@ -301,6 +304,7 @@ class LibraryDynamicPlaylistViewModel(
             // song, and a selection can hold 25 of them.
             withContext(Dispatchers.IO) {
                 videoIds.forEach { videoId ->
+                    if (isOwnSong(videoId)) return@forEach getKoin().get<OwnOnDevice>().remove(videoId) // fork
                     downloadUtils.removeDownload(videoId)
                     songRepository.updateDownloadState(videoId, DownloadState.STATE_NOT_DOWNLOADED)
                 }

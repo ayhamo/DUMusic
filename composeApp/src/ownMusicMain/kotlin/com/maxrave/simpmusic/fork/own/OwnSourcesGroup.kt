@@ -63,6 +63,10 @@ internal fun OwnSourcesGroup(viewModel: OwnSourcesViewModel = koinViewModel()) {
             onClick = { adding = true },
         )
         HomeOrderItem()
+        if (sources.any { it.account.kind != SourceKind.Device }) {
+            KeptSettings()
+            OwnPlaySettings(hasServerQueue = sources.any { it.source?.queue != null })
+        }
     }
 
     sources.find { it.account.id == openId }?.let { state ->

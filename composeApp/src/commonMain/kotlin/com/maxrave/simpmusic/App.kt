@@ -148,6 +148,7 @@ import com.maxrave.simpmusic.utils.isAppLinkAvailable
 import com.maxrave.simpmusic.utils.libraryTabOf
 import com.maxrave.simpmusic.utils.normalizedRoomCode
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.fork.own.OwnContinueOffer // fork
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import dev.chrisbanes.haze.hazeSource
@@ -988,6 +989,7 @@ fun App(
                     }
                 }
 
+                OwnContinueOffer() // fork
                 if (showYouTubeSessionExpiredDialog) {
                     AlertDialog(
                         onDismissRequest = viewModel::dismissYouTubeSessionExpired,

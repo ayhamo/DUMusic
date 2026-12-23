@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic
 
+import org.simpmusic.fork.ownmusic.OwnBackground // fork
 import org.simpmusic.fork.ownmusic.OwnCoverFetcher // fork
 import org.koin.core.context.GlobalContext // fork
 import androidx.compose.foundation.layout.Column
@@ -371,6 +372,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
 
     // Library sync (#2663): reopens the server for paired phones. Off the startup path: it binds a port.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<LibrarySyncHostRepository>().start() }
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<OwnBackground>().run() } // fork
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
     if (sharedViewModel.shouldCheckForUpdate()) {

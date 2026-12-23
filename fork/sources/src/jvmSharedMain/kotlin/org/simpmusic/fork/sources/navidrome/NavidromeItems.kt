@@ -61,7 +61,7 @@ internal class NavidromeItems(private val source: String, private val username: 
         name = album.name,
         artists = credits(album.artists, album.artist, album.artistId),
         year = album.released?.take(4)?.toIntOrNull() ?: album.year.known(),
-        songCount = album.songs.size,
+        songCount = album.songCount ?: album.songs.size,
         cover = cover(album.coverArt),
         favourite = album.starred != null,
     )

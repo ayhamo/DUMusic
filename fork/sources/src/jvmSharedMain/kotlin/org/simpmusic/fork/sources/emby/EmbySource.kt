@@ -154,7 +154,8 @@ internal class EmbySource(
         override suspend fun songs(playlist: SourceKey, page: Page): Listing<SourceSong> {
             val path = "Playlists/${itemOf(playlist, ItemKind.Playlist)}/Items"
             val rows = list(path, mapOf("UserId" to user, "Fields" to songs["Fields"]), page) { it }
-            return Listing(rows.items.filter { it.type == "Audio" }.map(items::song), rows.next, rows.total)
+            val audio = rows.items.filter { it.type == "Audio" }
+            return Listing(audio.map(items::song), rows.next, rows.total?.minus(rows.items.size - audio.size))
         }
     }
 

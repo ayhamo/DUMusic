@@ -15,6 +15,7 @@ import org.simpmusic.fork.ownmusic.OwnList
 import org.simpmusic.fork.ownmusic.OwnSources
 import org.simpmusic.fork.ownmusic.SourceState
 import org.simpmusic.fork.ownmusic.lists
+import org.simpmusic.fork.ownmusic.toTrack
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.model.AlbumOrder
 import org.simpmusic.fork.sources.model.Page
@@ -94,6 +95,13 @@ class OwnLibraryViewModel(
     fun play(item: OwnItem.Song) {
         val songs = _state.value.items.filterIsInstance<OwnItem.Song>().map { it.song }
         playOwn(songs, songs.indexOf(item.song), _state.value.source?.account?.name.orEmpty())
+    }
+
+    /** Next goes to the next station. */
+    fun play(item: OwnItem.Station) {
+        val name = _state.value.source?.account?.name.orEmpty()
+        val stations = _state.value.items.filterIsInstance<OwnItem.Station>()
+        playOwnTracks(stations.map { it.station.toTrack(name) }, stations.indexOf(item), name)
     }
 
     private fun load(page: Page) {

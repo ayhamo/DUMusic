@@ -124,7 +124,7 @@ class JellyfinSourceTest {
         }
     }) { source, server ->
         val playlist = source.playlists.songs(key(ItemKind.Playlist, 6))
-        assertEquals(1 to 2, playlist.items.size to playlist.total)
+        assertEquals(1 to 1, playlist.items.size to playlist.total) // the film is no missing song
         assertNull(source.playlists.editor)
         val rock = source.genres.all().single()
         source.genres.songs(rock.key)

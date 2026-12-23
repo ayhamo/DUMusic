@@ -20,6 +20,7 @@ import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.utils.toSongEntity
+import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.simpmusic.ui.component.ArtistFullWidthItems
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
@@ -62,6 +63,7 @@ internal fun OwnRow(
             LocalPlaylistEntity(title = item.playlist.name, thumbnail = ownCoverText(item.playlist.cover, item.key)),
             onClickListener = open,
         )
+        is OwnItem.Station -> OwnTrackRow(item.station.toTrack(""), playingId, navController, onPlay)
         is OwnItem.Genre -> Text(
             text = item.genre.name,
             style = typo().titleSmall,
@@ -79,9 +81,17 @@ internal fun OwnSongRow(
     navController: NavController,
     onPlay: () -> Unit,
     index: Int? = null,
+) = OwnTrackRow(remember(song) { song.toTrack() }, playingId, navController, onPlay, index)
+
+@Composable
+private fun OwnTrackRow(
+    track: Track,
+    playingId: String,
+    navController: NavController,
+    onPlay: () -> Unit,
+    index: Int? = null,
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
-    val track = remember(song) { song.toTrack() }
     var menu by remember { mutableStateOf(false) }
     SongFullWidthItems(
         track = track,

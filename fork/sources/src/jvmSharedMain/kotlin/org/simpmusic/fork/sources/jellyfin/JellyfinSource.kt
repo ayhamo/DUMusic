@@ -206,7 +206,8 @@ internal class JellyfinSource(
         override suspend fun songs(playlist: SourceKey, page: Page): Listing<SourceSong> = translated {
             val id = uuid(itemOf(playlist, ItemKind.Playlist))
             val rows = client.playlistApi.getPlaylistItems(id, user, page.offset, page.limit, songs.fields).content.listing(page) { it }
-            Listing(rows.items.filter { it.type == BaseItemKind.AUDIO }.map(items::song), rows.next, rows.total)
+            val audio = rows.items.filter { it.type == BaseItemKind.AUDIO }
+            Listing(audio.map(items::song), rows.next, rows.total?.minus(rows.items.size - audio.size))
         }
     }
 
