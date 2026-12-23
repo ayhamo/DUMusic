@@ -1,0 +1,14 @@
+package fork.automix.plan
+
+/** The sung-span rules the planner shares with a loop mix. */
+object LoopMix {
+    /** Ahead of a line's start, and past its end. */
+    const val LYRIC_LEAD_SEC = 0.15
+    const val LYRIC_TAIL_SEC = 0.35
+
+    /** How long a line without an end is taken to be open. */
+    const val LYRIC_OPEN_LINE_SEC = 10.0
+
+    /** Song seconds with a voice in them; past [certainUntil] the end is a guess. */
+    data class Span(val start: Double, val end: Double, val certainUntil: Double = end)
+}

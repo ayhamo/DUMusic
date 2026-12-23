@@ -1,0 +1,9 @@
+// -I fork/automix/out.init.gradle: the debug APKs are copied to /out, the folder tools/build.sh hands back.
+gradle.projectsEvaluated { g ->
+  def app = g.rootProject.findProject(':androidApp')
+  app.tasks.named('assembleDebug') {
+    notCompatibleWithConfigurationCache('copies to /out')
+    def from = app.layout.buildDirectory.dir('outputs/apk/debug')
+    doLast { from.get().asFile.listFiles().findAll { it.name.endsWith('.apk') }.each { java.nio.file.Files.copy(it.toPath(), new File('/out', it.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) } }
+  }
+}
