@@ -46,7 +46,14 @@ expect fun OwnPage(
 
 /** Home: rows with the albums of the user's sources. */
 @Composable
-expect fun OwnHomeShelves(navController: NavController)
+expect fun OwnHomeShelves(
+    source: String,
+    navController: NavController,
+)
+
+/** Id and name of each source the user added. */
+@Composable
+expect fun ownSourceNames(): List<Pair<String, String>>
 
 /** Search: what the user's sources have, above YouTube's results. */
 @Composable

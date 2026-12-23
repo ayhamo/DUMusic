@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.maxrave.simpmusic.viewModel.SearchType
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -35,7 +38,16 @@ actual fun OwnPage(
 ) = OwnPageView(key, innerPadding, navController)
 
 @Composable
-actual fun OwnHomeShelves(navController: NavController) = OwnHomeRows(navController)
+actual fun OwnHomeShelves(
+    source: String,
+    navController: NavController,
+) = OwnHomeRows(source, navController)
+
+@Composable
+actual fun ownSourceNames(): List<Pair<String, String>> {
+    val sources by koinViewModel<OwnSourcesViewModel>().sources.collectAsStateWithLifecycle()
+    return sources.map { it.account.id to it.account.name }
+}
 
 @Composable
 actual fun OwnSearchResults(

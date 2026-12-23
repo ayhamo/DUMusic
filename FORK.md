@@ -140,6 +140,6 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/.../di/ViewModelModule.kt` | Includes `spotifyUiModule` |
 | `composeApp/.../ui/navigation/graph/AppNavigationGraph.kt` | `spotifyScreens` |
 | `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Spotify library |
-| `composeApp/.../ui/screen/home/HomeScreen.kt` | "Made for you" shelf |
+| `composeApp/.../ui/screen/home/HomeScreen.kt` | "Made for you" shelf; the sources above and below YouTube Music's shelves, in the user's order (`fork/home`) |
 | `composeApp/.../ui/screen/library/LibraryScreen.kt` | Chip for Spotify playlists |
 | `composeApp/.../composeResources/values/strings.xml` | `spotify_…` texts at the end |

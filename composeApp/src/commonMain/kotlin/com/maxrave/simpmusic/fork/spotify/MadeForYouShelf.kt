@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,12 +53,13 @@ class MadeForYouViewModel(
 @Composable
 fun MadeForYouShelf(
     navController: NavController,
+    side: Dp = 15.dp,
     viewModel: MadeForYouViewModel = koinViewModel(),
 ) {
     val mixes by viewModel.mixes.collectAsStateWithLifecycle()
     if (mixes.isEmpty()) return
     val state = rememberLazyListState()
-    Column(Modifier.padding(horizontal = 15.dp)) {
+    Column(Modifier.padding(horizontal = side)) {
         Text(
             text = stringResource(Res.string.spotify_made_for_you),
             style = typo().headlineMedium,

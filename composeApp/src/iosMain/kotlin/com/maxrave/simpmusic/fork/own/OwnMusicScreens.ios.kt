@@ -28,7 +28,13 @@ actual fun OwnPage(
 ) = Unit
 
 @Composable
-actual fun OwnHomeShelves(navController: NavController) = Unit
+actual fun OwnHomeShelves(
+    source: String,
+    navController: NavController,
+) = Unit
+
+@Composable
+actual fun ownSourceNames(): List<Pair<String, String>> = emptyList()
 
 @Composable
 actual fun OwnSearchResults(
