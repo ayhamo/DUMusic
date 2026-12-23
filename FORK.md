@@ -186,6 +186,9 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/.../expect/AppIcon.android.kt` | No choice of icons: the others are SimpMusic's logo |
 | `androidApp/.../MainActivity.kt` | The check for renamed SimpMusic releases is left out |
 | `ui/screen/other/CreditScreen.kt` | "Based on SimpMusic by maxrave-dev" (`fork/about/ForkCredit.kt`), required by the licence |
+| `ui/screen/other/CreditScreen.kt`, `ui/screen/home/SettingScreen.kt` | No links to SimpMusic's bug tracker (`OFFERS_SIMPMUSIC_RELEASES`): our bugs are not theirs |
+| `ui/screen/player/NowPlayingScreen.kt` | A cover left between two songs by an interrupted slide is put in place (`fork/SettledCover.kt`) |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt` | `catchUp`: exact small speed changes of a silent player, for mixes and addon copies |
 | `ui/component/lyrics/ShareLyricsCard.kt`, `ui/screen/home/wrapped/cards/WrappedShareCard.kt` | The app's own name on shared cards |
 | `core/` `common/.../AppIdentity.kt`, `data/.../ListenTogetherModule.kt` | Our own name in requests |
 | `core/` `data/.../BrowserLoginRepositoryImpl.kt` | Looks for browsers in the person's folder, not the app's |

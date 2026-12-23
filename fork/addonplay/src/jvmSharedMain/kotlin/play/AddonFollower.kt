@@ -81,6 +81,9 @@ internal class AddonFollower(
     private val works = object : LinkedHashMap<String, Work>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: Map.Entry<String, Work>) = size > SONGS_KEPT
     }
+    /** The song [quality] speaks of. It stays while the player is paused, when it may not say what it holds. */
+    @Volatile var shownTrack: Track? = null
+        private set
     private val _quality = MutableStateFlow<PlayingQuality?>(null)
 
     /** Null while no addon is on. */
@@ -149,7 +152,10 @@ internal class AddonFollower(
             coming(now, addons)
         }
         // Nothing to say while songs change over; what was said names its song.
-        if (now != null) _quality.value = shown(now)
+        if (now != null) {
+            shownTrack = now.track
+            _quality.value = shown(now)
+        }
     }
 
     private suspend fun playing(now: Now, addons: List<Addon>) {

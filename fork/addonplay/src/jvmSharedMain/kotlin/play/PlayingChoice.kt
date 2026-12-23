@@ -60,5 +60,6 @@ internal class PlayingChoice(private val book: AddonBook, scope: CoroutineScope)
         if (source == AddonBook.YOUTUBE) now.follower.leave(song.id) else now.follower.again(song)
     }
 
-    private suspend fun Attached.playing() = player.now()?.track?.takeIf { it.usable }?.song
+    /** The song the menu is about, also while it is paused. */
+    private suspend fun Attached.playing() = (player.now()?.track ?: follower.shownTrack)?.takeIf { it.usable }?.song
 }

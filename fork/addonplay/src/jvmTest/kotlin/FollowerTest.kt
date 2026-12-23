@@ -94,12 +94,15 @@ class FollowerTest {
         var source: ReadyCopy? = null
         var at = 10.0
         var stalled = false
+
+        /** The PC player says nothing about a paused song. */
+        var paused = false
         var answer = Swap.DONE
         val swaps = ArrayList<ReadyCopy?>()
         val reloadedNext = ArrayList<String>()
         var reloads = 0
 
-        override suspend fun now() = track?.let { Now(it, source, playing = true, stalled, at, 200.0, 200.0 - at) }
+        override suspend fun now() = track?.takeIf { !paused }?.let { Now(it, source, playing = true, stalled, at, 200.0, 200.0 - at) }
 
         override suspend fun next() = following
 
@@ -292,6 +295,28 @@ class FollowerTest {
 
         choice.upgrade()
         assertNull(choice.choice("v1"))
+        follow { player.source != null }
+        assertNotNull(player.source)
+    }
+
+    @Test
+    fun `a source chosen while paused holds when the song goes on`() = runBlocking<Unit> {
+        addon("one")
+        val choice = PlayingChoice(book, scope).apply { follow(follower, player) }
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+
+        player.paused = true
+        choice.choose(AddonBook.YOUTUBE)
+        assertEquals(AddonBook.YOUTUBE, choice.choice("v1"))
+        player.paused = false
+        follow { player.source == null }
+        assertNull(player.source)
+
+        player.paused = true
+        choice.upgrade()
+        assertNull(choice.choice("v1"))
+        player.paused = false
         follow { player.source != null }
         assertNotNull(player.source)
     }
