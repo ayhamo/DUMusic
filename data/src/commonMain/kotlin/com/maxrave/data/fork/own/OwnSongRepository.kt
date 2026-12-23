@@ -1,17 +1,24 @@
 package com.maxrave.data.fork.own
 
 import com.maxrave.common.fork.isOwnSong
+import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.comments.YouTubeCommentsPage
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.genre.SongGenre
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
+import com.maxrave.domain.fork.OwnMusicLink
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 internal const val NOT_ON_YOUTUBE = "This song is your own, YouTube doesn't have it"
 
@@ -21,11 +28,13 @@ private const val SONG_RADIO = "RDAMVM"
 internal fun isOwnRadio(playlistId: String?): Boolean = playlistId != null && isOwnSong(playlistId.removePrefix(SONG_RADIO))
 
 /**
- * Answers for the user's own songs what [youTube] would ask YouTube: that there is nothing. What only
- * touches the database works for them as for any song.
+ * Answers for the user's own songs what [youTube] would ask YouTube: from their server where it can say,
+ * else that there is nothing. What only touches the database works for them as for any song.
  */
 internal class OwnSongRepository(
     private val youTube: SongRepository,
+    private val database: LocalDataSource,
+    private val link: () -> OwnMusicLink? = ::ownMusicLink,
 ) : SongRepository by youTube {
     override fun requestGenres(
         videoId: String,
@@ -50,8 +59,31 @@ internal class OwnSongRepository(
 
     override fun getSongInfo(videoId: String): Flow<SongInfoEntity?> = if (isOwnSong(videoId)) flowOf(null) else youTube.getSongInfo(videoId)
 
+    override suspend fun updateLikeStatus(
+        videoId: String,
+        likeStatus: Int,
+    ) {
+        youTube.updateLikeStatus(videoId, likeStatus)
+        if (isOwnSong(videoId)) link()?.setHeart(videoId, likeStatus == 1)
+    }
+
+    /** SimpMusic asks this for every song it starts, so it is also when an own song's heart is brought up to date. */
     override suspend fun getLikeStatus(videoId: String): Flow<YouTubeLikeStatus> =
-        if (isOwnSong(videoId)) flowOf(YouTubeLikeStatus.INDIFFERENT) else youTube.getLikeStatus(videoId)
+        if (isOwnSong(videoId)) {
+            flow {
+                emit(YouTubeLikeStatus.INDIFFERENT)
+                takeOverHeart(videoId)
+            }
+        } else {
+            youTube.getLikeStatus(videoId)
+        }
+
+    private suspend fun takeOverHeart(videoId: String) {
+        val liked = link()?.heart(videoId) ?: return
+        // A song played for the first time gets its row while this runs.
+        val row = withTimeoutOrNull(ROW_WAIT) { youTube.getSongAsFlow(videoId).filterNotNull().first() } ?: return
+        if (row.liked != liked) database.updateLiked(if (liked) 1 else 0, videoId)
+    }
 
     override suspend fun addToYouTubeLiked(mediaId: String?): Flow<Int> =
         if (isOwnSong(mediaId)) flowOf(NOTHING_SENT) else youTube.addToYouTubeLiked(mediaId)
@@ -86,5 +118,6 @@ internal class OwnSongRepository(
     private companion object {
         /** No HTTP status, so no caller takes it for a yes from YouTube. */
         const val NOTHING_SENT = 0
+        val ROW_WAIT = 10.seconds
     }
 }
