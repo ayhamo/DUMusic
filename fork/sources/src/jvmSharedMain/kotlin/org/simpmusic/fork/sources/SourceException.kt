@@ -29,6 +29,9 @@ enum class Problem {
     NotAllowed,
     NotFound,
 
+    /** Someone else changed it meanwhile, so nothing was done. */
+    Changed,
+
     /** Asked for something the source has declared it can't do. */
     NotSupported,
 

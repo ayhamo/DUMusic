@@ -6,6 +6,8 @@ import org.simpmusic.fork.sources.LyricsReader
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
+import org.simpmusic.fork.sources.Radio
+import org.simpmusic.fork.sources.Ratings
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
 import org.simpmusic.fork.sources.library.onceIf
@@ -138,6 +140,20 @@ internal class NavidromeSource(
                 else -> StarItem.Song(id)
             }
             translated { if (favourite) client.annotations.star(star) else client.annotations.unstar(star) }
+        }
+    }
+
+    override val ratings = object : Ratings {
+        override suspend fun set(song: SourceKey, stars: Int) = translated { client.annotations.rate(itemOf(song, ItemKind.Song), stars) }
+    }
+
+    /** Navidrome knows similar songs from Last.fm and the like, and has none when that is off. */
+    override val radio = object : Radio {
+        override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
+
+        override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> {
+            if (to.kind !in kinds) throw notSupported("radio of ${to.kind}")
+            return translated { client.discovery.similarSongs(itemOf(to, to.kind), count).map(items::song) }
         }
     }
 

@@ -8,6 +8,7 @@ import org.simpmusic.fork.sources.model.SourceArtist
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
+import kotlin.math.roundToInt
 
 /** `/library/metadata/2/thumb/1700000000`, or `composite` for a playlist: a picture and no other call. */
 internal val COVER_PATH = Regex("/(library|playlists)/[\\w/]+/(thumb|composite)/\\w+")
@@ -32,6 +33,7 @@ internal class PlexItems(private val source: String) {
             cover = cover(item.thumb ?: item.parentThumb),
             file = FileFacts(part?.size, (part?.container ?: media?.container)?.lowercase(), media?.bitrate),
             playCount = item.viewCount,
+            rating = ((item.userRating ?: 0.0) / 2).roundToInt().coerceIn(0, 5),
             addedAtMs = item.addedAt?.times(1000),
         )
     }
@@ -55,7 +57,7 @@ internal class PlexItems(private val source: String) {
     fun artist(item: PlexItem) = SourceArtist(key(ItemKind.Artist, item.ratingKey), item.title, item.childCount, cover(item.thumb))
 
     fun playlist(item: PlexItem) =
-        SourcePlaylist(key(ItemKind.Playlist, item.ratingKey), item.title, item.leafCount, cover(item.composite ?: item.thumb))
+        SourcePlaylist(key(ItemKind.Playlist, item.ratingKey), item.title, item.leafCount, cover(item.composite ?: item.thumb), editable = item.smart != "true" && item.smart != "1")
 
     private fun credit(name: String?, id: String?) = name?.let { ArtistCredit(it, id?.let { key(ItemKind.Artist, it) }) }
 

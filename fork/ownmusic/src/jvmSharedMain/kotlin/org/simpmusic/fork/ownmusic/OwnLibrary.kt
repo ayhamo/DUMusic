@@ -66,6 +66,8 @@ data class OwnPage(
     val songs: List<SourceSong> = emptyList(),
     val albums: List<SourceAlbum> = emptyList(),
     val next: Page? = null,
+    /** Whether it is a playlist that [OwnPlaylists] may change. */
+    val editable: Boolean = false,
 )
 
 /** A row of albums on Home. */
@@ -94,7 +96,7 @@ class OwnLibrary(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
             ItemKind.Playlist -> {
                 val playlist = source.playlists?.all()?.find { it.key == key } ?: throw gone()
                 val songs = songs(source, key, Page(limit = PAGE))
-                OwnPage(key, playlist.name, source.info.name, playlist.cover, songs.items, next = songs.next)
+                OwnPage(key, playlist.name, source.info.name, playlist.cover, songs.items, next = songs.next, editable = playlist.editable && source.playlists?.editor != null)
             }
             ItemKind.Genre -> {
                 val genre = source.genres?.all()?.find { it.key == key } ?: throw gone()

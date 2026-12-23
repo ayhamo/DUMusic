@@ -90,6 +90,9 @@ class OwnSources(
         changes.update { it + 1 }
     }
 
+    /** After the app itself changed what a source lists, such as its playlists. */
+    fun listsChanged() = changes.update { it + 1 }
+
     /** Asks the source whether it is there; the answer shows in [all]. */
     suspend fun check(id: String): Boolean {
         val source = states.value.find { it.account.id == id }?.source ?: return false

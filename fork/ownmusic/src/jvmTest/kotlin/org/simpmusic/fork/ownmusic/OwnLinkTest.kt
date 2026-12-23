@@ -35,7 +35,7 @@ class OwnLinkTest {
         val server = FakeServer()
         val sources = server.added(folder)
         val back = MutableSharedFlow<Unit>()
-        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), back, scope)
+        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), OwnRadio { sources.of(it) }, back, scope)
         server.problem = Problem.Unreachable
         link.setHeart(server.song("1").toString(), true)
         until { back.subscriptionCount.value == 1 }
@@ -48,7 +48,7 @@ class OwnLinkTest {
     fun `a play and what plays now reach the song's server`(): Unit = runBlocking {
         val server = FakeServer()
         val sources = server.added(folder)
-        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), emptyFlow(), scope)
+        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), OwnRadio { sources.of(it) }, emptyFlow(), scope)
         link.playing(server.song("1").toString())
         link.heard(server.song("1").toString(), 7)
         until { server.played.isNotEmpty() && server.shown.isNotEmpty() }

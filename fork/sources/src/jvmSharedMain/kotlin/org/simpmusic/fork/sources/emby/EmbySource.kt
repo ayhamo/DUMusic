@@ -5,6 +5,7 @@ import org.simpmusic.fork.sources.Genres
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
+import org.simpmusic.fork.sources.Radio
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
 import org.simpmusic.fork.sources.library.onceIf
@@ -146,7 +147,7 @@ internal class EmbySource(
     }
 
     override val playlists = object : Playlists {
-        private val all = mapOf("Recursive" to true, "IncludeItemTypes" to "Playlist", "Fields" to "ChildCount") + by("SortName")
+        private val all = mapOf("Recursive" to true, "IncludeItemTypes" to "Playlist", "Fields" to "ChildCount,CanDelete") + by("SortName")
 
         override suspend fun all(): List<SourcePlaylist> = everything { list(library, all, it, items::playlist) }
 
@@ -156,6 +157,8 @@ internal class EmbySource(
             val rows = list(path, mapOf("UserId" to user, "Fields" to songs["Fields"]), page) { it }
             return Listing(rows.items.filter { it.type == "Audio" }.map(items::song), rows.next, rows.total)
         }
+
+        override val editor = EmbyPlaylistEditor(this@EmbySource, client, user)
     }
 
     override val favourites = object : Favourites {
@@ -172,6 +175,16 @@ internal class EmbySource(
             if (item.kind !in kinds) throw notSupported("favourite ${item.kind}")
             val path = "Users/$user/FavoriteItems/${itemOf(item, item.kind)}"
             if (favourite) client.post(path) else client.delete(path)
+        }
+    }
+
+    override val radio = object : Radio {
+        override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
+
+        override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> {
+            if (to.kind !in kinds) throw notSupported("radio of ${to.kind}")
+            val params = mapOf("UserId" to user, "Fields" to songs["Fields"], "Limit" to count)
+            return client.list("Items/${itemOf(to, to.kind)}/InstantMix", params).items.filter { it.type == "Audio" }.map(items::song)
         }
     }
 

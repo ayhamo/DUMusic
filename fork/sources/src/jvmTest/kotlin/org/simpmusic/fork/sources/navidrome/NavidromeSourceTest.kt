@@ -126,4 +126,14 @@ class NavidromeSourceTest {
             assertProblem(Problem.NotFound) { source.album(key(ItemKind.Album, "x")) }
         }
     }
+
+    @Test
+    fun `similar songs and ratings`() = withServer("getSimilarSongs2" to "\"similarSongs2\":{\"song\":[$song]}", "getSong" to "\"song\":$song") { source, server ->
+        assertEquals(listOf("s1"), source.radio.similar(key(ItemKind.Artist, "a1"), 7).map { it.key.item })
+        assertEquals("a1" to "7", server.requests.last().let { it.query("id") to it.query("count") })
+        assertProblem(Problem.NotSupported) { source.radio.similar(key(ItemKind.Playlist, "1")) }
+        assertEquals(0, source.song(key(ItemKind.Song, "s1")).rating)
+        source.ratings.set(key(ItemKind.Song, "s1"), 4)
+        assertEquals("s1" to "4", server.requests.last().let { it.query("id") to it.query("rating") })
+    }
 }

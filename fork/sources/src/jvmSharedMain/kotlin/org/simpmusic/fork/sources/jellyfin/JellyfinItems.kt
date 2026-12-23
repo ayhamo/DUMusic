@@ -69,7 +69,7 @@ internal class JellyfinItems(private val source: String) {
     )
 
     fun playlist(item: BaseItemDto) =
-        SourcePlaylist(key(ItemKind.Playlist, item.id.toString()), item.name.orEmpty(), item.childCount, cover(item))
+        SourcePlaylist(key(ItemKind.Playlist, item.id.toString()), item.name.orEmpty(), item.childCount, cover(item), editable = item.canDelete == true)
 
     fun genre(item: BaseItemDto) = SourceGenre(key(ItemKind.Genre, item.id.toString()), item.name.orEmpty(), item.songCount)
 

@@ -35,6 +35,9 @@ internal class EmbyItem(
     @SerialName("Genres") val genres: List<String> = emptyList(),
     @SerialName("DateCreated") val created: String? = null,
     @SerialName("ChildCount") val childCount: Int? = null,
+    @SerialName("CanDelete") val canDelete: Boolean? = null,
+    /** Its place in the playlist it was asked for from. */
+    @SerialName("PlaylistItemId") val placeId: String? = null,
     @SerialName("MediaSources") val files: List<EmbyFile> = emptyList(),
     @SerialName("UserData") val userData: EmbyUserData? = null,
 )
