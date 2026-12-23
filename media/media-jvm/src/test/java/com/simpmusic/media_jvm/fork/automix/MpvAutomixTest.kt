@@ -69,6 +69,7 @@ class MpvAutomixTest {
                         analysis = analyses::get,
                         analysed = { 1 },
                         decode = { item, into -> MpvSongDecoder.decode(file(item.mediaId), into) },
+                        gain = { 0.5 },
                         open = { f, at -> open(f.absolutePath, at) },
                         temporary = temporary,
                         enter = {

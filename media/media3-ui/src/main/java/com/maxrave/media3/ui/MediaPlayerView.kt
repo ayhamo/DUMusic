@@ -88,6 +88,7 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.ui.ScreenSizeInfo
 import com.maxrave.domain.repository.LyricsOffsetRepository // fork
+import com.maxrave.domain.fork.ClipFraming // fork
 import com.maxrave.logger.Logger
 import com.maxrave.media3.ui.extension.KeepScreenOn
 import org.koin.compose.koinInject
@@ -167,7 +168,7 @@ fun MediaPlayerView(
                         .setPrioritizeTimeOverSizeThresholds(false)
                         .build(),
                 ).setMediaSourceFactory(
-                    DefaultMediaSourceFactory(cacheDataSourceFactory),
+                    DefaultMediaSourceFactory(DefaultDataSource.Factory(context, cacheDataSourceFactory)), // fork: files on disk skip the cache
                 ).build()
                 .apply {
                     addListener(playerListener)
@@ -178,7 +179,7 @@ fun MediaPlayerView(
     // Create a MediaSource
     val mediaSource =
         remember(url) {
-            MediaItem.fromUri(url)
+            MediaItem.fromUri(ClipFraming.withoutFraming(url)) // fork
         }
 
     // Set MediaSource to ExoPlayer
@@ -207,7 +208,17 @@ fun MediaPlayerView(
     LaunchedEffect(presentationState.coverSurface) {
         if (!presentationState.coverSurface) currentOnFirstFrame()
     }
-    if (cropToBounds) {
+    val framing = remember(url) { ClipFraming.of(url) } // fork
+    if (framing != null) { // fork
+        Box(modifier = modifier.graphicsLayer { clip = true }) {
+            PlayerSurface(
+                player = exoPlayer,
+                surfaceType = SURFACE_TYPE_SURFACE_VIEW,
+                modifier = Modifier.framedLoop(framing, presentationState.videoSizeDp, screenSize),
+            )
+            if (presentationState.coverSurface) Box(Modifier.matchParentSize().background(Color.Black))
+        }
+    } else if (cropToBounds) { // fork
         // Center scale-to-cover (ContentScale.Crop) into whatever frame the caller gives us.
         // resizeWithContentScale keeps the true video aspect ratio (no stretch), scales it
         // to fully cover the frame using the real videoSizeDp, then clips the overflow.

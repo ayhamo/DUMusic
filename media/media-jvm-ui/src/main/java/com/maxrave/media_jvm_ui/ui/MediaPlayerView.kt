@@ -52,6 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize // fork
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -62,6 +63,7 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.repository.LyricsOffsetRepository // fork
+import com.maxrave.domain.fork.ClipFraming // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import com.simpmusic.media_jvm.mpv.MpvPlayerAdapter
@@ -95,7 +97,7 @@ fun MediaPlayerViewWithUrl(
                 // mpv loops natively, so no end-of-file listener is needed.
                 player.setLooping(true)
                 frameSource = player.videoFrames
-                player.loadFile(url, startPaused = !AppOnScreen.onScreen.value)
+                player.loadFile(localPath(url), startPaused = !AppOnScreen.onScreen.value) // fork
             }
         }
         onDispose {
@@ -107,9 +109,12 @@ fun MediaPlayerViewWithUrl(
 
     // Kept out of the DisposableEffect above so flipping the flag re-scales the running video
     // instead of tearing down and re-creating the mpv handle.
-    LaunchedEffect(mpvPlayer, cropToBounds) {
-        mpvPlayer?.setPanscan(if (cropToBounds) 1.0 else 0.0)
+    val framing = remember(url) { ClipFraming.of(url) } // fork
+    LaunchedEffect(mpvPlayer, cropToBounds, framing) { // fork
+        mpvPlayer?.setPanscan(if (cropToBounds && framing == null) 1.0 else 0.0) // fork
     }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) } // fork
+    if (framing != null) FramedLoop(framing, mpvPlayer, frameSource, boxSize) // fork
 
     // No window on screen: pause the loop instead of decoding frames nobody sees. A canvas has no
     // audio, so MpvPlayer.setVideoSuspended would leave mpv nothing to play and it would end the file.
@@ -122,7 +127,8 @@ fun MediaPlayerViewWithUrl(
         modifier
             .then(
                 Modifier
-                    .graphicsLayer { clip = true },
+                    .graphicsLayer { clip = true }
+                    .onSizeChanged { boxSize = it }, // fork
             ),
     ) {
         frameSource?.let { source ->

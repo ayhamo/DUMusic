@@ -2612,6 +2612,7 @@ class JvmMediaPlayerHandlerImpl(
         }
     }
 
+    // fork: done per song in media-jvm (SongLoudness). What follows needs Android's LoudnessEnhancer.
     override fun mayBeNormalizeVolume() {
 //        runBlocking {
 //            normalizeVolume = dataStoreManager.normalizeVolume.first() == TRUE

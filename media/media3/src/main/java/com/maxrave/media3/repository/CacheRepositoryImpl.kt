@@ -69,6 +69,22 @@ internal class CacheRepositoryImpl(
         }
     }
 
+    // fork
+    override suspend fun trimCache(
+        cacheName: String,
+        maxBytes: Long,
+    ) = withContext(Dispatchers.IO) {
+        val cache =
+            when (cacheName) {
+                Config.PLAYER_CACHE -> playerCache
+                Config.CANVAS_CACHE -> canvasCache
+                else -> return@withContext // downloads are the listener's to delete
+            }
+        cache.keys
+            .sortedBy { key -> cache.getCachedSpans(key).maxOfOrNull { it.lastTouchTimestamp } ?: 0L }
+            .forEach { key -> if (cache.cacheSpace > maxBytes) cache.removeResource(key) }
+    }
+
     override suspend fun getAllCacheKeys(cacheName: String): List<String> =
         when (cacheName) {
             Config.PLAYER_CACHE -> {

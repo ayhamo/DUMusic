@@ -5,6 +5,7 @@ import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import fork.analysis.PcmFile
 import fork.analysis.RenderedMix
+import fork.analysis.at
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2OverrideStore
@@ -35,6 +36,8 @@ internal class MpvAutomix(
     /** Goes up when an [analysis] arrives; a pair that had none is then planned again. */
     private val analysed: () -> Int,
     private val decode: suspend (GenericMediaItem, File) -> PcmFile?,
+    /** How loud a song plays under "Normalize volume", 1 for as it is. */
+    private val gain: suspend (id: String) -> Double,
     /** A player with the user's sound settings, holding this file paused and silent. */
     private val open: (File, startSec: Double) -> MpvPlayer?,
     private val temporary: File,
@@ -138,11 +141,13 @@ internal class MpvAutomix(
             val b = decode(to, File(temporary, "mix$n-to.pcm")) ?: return null.also { Logger.w(TAG, "no mix: ${to.mediaId} can't be decoded") }
             b.use {
                 val file = File(temporary, "mix$n.wav")
+                val first = a.at(gain(from.mediaId))
+                val second = b.at(gain(to.mediaId))
                 val started = System.currentTimeMillis()
                 val mix =
                     try {
                         val job = currentCoroutineContext()
-                        withContext(Dispatchers.Default) { RenderedMix.render(a, b, plan, file) { job.ensureActive() } }
+                        withContext(Dispatchers.Default) { RenderedMix.render(first, second, plan, file) { job.ensureActive() } }
                     } catch (e: CancellationException) {
                         file.delete()
                         throw e

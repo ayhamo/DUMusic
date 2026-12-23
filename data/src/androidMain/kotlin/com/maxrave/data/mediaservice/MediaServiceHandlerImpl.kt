@@ -2575,7 +2575,7 @@ internal class MediaServiceHandlerImpl(
                             if (format != null) {
                                 val loudnessMb =
                                     format.loudnessDb.toMb().let {
-                                        if (it !in -2000..2000) {
+                                        if (it !in 0..2000) { // fork: was -2000..2000, quiet songs are not raised
                                             0
                                         } else {
                                             it
