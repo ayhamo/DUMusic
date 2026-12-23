@@ -11,6 +11,8 @@ internal class PlexAnswer(@SerialName("MediaContainer") val content: PlexContent
 internal class PlexContent(
     /** How many there are in all, when only a part was asked for. */
     val totalSize: Int? = null,
+    /** The server's own name, which it wants to hear when songs go into a playlist. */
+    val machineIdentifier: String? = null,
     @SerialName("Metadata") val items: List<PlexItem> = emptyList(),
     /** Libraries and genres. */
     @SerialName("Directory") val groups: List<PlexGroup> = emptyList(),
@@ -40,8 +42,13 @@ internal class PlexItem(
     val parentThumb: String? = null,
     val composite: String? = null,
     val leafCount: Int? = null,
+    /** Its place in the playlist it was asked for from. */
+    val playlistItemID: String? = null,
+    /** `true` or `1` for a playlist that Plex fills by rules. */
+    val smart: String? = null,
     val childCount: Int? = null,
     val viewCount: Long? = null,
+    val userRating: Double? = null,
     val lastViewedAt: Long? = null,
     val addedAt: Long? = null,
     @SerialName("Genre") val genres: List<PlexTag> = emptyList(),

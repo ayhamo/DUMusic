@@ -128,6 +128,16 @@ class NavidromeSourceTest {
     }
 
     @Test
+    fun `similar songs and ratings`() = withServer("getSimilarSongs2" to "\"similarSongs2\":{\"song\":[$song]}", "getSong" to "\"song\":$song") { source, server ->
+        assertEquals(listOf("s1"), source.mixes.similar(key(ItemKind.Artist, "a1"), 7).map { it.key.item })
+        assertEquals("a1" to "7", server.requests.last().let { it.query("id") to it.query("count") })
+        assertProblem(Problem.NotSupported) { source.mixes.similar(key(ItemKind.Playlist, "1")) }
+        assertEquals(0, source.song(key(ItemKind.Song, "s1")).rating)
+        source.ratings.set(key(ItemKind.Song, "s1"), 4)
+        assertEquals("s1" to "4", server.requests.last().let { it.query("id") to it.query("rating") })
+    }
+
+    @Test
     fun `radio stations with a logo`() = withServer(
         "getInternetRadioStations" to """"internetRadioStations":{"internetRadioStation":[{"id":"r1","name":"Jazz","streamUrl":"http://radio/jazz"},
             {"id":"r2","name":"Rock","streamUrl":"http://radio/rock.pls","coverArt":"logo"}]}""",

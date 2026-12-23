@@ -5,6 +5,8 @@ import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
 import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.Mixes
+import org.simpmusic.fork.sources.Ratings
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
@@ -126,6 +128,26 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
             val answer = client.get("/playlists/${itemOf(playlist, ItemKind.Playlist)}/items", page.params())
             return Listing.of(answer.items.map(items::song), page, answer.totalSize)
         }
+
+        override val editor = PlexPlaylistEditor(this@PlexSource, client)
+    }
+
+    /** Plex counts to 10, two for a star. */
+    override val ratings = object : Ratings {
+        override suspend fun set(song: SourceKey, stars: Int) {
+            require(stars in 0..5) { "A rating is 0 to 5" }
+            // -1 is Plex's word for no rating.
+            val rating = if (stars == 0) -1 else stars * 2
+            client.put("/:/rate", mapOf("identifier" to LIBRARY, "key" to itemOf(song, ItemKind.Song), "rating" to rating))
+        }
+    }
+
+    /** Songs that sound alike. Only a server that has analysed its music for that knows any. */
+    override val mixes = object : Mixes {
+        override val kinds = setOf(ItemKind.Song)
+
+        override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> =
+            client.get("/library/metadata/${itemOf(to, ItemKind.Song)}/nearest", mapOf("limit" to count)).items.map(items::song)
     }
 
     /** Plex counts a play when it is told of one and always takes the present as its time. */
@@ -134,7 +156,7 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
         playsFile,
         PlayTarget(
             account = info.id,
-            send = { song, _ -> client.call("/:/scrobble", mapOf("identifier" to "com.plexapp.plugins.library", "key" to song)) },
+            send = { song, _ -> client.call("/:/scrobble", mapOf("identifier" to LIBRARY, "key" to song)) },
             lastPlayedMs = { song -> metadata(song).lastViewedAt?.times(1000) },
         ),
     )
@@ -168,5 +190,9 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
         return Listing(found, next = null, total = before)
     }
 
-    private fun Page.params() = mapOf("X-Plex-Container-Start" to offset, "X-Plex-Container-Size" to limit)
+    internal fun Page.params() = mapOf("X-Plex-Container-Start" to offset, "X-Plex-Container-Size" to limit)
+
+    internal companion object {
+        const val LIBRARY = "com.plexapp.plugins.library"
+    }
 }

@@ -4,6 +4,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.artistApi
 import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.imageApi
+import org.jellyfin.sdk.api.client.extensions.instantMixApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.lyricApi
 import org.jellyfin.sdk.api.client.extensions.playlistApi
@@ -25,6 +26,7 @@ import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
 import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.Mixes
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
@@ -196,7 +198,8 @@ internal class JellyfinSource(
             userId = user,
             recursive = true,
             includeItemTypes = listOf(BaseItemKind.PLAYLIST),
-            fields = listOf(ItemFields.CHILD_COUNT),
+            // Only its owner may delete a playlist, which tells the own ones from those others share.
+            fields = listOf(ItemFields.CHILD_COUNT, ItemFields.CAN_DELETE),
             sortBy = listOf(ItemSortBy.SORT_NAME),
         )
 
@@ -209,6 +212,8 @@ internal class JellyfinSource(
             val audio = rows.items.filter { it.type == BaseItemKind.AUDIO }
             Listing(audio.map(items::song), rows.next, rows.total?.minus(rows.items.size - audio.size))
         }
+
+        override val editor = JellyfinPlaylistEditor(this@JellyfinSource, client, user)
     }
 
     override val favourites = object : Favourites {
@@ -244,6 +249,17 @@ internal class JellyfinSource(
         ),
     )
 
+    override val mixes = object : Mixes {
+        override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
+
+        override suspend fun similar(to: SourceKey, count: Int): List<SourceSong> {
+            if (to.kind !in kinds) throw notSupported("mix of ${to.kind}")
+            val id = uuid(itemOf(to, to.kind))
+            return translated { client.instantMixApi.getInstantMixFromItem(id, user, count, songs.fields) }.content.items
+                .filter { it.type == BaseItemKind.AUDIO }.map(items::song)
+        }
+    }
+
     override val lyrics = object : LyricsReader {
         override suspend fun lyrics(song: SourceKey): Lyrics? = try {
             items.lyrics(translated { client.lyricApi.getLyrics(uuid(itemOf(song, ItemKind.Song))) }.content)
@@ -264,7 +280,7 @@ internal class JellyfinSource(
     private fun GetItemsRequest.by(vararg order: ItemSortBy, down: Boolean = false) =
         copy(sortBy = order.toList(), sortOrder = listOf(if (down) SortOrder.DESCENDING else SortOrder.ASCENDING))
 
-    private fun uuid(id: String): UUID = try {
+    internal fun uuid(id: String): UUID = try {
         UUID.fromString(id)
     } catch (_: IllegalArgumentException) {
         throw notFound("item")

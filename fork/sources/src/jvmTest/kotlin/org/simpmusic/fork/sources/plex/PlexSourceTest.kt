@@ -142,4 +142,44 @@ class PlexSourceTest {
             assertEquals("own", plex.token.value)
         }
     }
+
+    @Test
+    fun `similar songs and ratings`() = withServer({ request ->
+        if (request.path == "/:/rate") Reply(200) else answer("\"Metadata\":[${song(8, ""","userRating":7.0""")}]")
+    }) { source, server ->
+        assertEquals("8" to 4, source.mixes.similar(key(ItemKind.Song, "1")).single().let { it.key.item to it.rating })
+        assertEquals("/library/metadata/1/nearest", server.requests.last().path)
+        source.ratings.set(key(ItemKind.Song, "1"), 4)
+        assertEquals(listOf("PUT", "1", "8"), server.requests.last().let { listOf(it.method, it.query("key"), it.query("rating")) })
+        source.ratings.set(key(ItemKind.Song, "1"), 0)
+        assertEquals("-1", server.requests.last().query("rating"))
+    }
+
+    @Test
+    fun `changing a playlist`() = withServer({ request ->
+        when {
+            request.path == "/identity" -> answer(""""machineIdentifier":"m1"""")
+            request.path == "/playlists" -> answer(""""Metadata":[{"ratingKey":"8","title":"New"}]""")
+            request.method == "GET" -> answer(""""totalSize":3,"Metadata":[${(1..3).joinToString(",") { song(it, ""","playlistItemID":${it * 10}""") }}]""")
+            else -> Reply(200)
+        }
+    }) { source, server ->
+        val editor = source.playlists.editor!!
+        val list = key(ItemKind.Playlist, "7")
+        fun last() = server.requests.last().let { "${it.method} ${it.path}" }
+        val songs = (1..3).map { key(ItemKind.Song, "$it") }
+        val address = "server://m1/com.plexapp.plugins.library/library/metadata"
+
+        assertEquals(key(ItemKind.Playlist, "8"), editor.create("New", songs))
+        assertEquals("POST /playlists" to "$address/1,2,3", last() to server.requests.last().query("uri"))
+        assertProblem(Problem.NotSupported) { editor.create("Empty") }
+        editor.add(list, songs.take(1))
+        assertEquals("PUT /playlists/7/items" to "$address/1", last() to server.requests.last().query("uri"))
+        editor.remove(list, setOf(1))
+        assertEquals("DELETE /playlists/7/items/20", last())
+        editor.reorder(list, listOf(songs[1], songs[2], songs[0]))
+        assertEquals("PUT /playlists/7/items/10/move" to "30", last() to server.requests.last().query("after"))
+        editor.delete(list)
+        assertEquals("DELETE /playlists/7", last())
+    }
 }

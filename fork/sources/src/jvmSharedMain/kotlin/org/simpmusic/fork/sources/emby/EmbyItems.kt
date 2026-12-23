@@ -50,7 +50,7 @@ internal class EmbyItems(private val source: String) {
 
     fun artist(item: EmbyItem) = SourceArtist(key(ItemKind.Artist, item.id), item.name, null, cover(item), item.userData?.favourite)
 
-    fun playlist(item: EmbyItem) = SourcePlaylist(key(ItemKind.Playlist, item.id), item.name, item.childCount, cover(item))
+    fun playlist(item: EmbyItem) = SourcePlaylist(key(ItemKind.Playlist, item.id), item.name, item.childCount, cover(item), editable = item.canDelete == true)
 
     fun genre(item: EmbyItem) = SourceGenre(key(ItemKind.Genre, item.id), item.name)
 

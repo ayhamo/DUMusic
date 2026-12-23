@@ -107,4 +107,38 @@ class EmbySourceTest {
         withServer({ Reply(401) }) { source, _ -> assertProblem(Problem.Login) { source.check() } }
         withServer({ Reply("<html>") }) { source, _ -> assertProblem(Problem.Server) { source.check() } }
     }
+
+    @Test
+    fun `an Instant Mix`() = withServer({ Reply(list(song)) }) { source, server ->
+        assertEquals("Song", source.mixes.similar(key(ItemKind.Song, "11"), 7).single().title)
+        val request = server.requests.last()
+        assertEquals(listOf("/emby/Items/11/InstantMix", "9", "7"), listOf(request.path, request.query("UserId"), request.query("Limit")))
+    }
+
+    @Test
+    fun `changing a playlist`() {
+        fun row(place: String, song: Int, type: String = "Audio") = """{"Id":"$song","Type":"$type","PlaylistItemId":"$place"}"""
+        withServer({ request ->
+            when {
+                request.method == "GET" -> Reply(list(row("x", 1), row("film", 5, "Movie"), row("y", 2)))
+                request.path == "/emby/Playlists" -> Reply("""{"Id":"8"}""")
+                else -> Reply(204)
+            }
+        }) { source, server ->
+            val editor = source.playlists.editor!!
+            val list = key(ItemKind.Playlist, "7")
+            fun last() = server.requests.last().let { "${it.method} ${it.path}" }
+
+            assertEquals(key(ItemKind.Playlist, "8"), editor.create("New", listOf(key(ItemKind.Song, "1"))))
+            assertEquals("New" to "1", server.requests.last().let { it.query("Name") to it.query("Ids") })
+            editor.add(list, listOf(key(ItemKind.Song, "1"), key(ItemKind.Song, "2")))
+            assertEquals("POST /emby/Playlists/7/Items" to "1,2", last() to server.requests.last().query("Ids"))
+            editor.remove(list, setOf(1))
+            assertEquals("DELETE /emby/Playlists/7/Items" to "y", last() to server.requests.last().query("EntryIds"))
+            editor.reorder(list, listOf(key(ItemKind.Song, "2"), key(ItemKind.Song, "1")))
+            assertEquals(2, server.requests.count { "/Move/" in it.path })
+            editor.delete(list)
+            assertEquals("DELETE /emby/Items/7", last())
+        }
+    }
 }

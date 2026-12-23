@@ -82,10 +82,11 @@ private val MINI_PLAYER = 150.dp
 
 actual val ownMusicScreensModule: Module =
     module {
+        includes(ownServerScreensModule)
         viewModel { OwnSourcesViewModel(get()) }
         viewModel { AddSourceViewModel(get(), get()) }
         viewModel { OwnLibraryViewModel(get(), get()) }
-        viewModel { OwnPageViewModel(get()) }
+        viewModel { OwnPageViewModel(get(), get(), get(), get()) }
         viewModel { KeptViewModel(get(), get()) }
         viewModel { OwnHomeViewModel(get(), get()) }
         viewModel { OwnSearchViewModel(get(), get()) }

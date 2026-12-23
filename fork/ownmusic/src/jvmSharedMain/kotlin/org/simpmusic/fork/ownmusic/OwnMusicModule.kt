@@ -38,10 +38,12 @@ internal class Platform(val folder: File, val cipher: SecretCipher, val device: 
 
 /** Nothing in it is made before something asks for it, and nothing uses the network before a source is added. */
 internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
+    includes(ownServerModule)
+    single { platform() }
     // No logging on this one: its requests hold logins.
     single { OwnHttp(OkHttpClient.Builder().applyAppNetwork().build()) }
     single {
-        val here = platform()
+        val here = get<Platform>()
         Sources(
             store = FileAccountStore(File(here.folder, "accounts.json"), here.cipher),
             folder = File(here.folder, "sources"),
@@ -55,7 +57,7 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     single { get<Sources>().let { sources -> OwnLibrary(KeptView(get(), ::isOffline)) { sources.of(it) } } }
     single { OwnSources(get(), get(), background(), onRemoved = { get<KeptMusic>().removeSource(it) }) }
     single {
-        val here = platform()
+        val here = get<Platform>()
         val sources = get<Sources>()
         KeptMusic(
             folder = File(here.folder, "kept"),
@@ -66,11 +68,11 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
         ) { sources.of(it) }
     }
     single {
-        val here = platform()
+        val here = get<Platform>()
         MobileQuality(here.connection::link, get<DataStoreManager>().getString(OwnPrefs.MOBILE_QUALITY).map { it?.toIntOrNull() })
     }
     single {
-        val here = platform()
+        val here = get<Platform>()
         val sources = get<Sources>()
         val wanted = get<DataStoreManager>().forkSwitch(OwnPrefs.LOAD_AHEAD)
         LoadAhead(
@@ -84,7 +86,7 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     }
     single { get<Sources>().let { sources -> OwnRadio(get<OwnHttp>().client, ::isOffline) { sources.of(it) } } }
     single {
-        val here = platform()
+        val here = get<Platform>()
         val sources = get<Sources>()
         ContinueElsewhere(
             player = lazy { AppPlayer(get(), get()) },
@@ -99,9 +101,9 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     single { get<Sources>().let { sources -> OwnCovers(get(), onDevice = { get<KeptMusic>().cover(it) }) { sources.of(it) } } }
 }
 
-private fun isOffline() = AppNetwork.current.offlineOnly
+internal fun isOffline() = AppNetwork.current.offlineOnly
 
-private fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+internal fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 /** A type of its own, so it can't be mixed up with the app's other clients, some of which log. */
 internal class OwnHttp(val client: OkHttpClient)

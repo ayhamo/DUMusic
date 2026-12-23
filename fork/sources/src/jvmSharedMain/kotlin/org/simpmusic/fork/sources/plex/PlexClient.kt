@@ -3,6 +3,7 @@ package org.simpmusic.fork.sources.plex
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.simpmusic.fork.sources.account.Secret
 import org.simpmusic.fork.sources.http.Web
 
@@ -26,6 +27,13 @@ internal class PlexClient(private val address: HttpUrl, deviceId: String, token:
 
     suspend fun call(path: String, params: Map<String, Any?>) = web.call(request(path, params))
 
+    suspend fun post(path: String, params: Map<String, Any?>): PlexContent =
+        web.json(request(path, params).newBuilder().post(EMPTY).build(), PlexAnswer.serializer()).content
+
+    suspend fun put(path: String, params: Map<String, Any?>) = web.call(request(path, params).newBuilder().put(EMPTY).build())
+
+    suspend fun delete(path: String) = web.call(request(path, emptyMap()).newBuilder().delete().build())
+
     /** [path] as the server names its own things, `/library/parts/1/2/file.flac`. It stays on this server whatever it holds. */
     fun url(path: String, params: Map<String, Any?> = emptyMap()): HttpUrl {
         val url = address.newBuilder().addEncodedPathSegments(path.trimStart('/').substringBefore('?'))
@@ -35,4 +43,8 @@ internal class PlexClient(private val address: HttpUrl, deviceId: String, token:
 
     private fun request(path: String, params: Map<String, Any?>): Request =
         Request.Builder().url(url(path, params)).apply { headers.forEach { (name, value) -> header(name, value) } }.build()
+
+    private companion object {
+        val EMPTY = ByteArray(0).toRequestBody()
+    }
 }

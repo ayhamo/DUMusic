@@ -5,6 +5,8 @@ import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import org.simpmusic.fork.ownmusic.OwnMixes
+import org.simpmusic.fork.ownmusic.MixPart
 import org.simpmusic.fork.ownmusic.toTrack
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
@@ -40,4 +42,24 @@ internal fun BaseViewModel.playOwnTracks(
         ),
     )
     loadMediaItem(track, if (asAlbum) Config.ALBUM_CLICK else Config.PLAYLIST_CLICK, first)
+}
+
+/** Plays a radio that goes on by itself: its queue is known by its first song, as [OwnMixes] knows it. */
+internal fun BaseViewModel.playRadio(
+    part: MixPart,
+    name: String,
+) {
+    val tracks = part.songs.map { it.toTrack() }
+    val first = tracks.firstOrNull() ?: return
+    setQueueData(
+        QueueData.Data(
+            listTracks = ArrayList(tracks),
+            firstPlayedTrack = first,
+            playlistId = "RDAMVM${first.videoId}",
+            playlistName = name,
+            playlistType = PlaylistType.RADIO,
+            continuation = part.next.toString(),
+        ),
+    )
+    loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
 }

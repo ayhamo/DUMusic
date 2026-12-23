@@ -125,7 +125,6 @@ class JellyfinSourceTest {
     }) { source, server ->
         val playlist = source.playlists.songs(key(ItemKind.Playlist, 6))
         assertEquals(1 to 1, playlist.items.size to playlist.total) // the film is no missing song
-        assertNull(source.playlists.editor)
         val rock = source.genres.all().single()
         source.genres.songs(rock.key)
         assertEquals(id(5), server.requests.last().query("genreIds"))
@@ -167,6 +166,42 @@ class JellyfinSourceTest {
             server.close()
             val failure = assertProblem(Problem.Unreachable) { source.check() }
             assertFalse("127.0.0.1" in "$failure ${failure.detail}")
+        }
+    }
+
+    @Test
+    fun `an Instant Mix`() = withServer({ Reply(list(song)) }) { source, server ->
+        assertEquals("Song", source.mixes.similar(key(ItemKind.Artist, 3), 7).single().title)
+        val request = server.requests.last()
+        assertEquals("/Items/${id(3)}/InstantMix" to "7", request.path to request.query("limit"))
+    }
+
+    @Test
+    fun `changing a playlist`() {
+        fun row(place: String, song: Int, type: String = "Audio") = """{"Id":"${id(song)}","Type":"$type","PlaylistItemId":"$place"}"""
+        withServer({ request ->
+            when {
+                request.method == "GET" -> Reply(list(row("x", 1), row("film", 5, "Movie"), row("y", 2), row("z", 1)))
+                request.path == "/Playlists" -> Reply("""{"Id":"${id(8)}"}""")
+                else -> Reply(204)
+            }
+        }) { source, server ->
+            val editor = source.playlists.editor!!
+            val list = key(ItemKind.Playlist, 7)
+            val path = "/Playlists/${id(7)}/Items"
+            fun last() = server.requests.last().let { "${it.method} ${it.path}" }
+
+            assertEquals(key(ItemKind.Playlist, 8), editor.create("New", listOf(key(ItemKind.Song, 1))))
+            assertTrue("\"Name\":\"New\"" in server.requests.last().body && id(1) in server.requests.last().body)
+            editor.add(list, listOf(key(ItemKind.Song, 1)))
+            assertEquals("POST $path" to id(1), last() to server.requests.last().query("ids"))
+            editor.remove(list, setOf(2))
+            assertEquals("DELETE $path" to "z", last() to server.requests.last().query("entryIds"))
+            editor.reorder(list, listOf(1, 1, 2).map { key(ItemKind.Song, it) })
+            assertEquals("POST $path/y/Move/3", last())
+            assertProblem(Problem.Changed) { editor.reorder(list, listOf(key(ItemKind.Song, 1))) }
+            editor.delete(list)
+            assertEquals("DELETE /Items/${id(7)}", last())
         }
     }
 }

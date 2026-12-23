@@ -6,11 +6,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.domain.fork.ForkPrefs
+import com.maxrave.simpmusic.fork.ForkSwitchItem
 import com.maxrave.simpmusic.fork.canvas.CanvasSheet
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
@@ -32,10 +35,13 @@ import simpmusic.composeapp.generated.resources.own_add_source
 import simpmusic.composeapp.generated.resources.own_add_source_info
 import simpmusic.composeapp.generated.resources.own_check
 import simpmusic.composeapp.generated.resources.own_check_good
+import simpmusic.composeapp.generated.resources.own_history
+import simpmusic.composeapp.generated.resources.own_history_info
 import simpmusic.composeapp.generated.resources.own_listing
 import simpmusic.composeapp.generated.resources.own_look_again
 import simpmusic.composeapp.generated.resources.own_music
 import simpmusic.composeapp.generated.resources.own_remove
+import simpmusic.composeapp.generated.resources.own_remove_ask
 import simpmusic.composeapp.generated.resources.own_remove_info
 import simpmusic.composeapp.generated.resources.own_scanning
 import simpmusic.composeapp.generated.resources.own_sign_in_again
@@ -63,6 +69,13 @@ internal fun OwnSourcesGroup(viewModel: OwnSourcesViewModel = koinViewModel()) {
             onClick = { adding = true },
         )
         HomeOrderItem()
+        if (sources.isNotEmpty()) {
+            ForkSwitchItem(
+                key = ForkPrefs.OWN_IN_YOUTUBE_HISTORY,
+                title = stringResource(Res.string.own_history),
+                subtitle = stringResource(Res.string.own_history_info),
+            )
+        }
         if (sources.any { it.account.kind != SourceKind.Device }) {
             KeptSettings()
             OwnPlaySettings(hasServerQueue = sources.any { it.source?.queue != null })
@@ -102,6 +115,18 @@ private fun SourceSheet(
 ) {
     val answered by viewModel.answers.collectAsStateWithLifecycle()
     val id = state.account.id
+    var removing by remember { mutableStateOf(false) }
+    if (removing) {
+        OwnConfirm(
+            title = stringResource(Res.string.own_remove_ask, state.account.name),
+            text = stringResource(Res.string.own_remove_info),
+            action = stringResource(Res.string.own_remove),
+            onDismiss = { removing = false },
+        ) {
+            viewModel.remove(id)
+            onDismiss()
+        }
+    }
     CanvasSheet(title = state.account.name, onDismiss = onDismiss) { colors ->
         Column {
             Text(
@@ -116,16 +141,7 @@ private fun SourceSheet(
                 ActionButton(icon = SimpIcons.Refresh, text = Res.string.own_check) { viewModel.check(id) }
             }
             ActionButton(icon = SimpIcons.Edit, text = Res.string.edit, onClick = onEdit)
-            ActionButton(icon = SimpIcons.Delete, text = Res.string.own_remove) {
-                viewModel.remove(id)
-                onDismiss()
-            }
-            Text(
-                text = stringResource(Res.string.own_remove_info),
-                style = typo().bodySmall,
-                color = colors.subtitle,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            )
+            ActionButton(icon = SimpIcons.Delete, text = Res.string.own_remove) { removing = true }
             EndOfModalBottomSheet()
         }
     }

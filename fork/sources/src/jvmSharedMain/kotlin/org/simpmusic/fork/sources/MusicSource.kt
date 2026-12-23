@@ -27,7 +27,7 @@ import java.io.Closeable
  * One place the user's own music lives: a server account, a network folder or the device itself.
  *
  * Every source can do what the functions here say. What only some can do is a part of its own that is
- * null when this one can't ([genres], [playlists], [favourites], [plays], [lyrics], [scan], [radio], [queue]) or a set
+ * null when this one can't ([genres], [playlists], [favourites], [ratings], [plays], [lyrics], [mixes], [scan], [radio], [queue]) or a set
  * of what it knows ([songOrders], [albumOrders]), so a screen can leave it out instead of failing.
  *
  * Every call suspends, can be made from any thread, and reports what went wrong as a [SourceException].
@@ -70,8 +70,10 @@ interface MusicSource : Closeable {
     val genres: Genres? get() = null
     val playlists: Playlists? get() = null
     val favourites: Favourites? get() = null
+    val ratings: Ratings? get() = null
     val plays: PlayReports? get() = null
     val lyrics: LyricsReader? get() = null
+    val mixes: Mixes? get() = null
     val scan: Scan? get() = null
     val radio: Radio? get() = null
     val queue: ServerQueue? get() = null
@@ -99,7 +101,12 @@ interface Playlists {
     val editor: PlaylistEditor? get() = null
 }
 
+/**
+ * Changes playlists of [SourcePlaylist.editable]. Positions and songs are those of the whole list: who
+ * has seen only a part of it reads the rest first.
+ */
 interface PlaylistEditor {
+    /** Some servers don't keep a playlist without songs. */
     suspend fun create(name: String, songs: List<SourceKey> = emptyList()): SourceKey
 
     suspend fun rename(playlist: SourceKey, name: String)
@@ -124,6 +131,21 @@ interface Favourites {
     suspend fun all(): SearchHits
 
     suspend fun set(item: SourceKey, favourite: Boolean)
+}
+
+/** Stars for songs. A song's own are in [SourceSong.rating]. */
+interface Ratings {
+    /** [stars] from 1 to 5; 0 takes the rating away. */
+    suspend fun set(song: SourceKey, stars: Int)
+}
+
+/** Songs of this source that go with one of its items. */
+interface Mixes {
+    /** What it can start from: songs, and maybe artists. */
+    val kinds: Set<ItemKind>
+
+    /** The best first. Empty when the source knows none; [to] itself may be among them. */
+    suspend fun similar(to: SourceKey, count: Int = 50): List<SourceSong>
 }
 
 /** The queue a server keeps for the account, so that another device can go on with it. It has only one. */

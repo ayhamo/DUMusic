@@ -24,6 +24,8 @@ data class SourceSong(
     /** Null when the source has no favourites. */
     val favourite: Boolean? = null,
     val playCount: Long? = null,
+    /** 1 to 5 stars, 0 for none yet; null when the source has no ratings. */
+    val rating: Int? = null,
     /** When the source got it, or when the file last changed. */
     val addedAtMs: Long? = null,
 )

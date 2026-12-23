@@ -37,7 +37,11 @@ internal class EmbyClient(private val address: HttpUrl, val deviceId: String, pr
 
     suspend fun post(path: String, params: Map<String, Any?> = emptyMap()) = web.call(request(url(path, params)).post(EMPTY).build())
 
-    suspend fun delete(path: String) = web.call(request(url(path)).delete().build())
+    /** Makes something and gives what it is known by from now on. */
+    suspend fun create(path: String, params: Map<String, Any?>): EmbyItem =
+        web.json(request(url(path, params)).post(EMPTY).build(), EmbyItem.serializer())
+
+    suspend fun delete(path: String, params: Map<String, Any?> = emptyMap()) = web.call(request(url(path, params)).delete().build())
 
     /** [path] may hold ids from a stored key, so it can't leave its place: each part is encoded. */
     fun url(path: String, params: Map<String, Any?> = emptyMap()): HttpUrl {

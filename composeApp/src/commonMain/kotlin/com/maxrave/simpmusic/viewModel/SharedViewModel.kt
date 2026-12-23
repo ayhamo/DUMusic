@@ -146,6 +146,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow // fork
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
@@ -2225,6 +2226,9 @@ class SharedViewModel(
 
             LyricsSource.BETTER_LYRICS -> lyricsCanvasRepository.getBetterLyrics(artist, song.title, duration)
 
+            LyricsSource.OWN -> // fork
+                flow { lyricsCanvasRepository.getOwnLyrics(song.videoId)?.let { emit(Resource.Success(it)) } }
+
             else -> lyricsCanvasRepository.getLyricsFrom(source, song.title, artist, duration)
         }
 
@@ -2823,6 +2827,7 @@ enum class LyricsProvider {
     NETEASE,
     MUSIXMATCH, // fork
     PAXSENIX, // fork
+    OWN, // fork
     AI,
     OFFLINE,
 }
@@ -2840,6 +2845,7 @@ val LyricsSource.provider: LyricsProvider
             LyricsSource.YOUTUBE -> LyricsProvider.YOUTUBE
             LyricsSource.MUSIXMATCH -> LyricsProvider.MUSIXMATCH // fork
             LyricsSource.PAXSENIX -> LyricsProvider.PAXSENIX // fork
+            LyricsSource.OWN -> LyricsProvider.OWN // fork
         }
 
 data class NowPlayingScreenData(

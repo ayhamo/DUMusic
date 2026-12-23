@@ -43,6 +43,7 @@ internal class NavidromeItems(private val source: String, private val username: 
         replayGainDb = song.replayGain?.gain,
         favourite = song.isStarred,
         playCount = song.playCount,
+        rating = song.userRating ?: 0,
     )
 
     fun album(album: Album) = SourceAlbum(

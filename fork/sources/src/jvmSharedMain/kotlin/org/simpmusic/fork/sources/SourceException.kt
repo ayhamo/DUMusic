@@ -29,6 +29,9 @@ enum class Problem {
     NotAllowed,
     NotFound,
 
+    /** Someone else changed it meanwhile, so nothing was done. */
+    Changed,
+
     /** There is no room left on this device. */
     Space,
 
