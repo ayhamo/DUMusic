@@ -100,8 +100,14 @@ conveyor = "2.0"
 # QR codes (Login sync, Listen Together): encode + decode on both platforms, and the Android scanner's camera
 zxing = "3.5.4"
 camerax = "1.7.0"
+smbj = "0.15.0" # fork
+jellyfin = "1.9.4" # fork
 
 [libraries]
+smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" } # fork
+jellyfin-api = { module = "org.jellyfin.sdk:jellyfin-api", version.ref = "jellyfin" } # fork
+jellyfin-api-okhttp = { module = "org.jellyfin.sdk:jellyfin-api-okhttp", version.ref = "jellyfin" } # fork
+jellyfin-model = { module = "org.jellyfin.sdk:jellyfin-model", version.ref = "jellyfin" } # fork
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }

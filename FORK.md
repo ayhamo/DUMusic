@@ -5,3 +5,4 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | File | Change |
 |---|---|
 | `settings.gradle.kts` | Includes every module in `fork/` |
+| `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
