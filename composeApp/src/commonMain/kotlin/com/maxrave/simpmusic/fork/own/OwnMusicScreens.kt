@@ -65,4 +65,16 @@ expect fun ownSearchOnly(
     navController: NavController,
 ): Boolean
 
+/** Rows only an own song has in its menu. */
+@Composable
+expect fun OwnSongMenuRows(
+    songId: String,
+    title: String,
+    thumbnail: String?,
+)
+
+/** Over every screen: asks whether to go on with the queue another device saved on the user's server. */
+@Composable
+expect fun OwnContinueOffer()
+
 expect val ownMusicScreensModule: Module

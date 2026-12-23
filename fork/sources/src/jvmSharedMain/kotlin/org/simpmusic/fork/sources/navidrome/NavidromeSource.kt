@@ -6,6 +6,8 @@ import org.simpmusic.fork.sources.LyricsReader
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
 import org.simpmusic.fork.sources.Playlists
+import org.simpmusic.fork.sources.Radio
+import org.simpmusic.fork.sources.ServerQueue
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.itemOf
 import org.simpmusic.fork.sources.library.onceIf
@@ -155,6 +157,10 @@ internal class NavidromeSource(
             client.lyrics.lyrics(itemOf(song, ItemKind.Song)).firstOrNull()?.takeIf { it.lines.isNotEmpty() }?.let(items::lyrics)
         }
     }
+
+    override val radio: Radio = NavidromeRadio(client.radio, items)
+
+    override val queue: ServerQueue = NavidromeQueue(this, client.resume, items)
 
     override fun close() = client.close()
 

@@ -15,6 +15,17 @@ import okhttp3.OkHttpClient
 import org.koin.core.module.Module
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
+import org.simpmusic.fork.ownmusic.kept.Connection
+import org.simpmusic.fork.ownmusic.kept.FileFetcher
+import org.simpmusic.fork.ownmusic.kept.KeptMusic
+import org.simpmusic.fork.ownmusic.kept.KeptView
+import org.simpmusic.fork.ownmusic.kept.keptGate
+import org.simpmusic.fork.ownmusic.play.LoadAhead
+import org.simpmusic.fork.ownmusic.play.MobileQuality
+import org.simpmusic.fork.ownmusic.radio.OwnRadio
+import org.simpmusic.fork.ownmusic.resume.AppPlayer
+import org.simpmusic.fork.ownmusic.resume.ContinueElsewhere
+import org.simpmusic.fork.ownmusic.resume.ContinueMemory
 import org.simpmusic.fork.sources.DeviceSource
 import org.simpmusic.fork.sources.Sources
 import org.simpmusic.fork.sources.account.FileAccountStore
@@ -40,10 +51,52 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     }
     single { PlexSignInFactory(get()) }
     single { LocationOpener(get<OwnHttp>().client) }
-    single { get<Sources>().let { sources -> OwnStreams(get()) { sources.of(it) } } }
-    single { get<Sources>().let { sources -> OwnLibrary { sources.of(it) } } }
-    single { OwnSources(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
-    single { get<Sources>().let { sources -> OwnCovers(get()) { sources.of(it) } } }
+    single { get<Sources>().let { sources -> OwnStreams(get(), onDevice = { get<KeptMusic>().song(it) ?: get<LoadAhead>().run { stop(it); song(it) } }, qualityOf = { get<MobileQuality>().of(it) }, radio = get(), offline = ::isOffline) { sources.of(it) } } }
+    single { get<Sources>().let { sources -> OwnLibrary(KeptView(get(), ::isOffline)) { sources.of(it) } } }
+    single { OwnSources(get(), get(), background(), onRemoved = { get<KeptMusic>().removeSource(it) }) }
+    single {
+        val here = platform()
+        val sources = get<Sources>()
+        KeptMusic(
+            folder = File(here.folder, "kept"),
+            fetcher = FileFetcher(get()),
+            gate = keptGate(here.connection.link(), get<DataStoreManager>().forkSwitch(OwnPrefs.KEEP_ON_MOBILE), AppNetwork.settings.map { it.offlineOnly }),
+            sourcesChanged = get<OwnSources>().version,
+            scope = background(),
+        ) { sources.of(it) }
+    }
+    single {
+        val here = platform()
+        MobileQuality(here.connection::link, get<DataStoreManager>().getString(OwnPrefs.MOBILE_QUALITY).map { it?.toIntOrNull() })
+    }
+    single {
+        val here = platform()
+        val sources = get<Sources>()
+        val wanted = get<DataStoreManager>().forkSwitch(OwnPrefs.LOAD_AHEAD)
+        LoadAhead(
+            folder = File(here.folder, "ahead"),
+            fetcher = FileFetcher(get()),
+            scope = background(),
+            isOn = { wanted.first() && !isOffline() },
+            quality = { get<MobileQuality>().of(it) },
+            isHere = { get<KeptMusic>().has(it) },
+        ) { sources.of(it) }
+    }
+    single { get<Sources>().let { sources -> OwnRadio(get<OwnHttp>().client, ::isOffline) { sources.of(it) } } }
+    single {
+        val here = platform()
+        val sources = get<Sources>()
+        ContinueElsewhere(
+            player = lazy { AppPlayer(get(), get()) },
+            isOn = get<DataStoreManager>().forkSwitch(OwnPrefs.CONTINUE_ELSEWHERE),
+            isOffline = ::isOffline,
+            memory = ContinueMemory(File(here.folder, "continue.json")),
+            scope = background(),
+        ) { sources.all().mapNotNull { it.source } }
+    }
+    single<OwnOnDevice> { get<Sources>().let { sources -> OwnOnDeviceSongs(get()) { sources.of(it) } } }
+    single { OwnBackground(get(), get(), AppNetwork.settings.map { it.offlineOnly }) }
+    single { get<Sources>().let { sources -> OwnCovers(get(), onDevice = { get<KeptMusic>().cover(it) }) { sources.of(it) } } }
 }
 
 private fun isOffline() = AppNetwork.current.offlineOnly

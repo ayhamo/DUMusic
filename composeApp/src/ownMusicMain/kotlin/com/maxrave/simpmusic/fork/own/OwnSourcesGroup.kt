@@ -61,6 +61,10 @@ internal fun OwnSourcesGroup(viewModel: OwnSourcesViewModel = koinViewModel()) {
             subtitle = stringResource(Res.string.own_add_source_info),
             onClick = { adding = true },
         )
+        if (sources.any { it.account.kind != SourceKind.Device }) {
+            KeptSettings()
+            OwnPlaySettings(hasServerQueue = sources.any { it.source?.queue != null })
+        }
     }
 
     sources.find { it.account.id == openId }?.let { state ->

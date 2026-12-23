@@ -55,6 +55,16 @@ actual fun ownSearchOnly(
 ): Boolean =
     OwnSearchRows(query, type, navController, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = MINI_PLAYER))
 
+@Composable
+actual fun OwnSongMenuRows(
+    songId: String,
+    title: String,
+    thumbnail: String?,
+) = KeepSongRow(songId, title, thumbnail)
+
+@Composable
+actual fun OwnContinueOffer() = ContinueDialog()
+
 /** Room for the bottom bar and the mini player, as the results list has. */
 private val MINI_PLAYER = 150.dp
 
