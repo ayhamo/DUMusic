@@ -34,6 +34,7 @@ internal data class LrcRedResult(
     @SerialName("track_name") val trackName: String? = null,
     @SerialName("artist_name") val artistName: String? = null,
     val duration: Double? = null,
+    val isrc: String? = null, // fork
     val lyricsUrl: String? = null,
     /** "word", "line" or "none". */
     @SerialName("timing_type") val timingType: String? = null,

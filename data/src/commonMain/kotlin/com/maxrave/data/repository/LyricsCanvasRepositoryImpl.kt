@@ -39,6 +39,7 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.metadata.SimpMusicLyrics
 import com.maxrave.domain.data.model.metadata.lyricsContentId
 import com.maxrave.domain.fork.CanvasMatch // fork
+import com.maxrave.domain.fork.KnownIsrcs // fork
 import com.maxrave.domain.fork.NO_CANVAS // fork
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
@@ -102,7 +103,12 @@ internal class LyricsCanvasRepositoryImpl(
     private val amArtworkInFlight = mutableSetOf<String>()
     private val amArtworkLock = Mutex()
 
-    override fun getSavedLyrics(videoId: String): Flow<LyricsEntity?> = flow { emit(localDataSource.getSavedLyrics(videoId)) }.flowOn(Dispatchers.IO)
+    override fun getSavedLyrics(videoId: String): Flow<LyricsEntity?> = flow {
+        val saved = localDataSource.getSavedLyrics(videoId)
+        // fork: lrc.red's id is the ISRC, and for a copy the user picked it is not asked again
+        if (saved?.pickedFrom == LyricsSource.LRC_RED.id) KnownIsrcs.learn(videoId, saved.pickedId)
+        emit(saved)
+    }.flowOn(Dispatchers.IO)
 
     /** A pick and an automatic save of the same song can run at once; whole, one after the other, the pick always stays. */
     private val lyricsWriteLock = Mutex()
@@ -613,11 +619,13 @@ internal class LyricsCanvasRepositoryImpl(
         title: String,
         artist: String,
         duration: Int?,
+        videoId: String?, // fork
     ): Flow<Resource<Lyrics>> =
         flow {
             searchByName(source, LyricsSearch(title, artist, duration, exact = true))
                 .onSuccess { found ->
                     val lyrics = found.firstOrNull()?.lyrics?.toLyrics()
+                    if (lyrics != null) KnownIsrcs.learn(videoId, found.first().isrc) // fork
                     if (lyrics != null) emit(Resource.Success<Lyrics>(lyrics)) else emit(Resource.Error<Lyrics>("Not found"))
                 }.onFailure {
                     emit(Resource.Error<Lyrics>(it.message ?: "Not found"))

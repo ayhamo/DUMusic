@@ -121,6 +121,7 @@ interface LyricsCanvasRepository {
         title: String,
         artist: String,
         duration: Int?,
+        videoId: String? = null, // fork: the song whose ISRC an answer tells
     ): Flow<Resource<Lyrics>>
 
     /**

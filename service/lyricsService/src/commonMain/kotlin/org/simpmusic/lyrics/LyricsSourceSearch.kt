@@ -69,6 +69,7 @@ data class FoundLyrics(
     val artist: String,
     val durationSeconds: Int?,
     val lyrics: Lyrics,
+    val isrc: String? = null, // fork: which recording these lyrics are filed under
 )
 
 internal class LyricsSourceSearch(
@@ -96,6 +97,7 @@ internal class LyricsSourceSearch(
                 artist = result.artistName.orEmpty(),
                 durationSeconds = result.duration?.toInt(),
                 lyrics = lyrics.copy(id = result.id),
+                isrc = result.isrc, // fork
             )
         }
     }
@@ -238,6 +240,7 @@ internal class LyricsSourceSearch(
                 artist = song.attributes?.artistName.orEmpty(),
                 durationSeconds = song.attributes?.durationInMillis?.let { (it / 1_000).toInt() },
                 lyrics = lyrics.copy(id = song.id),
+                isrc = song.attributes?.isrc,
             )
         }
     }

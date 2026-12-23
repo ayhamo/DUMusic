@@ -186,6 +186,7 @@ data class AMSongAttributes(
     val artistName: String? = null,
     val albumName: String? = null,
     val durationInMillis: Long? = null,
+    val isrc: String? = null, // fork
 )
 
 @Serializable
