@@ -73,3 +73,18 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
 | `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
+| `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Own music: keep smbj |
+| `androidApp/src/main/AndroidManifest.xml` | `READ_EXTERNAL_STORAGE` up to Android 12L, asked for when the user adds the phone's music |
+| `androidApp/.../MainActivity.kt`, `composeApp/.../DesktopApp.kt`, `MainViewController.kt`, `utils/ComposeResUtils.kt` | Message when an own song can't be played |
+| `androidApp/.../SimpMusicApplication.kt`, `composeApp/.../DesktopApp.kt` | Own covers load through `OwnCoverFetcher` |
+| `composeApp/build.gradle.kts` | Source set `ownMusicMain` (Android and PC) with `:fork-ownmusic` |
+| `composeApp/.../values/strings.xml` | Own music strings, at the end |
+| `ui/screen/home/SettingScreen.kt`, `di/ViewModelModule.kt` | The Your music group and `ownMusicScreensModule` |
+| `ui/component/ModalBottomSheet.kt`, `viewModel/NowPlayingBottomSheetViewModel.kt` | No dislike, download, radio, share or YouTube link for an own song |
+| `core/` `service/ktorExt/.../AppOkHttp.kt` (both), `build.gradle.kts` | `OwnSongGuard`: a request with an own key in it never leaves the device |
+| `core/` `data/.../di/RepositoryModule.kt` | Song, stream and lyrics repositories wrapped so own songs never reach YouTube |
+| `core/` `data/.../librarysync/SyncChangeRecorder.kt`, `SyncSnapshot.kt`, `SyncEngine.kt`, `repository/LocalPlaylistRepositoryImpl.kt`, `genre/SongGenreFetcher.kt`, `scrobble/Scrobbler.kt` | Own songs are left out |
+| `core/` `service/listenTogether/.../ListenTogetherSession.kt`, `service/discord/.../DiscordRpc.kt`, `service/kizzy/.../DiscordRPC.kt` | Own ids and covers are not sent |
+| `core/` `domain/.../mediaservice/handler/MediaPlayerHandler.kt`, `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | `ToastType.OwnSong`; a file that can't be decoded is skipped |
+| `core/` `media/media3/build.gradle.kts`, `.../Media3ServiceModule.kt`, `LiveStreamPlayback.kt`, `WaveformReader.kt`, `CrossfadeExoPlayerAdapter.kt`, `DownloadUtils.kt` | Own songs play through `OwnSongDataSource`; not retried or downloaded as YouTube songs |
+| `core/` `media/media-jvm/build.gradle.kts`, `.../StreamRelay.kt`, `MpvPlayerAdapter.kt`, `DesktopPlayerModule.kt`, `DownloadUtils.kt` | The same on the PC, through the relay's `/own` address |

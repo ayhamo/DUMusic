@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic
 
+import org.simpmusic.fork.ownmusic.OwnCoverFetcher // fork
+import org.koin.core.context.GlobalContext // fork
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -335,6 +337,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     runBlocking { getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, type.error) }
                 }
 
+                is ToastType.OwnSong -> type.reason ?: runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.OWN_SONG_UNDECODABLE) } // fork
+
                 is ToastType.SponsorBlockSkip -> {
                     runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category) }
                 }
@@ -573,6 +577,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .Builder(context)
                             .components {
                                 add(NetworkFirstInterceptor { imageLoader })
+                                add(OwnCoverFetcher.Factory { GlobalContext.get().get() }) // fork
                                 add(
                                     OkHttpNetworkFetcherFactory(
                                         callFactory = {

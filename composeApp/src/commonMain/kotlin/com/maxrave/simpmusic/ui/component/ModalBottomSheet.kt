@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.ui.tips.TipLayer
 import androidx.compose.animation.AnimatedVisibility
@@ -1024,7 +1025,7 @@ fun InfoPlayerBottomSheet(
                         style = typo().bodyMedium,
                         textAlign = TextAlign.Center,
                     )
-                    Text(
+                    if (!isOwnSong(songEntity?.videoId)) Text( // fork
                         text = stringResource(Res.string.youtube_url),
                         modifier =
                             Modifier
@@ -1034,7 +1035,7 @@ fun InfoPlayerBottomSheet(
                         style = typo().labelMedium,
                         color = rememberSurfaceDarkColors().content,
                     )
-                    Text(
+                    if (!isOwnSong(songEntity?.videoId)) Text( // fork
                         text =
                             buildAnnotatedString {
                                 withLink(
@@ -1750,7 +1751,8 @@ fun NowPlayingBottomSheet(
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
                         },
                     )
-                    if (youTubeDislike != null) {
+                    val own = isOwnSong(uiState.songUIState.videoId) // fork: YouTube's rows are left out for the user's own songs
+                    if (youTubeDislike != null && !own) { // fork
                         val disliked = youTubeDislike == YouTubeDislikeState.DISLIKED
                         ActionButton(
                             icon = if (disliked) SimpIcons.ThumbDown else SimpIcons.ThumbDownOutline,
@@ -1770,7 +1772,7 @@ fun NowPlayingBottomSheet(
                     val downloadBlockedAsLive =
                         uiState.songUIState.isLive &&
                             uiState.songUIState.downloadState == DownloadState.STATE_NOT_DOWNLOADED
-                    ActionButton(
+                    if (!own) ActionButton( // fork
                         icon =
                             when (uiState.songUIState.downloadState) {
                                 DownloadState.STATE_NOT_DOWNLOADED -> SimpIcons.DownloadForOfflineOutlined
@@ -1864,7 +1866,7 @@ fun NowPlayingBottomSheet(
                             navController.navigate(AlbumDestination(browseId = id))
                         }
                     }
-                    ActionButton(
+                    if (!own) ActionButton( // fork
                         icon = SimpIcons.Sensors,
                         text = Res.string.start_radio,
                     ) {
@@ -1980,7 +1982,7 @@ fun NowPlayingBottomSheet(
                             block = true
                         }
                     }
-                    ActionButton(
+                    if (!own) ActionButton( // fork
                         icon = SimpIcons.Share,
                         text = Res.string.share,
                     ) {
