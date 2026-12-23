@@ -145,6 +145,8 @@ import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.simpmusic.fork.ForkSwitchItem // fork
+import com.maxrave.simpmusic.fork.ForkUpdateItems // fork
+import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
@@ -3228,7 +3230,8 @@ fun SettingScreen(
                             navController.navigate(CreditDestination)
                         },
                     )
-                    SettingItem(
+                    ForkUpdateItems() // fork
+                    if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork
                         title = stringResource(Res.string.auto_check_for_update),
                         subtitle = stringResource(Res.string.auto_check_for_update_description),
                         switch = (autoCheckUpdate to { viewModel.setAutoCheckUpdate(it) }),
@@ -3241,7 +3244,7 @@ fun SettingScreen(
                             switch = (usageStatistics to { viewModel.setUsageStatistics(it) }),
                         )
                     }
-                    SettingItem(
+                    if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork
                         title = stringResource(Res.string.update_channel),
                         subtitle =
                             if (updateChannel == DataStoreManager.FDROID) {
@@ -3276,7 +3279,7 @@ fun SettingScreen(
                             )
                         },
                     )
-                    SettingItem(
+                    if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork
                         title = stringResource(Res.string.check_for_update),
                         subtitle = checkForUpdateSubtitle,
                         onClick = {

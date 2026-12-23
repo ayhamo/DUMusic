@@ -1569,4 +1569,10 @@
     <string name="fork_sort_title_reversed">Title, Z to A</string>
     <string name="fork_crossfade_on_skip">Crossfade on Next and Previous</string>
     <string name="fork_crossfade_on_skip_description">Blend into the song you skip to instead of cutting. Pressing again during the blend cuts</string>
+    <string name="fork_update_auto_description">Look for a new version when the app starts, and download it</string>
+    <string name="fork_update_idle">Downloads the newest version if there is one</string>
+    <string name="fork_update_newest">You have the newest version</string>
+    <string name="fork_update_downloading">Downloading version %1$s: %2$s</string>
+    <string name="fork_update_ready">Version %1$s is ready. It opens the next time you start the app</string>
+    <string name="fork_update_failed">The update could not be downloaded. Nothing was changed</string>
 </resources>

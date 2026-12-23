@@ -205,6 +205,7 @@ kotlin {
             implementation(libs.kotlin.test)
         }
         jvmMain.dependencies {
+            implementation(projects.forkPortable) // fork
             implementation(libs.commons.io)
             // Was in commonMain; androidx ui-tooling-preview ships no iOS variant.
             implementation(libs.ui.tooling.preview)
@@ -863,6 +864,7 @@ buildkonfig {
                 .toInt()
         buildConfigField(STRING, "versionName", versionName)
         buildConfigField(INT, "versionCode", "$versionCode")
+        buildConfigField(STRING, "forkUpdateAddress", providers.gradleProperty("fork.updateAddress").getOrElse("")) // fork
 
         if (isFullBuild) {
             try {
