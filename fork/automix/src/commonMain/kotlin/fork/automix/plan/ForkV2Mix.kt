@@ -3,9 +3,11 @@ package fork.automix.plan
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.round
 import kotlin.math.sin
 
 /**
@@ -190,6 +192,13 @@ class ForkV2Mix {
             val len = loopB - loopA
             if (len > 0 && u >= loopB) return if (u < release) loopA + (u - loopA) % len else loopB + (u - release)
             return u
+        }
+
+        /** How many times the loop has started again at unwrapped second [u]; the last round runs on past the loop. */
+        fun rounds(u: Double): Int {
+            val len = loopB - loopA
+            if (!(len > 0) || u < loopB) return 0
+            return min(floor((u - loopA) / len + 1e-9), round((release - loopA) / len) - 1).toInt()
         }
 
         /** Song seconds per mix second at [t]. */
@@ -713,9 +722,9 @@ class ForkV2Mix {
             return pts[pts.size - 1][1]
         }
 
-        /** The loop mix, its clock from the outgoing loop's start (scheduleLoopMix). */
-        fun loop(lp: ForkV2Planner.LoopPlan, outId: String?, inId: String?, outDuration: Double): ForkV2Mix {
-            val x = ForkV2Planner.loopSchedule(lp, 0.0)
+        /** The loop mix, its clock from [lead] seconds before the outgoing loop's start (scheduleLoopMix). */
+        fun loop(lp: ForkV2Planner.LoopPlan, outId: String?, inId: String?, outDuration: Double, lead: Double = 0.0): ForkV2Mix {
+            val x = ForkV2Planner.loopSchedule(lp, lead)
             val lo = lp.out!!
             val li = lp.`in`!!
             val m = ForkV2Mix()
@@ -723,12 +732,13 @@ class ForkV2Mix {
             m.loopPlan = lp
             m.outId = outId
             m.inId = inId
-            m.takeoverSong = lo.loopStart
-            m.t0 = 0.0
-            m.D = x.elementAt
+            m.takeoverSong = lo.loopStart - lead
+            m.t0 = lead
+            m.D = x.elementAt - lead
             val beats = x.beats
             val ok = ArrayList<DoubleArray>()
             val ik = ArrayList<DoubleArray>()
+            if (lead > 0) ok.add(doubleArrayOf(0.0, lo.loopStart - lead))
             for (k in 0..beats) {
                 ok.add(doubleArrayOf(x.beatTimes[k], lo.loopStart + k * lo.beatSec))
                 ik.add(doubleArrayOf(x.beatTimes[k], li.loopStart + k * lp.fold * li.beatSec))
@@ -748,12 +758,12 @@ class ForkV2Mix {
             m.`in`.needFrom = li.loopStart - 1
             m.`in`.needTo = x.elementTrackTime + 30
             m.elementAt = x.elementAt
-            m.outEnd = outDuration - lo.loopStart
+            m.outEnd = outDuration - m.takeoverSong
             m.askAt = min(min(x.handoffAt, x.elementAt - 1.5 - NEXT_LEAD), m.outEnd - 1.5)
 
             val cut = ForkV2Planner.BASS_CUT_DB
             m.out.gain.set(0.0, -H).lin(1.0, 0.0).set(1.0, x.enterEnd).lin(0.6, x.rampEnd).lin(0.0, x.releaseAt)
-            m.`in`.gain.set(0.0, 0.0).lin(0.55, x.enterEnd).lin(1.0, x.rampEnd)
+            m.`in`.gain.set(0.0, lead).lin(0.55, x.enterEnd).lin(1.0, x.rampEnd)
             m.`in`.lowDb.set(cut, 0.0).set(cut, x.mid - x.bar / 2).lin(0.0, x.mid + x.bar / 2)
             m.out.lowDb.set(0.0, x.mid - x.bar / 2).lin(cut, x.mid + x.bar / 2)
             m.out.hpHz.set(20.0, x.rampEnd).exp(1500.0, x.releaseAt)

@@ -4,6 +4,7 @@ import fork.automix.plan.ForkV2Mix
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
@@ -19,7 +20,8 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
     private val window = FloatArray(hop * 2) { (0.5 - 0.5 * cos(PI * it / hop)).toFloat() }
     private val tolerance = (rate * TOLERANCE_SEC).toInt().coerceAtLeast(8)
 
-    // the two newest grains: [k - 1, k], and where each reads from
+    // the two newest grains: [k - 1, k], and where each reads from. A grain reads straight on, also past a loop's end:
+    // the loop starts again with the next grain, faded in as every grain is
     private var k = Long.MIN_VALUE
     private var older = 0L
     private var newer = 0L
@@ -28,7 +30,11 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
     fun wanted(t: Double): Double = deck.unwrappedAt(t / rate) * rate
 
     /** The first song frame not needed to play up to mix frame [t]. */
-    fun needs(t: Long): Long = wanted((t + hop).toDouble()).toLong() + 2 * hop + 2 * tolerance
+    fun needs(t: Long): Long {
+        val last = wanted((t + hop).toDouble())
+        val loopEnd = if (deck.loopB > deck.loopA && deck.release > last / rate) deck.loopB * rate else Double.MAX_VALUE
+        return min(last, loopEnd).toLong() + 2 * hop + 2 * tolerance
+    }
 
     /** The song frame really playing at the last mix frame rendered, plus one: at rate 1, what comes next. */
     var next = 0L
@@ -58,8 +64,12 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
         k = grain
     }
 
-    /** Where grain [g] starts so that its middle is heard where the knots say. */
-    private fun target(g: Long): Double = wanted(((g + 1) * hop).toDouble()) - hop
+    /** Where grain [g] starts so that its middle is heard where the knots say, a loop's rounds taken off. */
+    private fun target(g: Long): Double {
+        val middle = wanted(((g + 1) * hop).toDouble())
+        val rounds = deck.rounds(middle / rate)
+        return middle - hop - if (rounds > 0) rounds * (deck.loopB - deck.loopA) * rate else 0.0
+    }
 
     private fun place(g: Long, previous: Long): Long {
         val target = target(g)

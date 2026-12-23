@@ -49,7 +49,7 @@ class ForkV2SpecFixturesTest {
             }
         }
         for (d in diffs) println("DIFF $d")
-        assertTrue(compared >= 35, "expected v2, v3 and the 5 lyric rows for 5 pairs, compared $compared")
+        assertTrue(compared >= 30, "expected v3 and the 5 lyric rows for 5 pairs, compared $compared")
         assertTrue(diffs.isEmpty(), diffs.size.toString() + " differences from the golden plans (printed above): " + (diffs.firstOrNull() ?: ""))
     }
 

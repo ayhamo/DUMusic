@@ -34,8 +34,10 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
     /** From here the outgoing song is needed ([listen]): the tempo match looks back a little. */
     val listenFrame = startFrame - rate / 5
 
-    /** Where the incoming song is first heard: the moment to call it the playing song. */
-    val entryFrame = clock(max(mix.t0, mix.`in`.startAt))
+    /** The moment to call the incoming song the playing one: where it is first heard, in a loop mix later. */
+    val entryFrame = clock(transition.enterAt)
+
+    private val heardFrame = clock(max(mix.t0, mix.`in`.startAt))
 
     private val blendStart = clock(mix.t0)
     private val blendEnd = clock(mix.t0 + mix.D)
@@ -43,7 +45,7 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
 
     val settledFrame = clock(mix.`in`.knotT.last() + 0.1)
 
-    private val outgoing = PcmWindow(rate * 2)
+    private val outgoing = PcmWindow(((2 + mix.out.loopB - mix.out.loopA) * rate).toInt())
     private var listening = false
     private var outgoingOver = false
     private val outDeck = TempoDeck(outgoing, mix.out, rate)
@@ -94,11 +96,11 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
     }
 
     /** Song second [t] of the incoming song must be decoded before the mix may start. */
-    val incomingFrom: Double get() = max(0.0, mix.`in`.unwrappedAt(max(mix.t0, mix.`in`.startAt)) - PRE_ROLL_SEC)
-    val incomingUntil: Double get() = mix.`in`.unwrappedAt(mix.elementAt) + HAND_OVER_ROOM_SEC
+    val incomingFrom: Double get() = max(0.0, transition.incomingFirst - PRE_ROLL_SEC)
+    val incomingUntil: Double get() = transition.incomingLast + HAND_OVER_ROOM_SEC
 
     /** Whether the whole mix can be played from what is decoded. */
-    val ready: Boolean get() = incoming.decodedTo >= incomingUntil || (incoming.complete && incoming.decodedTo >= mix.`in`.unwrappedAt(mix.elementAt))
+    val ready: Boolean get() = incoming.decodedTo >= incomingUntil || (incoming.complete && incoming.decodedTo >= transition.incomingLast)
 
     /** The outgoing song's own [frames] stereo frames from its frame [at]; they must follow each other. */
     fun listen(at: Long, samples: FloatArray, from: Int, frames: Int) {
@@ -146,7 +148,7 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
         val t = (at - origin + CONTROL).toDouble() / rate
         transition.frameAt(t, frame)
         val outOn = at < outgoingEnd
-        val inOn = at + CONTROL > entryFrame
+        val inOn = at + CONTROL > heardFrame
         if (outOn) {
             outDeck.render(at - origin, CONTROL, a)
             if (at >= blendStart) {
@@ -170,8 +172,8 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
             b.fill(0f)
         }
         val heardIn = if (inOn) frame.gainIn else 0f
-        // two faders up at once would clip: so a trim
-        val trim = 1f / sqrt(max(1f, (transition.echoLevel(t) ?: frame.gainOut) + heardIn))
+        // two faders up at once would clip: so a trim, but for a loop mix (its baseline)
+        val trim = if (mix.loopPlan != null) 1f else 1f / sqrt(max(1f, (transition.echoLevel(t) ?: frame.gainOut) + heardIn))
         val toOut = frame.gainOut * trim
         val toIn = heardIn * trim
         val send = transition.effects

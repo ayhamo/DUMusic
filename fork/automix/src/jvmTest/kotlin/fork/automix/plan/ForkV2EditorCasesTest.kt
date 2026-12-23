@@ -109,7 +109,7 @@ class ForkV2EditorCasesTest {
         val diffs = ArrayList<String>()
         for (o in cases) {
             val c = o as Map<String, Any?>
-            val engine = (c["engine"] as Number).toInt()
+            val engine = (c["engine"] as Number?)?.toInt() ?: 3 // the rulebook has one engine since 2026-12-22
             val s = ForkV2Planner.Settings()
             s.version = engine
             // the override's songs' speeds (spotify-mixes.md rule 10), as the app passes them
@@ -275,12 +275,12 @@ class ForkV2EditorCasesTest {
             assertEquals(c.lo, (range["minimum"] as Number).toDouble(), def)
             assertEquals(c.hi, (range["maximum"] as Number).toDouble(), def)
         }
-        assertEquals(ForkV2OverrideStore.ENGINE, enumOf(props["engine"]).map { (it as Number).toInt() }.last(), "Automix v2 is the extension's 3")
+        props["engine"]?.let { e -> assertEquals(ForkV2OverrideStore.ENGINE, enumOf(e).map { (it as Number).toInt() }.last()) } // gone from the rulebook since 2026-12-22
 
         // everything the port writes is a schema field, with a position's own fields
         val o = full()
         val json = ForkV2MixOverride.normalize(o)!!.toJson()
-        assertTrue(props.keys.containsAll(json.keys), "not in the schema: ${json.keys - props.keys}")
+        assertTrue(props.keys.containsAll(json.keys - "engine"), "not in the schema: ${json.keys - props.keys}")
         val position = ((schema["\$defs"] as Map<String, Any?>)["position"] as Map<String, Any?>)["properties"] as Map<String, Any?>
         val window = json["window"] as Map<String, Any?>
         for (side in window.values) assertTrue(position.keys.containsAll((side as Map<String, Any?>).keys))
