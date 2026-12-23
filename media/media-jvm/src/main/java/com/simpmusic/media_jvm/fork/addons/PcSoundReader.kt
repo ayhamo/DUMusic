@@ -88,6 +88,8 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
                     "ao-pcm-file" to pcm.absolutePath,
                     "ao-pcm-waveheader" to "no",
                     "hr-seek" to "yes",
+                    // Decoding is faster than playing: it could be over before the file's format was asked for.
+                    "pause" to "yes",
                     "start" to number(fromSec),
                     "length" to number(seconds),
                     "af" to "lavfi=[aresample=${WindowFit.RATE},aformat=sample_fmts=flt:channel_layouts=mono]",
@@ -108,7 +110,11 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
                 coroutineContext.ensureActive()
                 val event = MpvEvent(lib.mpv_wait_event(mpv, 0.25) ?: continue).apply { read() }
                 if (event.event_id == MpvEventId.SHUTDOWN) return null
-                if (event.event_id == MpvEventId.AUDIO_RECONFIG) seen = seen(lib, mpv) ?: seen
+                if (event.event_id == MpvEventId.AUDIO_RECONFIG && seen == null) seen = seen(lib, mpv)?.also { goOn(lib, mpv) }
+                if (event.event_id == MpvEventId.PLAYBACK_RESTART && seen == null) {
+                    seen = seen(lib, mpv)
+                    goOn(lib, mpv)
+                }
                 if (event.event_id == MpvEventId.END_FILE) {
                     val reason = event.data?.let { MpvEventEndFile(it).apply { read() }.reason }
                     return seen.takeIf { reason == MpvEndFileReason.EOF }
@@ -119,6 +125,13 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
         } finally {
             lib.mpv_terminate_destroy(mpv)
         }
+    }
+
+    private fun goOn(
+        lib: MpvLibrary,
+        mpv: Pointer,
+    ) {
+        lib.mpv_set_property_string(mpv, "pause", "no")
     }
 
     private fun seen(
