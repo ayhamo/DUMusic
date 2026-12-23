@@ -21,6 +21,8 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable // fork
+import androidx.compose.foundation.layout.Column // fork
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration // fork
+import androidx.compose.ui.text.style.TextOverflow // fork
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
@@ -72,6 +76,8 @@ fun LyricsOffsetBar(
     modifier: Modifier = Modifier,
     containerColor: Color = Color.White.copy(alpha = 0.24f),
     contentColor: Color = Color.White,
+    label: String? = null, // fork: what the offset belongs to
+    onLabelClick: () -> Unit = {}, // fork
 ) {
     // ponytail: each step adds to the value last composed, so two taps inside one DataStore round
     // trip count once. Fine for fingers; give DataStoreManager an atomic adjust if the buttons
@@ -86,14 +92,31 @@ fun LyricsOffsetBar(
             RippleIconButton(imageVector = SimpIcons.Remove, tint = contentColor) {
                 onOffsetChange(offsetMs - LYRICS_OFFSET_STEP_MS)
             }
-            Text(
-                text = stringResource(Res.string.lyrics_offset_value, signedMs),
-                style = typo().labelSmall,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.widthIn(min = 72.dp),
-            )
+            // fork: the label goes under the value, and both are one button
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.clip(CircleShape).clickable(enabled = label != null, onClick = onLabelClick),
+            ) {
+                Text(
+                    text = stringResource(Res.string.lyrics_offset_value, signedMs),
+                    style = typo().labelSmall,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.widthIn(min = 72.dp),
+                )
+                if (label != null) {
+                    Text(
+                        text = label,
+                        style = typo().labelSmall,
+                        color = contentColor,
+                        textDecoration = TextDecoration.Underline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 112.dp),
+                    )
+                }
+            }
             RippleIconButton(imageVector = SimpIcons.Add, tint = contentColor) {
                 onOffsetChange(offsetMs + LYRICS_OFFSET_STEP_MS)
             }
@@ -111,19 +134,13 @@ fun LyricsOffsetBar(
  * [onInteraction] lets a page that hides its controls on a timer count these taps.
  */
 @Composable
-fun LyricsOffsetFloatingControl(
-    offsetMs: Int,
-    onOffsetChange: (Int) -> Unit,
+fun LyricsOffsetFloatingControl( // fork: the bar reads and writes the offsets itself
     backdrop: PlatformBackdrop?,
     modifier: Modifier = Modifier,
     onInteraction: () -> Unit = {},
     button: @Composable (onClick: () -> Unit) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val onBarChange: (Int) -> Unit = {
-        onInteraction()
-        onOffsetChange(it)
-    }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         AnimatedVisibility(visible = open) {
             if (backdrop != null) {
@@ -134,17 +151,15 @@ fun LyricsOffsetFloatingControl(
                     shape = RoundedCornerShape(24.dp),
                     interactive = false,
                 ) {
-                    LyricsOffsetBar(
-                        offsetMs = offsetMs,
-                        onOffsetChange = onBarChange,
+                    LyricsOffsetsBar( // fork
+                        onInteraction = onInteraction, // fork
                         modifier = Modifier.padding(horizontal = 4.dp),
                         containerColor = Color.Transparent,
                     )
                 }
             } else {
-                LyricsOffsetBar(
-                    offsetMs = offsetMs,
-                    onOffsetChange = onBarChange,
+                LyricsOffsetsBar( // fork
+                    onInteraction = onInteraction, // fork
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }

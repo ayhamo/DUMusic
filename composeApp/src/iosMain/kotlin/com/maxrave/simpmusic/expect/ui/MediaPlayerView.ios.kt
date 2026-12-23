@@ -37,7 +37,7 @@ import com.maxrave.data.player.AvPlayerAdapter
 import com.maxrave.data.player.IosStreamRelay
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.streams.TimeLine
-import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
@@ -129,7 +129,7 @@ actual fun MediaPlayerViewWithSubtitle(modifier: Modifier, playerName: String, s
     mainTextStyle: TextStyle, translatedTextStyle: TextStyle) {
     // Follows the deck a crossfade hands over to.
     val player by koinInject<AvPlayerAdapter>().currentPlayer.collectAsState()
-    val offset by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)
+    val offset by koinInject<LyricsOffsetRepository>().totalMs.collectAsState(0) // fork: all offsets together
     val controller = remember(player) { AVPlayerViewController().apply {
         this.player = player
         showsPlaybackControls = false

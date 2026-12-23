@@ -277,6 +277,8 @@ class SettingsViewModel(
     val youtubeTranscriptForVideos: StateFlow<Boolean> = _youtubeTranscriptForVideos
     private val _youtubeAutoCaptions = MutableStateFlow(false)
     val youtubeAutoCaptions: StateFlow<Boolean> = _youtubeAutoCaptions
+    private val _duetSides = MutableStateFlow(true) // fork
+    val duetSides: StateFlow<Boolean> = _duetSides // fork
     private val _lyricsOffsetMs = MutableStateFlow<Int>(0)
     val lyricsOffsetMs: StateFlow<Int> = _lyricsOffsetMs
     private val _preferredAudioLanguage = MutableStateFlow("")
@@ -462,6 +464,7 @@ class SettingsViewModel(
         viewModelScope.launch { dataStoreManager.skipDislikedSongs.collect { _skipDislikedSongs.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeTranscriptForVideos.collect { _youtubeTranscriptForVideos.value = it } }
         viewModelScope.launch { dataStoreManager.youtubeAutoCaptions.collect { _youtubeAutoCaptions.value = it } }
+        viewModelScope.launch { dataStoreManager.duetSides.collect { _duetSides.value = it } } // fork
         viewModelScope.launch { dataStoreManager.pauseWhenMuted.collect { _pauseWhenMuted.value = it } }
         viewModelScope.launch { dataStoreManager.resumeLongTracks.collect { _resumeLongTracks.value = it } }
         getVideoQuality()
@@ -1695,6 +1698,11 @@ class SettingsViewModel(
 
     fun setYoutubeAutoCaptions(on: Boolean) {
         viewModelScope.launch { dataStoreManager.setYoutubeAutoCaptions(on) }
+    }
+
+    // fork
+    fun setDuetSides(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setDuetSides(on) }
     }
 
     fun setPauseWhenMuted(pause: Boolean) {

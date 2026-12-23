@@ -111,7 +111,7 @@ import com.maxrave.simpmusic.ui.component.AIBadge
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.ExplicitBadge
 import com.maxrave.simpmusic.ui.component.HeartCheckBox
-import com.maxrave.simpmusic.ui.component.LyricsOffsetBar
+import com.maxrave.simpmusic.ui.component.LyricsOffsetsBar // fork
 import com.maxrave.simpmusic.ui.component.LyricsView
 import com.maxrave.simpmusic.ui.component.PlayPauseButton
 import com.maxrave.simpmusic.ui.component.hasTiming
@@ -147,7 +147,9 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
+import simpmusic.composeapp.generated.resources.musixmatch // fork
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.paxsenix // fork
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.published_at
 import simpmusic.composeapp.generated.resources.rate_lyrics
@@ -688,9 +690,7 @@ internal fun ExpressiveBelowTheFold(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            LyricsOffsetBar(
-                                offsetMs = state.lyricsOffsetMs.toInt(),
-                                onOffsetChange = actions.onLyricsOffsetChange,
+                            LyricsOffsetsBar( // fork
                                 containerColor = colorScheme.surfaceContainerHighest,
                                 contentColor = colorScheme.onSurface,
                             )
@@ -768,6 +768,14 @@ internal fun ExpressiveBelowTheFold(
                                     LyricsProvider.NETEASE -> {
                                         stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
                                     }
+
+                                    LyricsProvider.MUSIXMATCH -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.musixmatch))
+                                    } // fork
+
+                                    LyricsProvider.PAXSENIX -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.paxsenix))
+                                    } // fork
 
                                     else -> {
                                         ""

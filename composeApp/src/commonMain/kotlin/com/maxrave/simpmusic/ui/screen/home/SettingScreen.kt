@@ -485,6 +485,8 @@ import simpmusic.composeapp.generated.resources.lyrics_background_pulse
 import simpmusic.composeapp.generated.resources.lyrics_background_pulse_description
 import simpmusic.composeapp.generated.resources.lyrics_background_pulse_needs_animated
 import simpmusic.composeapp.generated.resources.lyrics_style
+import simpmusic.composeapp.generated.resources.lyrics_duet_sides // fork
+import simpmusic.composeapp.generated.resources.lyrics_duet_sides_description // fork
 import simpmusic.composeapp.generated.resources.lyrics_offset
 import simpmusic.composeapp.generated.resources.lyrics_offset_invalid
 import simpmusic.composeapp.generated.resources.lyrics_offset_message
@@ -740,6 +742,7 @@ fun SettingScreen(
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
     val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
     val youtubeAutoCaptions by viewModel.youtubeAutoCaptions.collectAsStateWithLifecycle()
+    val duetSides by viewModel.duetSides.collectAsStateWithLifecycle() // fork
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
     val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
@@ -2205,6 +2208,12 @@ fun SettingScreen(
                         title = stringResource(Res.string.lyrics_sources),
                         subtitle = lyricsSources.summary(spotifyLoggedIn),
                         onClick = { showLyricsSources = true },
+                    )
+                    // fork
+                    SettingItem(
+                        title = stringResource(Res.string.lyrics_duet_sides),
+                        subtitle = stringResource(Res.string.lyrics_duet_sides_description),
+                        switch = (duetSides to { viewModel.setDuetSides(it) }),
                     )
 
                     SettingItem(
