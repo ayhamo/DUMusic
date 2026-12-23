@@ -447,6 +447,11 @@ sealed class ToastType(
         val error: String,
     ) : ToastType(error)
 
+    /** fork: one of the user's own songs didn't play. [reason] is the source's; null when this device can't decode the file. */
+    data class OwnSong(
+        val reason: String?,
+    ) : ToastType(reason) // fork
+
     data class SponsorBlockSkip(
         val category: String,
     ) : ToastType(category)

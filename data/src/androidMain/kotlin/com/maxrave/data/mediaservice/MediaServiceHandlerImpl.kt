@@ -19,6 +19,9 @@
 
 package com.maxrave.data.mediaservice
 
+import com.maxrave.domain.fork.OwnSongFailures // fork
+import com.maxrave.domain.fork.OwnSongFailure // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
@@ -3122,12 +3125,12 @@ internal class MediaServiceHandlerImpl(
     private val skipLimit = ForkSkipLimit()
 
     /** Every way to play this song failed: goes on to the next one, or pauses after a few in a row. */
-    private fun skipFailedSong() {
+    private fun skipFailedSong(evenOffline: Boolean = false) {
         val failed = player.currentMediaItem?.mediaId to player.currentMediaItemIndex
         coroutineScope.launch {
             // The player reports the error first and settles in its error state after; skip after both.
             delay(200)
-            val online = canReachYouTube() // offline, skipping would only lose the place in the queue
+            val online = evenOffline || canReachYouTube() // offline, skipping would only lose the place in the queue
             if (player.currentMediaItem?.mediaId to player.currentMediaItemIndex != failed) return@launch
             val wanted = player.playWhenReady && player.repeatMode != PlayerConstants.REPEAT_MODE_ONE
             if (wanted && online && player.hasNextMediaItem() && skipLimit.trySkip()) {
@@ -3140,7 +3143,17 @@ internal class MediaServiceHandlerImpl(
     }
     // end fork
 
+    // fork
+    /** Its own message, and nothing about it goes to the crash reports. A file that can't be decoded is skipped also offline. */
+    private fun reportOwnSong(songId: String) {
+        val failure = OwnSongFailures.toTell(songId) ?: return
+        showToast(ToastType.OwnSong((failure as? OwnSongFailure.NoAnswer)?.message))
+        skipFailedSong(evenOffline = failure is OwnSongFailure.Undecodable)
+    }
+    // end fork
+
     private fun reportPlayerError(error: PlayerError) {
+        player.currentMediaItem?.mediaId?.takeIf(::isOwnSong)?.let { return reportOwnSong(it) } // fork
         when (error.errorCode) {
             PlayerConstants.ERROR_CODE_TIMEOUT -> {
                 Logger.e("Player Error", "onPlayerError (${error.errorCode}): ${error.message}")

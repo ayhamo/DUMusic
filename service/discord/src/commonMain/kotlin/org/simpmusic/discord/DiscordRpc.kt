@@ -19,6 +19,8 @@
 
 package org.simpmusic.discord
 
+import com.maxrave.common.fork.holdsOwnKey // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
@@ -86,8 +88,8 @@ class DiscordRpc(
         val startTime = now - (currentPlaybackTimeMillis / playbackSpeed).toLong()
         val endTime = now + ((durationMillis - currentPlaybackTimeMillis) / playbackSpeed).toLong()
         val buttons =
-            listOf(
-                "Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
+            listOfNotNull(
+                ("Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}").takeUnless { isOwnSong(song.videoId) }, // fork
                 "Visit SimpMusic" to "https://github.com/maxrave-dev/SimpMusic",
             )
         gateway.sendPresence(
@@ -102,7 +104,7 @@ class DiscordRpc(
                             timestamps = Timestamps(start = startTime, end = endTime),
                             assets =
                                 Assets(
-                                    largeImage = song.thumbnails?.let { externalImage(it) },
+                                    largeImage = song.thumbnails?.takeUnless(::holdsOwnKey)?.let { externalImage(it) }, // fork
                                     smallImage = externalImage(APP_ICON),
                                     largeText = song.albumName,
                                     smallText = song.artistName?.firstOrNull(),
