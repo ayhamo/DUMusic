@@ -19,6 +19,7 @@
 
 package com.maxrave.data.librarysync
 
+import com.maxrave.common.fork.holdsOwnKey // fork
 import com.maxrave.data.db.SyncDao
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
 import com.maxrave.logger.Logger
@@ -111,7 +112,7 @@ internal class SyncChangeRecorder(
         op: String,
         value: String?,
     ) {
-        if (!active()) return
+        if (holdsOwnKey(key) || !active()) return // fork: the user's own songs stay on this device
         store(
             SyncChangeEntity(
                 changeId = newSyncId(),

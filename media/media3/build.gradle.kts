@@ -59,6 +59,8 @@ dependencies {
     implementation(projects.forkAutomix) // fork
     implementation(projects.forkAnalysis) // fork
     implementation(libs.onnxruntime.android) // fork
+    implementation(projects.forkAddonplay) // fork
+    implementation(projects.forkOwnmusic) // fork
 
     // Koin
     implementation(platform(libs.koin.bom))

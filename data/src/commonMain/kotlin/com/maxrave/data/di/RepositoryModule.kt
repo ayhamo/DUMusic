@@ -70,6 +70,9 @@ import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.EqualizerRepository
 import com.maxrave.domain.repository.LyricsOffsetRepository // fork
+import com.maxrave.data.fork.own.OwnLyricsRepository // fork
+import com.maxrave.data.fork.own.OwnSongRepository // fork
+import com.maxrave.data.fork.own.OwnStreamRepository // fork
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
@@ -141,7 +144,7 @@ val repositoryModule =
         }
 
         single<LyricsCanvasRepository>(createdAtStart = true) {
-            LyricsCanvasRepositoryImpl(get(), get(), get(), get(), get())
+            OwnLyricsRepository(LyricsCanvasRepositoryImpl(get(), get(), get(), get(), get())) // fork
         }
 
         single<PlaylistRepository>(createdAtStart = true) {
@@ -157,12 +160,12 @@ val repositoryModule =
         }
 
         single<SongRepository>(createdAtStart = true) {
-            SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get())
+            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get())) // fork
         }
 
         single<OutputSwitcher> { LanCastManager(get(), get(), get()) }
         single<StreamRepository>(createdAtStart = true) {
-            StreamRepositoryImpl(get(), get())
+            OwnStreamRepository(StreamRepositoryImpl(get(), get())) // fork
         }
 
         single<UpdateRepository>(createdAtStart = true) {

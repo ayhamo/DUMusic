@@ -19,6 +19,7 @@
 
 package com.maxrave.media3.service.download
 
+import com.maxrave.common.fork.isOwnSong // fork
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.media3.common.util.UnstableApi
@@ -290,6 +291,7 @@ internal class DownloadUtils(
         pausesSince: Int = pauseCount,
         videoFailed: Boolean = false,
     ) {
+        if (isOwnSong(videoId)) return // fork: YouTube doesn't have it
         // Every download path ends here, so this is where a broadcast already known to be live
         // is turned away. One not known yet is refused when its stream resolves.
         if (songRepository.getSongById(videoId).lastOrNull()?.isLive == true) {

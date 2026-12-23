@@ -67,13 +67,18 @@ internal class MpvAutomix(
     var mixing = false
         private set
 
+    /** The moment of the playing song where the mix's player joins it, 0 while that is still being worked out, or null without a mix. */
+    val startsAtMs: Long?
+        get() = transition?.let { ((it.mix.takeoverSong - RenderedMix.LEAD_SEC) * 1000).toLong() } ?: 0L.takeIf { job?.isActive == true }
+
     val incomingStartMs: Long? get() = transition?.takeIf { mixing }?.let { (it.incomingCue * 1000).toLong() }
 
     /**
      * Asked at every position update while a transition from [current]'s song would be allowed. True: a mix is planned or
-     * playing, so SimpMusic's own transition waits.
+     * playing, so SimpMusic's own transition waits. No new mix is planned without [mayPlan]: an addon's copy is taking
+     * over, and the mix would begin beside a player that is about to go.
      */
-    fun tick(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem?, plainSpeed: Boolean): Boolean {
+    fun tick(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Boolean {
         if (to == null || !plainSpeed) return drop()
         val key = "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}"
         val pos = current.time / 1000.0
@@ -85,6 +90,10 @@ internal class MpvAutomix(
         seenPos = pos
         if (leaving !== current || key != asked || (missing && analysed() != askedAt)) {
             drop()
+            if (!mayPlan) {
+                asked = null
+                return false
+            }
             leaving = current
             asked = key
             askedAt = analysed()

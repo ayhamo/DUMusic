@@ -19,6 +19,7 @@
 
 package com.maxrave.data.scrobble
 
+import com.maxrave.common.fork.youTubeIdOrNull // fork
 import com.maxrave.data.dataStore.createLocalDataStore
 import com.maxrave.data.scrobble.ScrobbleQueue.Service
 import com.maxrave.domain.data.entities.SongEntity
@@ -782,7 +783,7 @@ private fun SongEntity.toPendingScrobble(
         album = albumName,
         albumArtist = artistName?.firstOrNull(),
         durationSeconds = durationSeconds,
-        videoId = videoId,
+        videoId = youTubeIdOrNull(videoId), // fork
         startedAtEpochSeconds = startedAtEpochSeconds,
         tid = tid,
         artists = artistName,
@@ -794,7 +795,7 @@ private fun PendingScrobble.toTealTrack(): TealTrack =
         artists = artists?.filter { it.isNotBlank() }?.ifEmpty { null } ?: listOf(artist),
         album = album,
         durationSeconds = durationSeconds,
-        videoId = videoId,
+        videoId = youTubeIdOrNull(videoId), // fork
     )
 
 private fun PendingScrobble.toLibrefmTrack(): LibrefmTrack =
@@ -816,7 +817,7 @@ private fun PendingScrobble.toLastfmScrobble(): LastfmScrobble =
     )
 
 private fun PendingScrobble.toListenBrainzTrack(): ListenBrainzTrack =
-    ListenBrainzTrack(artist = artist, track = track, album = album, durationSeconds = durationSeconds, videoId = videoId)
+    ListenBrainzTrack(artist = artist, track = track, album = album, durationSeconds = durationSeconds, videoId = youTubeIdOrNull(videoId)) // fork
 
 /**
  * Last.fm takes a single artist name, not SimpMusic's list.
@@ -840,5 +841,5 @@ private fun SongEntity.toListenBrainzTrack(): ListenBrainzTrack =
         track = title,
         album = albumName,
         durationSeconds = durationSeconds,
-        videoId = videoId,
+        videoId = youTubeIdOrNull(videoId), // fork
     )

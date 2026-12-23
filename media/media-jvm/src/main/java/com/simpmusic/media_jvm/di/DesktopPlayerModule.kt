@@ -19,6 +19,7 @@
 
 package com.simpmusic.media_jvm.di
 
+import org.simpmusic.fork.ownmusic.ownMusicModule // fork
 import com.maxrave.common.Config.SERVICE_SCOPE
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
@@ -53,6 +54,7 @@ private val desktopPlayerModule =
                 coroutineScope = get(named(SERVICE_SCOPE)),
                 dataStoreManager = get(),
                 streamRepository = get(),
+                copies = get(), // fork
             )
         }
 
@@ -90,4 +92,4 @@ private val desktopPlayerModule =
         }
     }
 
-fun loadDesktopPlayerModule() = loadKoinModules(desktopPlayerModule)
+fun loadDesktopPlayerModule() = loadKoinModules(listOf(ownMusicModule, com.simpmusic.media_jvm.fork.addons.pcAddonsModule, desktopPlayerModule)) // fork

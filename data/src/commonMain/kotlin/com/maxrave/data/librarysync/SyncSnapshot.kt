@@ -19,6 +19,8 @@
 
 package com.maxrave.data.librarysync
 
+import com.maxrave.common.fork.holdsOwnKey // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.data.db.SyncDao
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
@@ -49,7 +51,7 @@ internal class SyncSnapshot(
             value: String?,
             at: LocalDateTime?,
         ) {
-            changes += SyncChangeEntity(newSyncId(), kind, key, op, value, at?.wallToMillis() ?: 0L, deviceId)
+            if (!holdsOwnKey(key)) changes += SyncChangeEntity(newSyncId(), kind, key, op, value, at?.wallToMillis() ?: 0L, deviceId) // fork: not the user's own
         }
 
         dao.likedSongs().forEach { add(SyncKind.SONG_LIKE, it.videoId, SyncOp.SET, ON, it.favoriteAt ?: it.inLibrary) }
@@ -93,7 +95,7 @@ internal class SyncSnapshot(
 
         return buildList {
             add(change(SyncKind.LOCAL_PLAYLIST, syncId, SyncOp.UPSERT, null))
-            dao.playlistOrder(playlist.id).distinct().forEach { videoId ->
+            dao.playlistOrder(playlist.id).distinct().filterNot(::isOwnSong).forEach { videoId -> // fork
                 add(change(SyncKind.LOCAL_PLAYLIST_TRACK, "$syncId|$videoId", SyncOp.SET, ON))
             }
             add(change(SyncKind.LOCAL_PLAYLIST_ORDER, syncId, SyncOp.SET, null))

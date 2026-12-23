@@ -19,6 +19,8 @@ kotlin {
         implementation(projects.ktorExt)
         implementation(projects.forkAnalysis) // fork
         implementation(libs.onnxruntime.jvm) // fork
+        implementation(projects.forkAddonplay) // fork
+        implementation(projects.forkOwnmusic) // fork
         implementation(libs.okhttp3.okhttp)
         implementation(libs.ktor.server.core)
         implementation(libs.ktor.server.cio)

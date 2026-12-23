@@ -19,6 +19,7 @@
 
 package com.simpmusic.media_jvm.download
 
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.manager.DataStoreManager
@@ -110,6 +111,7 @@ internal class DownloadUtils(
         thumbnail: String,
         honourPause: Boolean,
     ) {
+        if (isOwnSong(videoId)) return // fork: YouTube doesn't have it
         val song = songRepository.getSongById(videoId).lastOrNull()
         // Every download path ends here, so this is where a broadcast already known to be live is
         // turned away. One not known yet fails inside YouTube.download, which checks the stream.

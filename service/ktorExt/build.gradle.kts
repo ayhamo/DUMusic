@@ -53,6 +53,7 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
+                implementation(projects.common) // fork
                 // Add KMP dependencies here
                 api(libs.ktor.client.core)
                 api(libs.ktor.client.cio)

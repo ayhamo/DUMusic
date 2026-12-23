@@ -37,6 +37,7 @@ import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.logger.Logger
 import com.maxrave.media3.extension.isFullyCached
+import com.maxrave.media3.fork.addons.PhoneCopies // fork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -49,6 +50,7 @@ internal class MergingMediaSourceFactory(
     private val dataStoreManager: DataStoreManager,
     private val context: Context,
     private val downloadCache: Cache,
+    private val copies: PhoneCopies, // fork
 ) : MediaSource.Factory {
     override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory {
         defaultMediaSourceFactory.setDrmSessionManagerProvider(drmSessionManagerProvider)
@@ -80,6 +82,8 @@ internal class MergingMediaSourceFactory(
         Logger.w("Merging Media Source", mediaItem.mediaMetadata.description.toString())
         val getVideo = runBlocking(Dispatchers.IO) { dataStoreManager.watchVideoInsteadOfPlayingAudio.first() } == DataStoreManager.Values.TRUE
         Logger.w("Merging Media Source", getVideo.toString())
+        val showsVideo = mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && getVideo // fork
+        if (!showsVideo) copies.sourceFor(mediaItem)?.let { return it } // fork
         if (mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && getVideo && !isVideoUnreachable(mediaItem.mediaId)) {
             val videoItem =
                 mediaItem

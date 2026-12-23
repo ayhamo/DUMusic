@@ -72,13 +72,20 @@ internal class Automix(
         voices[player] = voice
     }
 
-    /** Asked at every position update while a transition from [player]'s song would be allowed. */
-    fun tick(player: ExoPlayer, fromId: String, item: MediaItem?, plainSpeed: Boolean): Turn {
+    /**
+     * Asked at every position update while a transition from [player]'s song would be allowed. No new mix is planned
+     * without [mayPlan]: an addon's copy is taking over, and the mix would begin in a player that is about to go.
+     */
+    fun tick(player: ExoPlayer, fromId: String, item: MediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Turn {
         val voice = voices[player]
         if (voice == null || item == null || !plainSpeed || voice.processor.sampleRate == 0) return drop()
         val key = "$fromId>${item.mediaId}#${voice.processor.flushes}#${ForkV2OverrideStore.changes.value}"
         if (key != asked || (missing && analysed() != askedAt)) {
             drop()
+            if (!mayPlan) {
+                asked = null
+                return Turn.NONE
+            }
             asked = key
             askedAt = analysed()
             plan(key, player, voice, fromId, item.mediaId)
@@ -145,6 +152,9 @@ internal class Automix(
         m.mixer = mixer
         m.decoder = SilentDecoder(context, sources, item, IntoMix(song), mixer.incomingFrom)
     }
+
+    /** The moment of the playing song where the planned mix begins, 0 while that is still being worked out, or null without one. */
+    val takeoverMs: Long? get() = mix?.let { (it.transition.mix.takeoverSong * 1000).toLong() } ?: 0L.takeIf { planning?.isActive == true }
 
     /** Where the incoming song's own player starts, or null outside a mix. */
     val incomingStartMs: Long? get() = mix?.takeIf { mixing }?.let { (it.transition.incomingCue * 1000).toLong() }
