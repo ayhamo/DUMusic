@@ -9,22 +9,29 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import com.maxrave.common.fork.isOwnSong
+import org.simpmusic.fork.ownmusic.OwnStreams
 import org.simpmusic.fork.sources.SourceException
 
 /** The user's own files come in every format; YouTube's need only the few [youTube] knows. */
 @UnstableApi
 internal class OwnSongExtractors(
     private val youTube: ExtractorsFactory,
+    private val streams: Lazy<OwnStreams>,
 ) : ExtractorsFactory {
-    private val all = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+    private val all = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setConstantBitrateSeekingAlwaysEnabled(true)
 
     override fun createExtractors(): Array<Extractor> = youTube.createExtractors()
 
     override fun createExtractors(
         uri: Uri,
         responseHeaders: Map<String, List<String>>,
-    ): Array<Extractor> =
-        if (isOwnSong(uri.toString())) all.createExtractors(uri, responseHeaders) else youTube.createExtractors(uri, responseHeaders)
+    ): Array<Extractor> {
+        val id = uri.toString()
+        if (!isOwnSong(id)) return youTube.createExtractors(uri, responseHeaders)
+        val extractors = all.createExtractors(uri, responseHeaders)
+        val durationMs = streams.value.durationMs(id) ?: return extractors
+        return Array(extractors.size) { KnownDuration(extractors[it], durationMs * 1000) }
+    }
 }
 
 /** Sound this device has no decoder for. ExoPlayer says nothing then: it plays the song silently. */

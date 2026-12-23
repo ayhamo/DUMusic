@@ -36,6 +36,7 @@ import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericPlaybackParameters
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.simpmusic.media_jvm.fork.own.loadOwnSongAhead // fork
 import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TransitionPlan
 import com.maxrave.domain.mediaservice.automix.TransitionPlanner
@@ -3633,6 +3634,7 @@ class MpvPlayerAdapter(
                             continue
                         }
 
+                        loadOwnSongAhead(mediaItem.mediaId) // fork
                         // Network extraction on IO, mpv native calls on the service thread
                         val source = withContext(Dispatchers.IO) { extractPlayableUrl(mediaItem) }
 
@@ -3880,7 +3882,7 @@ class MpvPlayerAdapter(
             mediaItem.isVideo() &&
                 dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == DataStoreManager.TRUE
         val videoId = mediaItem.mediaId
-        if (isOwnSong(videoId)) return ownSongAddress(videoId)?.let { PlayableSource(isVideo = false, url = it) } // fork
+        if (isOwnSong(videoId)) return ownSongAddress(videoId)?.let { PlayableSource(isVideo = false, url = it, isLive = LiveStreamRegistry.isLive(videoId)) } // fork
 
         // Check downloads first
         val downloadFiles =

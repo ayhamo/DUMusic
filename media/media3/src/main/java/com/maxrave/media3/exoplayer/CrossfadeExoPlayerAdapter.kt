@@ -55,6 +55,7 @@ import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericMediaMetadata // fork
 import com.maxrave.domain.data.player.GenericPlaybackParameters
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.maxrave.media3.fork.own.loadOwnSongAhead // fork
 import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TransitionPlan
 import com.maxrave.domain.mediaservice.automix.TransitionPlanner
@@ -3637,6 +3638,7 @@ internal class CrossfadeExoPlayerAdapter(
                         if (precachedPlayers.containsKey(mediaItem.mediaId) || LiveStreamRegistry.isLive(mediaItem.mediaId)) {
                             continue
                         }
+                        loadOwnSongAhead(mediaItem.mediaId) // fork
 
                         try {
                             val pwf = createExoPlayerInstance(mediaItem.mediaId)

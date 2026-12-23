@@ -160,7 +160,7 @@ val repositoryModule =
         }
 
         single<SongRepository>(createdAtStart = true) {
-            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get())) // fork
+            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get())) { getKoin().getOrNull() } // fork
         }
 
         single<OutputSwitcher> { LanCastManager(get(), get(), get()) }
