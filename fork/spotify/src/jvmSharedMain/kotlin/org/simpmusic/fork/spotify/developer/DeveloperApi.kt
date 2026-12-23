@@ -1,0 +1,101 @@
+package org.simpmusic.fork.spotify.developer
+
+import io.ktor.http.HttpMethod
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.encodeURLPathPart
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.addJsonObject
+import org.simpmusic.fork.spotify.http.SpotifyException
+import org.simpmusic.fork.spotify.http.array
+import org.simpmusic.fork.spotify.http.long
+import org.simpmusic.fork.spotify.http.obj
+import org.simpmusic.fork.spotify.http.objects
+import org.simpmusic.fork.spotify.http.parseObject
+import org.simpmusic.fork.spotify.http.text
+import org.simpmusic.fork.spotify.model.Listing
+import org.simpmusic.fork.spotify.model.SpotifyPlaylist
+import org.simpmusic.fork.spotify.model.SpotifySong
+
+/** The calls the sync needs from Spotify's Web API, in the shape it has had since February 2026. */
+class DeveloperApi(private val account: DeveloperAccount) {
+    suspend fun likedSongs(): Listing<SpotifySong> =
+        listing("/me/tracks?limit=50") { DeveloperAnswers.song(it.obj("track") ?: it.obj("item"), it.text("added_at")) }
+
+    suspend fun like(uris: List<String>) = library(HttpMethod.Put, uris)
+
+    suspend fun unlike(uris: List<String>) = library(HttpMethod.Delete, uris)
+
+    private suspend fun library(method: HttpMethod, uris: List<String>) {
+        uris.chunked(40).forEach { account.send(method, "/me/library?uris=" + it.joinToString(",").encodeURLParameter()) }
+    }
+
+    suspend fun playlists(): Listing<SpotifyPlaylist> = listing("/me/playlists?limit=50", DeveloperAnswers::playlist)
+
+    /** Null when it doesn't exist (any more). Only the user's own and shared playlists can be read; others are refused. */
+    suspend fun playlistSongs(id: String): Listing<SpotifySong>? = try {
+        listing("${playlist(id)}/items?limit=50&additional_types=track") {
+            DeveloperAnswers.song(it.obj("item") ?: it.obj("track"), it.text("added_at"))
+        }
+    } catch (_: SpotifyException.NotFound) {
+        null
+    }
+
+    /** A private playlist; returns its id. */
+    suspend fun createPlaylist(name: String): String {
+        val body = buildJsonObject {
+            put("name", name)
+            put("public", false)
+        }
+        return parseObject(account.send(HttpMethod.Post, "/me/playlists", body.toString())).text("id")
+            ?: throw SpotifyException.UnknownAnswer("no playlist id")
+    }
+
+    suspend fun renamePlaylist(id: String, name: String) {
+        account.send(HttpMethod.Put, playlist(id), buildJsonObject { put("name", name) }.toString())
+    }
+
+    suspend fun addToPlaylist(id: String, uris: List<String>) = uris.chunked(100).forEach { some ->
+        val body = buildJsonObject { putJsonArray("uris") { some.forEach { add(it) } } }
+        account.send(HttpMethod.Post, "${playlist(id)}/items", body.toString())
+    }
+
+    suspend fun removeFromPlaylist(id: String, uris: List<String>) = uris.chunked(100).forEach { some ->
+        val body = buildJsonObject { putJsonArray("items") { some.forEach { uri -> addJsonObject { put("uri", uri) } } } }
+        account.send(HttpMethod.Delete, "${playlist(id)}/items", body.toString())
+    }
+
+    suspend fun search(query: String): List<SpotifySong> {
+        val answer = parseObject(account.send(HttpMethod.Get, "/search?type=track&limit=10&q=" + query.encodeURLParameter()))
+        val tracks = answer.obj("tracks") ?: throw SpotifyException.UnknownAnswer("no search result")
+        return tracks.objects("items").mapNotNull { DeveloperAnswers.song(it, addedAt = null) }
+    }
+
+    private fun playlist(id: String) = "/playlists/" + id.encodeURLPathPart()
+
+    /** Complete only when every page came and they hold as many rows as Spotify says there are, before and after. */
+    private suspend fun <T : Any> listing(path: String, read: (JsonObject) -> T?): Listing<T> {
+        val items = ArrayList<T>()
+        val totals = HashSet<Long?>()
+        var rows = 0L
+        var next: String? = path
+        var pages = 0
+        while (next != null && pages++ < MAX_PAGES) {
+            val page = parseObject(account.send(HttpMethod.Get, next))
+            val entries = page["items"] as? JsonArray ?: throw SpotifyException.UnknownAnswer("a page without a list")
+            rows += entries.size
+            totals += page.long("total")
+            page.array("items").filterIsInstance<JsonObject>().mapNotNullTo(items, read)
+            next = page.text("next")
+        }
+        return Listing(items, complete = next == null && totals.singleOrNull() == rows)
+    }
+
+    private companion object {
+        const val MAX_PAGES = 400
+    }
+}

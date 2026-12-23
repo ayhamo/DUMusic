@@ -1,0 +1,33 @@
+package org.simpmusic.fork.spotify.history
+
+import kotlin.math.abs
+
+/**
+ * Tells plays that were imported before from new ones.
+ *
+ * The same row in another download has the same id. The two kinds of download write a play's time differently, so
+ * between them a play is the same when the song's name is and the times are within 90 seconds. Each known play stands
+ * for one new play at most, so a short song heard twice in a row stays two plays.
+ */
+internal class KnownPlays(private val store: ImportedPlayStore) {
+    private val taken = HashSet<String>()
+
+    suspend fun newOnes(plays: List<ImportedPlay>): List<ImportedPlay> {
+        if (plays.isEmpty()) return emptyList()
+        val known = store.between(plays.minOf { it.endedAtMs } - WINDOW_MS, plays.maxOf { it.endedAtMs } + WINDOW_MS)
+        val ids = known.mapTo(HashSet()) { it.id }
+        val byName = known.groupBy { it.nameKey }
+        return plays.filter { play -> ids.add(play.id) && !isInOtherDownload(play, byName[play.nameKey].orEmpty()) }
+    }
+
+    private fun isInOtherDownload(play: ImportedPlay, sameName: List<ImportedPlay>): Boolean {
+        val twin = sameName
+            .filter { it.toTheSecond != play.toTheSecond && it.id !in taken && abs(it.endedAtMs - play.endedAtMs) <= WINDOW_MS }
+            .minByOrNull { abs(it.endedAtMs - play.endedAtMs) } ?: return false
+        return taken.add(twin.id)
+    }
+
+    private companion object {
+        const val WINDOW_MS = 90_000L
+    }
+}
