@@ -95,6 +95,10 @@ internal class PhoneAddonPlayer(private val deck: PhoneDeck, private val media: 
         return true
     }
 
+    /** A copy is taking over, or YouTube's audio from it: no mix may be planned meanwhile. */
+    var swapping = false
+        private set
+
     /**
      * A second, silent player starts the song from [to] at the same moment, is moved into step with the first one to
      * about a millisecond, and then the first fades into it. Nothing is changed when any of that doesn't work out.
@@ -107,15 +111,18 @@ internal class PhoneAddonPlayer(private val deck: PhoneDeck, private val media: 
             val item = deck.item?.takeIf { it.mediaId == videoId } ?: return@onMain Swap.LATER
             val from = deck.steady?.takeIf { it.isPlaying } ?: return@onMain Swap.LATER
             if (deck.msUntilNext() < SWAP_MS + 5000) return@onMain Swap.LATER
-            val spare = deck.build(videoId)
+            swapping = true
+            var built: PhoneDeck.Spare? = null
             var taken = false
             try {
+                val spare = deck.build(videoId).also { built = it }
                 val result = withTimeoutOrNull(SWAP_MS) { blend(from, spare, item.toMedia3MediaItem(), to) } ?: Swap.FAILED
                 taken = result == Swap.DONE
                 result
             } finally {
+                swapping = false
                 if (!taken) {
-                    spare.player.release()
+                    built?.player?.release()
                     if (deck.steady === from) from.volume = deck.volume
                 }
             }

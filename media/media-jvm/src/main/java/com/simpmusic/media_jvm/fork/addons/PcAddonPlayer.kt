@@ -72,6 +72,10 @@ internal class PcAddonPlayer(private val deck: PcDeck, private val copies: PcCop
         return true
     }
 
+    /** A copy is taking over, or YouTube's audio from it: no mix may be planned meanwhile. */
+    var swapping = false
+        private set
+
     /**
      * A second, silent mpv starts the song from [to] at the same moment, is moved into step with the first one, and then
      * the first fades into it. Nothing is changed when any of that doesn't work out.
@@ -84,11 +88,13 @@ internal class PcAddonPlayer(private val deck: PcDeck, private val copies: PcCop
             val item = deck.item?.takeIf { it.mediaId == videoId } ?: return@onPlayer Swap.LATER
             val from = deck.steady?.takeIf { !it.isPassedThrough && !it.waitsForData } ?: return@onPlayer Swap.LATER
             if (!deck.wantsToPlay || deck.msUntilNext() < SWAP_MS + 5000) return@onPlayer Swap.LATER
-            val url = if (to != null) copies.relay.link(to) else deck.youtubeUrl(item) ?: return@onPlayer Swap.FAILED
-            val spare = deck.build(videoId) ?: return@onPlayer Swap.FAILED
-            to?.let(spare::playCopy)
+            swapping = true
+            var built: MpvPlayer? = null
             var taken = false
             try {
+                val url = if (to != null) copies.relay.link(to) else deck.youtubeUrl(item) ?: return@onPlayer Swap.FAILED
+                val spare = deck.build(videoId)?.also { built = it } ?: return@onPlayer Swap.FAILED
+                to?.let(spare::playCopy)
                 val undisturbed = { deck.steady === from && deck.wantsToPlay }
                 val result = withTimeoutOrNull(SWAP_MS) { Blend(from, spare, deck.speed, undisturbed).run(url) } ?: Swap.FAILED
                 Logger.i(TAG, "${to ?: "YouTube"}: $result")
@@ -98,8 +104,9 @@ internal class PcAddonPlayer(private val deck: PcDeck, private val copies: PcCop
                 }
                 result
             } finally {
+                swapping = false
                 if (!taken) {
-                    spare.release()
+                    built?.release()
                     from.setFadeVolume(100)
                 }
             }

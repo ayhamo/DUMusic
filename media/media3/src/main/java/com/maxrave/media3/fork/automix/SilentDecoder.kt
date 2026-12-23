@@ -1,6 +1,7 @@
 package com.maxrave.media3.fork.automix
 
 import android.content.Context
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -17,17 +18,46 @@ import androidx.media3.exoplayer.source.MediaSource
 import fork.automix.mix.IncomingSong
 import java.nio.ByteBuffer
 
+/** Where a [SilentDecoder] puts a song's samples; called on its playback thread. */
+internal interface DecodedInto {
+    /** Nothing more is wanted. */
+    val full: Boolean
+
+    /** Before the first samples: their song second and rate. */
+    fun begin(songSecond: Double, rate: Int)
+
+    fun push(stereo: FloatArray, frames: Int)
+
+    /** The song has ended. */
+    fun finish()
+}
+
+/** The next song's part of a mix, in memory. */
+internal class IntoMix(private val song: IncomingSong) : DecodedInto {
+    override val full get() = song.complete
+
+    override fun begin(songSecond: Double, rate: Int) = song.begin(songSecond, rate)
+
+    override fun push(stereo: FloatArray, frames: Int) {
+        song.push(stereo, frames)
+    }
+
+    override fun finish() = song.finish()
+}
+
 /**
- * Decodes the next song's part of a mix ahead of time, into memory. It is a second player with no sound output, so the
- * song comes through the same source, cache, decoder and timestamps as when it plays. Main thread, like any player.
+ * Decodes a song as fast as it comes, with no sound. It is a player whose output is taken away, so the song comes
+ * through the same source, cache, decoder and timestamps as when it plays. Main thread, like any player; the decoding
+ * itself runs on [looper] if one is given.
  */
 @OptIn(UnstableApi::class)
-internal class IncomingDecoder(
+internal class SilentDecoder(
     context: Context,
     sources: MediaSource.Factory,
     item: MediaItem,
-    private val song: IncomingSong,
+    private val song: DecodedInto,
     fromSec: Double,
+    looper: Looper? = null,
 ) {
     @Volatile
     var failed: String? = null
@@ -45,6 +75,7 @@ internal class IncomingDecoder(
                     ): AudioSink = CaptureSink(DefaultAudioSink.Builder(context).build())
                 },
             ).setMediaSourceFactory(sources)
+            .apply { looper?.let(::setPlaybackLooper) }
             .build()
 
     init {
@@ -99,7 +130,7 @@ internal class IncomingDecoder(
             presentationTimeUs: Long,
             encodedAccessUnitCount: Int,
         ): Boolean {
-            if (failed != null || song.complete) return false
+            if (failed != null || song.full) return false
             if (!begun) {
                 begun = true
                 song.begin(clock.raw(presentationTimeUs) / 1e6, rate)

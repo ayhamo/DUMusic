@@ -26,6 +26,7 @@ import com.simpmusic.media_jvm.mpv.MpvPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
@@ -46,14 +47,16 @@ class SongLoudness(
         player: MpvPlayer,
         videoId: String,
     ) {
-        player.followLoudness(
-            scope.launch {
-                combine(dataStoreManager.normalizeVolume, streamRepository.getFormatFlow(videoId)) { enabled, format ->
-                    if (enabled == DataStoreManager.TRUE) ForkLoudness.gainDb(format?.loudnessDb) else 0f
-                }.distinctUntilChanged().collect(player::setLoudnessGain)
-            },
-        )
+        player.followLoudness(scope.launch { gainDb(videoId).collect(player::setLoudnessGain) })
     }
+
+    /** The song's level now, as a factor on its samples: a rendered mix holds two songs, each at its own. */
+    suspend fun gain(videoId: String): Double = 10.0.pow(gainDb(videoId).first() / 20.0)
+
+    private suspend fun gainDb(videoId: String) =
+        combine(dataStoreManager.normalizeVolume, streamRepository.getFormatFlow(videoId)) { enabled, format ->
+            if (enabled == DataStoreManager.TRUE) ForkLoudness.gainDb(format?.loudnessDb) else 0f
+        }.distinctUntilChanged()
 }
 
 /** [gainDb] as a factor on mpv's `volume`, which mpv cubes before it multiplies the samples. */

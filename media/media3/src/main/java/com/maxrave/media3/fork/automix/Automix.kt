@@ -11,6 +11,7 @@ import fork.automix.mix.IncomingSong
 import fork.automix.mix.OnePlayerMixer
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Transition
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -35,6 +36,8 @@ internal class Automix(
     private val scope: CoroutineScope,
     private val sources: MediaSource.Factory,
     private val analysis: suspend (mediaId: String) -> ForkV2Analysis?,
+    /** Goes up when an [analysis] arrives; a pair that had none is then planned again. */
+    private val analysed: () -> Int = { 0 },
 ) {
     enum class Turn {
         /** No mix: SimpMusic's own transition decides. */
@@ -49,13 +52,15 @@ internal class Automix(
 
     private class Mix(val key: String, val from: ExoPlayer, val voice: AutomixVoice, val transition: ForkV2Transition) {
         var mixer: OnePlayerMixer? = null
-        var decoder: IncomingDecoder? = null
+        var decoder: SilentDecoder? = null
         var armed = false
     }
 
     private val voices = WeakHashMap<ExoPlayer, AutomixVoice>()
     private var planning: Job? = null
     private var asked: String? = null // the pair last planned, so a refusal isn't asked for again and again
+    private var askedAt = 0
+    private var missing = false // an analysis was missing then
     private var mix: Mix? = null
     private var next: AutomixVoice? = null
 
@@ -67,14 +72,22 @@ internal class Automix(
         voices[player] = voice
     }
 
-    /** Asked at every position update while a transition from [player]'s song would be allowed. */
-    fun tick(player: ExoPlayer, fromId: String, item: MediaItem?, plainSpeed: Boolean): Turn {
+    /**
+     * Asked at every position update while a transition from [player]'s song would be allowed. No new mix is planned
+     * without [mayPlan]: an addon's copy is taking over, and the mix would begin in a player that is about to go.
+     */
+    fun tick(player: ExoPlayer, fromId: String, item: MediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Turn {
         val voice = voices[player]
         if (voice == null || item == null || !plainSpeed || voice.processor.sampleRate == 0) return drop()
-        val key = "$fromId>${item.mediaId}#${voice.processor.flushes}"
-        if (key != asked) {
+        val key = "$fromId>${item.mediaId}#${voice.processor.flushes}#${ForkV2OverrideStore.changes.value}"
+        if (key != asked || (missing && analysed() != askedAt)) {
             drop()
+            if (!mayPlan) {
+                asked = null
+                return Turn.NONE
+            }
             asked = key
+            askedAt = analysed()
             plan(key, player, voice, fromId, item.mediaId)
         }
         val m = mix ?: return if (planning?.isActive == true) Turn.HOLD else Turn.NONE
@@ -114,9 +127,11 @@ internal class Automix(
         }
         planning =
             scope.launch {
+                missing = true
                 val from = analysis(fromId) ?: return@launch
                 val to = analysis(toId) ?: return@launch
-                val t = withContext(Dispatchers.Default) { runCatching { ForkV2Automix.planBlend(fromId, toId, from, to, duration, pos) } }
+                missing = false
+                val t = withContext(Dispatchers.Default) { runCatching { ForkV2Automix.planBlend(fromId, toId, from, to, duration, pos, ForkV2OverrideStore.get(fromId, toId)) } }
                 t.onFailure { Logger.w(TAG, "no plan for $key: $it") }
                 val transition = t.getOrNull() ?: return@launch
                 if (asked != key) return@launch
@@ -127,8 +142,7 @@ internal class Automix(
 
     private fun decode(m: Mix, item: MediaItem) {
         val rate = m.voice.processor.sampleRate
-        val probe = m.transition.mix.`in`
-        val seconds = probe.unwrappedAt(m.transition.mix.elementAt) - m.transition.incomingCue + OnePlayerMixer.PRE_ROLL_SEC + OnePlayerMixer.HAND_OVER_ROOM_SEC + 2
+        val seconds = m.transition.incomingLast - m.transition.incomingFirst + OnePlayerMixer.PRE_ROLL_SEC + OnePlayerMixer.HAND_OVER_ROOM_SEC + 2
         if (seconds * rate * 8 > MAX_BYTES) {
             giveUp("the mix is too long to hold (${seconds.toInt()} s at $rate Hz)")
             return
@@ -136,11 +150,11 @@ internal class Automix(
         val song = IncomingSong(rate, seconds)
         val mixer = OnePlayerMixer(m.transition, rate, song)
         m.mixer = mixer
-        m.decoder = IncomingDecoder(context, sources, item, song, mixer.incomingFrom)
+        m.decoder = SilentDecoder(context, sources, item, IntoMix(song), mixer.incomingFrom)
     }
 
-    /** The moment of the playing song where the planned mix begins, or null without one. */
-    val takeoverMs: Long? get() = mix?.let { (it.transition.mix.takeoverSong * 1000).toLong() }
+    /** The moment of the playing song where the planned mix begins, 0 while that is still being worked out, or null without one. */
+    val takeoverMs: Long? get() = mix?.let { (it.transition.mix.takeoverSong * 1000).toLong() } ?: 0L.takeIf { planning?.isActive == true }
 
     /** Where the incoming song's own player starts, or null outside a mix. */
     val incomingStartMs: Long? get() = mix?.takeIf { mixing }?.let { (it.transition.incomingCue * 1000).toLong() }
@@ -214,6 +228,7 @@ internal class Automix(
     /** Ends whatever is planned or playing; the incoming song's player is heard from now on. */
     fun cancel() {
         asked = null
+        missing = false
         next?.processor?.open()
         next = null
         mixing = false
