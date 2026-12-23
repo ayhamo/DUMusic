@@ -19,6 +19,9 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content.applemusic
 
+import com.maxrave.simpmusic.fork.canvas.BestPartButton // fork
+import com.maxrave.simpmusic.fork.canvas.BestPartMark // fork
+import com.maxrave.simpmusic.fork.canvas.bestPartAhead // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -555,6 +558,7 @@ internal fun AppleMusicThinSlider(
 @Composable
 internal fun AppleMusicTimesRow(
     state: NowPlayingContentState,
+    actions: NowPlayingContentActions, // fork
     typography: AppleMusicTypography,
     modifier: Modifier = Modifier,
 ) {
@@ -610,7 +614,8 @@ internal fun AppleMusicTimesRow(
         Box(contentAlignment = Alignment.Center) {
             val crossfading = state.timelineState.isCrossfading
             val quality = state.audioQualityLabel
-            val showsQuality = !crossfading && quality != null
+            val bestPart = state.bestPartAhead() // fork
+            val showsQuality = !crossfading && quality != null && bestPart == null // fork
             val qualityLabelAlpha by animateFloatAsState(
                 targetValue = if (showsQuality) 1f else 0f,
                 animationSpec = lineSwapSpec(entering = showsQuality),
@@ -623,6 +628,7 @@ internal fun AppleMusicTimesRow(
                 style = typography.times,
                 light = state.crossfadeLight,
             )
+            bestPart?.let { BestPartButton(it, state, actions, typography.times, AppleMusicTrackActive) } // fork
             // The quality line: a small headphones glyph ahead of the stream's own figures,
             // bare on the page and dimmer than the times either side of it. The figures change
             // with the track and so crossfade in with it rather than snapping.
@@ -1007,8 +1013,9 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
     // it visibly jumps. It also gives the bar a real 18dp touch target instead of 8.4dp.
     Box(modifier = Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
         AppleMusicSeekBar(state = state, actions = actions)
+        BestPartMark(state, Color.White, Modifier.matchParentSize()) // fork
     }
-    AppleMusicTimesRow(state = state, typography = typography, modifier = Modifier.padding(top = 8.dp))
+    AppleMusicTimesRow(state = state, actions = actions, typography = typography, modifier = Modifier.padding(top = 8.dp))
     Spacer(modifier = Modifier.height(22.dp))
     AppleMusicTransportRow(
         controllerState = state.controllerState,

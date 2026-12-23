@@ -41,6 +41,23 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | A song nothing can play is skipped (three in a row at most) instead of pausing; without a connection it still pauses |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Retries go through `ForkRecovery` and ask another way; lost connections are retried too |
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same, and it keeps the position, no longer reuses a link marked expired, and retries a song that was cut off |
+| `androidApp/src/debug/AndroidManifest.xml` | New: the Automix phone test's receiver, debug builds only |
+| `core/media/media3/build.gradle.kts` | Uses `:fork-automix` |
+| `core/media/media3/.../di/Media3ServiceModule.kt` | A debug build's test songs come from the app's files |
+| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
+| `composeApp/build.gradle.kts` | Uses `:fork-canvas`, and `:media-jvm` on desktop (reads a loop's frames) |
+| `composeApp/.../values/strings.xml` | Canvas and best part strings, at the end |
+| `di/ViewModelModule.kt` | Includes `canvasModule` |
+| `viewModel/SharedViewModel.kt` | The canvas lookup moved to `fork/canvas/SongCanvas.kt`; starts and stops it and the best part |
+| `ui/component/LyricsSourcesSheet.kt` | `SwitchRow` is internal, for the canvas sheet |
+| `ui/component/ModalBottomSheet.kt` | `canvasRows` slot in the song menu |
+| `ui/screen/home/SettingScreen.kt` | The Canvas group |
+| `ui/screen/player/NowPlayingScreen.kt` | Canvas menu rows and their sheets |
+| `ui/screen/player/content/NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `applemusic/AppleMusicShared.kt`, `NowPlayingContentSoundCloud.kt` | Best part button between the times; its dot on the seek bar (not on SoundCloud's moving waveform) |
+| `core/` `data/.../LyricsCanvasRepositoryImpl.kt` | Spotify: only this very song and Spotify's own media. Apple: no wrong-length match. "Nothing there" is told apart from a failed request |
+| `core/` `domain/.../CacheRepository.kt`, `data/.../CacheRepositoryImpl.kt` | `trimCache` |
+| `core/` `media/media3-ui/.../MediaPlayerView.kt`, `media/media-jvm-ui/.../MediaPlayerView.kt` | Loops are drawn without their black bars; local files skip the canvas cache |
+| `core/` `media/media-jvm/.../mpv/MpvPlayer.kt` | `setPlacement` (zoom and pan) |
 
 ## YouTube playback (`fork/resolver`)
 
@@ -49,9 +66,9 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 - `core/service/kotlinYtmusicScraper/.../ForkPlayer.kt`: puts our link into SimpMusic's player response.
 - Order for one song: one InnerTubeX client (two when signed in), then PipePipe on the device, pipepipe.dev, BravePipe. Video pictures, casting and iOS go straight to SimpMusic's own way.
 - Check against YouTube: `tools/build.sh resolver :fork-resolver:jvmTest -PliveStreams`
-| `androidApp/src/debug/AndroidManifest.xml` | New: the Automix phone test's receiver, debug builds only |
-| `core/media/media3/build.gradle.kts` | Uses `:fork-automix` |
-| `core/media/media3/.../di/Media3ServiceModule.kt` | A debug build's test songs come from the app's files |
-| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
 
 New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/automix/`.
+
+## Canvas
+
+`fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.

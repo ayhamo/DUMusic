@@ -1503,6 +1503,8 @@ fun NowPlayingBottomSheet(
     onAddLyrics: (() -> Unit)? = null,
     /** Set while lyrics are on screen: adds Delete lyrics in the same place, behind a confirm. */
     onDeleteLyrics: (() -> Unit)? = null,
+    /** fork: rows of the song playing, under the lyrics ones. A row calls hide to close this sheet. */
+    canvasRows: (@Composable (hide: () -> Unit) -> Unit)? = null, // fork
     /** Set when opened from a queue row: adds that row's move and delete actions at the top. */
     queuePosition: QueuePosition? = null,
     /**
@@ -1896,6 +1898,7 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
+                    if (!uiState.songUIState.isLive) canvasRows?.invoke(hideModalBottomSheet) // fork
                     if (onAddLyrics != null) {
                         ActionButton(
                             icon = SimpIcons.Edit,
