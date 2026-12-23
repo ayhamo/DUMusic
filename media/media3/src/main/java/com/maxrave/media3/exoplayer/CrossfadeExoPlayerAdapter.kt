@@ -19,6 +19,9 @@
 
 package com.maxrave.media3.exoplayer
 
+import com.maxrave.media3.fork.own.undecodable // fork
+import com.maxrave.media3.fork.own.soundCannotBeDecoded // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import androidx.media3.datasource.HttpDataSource
 import android.annotation.SuppressLint
 import android.content.Context
@@ -2155,6 +2158,7 @@ internal class CrossfadeExoPlayerAdapter(
                     //   lists FileNotFoundException as non-retriable, so this layer is the only chance
                     //   to recover; reloading re-runs the resolver, which now sees an incomplete cache
                     //   and resolves a real URL.
+                    if (isOwnSong(player.currentMediaItem?.mediaId)) return propagatePlayerError(error) // fork: has tried again by itself
                     val isRetryableSourceError = error.isRetryableSourceError() || error.isConnectionError() // fork: + connection errors
 
                     val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
@@ -2232,6 +2236,7 @@ internal class CrossfadeExoPlayerAdapter(
                         Logger.d(TAG, "Ignoring onPlaybackStateChanged from non-current player")
                         return
                     }
+                    if (soundCannotBeDecoded(player.currentMediaItem?.mediaId, tracks)) return propagatePlayerError(undecodable()) // fork
                     val genericTracks = tracks.toGenericTracks()
                     listeners.forEach { it.onTracksChanged(genericTracks) }
                 }
@@ -2277,6 +2282,8 @@ internal class CrossfadeExoPlayerAdapter(
 
         player.addListener(listener)
         activePlayerListener = listener
+        // fork: a song loaded ahead said so before anyone listened
+        if (soundCannotBeDecoded(player.currentMediaItem?.mediaId, player.currentTracks)) coroutineScope.launch { listener.onTracksChanged(player.currentTracks) } // fork
     }
 
     /**
@@ -3657,7 +3664,7 @@ internal class CrossfadeExoPlayerAdapter(
 
             override fun onPlayerError(error: PlaybackException) {
                 if (addons.nextTookOver(player, videoId, error)) return // fork
-                if (!error.isRetryableSourceError() || attempts >= maxRetryCount) return
+                if (isOwnSong(videoId) || !error.isRetryableSourceError() || attempts >= maxRetryCount) return // fork
                 if (precachedPlayers[videoId]?.player !== player) return
                 attempts++
                 Logger.w(TAG, "Precache source error (attempt $attempts/$maxRetryCount) for $videoId: ${error.errorCodeName}")

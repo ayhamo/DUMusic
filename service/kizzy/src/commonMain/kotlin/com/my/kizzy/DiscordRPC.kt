@@ -1,5 +1,7 @@
 package com.my.kizzy
 
+import com.maxrave.common.fork.holdsOwnKey // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.domain.data.entities.SongEntity
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
@@ -28,13 +30,13 @@ class DiscordRPC(
             name = APP_NAME,
             details = song.title,
             state = song.artistName?.joinToString(", "),
-            largeImage = song.thumbnails?.let { RpcImage.ExternalImage(it) },
+            largeImage = song.thumbnails?.takeUnless(::holdsOwnKey)?.let { RpcImage.ExternalImage(it) }, // fork
             smallImage = RpcImage.ExternalImage(APP_ICON),
             largeText = song.albumName,
             smallText = song.artistName?.firstOrNull(),
             buttons =
-                listOf(
-                    "Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
+                listOfNotNull(
+                    ("Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}").takeUnless { isOwnSong(song.videoId) }, // fork
                     "Visit SimpMusic" to "https://github.com/maxrave-dev/SimpMusic",
                 ),
             type = Type.LISTENING,

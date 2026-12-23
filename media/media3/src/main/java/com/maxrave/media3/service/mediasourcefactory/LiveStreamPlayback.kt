@@ -19,6 +19,7 @@
 
 package com.maxrave.media3.service.mediasourcefactory
 
+import com.maxrave.media3.fork.own.isOwnSourceError // fork
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.media3.common.C
@@ -60,7 +61,7 @@ internal fun Throwable.isLiveStreamDetected(): Boolean =
 @UnstableApi
 internal class LiveStreamAwareLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-        if (loadErrorInfo.exception.isLiveStreamDetected()) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+        if (loadErrorInfo.exception.isLiveStreamDetected() || loadErrorInfo.exception.isOwnSourceError()) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
 }
 
 /**

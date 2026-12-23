@@ -19,6 +19,7 @@
 
 package org.simpmusic.listentogether
 
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -236,6 +237,7 @@ class ListenTogetherSession(
         queue: List<TrackInfo> = emptyList(),
         queueTitle: String = "",
     ) = launch {
+        if (isOwnSong(trackId)) return@launch // fork: nobody else in the room has it
         client.send(
             MessageTypes.PLAYBACK_ACTION,
             PlaybackActionPayload(
@@ -247,7 +249,7 @@ class ListenTogetherSession(
                 // two independent sends with no ordering guarantee, and a queue arriving after the
                 // track means the guest has already committed to a one-track queue — it then plays
                 // its own next song and the room splits one track later.
-                queue = queue,
+                queue = queue.filterNot { isOwnSong(it.id) }, // fork
                 queueTitle = queueTitle,
                 capturedAtServerTime = client.serverNow() ?: 0L,
             ),
@@ -263,7 +265,7 @@ class ListenTogetherSession(
             MessageTypes.PLAYBACK_ACTION,
             PlaybackActionPayload(
                 action = PlaybackActions.SYNC_QUEUE,
-                queue = tracks,
+                queue = tracks.filterNot { isOwnSong(it.id) }, // fork
                 queueTitle = queueTitle,
                 capturedAtServerTime = client.serverNow() ?: 0L,
             ),

@@ -19,6 +19,8 @@
 
 package com.maxrave.data.librarysync
 
+import com.maxrave.common.fork.holdsOwnKey // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.data.db.SyncDao
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
@@ -266,7 +268,7 @@ internal class SyncEngine(
 
         suspend fun meta(found: LocalPlaylistEntity) =
             metas.getOrPut(found.id) {
-                PlaylistMeta(found.title, found.thumbnail, found.youtubePlaylistId, songSetKey(dao.playlistOrder(found.id)))
+                PlaylistMeta(found.title, found.thumbnail?.takeUnless(::holdsOwnKey), found.youtubePlaylistId, songSetKey(dao.playlistOrder(found.id).filterNot(::isOwnSong))) // fork: without the user's own songs
             }
         changes.forEach { change ->
             when (change.entity) {
@@ -299,7 +301,7 @@ internal class SyncEngine(
                         if (change.entity == SyncKind.LOCAL_PLAYLIST) {
                             change.copy(value = syncJson.encodeToString(PlaylistMeta.serializer(), meta))
                         } else {
-                            change.copy(value = syncJson.encodeToString(ListSerializer(String.serializer()), dao.playlistOrder(found.id).distinct()), meta = meta)
+                            change.copy(value = syncJson.encodeToString(ListSerializer(String.serializer()), dao.playlistOrder(found.id).distinct().filterNot(::isOwnSong)), meta = meta) // fork
                         }
                 }
 
@@ -321,6 +323,7 @@ internal class SyncEngine(
         return ids
             .chunked(CHUNK)
             .flatMap { dao.eventsBySyncId(it) }
+            .filterNot { isOwnSong(it.videoId) } // fork
             .associate { row ->
                 val syncId = row.syncId!!
                 syncId to

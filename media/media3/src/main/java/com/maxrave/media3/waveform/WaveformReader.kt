@@ -19,6 +19,7 @@
 
 package com.maxrave.media3.waveform
 
+import com.maxrave.common.fork.isOwnSong // fork
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -196,6 +197,7 @@ internal class WaveformReader(
                 }
                 if (readThisOpen == 0L) return false
                 position += readThisOpen
+                if (isOwnSong(mediaId)) return position <= MAX_AUDIO_BYTES // fork: comes whole, and no format row knows its length
                 if (length == Long.MAX_VALUE) {
                     length =
                         streamRepository

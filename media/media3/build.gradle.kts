@@ -58,6 +58,7 @@ dependencies {
     implementation(projects.ktorExt)
     implementation(projects.forkAutomix) // fork
     implementation(projects.forkAddonplay) // fork
+    implementation(projects.forkOwnmusic) // fork
 
     // Koin
     implementation(platform(libs.koin.bom))

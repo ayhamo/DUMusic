@@ -19,6 +19,10 @@
 
 package com.maxrave.media3.di
 
+import org.simpmusic.fork.ownmusic.ownMusicModule // fork
+import org.koin.core.context.GlobalContext // fork
+import com.maxrave.media3.fork.own.OwnSongExtractors // fork
+import com.maxrave.media3.fork.own.OwnSongDataSource // fork
 import android.app.Activity
 import android.content.Context
 import android.content.Context.BIND_AUTO_CREATE
@@ -292,8 +296,26 @@ private val mediaServiceModule =
         }
     }
 
+// fork: the user's own songs don't go through YouTube's resolver
 @UnstableApi
 private fun provideResolvingDataSourceFactory(
+    cacheDataSourceFactory: CacheDataSource.Factory,
+    downloadCache: SimpleCache,
+    playerCache: SimpleCache,
+    dataStoreManager: DataStoreManager,
+    streamRepository: StreamRepository,
+    coroutineScope: CoroutineScope,
+): DataSource.Factory =
+    OwnSongDataSource.Factory(
+        provideYouTubeDataSourceFactory(cacheDataSourceFactory, downloadCache, playerCache, dataStoreManager, streamRepository, coroutineScope),
+        GlobalContext.get().get(),
+        playerCache,
+        lazy { GlobalContext.get().get() },
+    )
+// end fork
+
+@UnstableApi
+private fun provideYouTubeDataSourceFactory( // fork: was provideResolvingDataSourceFactory
     cacheDataSourceFactory: CacheDataSource.Factory,
     downloadCache: SimpleCache,
     playerCache: SimpleCache,
@@ -511,7 +533,7 @@ private fun provideMediaSourceFactory(
             streamRepository,
             coroutineScope,
         ),
-        provideExtractorFactory(),
+        OwnSongExtractors(provideExtractorFactory()), // fork
     ).setLoadErrorHandlingPolicy(LiveStreamAwareLoadErrorHandlingPolicy())
 
 /**
@@ -679,8 +701,7 @@ private fun provideCoilBitmapLoader(
 
 @OptIn(UnstableApi::class)
 fun loadMediaService() {
-    loadKoinModules(com.maxrave.media3.fork.addons.phoneAddonsModule) // fork
-    loadKoinModules(mediaServiceModule)
+    loadKoinModules(listOf(com.maxrave.media3.fork.addons.phoneAddonsModule, ownMusicModule, mediaServiceModule)) // fork
 }
 
 @OptIn(UnstableApi::class)

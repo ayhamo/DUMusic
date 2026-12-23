@@ -19,6 +19,8 @@
 
 package com.simpmusic.media_jvm.mpv
 
+import com.simpmusic.media_jvm.fork.own.ownSongAddress // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.mediaservice.player.RemoteOutputs
 import com.maxrave.domain.mediaservice.player.RemoteRenderer
@@ -1620,6 +1622,7 @@ class MpvPlayerAdapter(
      * format's own audio URL. No fallback extraction: a waveform is not worth another extraction.
      */
     private suspend fun waveformSourceUrl(videoId: String): String? {
+        if (isOwnSong(videoId)) return ownSongAddress(videoId) // fork
         File(getDownloadPath())
             .listFiles()
             ?.firstOrNull { it.name.contains(videoId) && !it.name.contains(MERGING_DATA_TYPE.VIDEO) && it.length() > 0 }
@@ -2232,6 +2235,7 @@ class MpvPlayerAdapter(
     private suspend fun retryInternal(): Boolean {
         if (addons.tookOver(currentPlayer)) return true
         val videoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
+        if (isOwnSong(videoId)) return false // fork: the relay has tried again by itself
         val resumeMs = recovery.onFailure(videoId, cachedPosition) ?: return false
         Logger.w(TAG, "Stream of $videoId failed, trying another way from $resumeMs ms")
         ForkWays.failed(videoId)
@@ -3819,6 +3823,7 @@ class MpvPlayerAdapter(
             mediaItem.isVideo() &&
                 dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == DataStoreManager.TRUE
         val videoId = mediaItem.mediaId
+        if (isOwnSong(videoId)) return ownSongAddress(videoId)?.let { PlayableSource(isVideo = false, url = it) } // fork
 
         // Check downloads first
         val downloadFiles =
