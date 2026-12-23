@@ -63,6 +63,7 @@ import com.maxrave.domain.extension.now
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.simpmusic.fork.about.ForkCredit // fork
 import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
@@ -206,7 +207,7 @@ fun CreditScreen(
             }
 
             // Issue tracker button
-            TextButton(
+            if (OFFERS_SIMPMUSIC_RELEASES) TextButton( // fork: our bugs are not theirs
                 onClick = {
                     openUrl("https://github.com/maxrave-dev/SimpMusic/issues")
                 },

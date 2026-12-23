@@ -979,7 +979,7 @@ fun SettingScreen(
                             subtitle = stringResource(Res.string.help_discord_description),
                             onClick = { uriHandler.openUri(HelpLinks.DISCORD) },
                         )
-                        SettingItem(
+                        if (OFFERS_SIMPMUSIC_RELEASES) SettingItem( // fork: our bugs are not theirs
                             title = stringResource(Res.string.help_report_bug),
                             subtitle = stringResource(Res.string.help_report_bug_description),
                             onClick = { uriHandler.openUri(HelpLinks.GITHUB_ISSUES) },

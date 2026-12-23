@@ -754,7 +754,7 @@
     <string name="transition_drag">Drag a song to move it by bars</string> <!-- fork -->
     <string name="transition_earlier">−10 ms</string> <!-- fork -->
     <string name="transition_later">+10 ms</string> <!-- fork -->
-    <string name="transition_limit">It can\'t go further</string> <!-- fork -->
+    <string name="transition_limit">It can't go further</string> <!-- fork -->
     <string name="transition_style">Style</string> <!-- fork -->
     <string name="transition_length">Length</string> <!-- fork -->
     <string name="transition_beat_match">Beat match</string> <!-- fork -->
@@ -765,7 +765,7 @@
     <string name="transition_preview">Preview</string> <!-- fork -->
     <string name="transition_preview_preparing">Preparing…</string> <!-- fork -->
     <string name="transition_preview_stop">Stop</string> <!-- fork -->
-    <string name="transition_preview_failed">Can\'t play a preview of these two songs now</string> <!-- fork -->
+    <string name="transition_preview_failed">Can't play a preview of these two songs now</string> <!-- fork -->
     <string name="transition_previous_pair">Previous pair</string> <!-- fork -->
     <string name="transition_next_pair">Next pair</string> <!-- fork -->
     <string name="transition_kind_blend">Blend</string> <!-- fork -->
@@ -1958,5 +1958,5 @@
     <string name="own_quality_original">Original</string>
     <string name="own_quality_rate">Up to %1$d kbit/s, converted by your server</string>
     <string name="fork_based_on" translatable="false">Based on SimpMusic by maxrave-dev</string>
-    <string name="fork_modified">This is a changed version, not made or supported by SimpMusic\'s developer. Free software under the GPL v3.</string>
+    <string name="fork_modified">This is a changed version, not made or supported by SimpMusic's developer. Free software under the GPL v3.</string>
 </resources>
