@@ -28,5 +28,6 @@ data class AppIdentity(
     val isDevBuild: Boolean = false,
 ) {
     val userAgent: String
-        get() = "SimpMusic/$versionName ($applicationId; $platform)"
+        // fork: our own name
+        get() = "SimpMusicFork/$versionName ($applicationId; $platform)"
 }

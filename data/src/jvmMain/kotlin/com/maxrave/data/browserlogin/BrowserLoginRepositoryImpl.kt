@@ -43,7 +43,7 @@ import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 class BrowserLoginRepositoryImpl internal constructor(
-    private val home: Path = Paths.get(System.getProperty("user.home")),
+    private val home: Path = Paths.get(System.getProperty("fork.user.home") ?: System.getProperty("user.home")), // fork: the person's own folder
     osName: String = System.getProperty("os.name"),
     private val applicationDirectories: List<Path> = listOf(Paths.get("/Applications"), Paths.get("/System/Applications"), home.resolve("Applications")),
     private val snapshots: BrowserCookieSnapshot = BrowserCookieSnapshot(),
