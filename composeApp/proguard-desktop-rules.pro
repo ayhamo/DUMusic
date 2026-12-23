@@ -421,3 +421,7 @@
 -dontwarn com.metrolist.innertubex.**
 -keep class meow.nyx.quackjs.** { *; }
 -dontwarn meow.nyx.quackjs.**
+
+# fork: ONNX Runtime (song analysis) is called back from native code
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

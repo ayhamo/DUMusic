@@ -1,0 +1,27 @@
+package fork.analysis.apple
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import org.simpmusic.fork.addons.Song
+
+/** [AppleMusic] for the song queue: never holds a song up for long, and never fails louder than a line in the log. */
+class AppleLookup(client: OkHttpClient) {
+    private val apple = AppleMusic(client.newBuilder().callTimeout(LONGEST_SEC, TimeUnit.SECONDS).build())
+
+    fun find(song: Song, log: (String) -> Unit): AppleSong? =
+        try {
+            apple.find(song).also { if (it == null) log("${song.id}: not on Apple Music") }
+        } catch (e: IOException) {
+            log("${song.id}: Apple Music can't be asked: ${e.message}")
+            null
+        } catch (e: RuntimeException) {
+            log("${song.id}: Apple Music's answer isn't understood: $e")
+            null
+        }
+
+    private companion object {
+        /** For each of the at most four requests. */
+        const val LONGEST_SEC = 5L
+    }
+}

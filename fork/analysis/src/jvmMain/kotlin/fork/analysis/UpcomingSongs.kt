@@ -1,0 +1,78 @@
+package fork.analysis
+
+import fork.analysis.apple.AppleLookup
+import fork.analysis.apple.AppleSong
+import fork.automix.best.BestMix
+import fork.automix.best.SongSummary
+import fork.automix.plan.ForkV2Analysis
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import org.simpmusic.fork.addons.Song
+
+/** The analyses of the songs that play next, the same on the phone and the PC. */
+class UpcomingSongs(kept: File, temporary: File, client: OkHttpClient, private val app: App) {
+    /** What the phone and the PC do in their own way. */
+    interface App {
+        suspend fun decode(id: String, into: File): PcmFile?
+
+        /** The names Apple Music is searched by; null: not to be asked. */
+        suspend fun aboutForApple(id: String, durationSec: Double): Song?
+
+        fun log(line: String)
+    }
+
+    private val apple by lazy { AppleLookup(client) }
+    private val models = ModelFiles(File(kept, "models"), client)
+    private var wanted = emptyList<String>()
+
+    /** How many songs to have ready, with the one playing. More once Best Mix was asked for. */
+    @Volatile
+    var ahead = NEXT
+        private set
+
+    private val queue =
+        SongQueue(
+            store = AnalysisStore(File(kept, "songs")),
+            models = models,
+            source =
+                object : SongSource {
+                    override suspend fun decode(id: String, into: File) = app.decode(id, into)
+
+                    override suspend fun apple(id: String, durationSec: Double): AppleSong? =
+                        app.aboutForApple(id, durationSec)?.let { apple.find(it, app::log) }
+                },
+            temporary = temporary,
+            log = app::log,
+        )
+
+    /** The songs to have ready, nearest first. Does nothing while they stay the same, so ask as often as you like. */
+    fun want(ids: List<String>) {
+        if (ids == wanted) return
+        wanted = ids
+        queue.want(ids)
+    }
+
+    /** Goes up with every finished analysis. */
+    val count: Int get() = queue.changes.value
+
+    suspend fun get(id: String): ForkV2Analysis? = withContext(Dispatchers.IO) { queue.get(id) }
+
+    /** Best Mix: where each of [ids] should go after [before]; null while too few are analysed, and more are then made ready. */
+    suspend fun order(before: String?, ids: List<String>): List<Int>? {
+        ahead = FOR_BEST_MIX
+        val known = (listOfNotNull(before) + ids.take(BestMix.MOST_SONGS)).distinct().mapNotNull { id -> get(id)?.let { id to it } }.toMap()
+        fun song(id: String) = BestMix.Song(id, known[id]?.let(SongSummary::of), id in known)
+        return withContext(Dispatchers.Default) {
+            BestMix.sort(ids.map(::song), before?.let(::song)) { a, b -> BestMix.planCost(a, b, known.getValue(a), known.getValue(b)) }?.also {
+                app.log("Best Mix: ${it.sorted} of ${ids.size} songs sorted, ${it.planned} pairs planned, ${it.onTheBeat} on the beat")
+            }?.order
+        }
+    }
+
+    private companion object {
+        const val NEXT = 3
+        const val FOR_BEST_MIX = 12
+    }
+}

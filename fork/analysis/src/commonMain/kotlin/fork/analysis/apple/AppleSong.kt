@@ -1,0 +1,48 @@
+package fork.analysis.apple
+
+import fork.automix.plan.ForkV2Json
+
+/** A song as Apple Music's own analysis describes it; times are seconds on Apple's copy. */
+class AppleSong(
+    val id: String,
+    val durationSec: Double,
+    val beats: DoubleArray,
+    val bars: DoubleArray,
+    /** Such as "F#" and "minor"; null when Apple gives none. */
+    val tonic: String?,
+    val mode: String?,
+    /** Null when Apple says nothing about the singing. */
+    val vocals: List<Voice>?,
+) {
+    class Voice(val from: Double, val to: Double, val strength: String)
+
+    companion object {
+        /** From the JSON of an `audio-analysis` row's `attributes`. */
+        fun of(id: String, durationSec: Double, attributes: Map<*, *>): AppleSong {
+            val beats = attributes["beats"] as? Map<*, *>
+            val key = (attributes["key"] as? Map<*, *>)?.get("main") as? Map<*, *>
+            return AppleSong(
+                id = id,
+                durationSec = durationSec,
+                beats = times(beats?.get("beatsInMilliseconds")),
+                bars = times(beats?.get("barsInMilliseconds")),
+                tonic = key?.get("tonic") as? String,
+                mode = key?.get("mode") as? String,
+                vocals = (attributes["vocalActivity"] as? List<*>)?.mapNotNull(::voice),
+            )
+        }
+
+        fun parse(json: String): Any? = ForkV2Json.parse(json)
+
+        private fun voice(row: Any?): Voice? {
+            val m = row as? Map<*, *> ?: return null
+            val from = (m["startInMilliseconds"] as? Number)?.toDouble() ?: return null
+            val to = (m["endInMilliseconds"] as? Number)?.toDouble() ?: return null
+            return Voice(from / 1000, to / 1000, m["strength"] as? String ?: "none")
+        }
+
+        private fun times(list: Any?): DoubleArray =
+            (list as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toDouble() }.filter { it.isFinite() && it >= 0 }
+                .distinct().sorted().map { it / 1000 }.toDoubleArray()
+    }
+}

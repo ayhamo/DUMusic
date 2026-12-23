@@ -35,6 +35,7 @@ import com.maxrave.simpmusic.viewModel.FindLyricsViewModel
 import com.maxrave.simpmusic.viewModel.LyricsSourcesViewModel
 import com.maxrave.simpmusic.viewModel.RadioBuilderViewModel
 import com.maxrave.simpmusic.viewModel.RecognitionHistoryViewModel
+import com.maxrave.simpmusic.viewModel.MixFilesViewModel // fork
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.ImportViewModel
@@ -111,6 +112,7 @@ val viewModelModule =
         viewModel { RecognitionHistoryViewModel(get()) }
         viewModel { FindLyricsViewModel(get(), get()) }
         viewModel { SoundCloudPlayerViewModel(get()) }
+        viewModel { MixFilesViewModel(get()) } // fork
         viewModel {
             NowPlayingBottomSheetViewModel(
                 get(),

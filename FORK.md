@@ -55,3 +55,26 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
 
 New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/automix/`.
+
+## Song analysis and mixing (`fork/analysis`, `fork/automix`)
+
+Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). SimpMusic's own AutoMix plays whenever it is off or a mix isn't ready.
+
+| File | Change |
+|---|---|
+| `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT) |
+| `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Keep ONNX Runtime |
+| `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | "Mix on the beat", "Use Apple Music's beats", mix files |
+| `composeApp/.../ui/component/ModalBottomSheet.kt` | `BestMixButton` in the queue |
+| core/domain/.../DataStoreManager.kt, core/data/.../DataStoreManagerImpl.kt | `automixV2`, `automixAppleBeats` |
+| `core/data/.../JvmMediaPlayerHandlerImpl.kt` | `swap` is one move |
+| `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-analysis` and ONNX Runtime |
+| `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture |
+| `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused` |
+| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB |
+
+- `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table: the version stays 36.
+- Models, 32 MB, downloaded once and checked by SHA-256: Beat This! final0, 8 bit (CPJKU, MIT) and Open-Unmix umxhq vocals, 8 bit (Inria / SigSep, MIT).
+- The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
+- `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported transitions.
+- Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PanalysisModels=<folder> -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.

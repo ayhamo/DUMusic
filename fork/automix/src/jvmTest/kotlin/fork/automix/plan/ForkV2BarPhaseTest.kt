@@ -118,13 +118,7 @@ class ForkV2BarPhaseTest {
         assertEquals(0.5025, ForkV2BarPhase.apply(b).tailGrid!!.beatIntervalSec)
 
         // Apple's grids are Apple's; both weak, or no model beats at one end: unchanged
-        val was = ForkV2BarPhase.appleMade
-        try {
-            ForkV2BarPhase.appleMade = { it == "noWahala" }
-            assertEquals(0.5025, ForkV2BarPhase.apply(noWahala(beats)).tailGrid!!.beatIntervalSec)
-        } finally {
-            ForkV2BarPhase.appleMade = was
-        }
+        assertEquals(0.5025, ForkV2BarPhase.apply(noWahala(beats).apply { analysisVersion = "simp.1+apple3" }).tailGrid!!.beatIntervalSec)
         assertEquals(0.5025, ForkV2BarPhase.apply(noWahala(beats).apply { gridConfidence = 0.5 }).tailGrid!!.beatIntervalSec)
         assertEquals(0.5025, ForkV2BarPhase.apply(noWahala(beats).apply { headBeats = null }).tailGrid!!.beatIntervalSec)
     }

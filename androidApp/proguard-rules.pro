@@ -231,3 +231,7 @@
 
 # fork: InnerTubeX runs YouTube's player code in QuackJS
 -keep class meow.nyx.quackjs.** { *; }
+
+# fork: ONNX Runtime (song analysis) is called back from native code
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

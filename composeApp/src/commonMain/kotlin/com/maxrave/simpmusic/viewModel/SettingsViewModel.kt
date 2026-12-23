@@ -75,7 +75,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted // fork
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn // fork
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -279,6 +281,8 @@ class SettingsViewModel(
     val youtubeAutoCaptions: StateFlow<Boolean> = _youtubeAutoCaptions
     private val _duetSides = MutableStateFlow(true) // fork
     val duetSides: StateFlow<Boolean> = _duetSides // fork
+    val automixV2 = dataStoreManager.automixV2.stateIn(viewModelScope, SharingStarted.Eagerly, false) // fork
+    val automixAppleBeats = dataStoreManager.automixAppleBeats.stateIn(viewModelScope, SharingStarted.Eagerly, false) // fork
     private val _lyricsOffsetMs = MutableStateFlow<Int>(0)
     val lyricsOffsetMs: StateFlow<Int> = _lyricsOffsetMs
     private val _preferredAudioLanguage = MutableStateFlow("")
@@ -1698,6 +1702,16 @@ class SettingsViewModel(
 
     fun setYoutubeAutoCaptions(on: Boolean) {
         viewModelScope.launch { dataStoreManager.setYoutubeAutoCaptions(on) }
+    }
+
+    // fork
+    fun setAutomixV2(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setAutomixV2(on) }
+    }
+
+    // fork
+    fun setAutomixAppleBeats(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setAutomixAppleBeats(on) }
     }
 
     // fork
