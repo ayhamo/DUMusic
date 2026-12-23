@@ -19,7 +19,6 @@
 
 package com.maxrave.spotify
 
-import com.maxrave.ktorext.curl.CurlLogger
 import com.maxrave.ktorext.encoding.brotli
 import com.maxrave.ktorext.getEngine
 import com.maxrave.spotify.model.body.CanvasBody
@@ -91,11 +90,9 @@ class SpotifyClient {
             install(HttpCache)
             install(Logging) {
                 logger = Logger.DEFAULT
-                level = LogLevel.ALL
+                level = LogLevel.INFO // fork: was ALL, which logs the sign-in
             }
-            install(CurlLogger) {
-                logger = { Logger.DEFAULT.log(it) }
-            }
+            // fork: CurlLogger removed, it logs the sign-in
             install(HttpSend) {
                 maxSendCount = 100
             }

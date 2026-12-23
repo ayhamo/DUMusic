@@ -43,10 +43,10 @@ class CurlLoggerConfig {
 
     /**
      * Header names (case-insensitive) whose value is replaced with `<redacted>`.
-     * Empty by default so the printed command stays copy-paste runnable.
-     * Set e.g. `setOf("Authorization", "Cookie")` to avoid leaking secrets to logs.
+     * fork: the sign-in headers by default; it was empty, which put them in the log.
      */
-    var redactHeaders: Set<String> = emptySet()
+    var redactHeaders: Set<String> = // fork
+        setOf("Authorization", "Cookie", "client-token", "X-Goog-Visitor-Id", "X-Goog-PageId", "X-Super-Properties") // fork
 
     /**
      * When true, drops the `Accept-Encoding` request header and appends `--compressed`
@@ -119,7 +119,7 @@ private suspend fun buildCurlCommand(
     if (handleCompression) parts += "--compressed"
 
     content.readBodyOrNull()?.takeIf { it.isNotEmpty() }?.let {
-        parts += "--data-raw " + it.shellQuote()
+        parts += "--data-raw " + "<${it.length} characters>".shellQuote() // fork: a body can hold a token
     }
 
     return parts.joinToString(" ")

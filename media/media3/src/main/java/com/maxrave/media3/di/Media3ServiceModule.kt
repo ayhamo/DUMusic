@@ -622,7 +622,7 @@ private fun provideHttpDataSourceFactory(context: Context): DataSource.Factory =
                 .addInterceptor(
                     HttpLoggingInterceptor()
                         .apply {
-                            level = HttpLoggingInterceptor.Level.HEADERS
+                            level = HttpLoggingInterceptor.Level.BASIC // fork: was HEADERS, which logs the sign-in
                         },
                 ).build(),
         ),

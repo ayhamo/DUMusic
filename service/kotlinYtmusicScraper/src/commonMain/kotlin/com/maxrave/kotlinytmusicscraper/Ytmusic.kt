@@ -229,7 +229,7 @@ class Ytmusic {
             }
             install(Logging) {
                 logger = io.ktor.client.plugins.logging.Logger.DEFAULT
-                level = LogLevel.ALL
+                level = LogLevel.INFO // fork: was ALL, which logs the sign-in
             }
             install(ContentNegotiation) {
                 protobuf()
