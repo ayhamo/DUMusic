@@ -1773,9 +1773,11 @@
     <string name="fork_update_ready">Version %1$s is ready. It opens the next time you start the app</string>
     <string name="fork_update_failed">The update could not be downloaded. Nothing was changed</string>
     <string name="own_song_undecodable">This device can't play that file. Skipped it.</string>
-    <string name="own_music">Your music</string>
-    <string name="own_add_source">Add your music</string>
-    <string name="own_add_source_info">Music on this device, a network folder or your own server, beside YouTube's</string>
+    <string name="own_music">Local sources</string>
+    <string name="own_add_source">Add a local source</string>
+    <string name="own_add_source_info">Music on this device, in a network folder or on your own server, such as Navidrome or Jellyfin</string>
+    <string name="fork_home_order">Order on Home</string>
+    <string name="fork_home_order_info">Drag a handle to move a source. The top one comes first on Home</string>
     <string name="own_kind_device">This device</string>
     <string name="own_kind_webdav">WebDAV folder</string>
     <string name="own_kind_smb">Network share (SMB)</string>

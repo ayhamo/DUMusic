@@ -17,6 +17,7 @@ import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
 import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.icon.Delete
+import com.maxrave.simpmusic.fork.home.HomeOrderItem
 import com.maxrave.simpmusic.ui.icon.Edit
 import com.maxrave.simpmusic.ui.icon.Refresh
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -61,6 +62,7 @@ internal fun OwnSourcesGroup(viewModel: OwnSourcesViewModel = koinViewModel()) {
             subtitle = stringResource(Res.string.own_add_source_info),
             onClick = { adding = true },
         )
+        HomeOrderItem()
     }
 
     sources.find { it.account.id == openId }?.let { state ->
