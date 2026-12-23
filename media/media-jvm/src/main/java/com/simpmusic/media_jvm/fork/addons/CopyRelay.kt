@@ -36,13 +36,15 @@ import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
+import org.simpmusic.fork.addonplay.files.CopyFile
+import org.simpmusic.fork.addonplay.files.CopyFiles
+import org.simpmusic.fork.addonplay.files.CopyLink
 import org.simpmusic.fork.addonplay.play.ReadyCopy
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Transport
 import org.simpmusic.fork.addons.parts.CopyParts
-import java.net.SocketTimeoutException
-import java.util.concurrent.TimeUnit
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -57,11 +59,10 @@ import kotlin.math.ceil
  * as a plain playlist of them.
  */
 internal class CopyRelay(client: OkHttpClient, private val renew: suspend (ReadyCopy) -> Boolean) {
-    /** A server that stalls is asked again, see [goOn]: waiting longer rarely helped. */
-    private val http = client.newBuilder().readTimeout(STALL_SEC, TimeUnit.SECONDS).build()
+    private val copies = CopyFiles(client, KEPT_FILES)
 
     /** One copy as mpv knows it. */
-    private class Entry(val copy: () -> AddonCopy, val renew: suspend () -> Boolean) {
+    private class Entry(val link: CopyLink) {
         /** Of [partsOf]; read again when the link was renewed. */
         var parts: CopyParts? = null
         var partsOf: AddonCopy? = null
@@ -79,10 +80,10 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
     private val port: Int by lazy(::start)
 
     /** What mpv opens for [ready]. */
-    fun link(ready: ReadyCopy): String = add(ready.copy, Entry({ ready.copy }, { renew(ready) }))
+    fun link(ready: ReadyCopy): String = add(ready.copy, Entry(CopyLink({ ready.copy }, { renew(ready) })))
 
     /** For the comparison, before a copy is anyone's. */
-    fun link(copy: AddonCopy): String = add(copy, Entry({ copy }, { false }))
+    fun link(copy: AddonCopy): String = add(copy, Entry(CopyLink({ copy }, { false })))
 
     private fun add(
         copy: AddonCopy,
@@ -115,7 +116,9 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
                 call.respondText(playlist(partsOf(entry)), ContentType("application", "vnd.apple.mpegurl"))
             } else {
                 val part = name.substringBefore('.').toIntOrNull()
-                pass(call, entry, part, open(entry, part, call.request.headers[HttpHeaders.Range]))
+                if (part == null && giveFile(call, entry)) return
+                val range = call.request.headers[HttpHeaders.Range]
+                pass(call, copies.open(entry.link.renew) { request(entry, part, range) })
             }
         } catch (e: IOException) {
             // The player left, as it does at every seek, or it asks for the rest again.
@@ -126,41 +129,77 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
         }
     }
 
-    /** @param part of a copy in pieces; null for a whole file. */
-    private suspend fun open(
+    private suspend fun giveFile(
+        call: ApplicationCall,
         entry: Entry,
-        part: Int?,
-        range: String?,
-    ): Response {
-        val first =
-            try {
-                ask(entry, part, range)
-            } catch (_: SocketTimeoutException) {
-                ask(entry, part, range)
-            }
-        if (first.code !in EXPIRED) return first
-        first.close()
-        if (entry.renew()) Logger.i(TAG, "a link had run out and was replaced")
-        return ask(entry, part, range)
+    ): Boolean {
+        val range = call.request.headers[HttpHeaders.Range]
+        val asked = range?.let { RANGE.matchEntire(it.trim()) ?: return false }
+        val from = asked?.groupValues?.get(1)?.toLong() ?: 0
+        val file = copies.of(entry.link, from) ?: return false
+        file.users.incrementAndGet()
+        try {
+            giveFile(call, file, range, from, asked?.groupValues?.get(2)?.toLongOrNull())
+        } finally {
+            file.users.decrementAndGet()
+        }
+        return true
     }
 
-    private suspend fun ask(
+    private suspend fun giveFile(
+        call: ApplicationCall,
+        file: CopyFile,
+        range: String?,
+        from: Long,
+        to: Long?,
+    ) {
+        if (from >= file.size) {
+            call.response.header(HttpHeaders.ContentRange, "bytes */${file.size}")
+            return call.respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+        }
+        val last = minOf(to ?: Long.MAX_VALUE, file.size - 1)
+        val buffer = ByteArray(64 * 1024)
+        // Before anything is said to the player, so that a server that fails is known as one.
+        var read = file.read(from, buffer, minOf(buffer.size.toLong(), last + 1 - from).toInt())
+        call.response.header(HttpHeaders.AcceptRanges, "bytes")
+        if (range != null) call.response.header(HttpHeaders.ContentRange, "bytes $from-$last/${file.size}")
+        call.respond(
+            object : OutgoingContent.WriteChannelContent() {
+                override val status = if (range != null) HttpStatusCode.PartialContent else HttpStatusCode.OK
+                override val contentType = file.type?.let { runCatching { ContentType.parse(it) }.getOrNull() }
+                override val contentLength = last + 1 - from
+
+                override suspend fun writeTo(channel: ByteWriteChannel) {
+                    var at = from
+                    while (true) {
+                        channel.writeFully(buffer, 0, read)
+                        at += read
+                        if (at > last) break
+                        read = file.read(at, buffer, minOf(buffer.size.toLong(), last + 1 - at).toInt())
+                    }
+                }
+            },
+        )
+    }
+
+    /** @param part of a copy in pieces; null for a whole file. */
+    private suspend fun request(
         entry: Entry,
         part: Int?,
         range: String?,
-    ): Response {
-        val copy = entry.copy()
+    ): Request {
+        val copy = entry.link.copy()
         val piece = part?.let { partsOf(entry).parts.getOrNull(it) ?: throw IOException("no such part") }
         val request = CopyParts.request(copy, piece?.url ?: copy.url, piece?.offset ?: 0, piece?.length)
         // A part that is itself a range of a file is always read whole.
         if (range != null && piece?.isWhole != false) request.header("Range", range)
-        return withContext(Dispatchers.IO) { http.newCall(request.build()).execute() }
+        return request.build()
     }
 
     private suspend fun partsOf(entry: Entry): CopyParts {
-        val copy = entry.copy()
+        val copy = entry.link.copy()
         entry.parts?.takeIf { entry.partsOf === copy }?.let { return it }
-        return withContext(Dispatchers.IO) { CopyParts.of(copy, http) }.also {
+        return withContext(Dispatchers.IO) { CopyParts.of(copy, copies.http) }.also {
             entry.parts = it
             entry.partsOf = copy
         }
@@ -186,8 +225,6 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
 
     private suspend fun pass(
         call: ApplicationCall,
-        entry: Entry,
-        part: Int?,
         upstream: Response,
     ) = upstream.use {
         PASSED.forEach { name -> upstream.header(name)?.let { call.response.header(name, it) } }
@@ -198,58 +235,24 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
                 override val contentLength = upstream.header("Content-Length")?.toLongOrNull()
 
                 override suspend fun writeTo(channel: ByteWriteChannel) {
-                    val start = startOf(upstream)
+                    val source = upstream.body.byteStream()
                     val buffer = ByteArray(64 * 1024)
-                    var source = upstream
-                    var sent = 0L
-                    var stalls = 0
-                    try {
-                        while (true) {
-                            val read =
-                                try {
-                                    withContext(Dispatchers.IO) { source.body.byteStream().read(buffer) }
-                                } catch (e: IOException) {
-                                    if (part != null || ++stalls > MAX_STALLS) throw e
-                                    source.close()
-                                    source = goOn(entry, start + sent, contentLength?.let { start + it - 1 }) ?: throw e
-                                    Logger.i(TAG, "a copy stalled and goes on")
-                                    continue
-                                }
-                            if (read < 0) break
-                            channel.writeFully(buffer, 0, read)
-                            sent += read
-                        }
-                    } finally {
-                        source.close()
+                    while (true) {
+                        val read = withContext(Dispatchers.IO) { source.read(buffer) }
+                        if (read < 0) break
+                        channel.writeFully(buffer, 0, read)
                     }
                 }
             },
         )
     }
 
-    /** The rest of a file from byte [at], or null when the server doesn't give exactly that. */
-    private suspend fun goOn(
-        entry: Entry,
-        at: Long,
-        last: Long?,
-    ): Response? {
-        val rest = open(entry, null, "bytes=$at-${last ?: ""}")
-        if (rest.code == 206 && startOf(rest) == at) return rest
-        rest.close()
-        return null
-    }
-
-    private fun startOf(response: Response): Long =
-        response.header("Content-Range")?.let { FIRST_BYTE.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0
-
     private companion object {
         const val TAG = "Addons"
         const val KEPT = 24
-        const val STALL_SEC = 10L
-        const val MAX_STALLS = 3
-        val FIRST_BYTE = Regex("bytes\\s+(\\d+)-")
+        const val KEPT_FILES = 5
+        val RANGE = Regex("bytes=(\\d+)-(\\d*)")
         const val UNKNOWN_SEC = 600.0
-        val EXPIRED = setOf(401, 403, 404, 410)
         val PASSED = listOf("Content-Range", "Accept-Ranges")
     }
 }

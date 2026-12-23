@@ -20,10 +20,13 @@ package com.maxrave.media3.fork.addons
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.StreamKey
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
@@ -40,19 +43,25 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.simpmusic.fork.addonplay.files.CopyFile
+import org.simpmusic.fork.addonplay.files.CopyFiles
+import org.simpmusic.fork.addonplay.files.CopyLink
 import org.simpmusic.fork.addonplay.play.ReadyCopy
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Transport
 import java.io.InputStream
+import java.io.InterruptedIOException
 import kotlin.math.abs
 
 /**
- * Opens addon copies. Files are read whole and nothing goes through the app's audio cache. A media item never
+ * Opens addon copies. Files are kept while they may be needed ([CopyFiles]); nothing goes through the app's audio cache. A media item never
  * carries the real address, which may hold a key and which media sessions could see: only [PLACEHOLDER], and the
  * copy itself as its tag, which stays inside the app.
  */
 @OptIn(UnstableApi::class)
 internal class CopySources(private val http: OkHttpClient, private val renew: suspend (ReadyCopy) -> Boolean) {
+    private val files = CopyFiles(http, KEPT_FILES)
+
     /** [ready] as the song [item], on YouTube's clock. */
     fun playing(item: MediaItem, ready: ReadyCopy): MediaSource {
         val tagged = item.buildUpon().setUri(PLACEHOLDER).setCustomCacheKey(null).setTag(ready).build()
@@ -65,7 +74,7 @@ internal class CopySources(private val http: OkHttpClient, private val renew: su
     fun plain(copy: AddonCopy): MediaSource = source(MediaItem.fromUri(PLACEHOLDER), copy.transport, copy.representationId) { FixedLink(copy) }
 
     private fun source(item: MediaItem, transport: Transport, representationId: String?, link: () -> Link): MediaSource {
-        val data = DataSource.Factory { CopyDataSource(http, link()) }
+        val data = DataSource.Factory { CopyDataSource(http, files.takeIf { transport == Transport.FILE }, link()) }
         // YouTube takes over sooner than Media3 would give up.
         val patience = DefaultLoadErrorHandlingPolicy(1)
         return when (transport) {
@@ -100,6 +109,7 @@ internal class CopySources(private val http: OkHttpClient, private val renew: su
     companion object {
         val PLACEHOLDER: Uri = Uri.parse("addon://copy")
         private const val SAME_US = 1000L
+        private const val KEPT_FILES = 3
 
         /** An MP3's own table of times is a guess; its frames aren't. */
         private val EXTRACTORS = DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
@@ -108,11 +118,20 @@ internal class CopySources(private val http: OkHttpClient, private val renew: su
 
 /** Reads the copy behind [CopySources.PLACEHOLDER], and the parts a playlist names. Each address gets the copy's own headers. */
 @OptIn(UnstableApi::class)
-private class CopyDataSource(http: OkHttpClient, private val link: CopySources.Link) : DataSource {
+private class CopyDataSource(http: OkHttpClient, private val files: CopyFiles?, private val link: CopySources.Link) : DataSource {
     private val wire = OkHttpDataSource.Factory(http).createDataSource()
+
+    /** Set while a file is read that is kept. */
+    private var file: CopyFile? = null
+    private var at = 0L
+    private var left = 0L
 
     override fun open(dataSpec: DataSpec): Long {
         val main = dataSpec.uri == CopySources.PLACEHOLDER
+        if (main && files != null) {
+            val whole = CopyLink({ link.copy }) { link.renewed() }
+            waiting { files.of(whole, dataSpec.position) }?.let { return open(it, dataSpec) }
+        }
         return try {
             wire.open(real(dataSpec, main))
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
@@ -120,6 +139,27 @@ private class CopyDataSource(http: OkHttpClient, private val link: CopySources.L
             wire.open(real(dataSpec, main = true))
         }
     }
+
+    private fun open(
+        kept: CopyFile,
+        spec: DataSpec,
+    ): Long {
+        if (spec.position > kept.size) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+        kept.users.incrementAndGet()
+        file = kept
+        at = spec.position
+        left = if (spec.length == C.LENGTH_UNSET.toLong()) kept.size - at else minOf(spec.length, kept.size - at)
+        return left
+    }
+
+    /** Media3 ends a load by interrupting its thread. */
+    private fun <T> waiting(work: suspend () -> T): T =
+        try {
+            runBlocking { work() }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException()
+        }
 
     private fun real(spec: DataSpec, main: Boolean): DataSpec {
         val copy = link.copy
@@ -134,16 +174,29 @@ private class CopyDataSource(http: OkHttpClient, private val link: CopySources.L
         buffer: ByteArray,
         offset: Int,
         length: Int,
-    ): Int = wire.read(buffer, offset, length)
+    ): Int {
+        val kept = file ?: return wire.read(buffer, offset, length)
+        if (length == 0) return 0
+        if (left == 0L) return C.RESULT_END_OF_INPUT
+        val read = waiting { kept.read(at, buffer, minOf(length.toLong(), left).toInt(), offset) }
+        at += read
+        left -= read
+        return read
+    }
 
     /** The real one: a playlist's parts are named relative to it. */
-    override fun getUri(): Uri? = wire.uri
+    override fun getUri(): Uri? = if (file != null) Uri.parse(link.copy.url) else wire.uri
 
-    override fun getResponseHeaders(): Map<String, List<String>> = wire.responseHeaders
+    override fun getResponseHeaders(): Map<String, List<String>> =
+        file?.let { kept -> kept.type?.let { mapOf("Content-Type" to listOf(it)) }.orEmpty() } ?: wire.responseHeaders
 
     override fun addTransferListener(transferListener: TransferListener) = wire.addTransferListener(transferListener)
 
-    override fun close() = wire.close()
+    override fun close() {
+        file?.users?.decrementAndGet()
+        file = null
+        wire.close()
+    }
 
     private companion object {
         val EXPIRED = setOf(401, 403, 404, 410)

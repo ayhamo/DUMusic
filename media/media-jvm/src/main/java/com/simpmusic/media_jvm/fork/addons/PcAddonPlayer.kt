@@ -164,7 +164,10 @@ internal class Blend(
         to.setFadeVolume(0)
         val startMs = from.time + LEAD_MS
         to.loadFile(url, startPaused = true, startMs = startMs)
-        if (!opened.await()) return Swap.FAILED
+        val asked = System.nanoTime()
+        val open = opened.await()
+        Logger.i("Addons", "the copy ${if (open) "opened" else "did not open"} after ${(System.nanoTime() - asked) / 1_000_000} ms")
+        if (!open) return Swap.FAILED
         while (from.time < startMs - PLAY_EARLY_MS) {
             if (!steady()) return Swap.LATER
             delay(POLL_MS)

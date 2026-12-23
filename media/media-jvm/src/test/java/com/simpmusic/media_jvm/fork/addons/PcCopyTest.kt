@@ -66,6 +66,12 @@ class PcCopyTest {
     /** How many more answers stop halfway, as from a server that stalls. */
     private var stalls = 0
 
+    /** How many more requests are refused for no reason. */
+    private var refusals = 0
+
+    /** Every answer stops before its first byte. */
+    private var dead = false
+
     private val net =
         Interceptor { chain ->
             val request = chain.request()
@@ -80,18 +86,18 @@ class PcCopyTest {
                 .request(request)
                 .protocol(Protocol.HTTP_1_1)
                 .message("")
-                .code(if (body == null) 403 else if (range == null) 200 else 206)
+                .code(if (refusals-- > 0) 400 else if (body == null) 403 else if (range == null) 200 else 206)
                 .header("Content-Length", part.size.toString())
                 .header("Accept-Ranges", "bytes")
                 .apply { if (range != null && body != null) header("Content-Range", "bytes $from-$to/${body.size}") }
-                .body(if (stalls-- > 0) half(part) else part.toResponseBody())
+                .body(if (dead || stalls-- > 0) half(part) else part.toResponseBody())
                 .build()
         }
 
     private fun half(all: ByteArray): ResponseBody {
         val source =
             object : Source {
-                private val data = Buffer().write(all, 0, all.size / 2)
+                private val data = Buffer().write(all, 0, if (dead) 0 else all.size / 2)
 
                 override fun read(
                     sink: Buffer,
@@ -141,13 +147,34 @@ class PcCopyTest {
         assertArrayEquals(files["/a"], get(relay().link(ready(copy("/a")))))
         assertEquals(4, asked.size)
         assertTrue(asked.drop(1).all { it.header("Range") != null && it.header("X-Key") == "secret" })
-        stalls = 9
-        // It gives up after three more tries. Java's reader then ends early or throws; what came is right so far.
+        dead = true
         asked.clear()
-        val got = runCatching { get(relay().link(ready(copy("/a")))) }.getOrDefault(ByteArray(0))
-        assertTrue(got.size < 400_000)
-        assertArrayEquals(files["/a"]!!.copyOf(got.size), got)
+        assertTrue(runCatching { get(relay().link(ready(copy("/a")))) }.isFailure)
         assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun `looking around in a file asks its server only a few times`() {
+        val all = ByteArray(20_000_000) { (it * 31 shr 3).toByte() }
+        files["/a"] = all
+        val link = relay().link(ready(copy("/a")))
+        var low = 0
+        var high = all.size
+        while (high - low > 1000) {
+            val at = (low + high) / 2
+            val got = URI(link).toURL().openConnection().apply { setRequestProperty("Range", "bytes=$at-") }.getInputStream().use { it.readNBytes(4096) }
+            assertArrayEquals(all.copyOfRange(at, at + 4096), got)
+            if (at < 9_876_543) low = at else high = at
+        }
+        assertTrue("${asked.size} requests", asked.size <= 7)
+        assertArrayEquals(all, get(link))
+    }
+
+    @Test
+    fun `a refusal now and then is no reason to give up`() {
+        files["/a"] = ByteArray(1000) { it.toByte() }
+        refusals = 2
+        assertArrayEquals(files["/a"], get(relay().link(ready(copy("/a")))))
     }
 
     @Test
