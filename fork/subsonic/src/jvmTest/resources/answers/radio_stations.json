@@ -1,0 +1,26 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.66.0 (aabbccdd)",
+    "openSubsonic": true,
+    "internetRadioStations": {
+      "internetRadioStation": [
+        {
+          "id": "r1",
+          "name": "1LIVE",
+          "streamUrl": "https://radio.example/1live.mp3",
+          "homePageUrl": "https://radio.example",
+          "coverArt": "ra-r1_0"
+        },
+        {
+          "id": "r2",
+          "name": "Plain",
+          "streamUrl": "http://radio.example/plain",
+          "coverArt": ""
+        }
+      ]
+    }
+  }
+}

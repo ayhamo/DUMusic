@@ -1,0 +1,37 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.66.0 (aabbccdd)",
+    "openSubsonic": true,
+    "playlists": {
+      "playlist": [
+        {
+          "id": "p1",
+          "name": "Evening",
+          "comment": " two  spaces ",
+          "songCount": 2,
+          "duration": 550,
+          "public": true,
+          "owner": "ayla",
+          "created": "2025-03-02T10:11:12Z",
+          "changed": "2026-03-02T10:11:12Z",
+          "coverArt": "pl-p1_0",
+          "readonly": false
+        },
+        {
+          "id": "p2",
+          "name": "Most played",
+          "songCount": 100,
+          "duration": 9000,
+          "owner": "admin",
+          "created": "2025-03-02T10:11:12Z",
+          "changed": "2026-03-02T10:11:12Z",
+          "readonly": true,
+          "validUntil": "2026-12-24T00:00:00Z"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.66.0 (aabbccdd)",
+    "openSubsonic": true,
+    "artist": {
+      "id": "ar1",
+      "name": "Daft Punk",
+      "coverArt": "ar-ar1_0",
+      "albumCount": 2,
+      "artistImageUrl": "http://server/share/img/x?size=600",
+      "musicBrainzId": "",
+      "sortName": "daft punk",
+      "roles": [
+        "albumartist",
+        "artist"
+      ],
+      "album": [
+        {
+          "id": "al1",
+          "name": "Random Access Memories",
+          "artist": "Daft Punk",
+          "artistId": "ar1",
+          "coverArt": "al-al1_65f1a2b3",
+          "songCount": 13,
+          "duration": 4474,
+          "playCount": 40,
+          "created": "2025-03-02T10:11:12.345678901Z",
+          "year": 2013,
+          "genre": "Electronic",
+          "userRating": 0,
+          "genres": [
+            {
+              "name": "Electronic"
+            }
+          ],
+          "musicBrainzId": "",
+          "isCompilation": false,
+          "sortName": "random access memories",
+          "discTitles": [],
+          "originalReleaseDate": {
+            "year": 2013,
+            "month": 5,
+            "day": 17
+          },
+          "releaseDate": {},
+          "releaseTypes": [
+            "Album"
+          ],
+          "recordLabels": [
+            {
+              "name": "Columbia"
+            }
+          ],
+          "moods": [],
+          "artists": [
+            {
+              "id": "ar1",
+              "name": "Daft Punk"
+            }
+          ],
+          "displayArtist": "Daft Punk",
+          "explicitStatus": "",
+          "version": ""
+        },
+        {
+          "id": "al2",
+          "name": "Discovery",
+          "artist": "Daft Punk",
+          "artistId": "ar1",
+          "coverArt": "al-al2_65f1a2b3",
+          "songCount": 13,
+          "duration": 4474,
+          "playCount": 40,
+          "created": "2025-03-02T10:11:12.345678901Z",
+          "year": 2001,
+          "genre": "Electronic",
+          "userRating": 0,
+          "genres": [
+            {
+              "name": "Electronic"
+            }
+          ],
+          "musicBrainzId": "",
+          "isCompilation": false,
+          "sortName": "discovery",
+          "discTitles": [],
+          "originalReleaseDate": {
+            "year": 2013,
+            "month": 5,
+            "day": 17
+          },
+          "releaseDate": {},
+          "releaseTypes": [
+            "Album"
+          ],
+          "recordLabels": [
+            {
+              "name": "Columbia"
+            }
+          ],
+          "moods": [],
+          "artists": [
+            {
+              "id": "ar1",
+              "name": "Daft Punk"
+            }
+          ],
+          "displayArtist": "Daft Punk",
+          "explicitStatus": "",
+          "version": ""
+        }
+      ]
+    }
+  }
+}

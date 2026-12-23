@@ -1,0 +1,93 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.66.0 (aabbccdd)",
+    "openSubsonic": true,
+    "bookmarks": {
+      "bookmark": [
+        {
+          "entry": {
+            "id": "s1",
+            "parent": "al1",
+            "isDir": false,
+            "title": "Get Lucky",
+            "album": "Random Access Memories",
+            "artist": "Daft Punk",
+            "track": 1,
+            "year": 2013,
+            "genre": "Electronic",
+            "coverArt": "mf-s1_65f1a2b3",
+            "size": 32911342,
+            "contentType": "audio/flac",
+            "suffix": "flac",
+            "duration": 275,
+            "bitRate": 955,
+            "path": "Daft Punk/Random Access Memories/01-01 - Get Lucky.flac",
+            "playCount": 12,
+            "discNumber": 1,
+            "created": "2025-03-02T10:11:12.345678901Z",
+            "albumId": "al1",
+            "artistId": "ar1",
+            "type": "music",
+            "isVideo": false,
+            "played": "2026-12-01T20:15:30.123Z",
+            "bpm": 0,
+            "comment": "",
+            "sortName": "get lucky",
+            "mediaType": "song",
+            "musicBrainzId": "",
+            "isrc": [],
+            "genres": [
+              {
+                "name": "Electronic"
+              }
+            ],
+            "replayGain": {
+              "trackGain": -6.4,
+              "albumGain": -7.1,
+              "trackPeak": 0.98,
+              "albumPeak": 1
+            },
+            "channelCount": 2,
+            "samplingRate": 44100,
+            "bitDepth": 16,
+            "moods": [],
+            "artists": [
+              {
+                "id": "ar1",
+                "name": "Daft Punk"
+              },
+              {
+                "id": "ar2",
+                "name": "Pharrell Williams"
+              }
+            ],
+            "displayArtist": "Daft Punk • Pharrell Williams",
+            "albumArtists": [
+              {
+                "id": "ar1",
+                "name": "Daft Punk"
+              }
+            ],
+            "displayAlbumArtist": "Daft Punk",
+            "contributors": [],
+            "displayComposer": "",
+            "explicitStatus": "",
+            "groupings": [],
+            "works": [],
+            "movements": [],
+            "starred": "2026-01-02T03:04:05Z",
+            "userRating": 5
+          },
+          "position": 120000,
+          "username": "ayla",
+          "comment": "",
+          "created": "2026-12-20T10:00:00Z",
+          "changed": "2026-12-20T10:00:00Z"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.66.0 (aabbccdd)",
+    "openSubsonic": true,
+    "artists": {
+      "index": [
+        {
+          "name": "D",
+          "artist": [
+            {
+              "id": "ar1",
+              "name": "Daft Punk",
+              "coverArt": "ar-ar1_0",
+              "albumCount": 2,
+              "artistImageUrl": "http://server/share/img/x?size=600",
+              "musicBrainzId": "",
+              "sortName": "daft punk",
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "starred": "2026-01-02T03:04:05Z"
+            },
+            {
+              "id": "ar3",
+              "name": "Dua Lipa",
+              "coverArt": "ar-ar3_0",
+              "albumCount": 2,
+              "artistImageUrl": "http://server/share/img/x?size=600",
+              "musicBrainzId": "",
+              "sortName": "dua lipa",
+              "roles": [
+                "albumartist",
+                "artist"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "P",
+          "artist": [
+            {
+              "id": "ar2",
+              "name": "Pharrell Williams",
+              "coverArt": "ar-ar2_0",
+              "albumCount": 2,
+              "artistImageUrl": "http://server/share/img/x?size=600",
+              "musicBrainzId": "",
+              "sortName": "pharrell williams",
+              "roles": [
+                "albumartist",
+                "artist"
+              ]
+            }
+          ]
+        }
+      ],
+      "lastModified": 1766480000000,
+      "ignoredArticles": "The El La"
+    }
+  }
+}

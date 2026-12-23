@@ -1,0 +1,32 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.66.0 (aabbccdd)",
+    "openSubsonic": true,
+    "artistInfo2": {
+      "biography": "A French duo.",
+      "musicBrainzId": "056e4f3e",
+      "lastFmUrl": "https://www.last.fm/music/Daft+Punk",
+      "smallImageUrl": "",
+      "mediumImageUrl": "",
+      "largeImageUrl": "http://server/share/img/large",
+      "similarArtist": [
+        {
+          "id": "ar5",
+          "name": "Justice",
+          "coverArt": "ar-ar5_0",
+          "albumCount": 2,
+          "artistImageUrl": "http://server/share/img/x?size=600",
+          "musicBrainzId": "",
+          "sortName": "justice",
+          "roles": [
+            "albumartist",
+            "artist"
+          ]
+        }
+      ]
+    }
+  }
+}
