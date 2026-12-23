@@ -1,0 +1,79 @@
+package org.simpmusic.fork.sources.device
+
+import com.sun.nio.file.ExtendedWatchEventModifier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.runInterruptible
+import java.io.IOException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
+import java.nio.file.StandardWatchEventKinds.ENTRY_DELETE
+import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
+import java.nio.file.WatchKey
+import java.nio.file.WatchService
+import java.nio.file.attribute.BasicFileAttributes
+import java.util.Locale
+
+/**
+ * Emits when something in [folders] changed and it has been quiet for [settleMs]: copying an album is
+ * hundreds of changes, and one scan is enough for them. What changed isn't said, the scan finds that out.
+ */
+@OptIn(FlowPreview::class)
+internal fun folderChanges(folders: List<String>, settleMs: Long = 1_500): Flow<Unit> = flow {
+    val roots = folders.map { Paths.get(it) }.filter { Files.isDirectory(it) }
+    if (roots.isEmpty()) return@flow
+    roots.first().fileSystem.newWatchService().use { service ->
+        val watch = Watch(service)
+        roots.forEach(watch::add)
+        while (true) {
+            watch.next()
+            emit(Unit)
+        }
+    }
+}.debounce(settleMs).flowOn(Dispatchers.IO)
+
+private class Watch(private val service: WatchService) {
+    /** Windows can watch a folder with everything below it. Elsewhere each folder is watched by itself, new ones too. */
+    private val wholeTree = System.getProperty("os.name").lowercase(Locale.ROOT).startsWith("windows")
+
+    fun add(folder: Path) {
+        if (wholeTree) register(folder) else Files.walkFileTree(folder, eachFolder)
+    }
+
+    /** Waits for changes. Too many at once ("overflow") come without saying what, which is a change like any other. */
+    suspend fun next() {
+        val key = runInterruptible { service.take() }
+        for (event in key.pollEvents()) {
+            val name = event.context() as? Path ?: continue
+            val path = (key.watchable() as Path).resolve(name)
+            if (!wholeTree && event.kind() == ENTRY_CREATE && Files.isDirectory(path)) add(path)
+        }
+        key.reset()
+    }
+
+    private fun register(folder: Path): WatchKey {
+        val kinds = arrayOf(ENTRY_CREATE, ENTRY_DELETE, ENTRY_MODIFY)
+        return if (wholeTree) folder.register(service, kinds, ExtendedWatchEventModifier.FILE_TREE) else folder.register(service, *kinds)
+    }
+
+    private val eachFolder = object : SimpleFileVisitor<Path>() {
+        override fun preVisitDirectory(folder: Path, attributes: BasicFileAttributes): FileVisitResult {
+            try {
+                register(folder)
+            } catch (_: IOException) {
+                return FileVisitResult.SKIP_SUBTREE // deleted meanwhile
+            }
+            return FileVisitResult.CONTINUE
+        }
+
+        override fun visitFileFailed(file: Path, e: IOException) = FileVisitResult.SKIP_SUBTREE
+    }
+}

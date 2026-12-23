@@ -1,0 +1,80 @@
+package org.simpmusic.fork.sources
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.OkHttpClient
+import org.simpmusic.fork.sources.account.AccountStore
+import org.simpmusic.fork.sources.account.Secret
+import org.simpmusic.fork.sources.account.SourceAccount
+import org.simpmusic.fork.sources.model.SourceKey
+import java.io.Closeable
+import java.io.File
+
+/** Opens the device's own music: `deviceMediaStore(context)` on Android, `deviceFolders` on a PC. */
+fun interface DeviceSource {
+    fun open(account: SourceAccount, indexFile: File): MusicSource
+}
+
+/**
+ * What the user typed to add a source. [address] is whatever fits the [kind]; [folders] are for the PC's
+ * own files. [secret] is the password, and for Plex the token of a [org.simpmusic.fork.sources.plex.PlexServer].
+ */
+class SourceLogin(
+    val kind: SourceKind,
+    val name: String,
+    val address: String = "",
+    val username: String = "",
+    val secret: Secret = Secret(""),
+    val folders: List<String> = emptyList(),
+)
+
+/** [source] is null when its password or token is gone and the user has to sign in again. */
+class AddedSource(val account: SourceAccount, val source: MusicSource?)
+
+/**
+ * All sources the user has added, each opened once. Empty until they add one, so nothing here reads
+ * files or uses the network by itself.
+ *
+ * @param folder for what the sources keep between app starts: scan results and plays not yet sent
+ * @param http the app's own client, for its proxy and DNS. It must not log requests: they hold logins
+ */
+class Sources(private val store: AccountStore, folder: File, http: OkHttpClient, device: DeviceSource) : Closeable {
+    private val opener = SourceOpener(folder, http, device)
+    private val lock = Mutex()
+    private val open = LinkedHashMap<String, MusicSource>()
+
+    suspend fun all(): List<AddedSource> = lock.withLock { store.all().map { AddedSource(it, opened(it)) } }
+
+    /** The source that [key] is from, or null when it was removed or needs a new login. */
+    suspend fun of(key: SourceKey): MusicSource? = lock.withLock {
+        open[key.source] ?: store.all().find { it.id == key.source }?.let { opened(it) }
+    }
+
+    /**
+     * Tries [login] out and keeps it when it works; else nothing changes. [replaces] is the account it is
+     * a new address or password for: it keeps its id, so every playlist and queue with its songs still works.
+     */
+    suspend fun add(login: SourceLogin, replaces: SourceAccount? = null): MusicSource {
+        val (account, secret) = opener.signIn(login, replaces)
+        return lock.withLock {
+            store.save(account, secret)
+            open.remove(account.id)?.close()
+            opener.open(account, secret).also { open[account.id] = it }
+        }
+    }
+
+    /** Forgets the account and everything kept for it. The music itself stays where it is. */
+    suspend fun remove(id: String): Unit = lock.withLock {
+        open.remove(id)?.close()
+        store.remove(id)
+        opener.filesOf(id).forEach { it.delete() }
+    }
+
+    private suspend fun opened(account: SourceAccount): MusicSource? =
+        open[account.id] ?: store.secret(account.id)?.let { opener.open(account, it) }?.also { open[account.id] = it }
+
+    override fun close() {
+        open.values.forEach { it.close() }
+        open.clear()
+    }
+}

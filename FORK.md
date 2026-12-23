@@ -72,3 +72,4 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 ## Canvas
 
 `fork/canvas` holds the rules and the loop search, with tests. `composeApp/.../fork/canvas` holds the settings, menu and lookups. `core/domain/.../fork` and the `FramedLoop.kt` files hold what core needs. iOS has no loop maker, so its rows stay hidden there.
+| `gradle/libs.versions.toml` | Adds smbj (SMB folders) and the Jellyfin SDK, used only by `fork/sources` |
