@@ -1,0 +1,144 @@
+package org.simpmusic.fork.addons
+
+import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import org.simpmusic.fork.addons.net.AddonFailure
+import org.simpmusic.fork.addons.net.JsonGet
+import org.simpmusic.fork.addons.net.Links
+import org.simpmusic.fork.addons.net.OkHttpWire
+import org.simpmusic.fork.addons.net.SafeGet
+import org.simpmusic.fork.addons.net.ThisMachine
+
+class NetTest {
+    private val far = "https://addon.example/key"
+
+    @Test
+    fun everySpellingOfThisMachine() {
+        listOf("localhost", "a.localhost", "LOCALHOST.", "127.0.0.1", "127.1", "2130706433", "0x7f.1", "0177.0.0.1", "0", "0.0.0.0", "::1", "[::1]", "::", "::ffff:127.0.0.1", "::127.0.0.1")
+            .forEach { assertTrue(ThisMachine.holds(it), it) }
+        listOf("example.com", "128.0.0.1", "10.0.0.1", "127.example.com", "::2", "2606:4700::1111").forEach { assertFalse(ThisMachine.holds(it), it) }
+    }
+
+    @Test
+    fun onlyHttpsOpensAndNeverThisMachine() {
+        assertNull(Links.refusal("https://cdn.example/x"))
+        listOf("http://cdn.example/x", "http://192.168.0.5/x", "http://nas.local/x", "http://127.0.0.1/x", "http://localhost/x", "file:///etc/passwd")
+            .forEach { assertEquals("not https", Links.refusal(it), it) }
+        assertEquals("points at this machine", Links.refusal("https://127.1/x"))
+    }
+
+    @Test
+    fun theTestSwitchOpensThisComputerAlone() = withLocalServer {
+        assertNull(Links.refusal("http://localhost:8799/x"))
+        assertNull(Links.refusal("http://127.0.0.1:8799/x"))
+        assertEquals("not https", Links.refusal("http://192.168.0.5/x"))
+        assertEquals("not https", Links.refusal("http://cdn.example/x"))
+    }
+
+    private fun withLocalServer(test: () -> Unit) {
+        Links.localTestServer = true
+        try {
+            test()
+        } finally {
+            Links.localTestServer = false
+        }
+    }
+
+    private fun get(net: FakeNet, url: String, headers: Map<String, String> = emptyMap()) = runBlocking { SafeGet(net).get(url, headers, 1000, 5000) }
+
+    @Test
+    fun everyRedirectIsJudgedBeforeItIsAsked() {
+        val net = FakeNet()
+        fun redirect(from: String, target: String) = net.on(from) { FakeNet.Answer(302, headers = mapOf("Location" to target)) }
+        redirect("a.example/plain", "http://cdn.example/x")
+        redirect("a.example/here", "https://[::ffff:127.0.0.1]/x")
+        redirect("a.example/loop", "/loop")
+        redirect("a.example/good", "https://b.example/file")
+        net.file("b.example/file", byteArrayOf(1, 2, 3))
+        assertEquals("redirected: not https", assertFailsWith<AddonFailure> { get(net, "https://a.example/plain") }.message)
+        assertEquals("redirected: points at this machine", assertFailsWith<AddonFailure> { get(net, "https://a.example/here") }.message)
+        assertEquals(0, net.count("cdn.example") + net.count("ffff"))
+        assertEquals("redirected too many times", assertFailsWith<AddonFailure> { get(net, "https://a.example/loop") }.message)
+        assertEquals(6, net.count("/loop"))
+        assertEquals(3, get(net, "https://a.example/good", mapOf("Authorization" to "k", "X-Key" to "k")).body.size)
+        assertEquals(setOf("X-Key"), net.asked.last().headers.keys)
+    }
+
+    @Test
+    fun aBusyAddonIsAskedAgainTwice() {
+        val net = FakeNet()
+        val waits = mutableListOf<Long>()
+        val json = JsonGet(SafeGet(net), { 0L }) { waits += it }
+        net.on("addon.example") { FakeNet.Answer(429, headers = if (net.asked.size == 1) mapOf("Retry-After" to "1.5") else emptyMap()) }
+        assertEquals(429, assertFailsWith<AddonFailure> { runBlocking { json.get(Addon("1", far), "$far/search") } }.status)
+        assertEquals(3, net.asked.size)
+        assertEquals(listOf(1500L, 1000L), waits)
+    }
+
+    @Test
+    fun aNameThatResolvesToThisMachineIsRefused() {
+        val dns = object : Dns {
+            override fun lookup(hostname: String) = listOf(InetAddress.getByAddress(hostname, byteArrayOf(127, 0, 0, 1)))
+        }
+        val wire = OkHttpWire(OkHttpClient.Builder().dns(dns).build())
+        val failure = assertFailsWith<AddonFailure> { runBlocking { SafeGet(wire).get("https://sneaky.example/", emptyMap(), 10, 5000) } }
+        assertEquals("no connection (UnknownHostException)", failure.message)
+    }
+
+    /** The whole way over real HTTP, against an addon on this machine as in prototype/test/addon.py. */
+    @Test
+    fun aRealServer() = withLocalServer {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val base = "http://127.0.0.1:${server.address.port}"
+        val flac = TestFiles.flac(200)
+        val agents = mutableSetOf<String?>()
+        server.createContext("/") { x ->
+            agents += x.requestHeaders.getFirst("User-Agent")
+            val range = x.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.split('-')?.map { it.toInt() }
+            val body = when (x.requestURI.path) {
+                "/manifest.json" -> """{"id":"mock","name":"Mock","resources":["search","stream"]}""".toByteArray()
+                "/search" -> """{"tracks":[{"id":"a/b ?","title":"Blinding Lights","artist":"The Weeknd","duration":200.2}]}""".toByteArray()
+                "/stream/a/b ?" -> """{"url":"$base/moved","format":"FLAC","headers":{"X-Key":"k"}}""".toByteArray()
+                "/file" -> flac.copyOfRange(range!![0], range[1] + 1)
+                else -> null
+            }
+            when {
+                x.requestURI.path == "/moved" -> {
+                    x.responseHeaders.add("Location", "/file")
+                    x.sendResponseHeaders(302, -1)
+                }
+                body == null || (x.requestURI.path == "/file" && x.requestHeaders.getFirst("X-Key") != "k") -> x.sendResponseHeaders(404, -1)
+                else -> {
+                    if (range != null) x.responseHeaders.add("Content-Range", "bytes ${range[0]}-${range[1]}/${flac.size}")
+                    x.sendResponseHeaders(if (range != null) 206 else 200, body.size.toLong())
+                    x.responseBody.write(body)
+                }
+            }
+            x.close()
+        }
+        server.start()
+        try {
+            val resolver = AddonResolver(OkHttpClient(), CoroutineScope(SupervisorJob() + Dispatchers.IO))
+            val outcome = runBlocking { resolver.open(listOf(Addon("1", base)), Song("v", "Blinding Lights", "The Weeknd", 200.0)) }
+            val copy = assertNotNull(outcome.copy, outcome.reports.toString())
+            assertEquals(listOf<Any?>("Mock", "flac", 16, flac.size.toLong(), true), listOf(copy.addonName, copy.format.codec, copy.format.bitDepth, copy.sizeBytes, copy.verified))
+            assertTrue(agents.single()!!.contains("Firefox"))
+        } finally {
+            server.stop(0)
+        }
+    }
+}
