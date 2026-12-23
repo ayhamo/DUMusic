@@ -19,6 +19,7 @@
 
 package com.simpmusic.media_jvm.mpv
 
+import com.simpmusic.media_jvm.fork.own.OwnSongRelay // fork
 import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.ktorext.network.applyAppNetwork
 import com.maxrave.ktorext.network.isHlsPlaylist
@@ -120,6 +121,19 @@ internal object StreamRelay {
         url: String,
     ): String = "http://127.0.0.1:$listening/$token/s?u=" + URLEncoder.encode(url, Charsets.UTF_8)
 
+    // fork
+    /** The address for one of the user's own songs or covers, always over the relay. */
+    fun ownLink(id: String): String {
+        val listening = ensureStarted() ?: return UNAVAILABLE
+        return "http://127.0.0.1:$listening/$token/own?id=" + URLEncoder.encode(id, Charsets.UTF_8)
+    }
+
+    private suspend fun own(call: ApplicationCall) {
+        val id = call.request.queryParameters["id"].takeIf { call.parameters["token"] == token }
+        if (id == null) call.respond(HttpStatusCode.NotFound) else OwnSongRelay.app.answer(call, id)
+    }
+    // end fork
+
     @Synchronized
     private fun ensureStarted(): Int? {
         if (server != null) return port
@@ -134,6 +148,7 @@ internal object StreamRelay {
                     routing {
                         get("/{token}/s") { relay(call, head = false) }
                         head("/{token}/s") { relay(call, head = true) }
+                        get("/{token}/own") { own(call) } // fork
                     }
                 }
             started.start(wait = false)

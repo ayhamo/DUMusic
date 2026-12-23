@@ -57,6 +57,7 @@ fun OkHttpClient.Builder.applyAppNetwork(): OkHttpClient.Builder =
         .dns(AppDns)
         .proxySelector(AppProxySelector)
         .proxyAuthenticator(AppProxyAuthenticator)
+        .addInterceptor(OwnSongGuard) // fork
         .addInterceptor(OfflineOnlyInterceptor)
         .addInterceptor(RetryOnStaleRouteInterceptor)
         .addNetworkInterceptor(RouteMatchesSettingsInterceptor)

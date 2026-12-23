@@ -21,6 +21,8 @@
 
 package com.maxrave.data.repository
 
+import com.maxrave.data.fork.own.NOT_ON_YOUTUBE // fork
+import com.maxrave.common.fork.isOwnSong // fork
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -407,7 +409,7 @@ internal class LocalPlaylistRepositoryImpl(
         val res =
             youTube.createPlaylist(
                 playlist.title,
-                playlist.tracks,
+                playlist.tracks?.filterNot(::isOwnSong), // fork
             )
         val value = res.getOrNull()
         if (res.isSuccess && value != null) {
@@ -620,7 +622,7 @@ internal class LocalPlaylistRepositoryImpl(
 
             // Add to YouTube playlist
             val ytId = localPlaylist.youtubePlaylistId
-            if (ytId != null) {
+            if (ytId != null && !isOwnSong(song.videoId)) { // fork
                 youTube
                     .addPlaylistItem(ytId, song.videoId)
                     .onSuccess {
@@ -697,7 +699,7 @@ internal class LocalPlaylistRepositoryImpl(
                 return@flow
             }
             emit(LocalResource.Success(successMessage))
-            if (ytPlaylistId == null) return@flow
+            if (ytPlaylistId == null || isOwnSong(song.videoId)) return@flow // fork
             if (copyRank != null) {
                 removeCopyFromYouTube(ytPlaylistId, song.videoId, copyRank)
                     .onSuccess { emit(LocalResource.Success(successMessage)) }
@@ -947,6 +949,7 @@ internal class LocalPlaylistRepositoryImpl(
     ): Flow<LocalResource<String>> =
         flow {
             emit(LocalResource.Loading())
+            if (isOwnSong(videoId)) return@flow emit(LocalResource.Error(NOT_ON_YOUTUBE)) // fork
             youTube
                 .addPlaylistItem(youtubePlaylistId.verifyYouTubePlaylistId(), videoId)
                 .onSuccess {
@@ -1077,6 +1080,14 @@ internal class LocalPlaylistRepositoryImpl(
             val movedPair = allPairs[fromIndex]
             val movedVideoId = movedPair.songId
 
+            // fork: YouTube's copy doesn't have the user's own songs, so moving one changes only this list
+            if (isOwnSong(movedVideoId)) {
+                val moved = localDataSource.moveSongInPlaylist(playlistId, fromIndex, toIndex)
+                emit(if (moved) LocalResource.Success("Position updated") else LocalResource.Error("Index out of bounds"))
+                return@flow
+            }
+            // end fork
+
             // Resolve setVideoId of the moved item
             val movedSetVideoIdEntity = findSetVideoId(movedVideoId, ytPlaylistId)
             val movedSetVideoId = movedSetVideoIdEntity?.setVideoId ?: run {
@@ -1089,10 +1100,10 @@ internal class LocalPlaylistRepositoryImpl(
             // If moving up (fromIndex > toIndex): successor is the item at toIndex
             val successorVideoId: String? = if (fromIndex < toIndex) {
                 // Moving down: after removal, the successor is at toIndex + 1 in original list
-                allPairs.getOrNull(toIndex + 1)?.songId // null: move to end
+                allPairs.drop(toIndex + 1).firstOrNull { !isOwnSong(it.songId) }?.songId // null: move to end // fork: past own songs
             } else {
                 // Moving up: successor is the item currently at toIndex
-                allPairs[toIndex].songId
+                allPairs.drop(toIndex).firstOrNull { !isOwnSong(it.songId) && it.id != movedPair.id }?.songId // fork: past own songs
             }
             // A successor that exists but has no setVideoId must not be sent as null: YouTube reads
             // a missing successor as "move to the end", so the song would land at the end on YouTube

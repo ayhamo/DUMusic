@@ -1,0 +1,21 @@
+package com.maxrave.common.fork
+
+import com.maxrave.common.MERGING_DATA_TYPE
+
+/**
+ * Songs from the user's own music (fork-sources) sit in the queue and the database beside YouTube's,
+ * with a key such as `own:song:<source>:<item>` where a video id would be. No YouTube id has a colon.
+ */
+private const val OWN_SONG = "own:song:"
+
+private val OWN_KEY =
+    Regex("own(:|%3A|%253A)(song|album|artist|playlist|genre|cover)(:|%3A|%253A)", RegexOption.IGNORE_CASE)
+
+/** Whether [id] is one of the user's own songs and not a YouTube video. */
+fun isOwnSong(id: String?): Boolean = id != null && id.removePrefix(MERGING_DATA_TYPE.VIDEO).startsWith(OWN_SONG)
+
+/** Whether a web address or a message names anything of the user's own, however it is encoded. */
+fun holdsOwnKey(text: String): Boolean = OWN_KEY.containsMatchIn(text)
+
+/** [id] for a service that knows YouTube ids only: null for the user's own songs. */
+fun youTubeIdOrNull(id: String?): String? = id?.takeUnless(::isOwnSong)

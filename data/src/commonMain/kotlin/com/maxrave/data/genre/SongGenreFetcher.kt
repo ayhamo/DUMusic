@@ -19,6 +19,7 @@
 
 package com.maxrave.data.genre
 
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.domain.data.model.genre.SongGenre
 import com.maxrave.domain.manager.DataStoreManager
@@ -84,6 +85,7 @@ internal class SongGenreFetcher(
         withContext(Dispatchers.IO) {
             val row = localDataSource.getSong(videoId) ?: return@withContext null
             row.genres?.let { return@withContext it }
+            if (isOwnSong(videoId)) return@withContext emptyList<SongGenre>().also { localDataSource.updateSongGenres(videoId, it) } // fork: YouTube doesn't know it
             if (AppNetwork.current.offlineOnly) return@withContext null
             val claimed = videoId !in inFlight.getAndUpdate { it + videoId }
             if (!claimed) {
