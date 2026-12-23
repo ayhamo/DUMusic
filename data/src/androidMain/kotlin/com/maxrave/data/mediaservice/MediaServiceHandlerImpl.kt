@@ -22,6 +22,7 @@ package com.maxrave.data.mediaservice
 import com.maxrave.domain.fork.OwnSongFailures // fork
 import com.maxrave.domain.fork.OwnSongFailure // fork
 import com.maxrave.common.fork.isOwnSong // fork
+import com.maxrave.common.fork.isOwnStation // fork
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
@@ -2989,6 +2990,7 @@ internal class MediaServiceHandlerImpl(
         song: SongEntity,
         currentPositionMillis: Long,
     ) {
+        if (isOwnStation(song.videoId)) return // fork: listening to a station isn't a play
         coroutineScope.launch {
             val trackingEnabled = dataStoreManager.localTrackingEnabled.first() == TRUE
             if (!trackingEnabled) {

@@ -7,12 +7,17 @@ import com.maxrave.common.MERGING_DATA_TYPE
  * with a key such as `own:song:<source>:<item>` where a video id would be. No YouTube id has a colon.
  */
 private const val OWN_SONG = "own:song:"
+private const val OWN_STATION = "own:radio:"
 
 private val OWN_KEY =
-    Regex("own(:|%3A|%253A)(song|album|artist|playlist|genre|cover)(:|%3A|%253A)", RegexOption.IGNORE_CASE)
+    Regex("own(:|%3A|%253A)(song|album|artist|playlist|genre|cover|radio)(:|%3A|%253A)", RegexOption.IGNORE_CASE)
 
 /** Whether [id] is one of the user's own songs and not a YouTube video. */
-fun isOwnSong(id: String?): Boolean = id != null && id.removePrefix(MERGING_DATA_TYPE.VIDEO).startsWith(OWN_SONG)
+fun isOwnSong(id: String?): Boolean =
+    id != null && id.removePrefix(MERGING_DATA_TYPE.VIDEO).let { it.startsWith(OWN_SONG) || it.startsWith(OWN_STATION) }
+
+/** An internet radio station of the user's server. It has no end, so nothing may cache, measure, fade or count it. */
+fun isOwnStation(id: String?): Boolean = id != null && id.startsWith(OWN_STATION)
 
 /** Whether a web address or a message names anything of the user's own, however it is encoded. */
 fun holdsOwnKey(text: String): Boolean = OWN_KEY.containsMatchIn(text)

@@ -85,6 +85,8 @@ import com.maxrave.domain.utils.trackMatchScore
 import com.maxrave.logger.Logger
 import com.maxrave.media3.R
 import com.maxrave.media3.extension.toMediaItem
+import com.maxrave.media3.fork.own.OwnMusicInCar // fork
+import com.maxrave.media3.fork.own.carArtwork // fork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -111,6 +113,7 @@ internal class SimpleMediaSessionCallback(
     private val dataStoreManager: DataStoreManager,
     private val carRepository: CarRepository,
 ) : MediaLibrarySession.Callback {
+    private val ownMusic = OwnMusicInCar(context, scope) // fork
     var toggleLike: () -> Unit = {
         mediaPlayerHandler.toggleLike()
     }
@@ -451,6 +454,7 @@ internal class SimpleMediaSessionCallback(
                                 drawableUri(R.drawable.home_android_auto),
                                 MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
                             ),
+                        ) + ownMusic.folder() + listOf( // fork
                             browsableMediaItem(
                                 SONG,
                                 context.getString(R.string.songs),
@@ -585,6 +589,13 @@ internal class SimpleMediaSessionCallback(
 
                     else -> {
                         when {
+                            // fork
+                            ownMusic.has(parentId) -> {
+                                val items = ownMusic.children(parentId)
+                                if (items.any { it.mediaMetadata.isPlayable == true }) withPlayAll(parentId, items) else items
+                            }
+                            // end fork
+
                             parentId.startsWith("$HOME/") -> {
                                 if (parentId.split("/").size == 2) {
                                     val homeItem =
@@ -767,6 +778,7 @@ internal class SimpleMediaSessionCallback(
     /** Loads the queue for [mediaId], a path built by [onGetChildren] or [onGetSearchResult]; false when there is nothing to play. */
     private suspend fun playFromCar(mediaId: String?): Boolean {
         val path = mediaId?.split("/") ?: return false
+        if (ownMusic.has(mediaId)) return ownMusic.songsAround(mediaId).let { (name, songs) -> playList(songs, path.last(), null, name) } // fork
         return when (path.firstOrNull()) {
             SONG -> {
                 val songId = path.getOrNull(1) ?: return false
@@ -1111,7 +1123,7 @@ internal class SimpleMediaSessionCallback(
                     .setTitle(this.title)
                     .setSubtitle(this.artistName?.joinToString(", "))
                     .setArtist(this.artistName?.joinToString(" "))
-                    .setArtworkUri(this.thumbnails?.toUri())
+                    .setArtworkUri(carArtwork(context, this.thumbnails)) // fork: was this.thumbnails?.toUri()
                     .setIsPlayable(true)
                     .setIsBrowsable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)

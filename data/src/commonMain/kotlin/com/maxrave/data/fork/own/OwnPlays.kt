@@ -2,6 +2,7 @@ package com.maxrave.data.fork.own
 
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.fork.isOwnSong
+import com.maxrave.common.fork.isOwnStation
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.fork.OwnMusicLink
 import com.maxrave.logger.Logger
@@ -23,6 +24,9 @@ internal fun isHeard(
     durationSeconds: Int,
 ): Boolean = durationSeconds > 0 && positionMs / (durationSeconds * 1000f) >= HEARD_PART
 
+/** An own song, and not a radio station: listening to one is no play. */
+private fun isCounted(id: String) = isOwnSong(id) && !isOwnStation(id.removePrefix(MERGING_DATA_TYPE.VIDEO))
+
 /** Tells the servers of the user's own songs what plays and what was heard. */
 internal class OwnPlays(
     private val scope: CoroutineScope,
@@ -40,7 +44,7 @@ internal class OwnPlays(
     fun onProgress(mediaId: String?) {
         if (mediaId == shown) return
         shown = mediaId
-        if (mediaId != null && isOwnSong(mediaId)) link()?.playing(mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO))
+        if (mediaId != null && isCounted(mediaId)) link()?.playing(mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO))
     }
 
     /** [song] played until [positionMs] and is over. */
@@ -49,7 +53,7 @@ internal class OwnPlays(
         positionMs: Long,
     ) {
         shown = null
-        if (!isOwnSong(song.videoId) || !isHeard(positionMs, song.durationSeconds)) return
+        if (!isCounted(song.videoId) || !isHeard(positionMs, song.durationSeconds)) return
         link()?.heard(song.videoId, now() - positionMs)
         history()?.let { history ->
             scope.launch(Dispatchers.Default) {

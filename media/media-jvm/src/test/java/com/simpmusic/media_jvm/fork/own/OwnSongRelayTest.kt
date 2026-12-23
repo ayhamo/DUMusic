@@ -1,5 +1,6 @@
 package com.simpmusic.media_jvm.fork.own
 
+import com.sun.net.httpserver.HttpServer
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.get
@@ -8,9 +9,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.simpmusic.fork.ownmusic.OwnStreams
+import org.simpmusic.fork.ownmusic.radio.OwnRadio
 import org.simpmusic.fork.sources.MusicSource
+import org.simpmusic.fork.sources.Radio
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.media.LocationOpener
@@ -18,10 +22,16 @@ import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.media.MemoryReader
 import org.simpmusic.fork.sources.media.StreamQuality
 import org.simpmusic.fork.sources.model.AlbumOrder
+import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.Page
 import org.simpmusic.fork.sources.model.SongOrder
 import org.simpmusic.fork.sources.model.SourceKey
+import org.simpmusic.fork.sources.model.SourceStation
+import java.io.IOException
+import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class OwnSongRelayTest {
     private val http = OkHttpClient()
@@ -48,6 +58,50 @@ class OwnSongRelayTest {
             assertEquals(416, ask(port, "own:song:test:1", "bytes=200000-").first)
         }
 
+    @Test
+    fun aStationPlaysWithoutAnEndUntilThePlayerHangsUp() {
+        val hungUp = CountDownLatch(1)
+        val station =
+            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+                createContext("/") { exchange ->
+                    exchange.responseHeaders.add("Content-Type", "audio/mpeg")
+                    exchange.sendResponseHeaders(200, 0)
+                    try {
+                        while (true) {
+                            exchange.responseBody.write(ByteArray(4096) { 1 })
+                            exchange.responseBody.flush()
+                            Thread.sleep(5)
+                        }
+                    } catch (_: IOException) {
+                        hungUp.countDown()
+                    }
+                }
+                start()
+            }
+        val source =
+            object : MusicSource by MemorySource(song) {
+                override val radio =
+                    object : Radio {
+                        override suspend fun stations() =
+                            listOf(SourceStation(SourceKey("test", ItemKind.Radio, "1"), "Jazz", "http://127.0.0.1:${station.address.port}/"))
+                    }
+            }
+        try {
+            relay(source) { port ->
+                val call = http.newCall(Request.Builder().url("http://127.0.0.1:$port/own?id=own:radio:test:1").header("Range", "bytes=0-").build())
+                call.execute().use { answer ->
+                    assertEquals(200, answer.code)
+                    assertEquals(null, answer.header("Accept-Ranges"))
+                    answer.body.source().skip(300_000)
+                    call.cancel()
+                }
+                assertTrue(hungUp.await(10, TimeUnit.SECONDS))
+            }
+        } finally {
+            station.stop(0)
+        }
+    }
+
     private fun ask(
         port: Int,
         id: String,
@@ -63,7 +117,8 @@ class OwnSongRelayTest {
         test: (Int) -> Unit,
     ) {
         val port = ServerSocket(0).use { it.localPort }
-        val relay = OwnSongRelay(streams = { OwnStreams(LocationOpener(http)) { source } }, covers = { error("no covers here") })
+        val streams = OwnStreams(LocationOpener(http), radio = OwnRadio(http) { source }) { source }
+        val relay = OwnSongRelay(streams = { streams }, covers = { error("no covers here") })
         val server =
             embeddedServer(CIO, port = port, host = "127.0.0.1") {
                 routing { get("/own") { relay.answer(call, call.request.queryParameters["id"]!!) } }

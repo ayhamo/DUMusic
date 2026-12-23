@@ -26,6 +26,7 @@ import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.fork.PassthroughState // fork
 import com.simpmusic.media_jvm.fork.SurroundOutput // fork
 import com.simpmusic.media_jvm.fork.mpvVolumeFactor // fork
+import org.simpmusic.fork.addonplay.play.ReadyCopy // fork
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import java.util.Locale
@@ -615,12 +616,12 @@ class MpvPlayer private constructor(
                 when (name) {
                     "time-pos" ->
                         if (prop.format == MpvFormat.DOUBLE) {
-                            listener?.timeChanged(this, secondsToMs(valuePtr.getDouble(0)))
+                            listener?.timeChanged(this, secondsToMs(valuePtr.getDouble(0) - copyOffsetSec)) // fork: copyOffsetSec
                         }
 
                     "duration" ->
                         if (prop.format == MpvFormat.DOUBLE) {
-                            listener?.lengthChanged(this, secondsToMs(valuePtr.getDouble(0)))
+                            listener?.lengthChanged(this, secondsToMs(valuePtr.getDouble(0) - copyOffsetSec)) // fork: copyOffsetSec
                         }
 
                     "pause" ->
@@ -716,7 +717,8 @@ class MpvPlayer private constructor(
         setPropertyString("pause", if (startPaused) "yes" else "no")
         // `start` is read by the next loadfile, so it rides on the handle like the options in [create]:
         // `time-pos` cannot be set yet, since nothing is loaded. AutoMix starts a track past its intro.
-        if (startMs > 0) setPropertyString("start", (startMs / 1000.0).toString())
+        val startSec = startMs / 1000.0 + copyOffsetSec // fork
+        if (startSec > 0) setPropertyString("start", startSec.toString()) // fork: was startMs
         // Every file mpv opens follows the app's network settings, the canvas included. A URL the
         // adapter already wrapped points at 127.0.0.1, which wrap leaves alone.
         command("loadfile", StreamRelay.wrap(url), "replace")
@@ -761,7 +763,7 @@ class MpvPlayer private constructor(
     private var masterPercent = 100
 
     @Volatile
-    private var fadePercent = 100
+    private var fadePercent = 100.0 // fork: was an Int
 
     @Volatile
     private var sleepPercent = 100
@@ -788,10 +790,24 @@ class MpvPlayer private constructor(
     fun setFadeVolume(volume: Int) {
         if (isReleased) return
         synchronized(volumeLock) {
-            fadePercent = volume.coerceIn(0, 100)
+            fadePercent = volume.coerceIn(0, 100).toDouble() // fork: a Double, for setFadeGain
             applyVolume()
         }
     }
+
+    /** The same ramp as loudness, 0 to 1. mpv's `volume` is cubic: half of it is an eighth of the sound. */ // fork
+    fun setFadeGain(gain: Double) { // fork
+        if (isReleased) return
+        synchronized(volumeLock) {
+            fadePercent = 100 * Math.cbrt(gain.coerceIn(0.0, 1.0))
+            applyVolume()
+        }
+    } // fork
+
+    /** The song second heard now, to a few ms: [time] is the picture's and the interface's. */ // fork
+    val heardSecond: Double get() = heardSec ?: 0.0 // fork
+
+    val isPaused: Boolean get() = isReleased || getPropertyString("pause") == "yes" // fork
 
     /**
      * The sleep timer's fade-out, 0..100 where 100 means "no attenuation".
@@ -843,6 +859,30 @@ class MpvPlayer private constructor(
         }
     }
 
+    /** The addon's copy this handle plays instead of YouTube's audio. All times stay the song's own. */
+    @Volatile
+    internal var copy: ReadyCopy? = null
+        private set
+    private val copyOffsetSec: Double get() = copy?.offsetSec ?: 0.0
+    private var copyFactor = 1.0
+
+    /** Call before [loadFile]: the file is [copy], which is brought to YouTube's clock and level. */
+    internal fun playCopy(copy: ReadyCopy) {
+        this.copy = copy
+        synchronized(volumeLock) {
+            copyFactor = mpvVolumeFactor(copy.gainDb.toFloat())
+            applyVolume()
+        }
+    }
+
+    /** The song's second that leaves the sound device now, or null while there is none. */
+    internal val heardSec: Double?
+        get() = if (isReleased) null else getPropertyDouble("audio-pts").takeIf { it > 0 }?.let { it - copyOffsetSec }
+
+    /** Nothing is heard for want of data, or because the file could not be opened. */
+    internal val waitsForData: Boolean
+        get() = !isReleased && (getPropertyString("paused-for-cache") == "yes" || getPropertyString("idle-active") == "yes")
+
     /** [job] sets this handle's level and is cancelled with the handle. */
     fun followLoudness(job: Job) {
         loudnessJob?.cancel()
@@ -864,9 +904,9 @@ class MpvPlayer private constructor(
         synchronized(volumeLock) {
             val master = masterPercent * sleepPercent / 100.0
             if (setPropertyDouble("ao-volume", master, logFailure = false) >= 0) {
-                setPropertyDouble("volume", fadePercent * loudnessFactor) // fork: loudnessFactor
+                setPropertyDouble("volume", fadePercent * loudnessFactor * copyFactor) // fork: loudnessFactor, copyFactor
             } else {
-                setPropertyDouble("volume", master * fadePercent / 100.0 * loudnessFactor) // fork: loudnessFactor
+                setPropertyDouble("volume", master * fadePercent / 100.0 * loudnessFactor * copyFactor) // fork: loudnessFactor, copyFactor
             }
         }
     }
@@ -1414,16 +1454,16 @@ class MpvPlayer private constructor(
         // The seek's reset rebuilds the 8D graph from its string with n = 0 (see [syncEightD]).
         // Writing the live phase first makes that rebuild start on it, before any audio refills.
         if (eightDInstalled && eightDOrbit != null && eightDFadeOutEffect == null) applyAudioFilters()
-        setPropertyDouble("time-pos", timeMs / 1000.0)
+        setPropertyDouble("time-pos", (timeMs / 1000.0 + copyOffsetSec).coerceAtLeast(0.0)) // fork: copyOffsetSec
     }
 
     /** Current position in milliseconds, or 0. Mirrors `VlcPlayer.time`. */
     val time: Long
-        get() = if (isReleased) 0L else secondsToMs(getPropertyDouble("time-pos"))
+        get() = if (isReleased) 0L else secondsToMs(getPropertyDouble("time-pos") - copyOffsetSec) // fork: copyOffsetSec
 
     /** Duration in milliseconds, or 0. Mirrors `VlcPlayer.length`. */
     val length: Long
-        get() = if (isReleased) 0L else secondsToMs(getPropertyDouble("duration"))
+        get() = if (isReleased) 0L else secondsToMs(getPropertyDouble("duration") - copyOffsetSec) // fork: copyOffsetSec
 
     // ================= teardown =================
 

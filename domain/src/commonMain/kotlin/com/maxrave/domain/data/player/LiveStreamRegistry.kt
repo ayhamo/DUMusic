@@ -19,6 +19,7 @@
 
 package com.maxrave.domain.data.player
 
+import com.maxrave.common.fork.isOwnStation // fork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,7 @@ object LiveStreamRegistry {
     /** Observed by screens: a seek bar has to turn into a LIVE label the moment a stream is found live. */
     val liveVideoIds: StateFlow<Set<String>> = _liveVideoIds.asStateFlow()
 
-    fun isLive(videoId: String): Boolean = videoId in _liveVideoIds.value
+    fun isLive(videoId: String): Boolean = videoId in _liveVideoIds.value || isOwnStation(videoId) // fork
 
     /** Called with every resolved player response, so a broadcast that has ended stops counting as live. */
     fun recordLiveStatus(

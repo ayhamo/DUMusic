@@ -76,6 +76,8 @@ class OwnPlaysTest {
         val plays = OwnPlays(CoroutineScope(Dispatchers.Unconfined), { told }, { null }, { 1_000_000 })
         plays.onProgress("dQw4w9WgXcQ")
         plays.onListenEnded(song("dQw4w9WgXcQ"), 90_000)
+        plays.onProgress("own:radio:nd:1")
+        plays.onListenEnded(song("own:radio:nd:1"), 90_000)
         plays.onProgress(OWN)
         plays.onProgress(OWN)
         plays.onListenEnded(song(OWN), 90_000)

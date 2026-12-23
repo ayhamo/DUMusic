@@ -36,6 +36,7 @@ import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericPlaybackParameters
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.simpmusic.media_jvm.fork.own.loadOwnSongAhead // fork
 import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TransitionPlan
 import com.maxrave.domain.mediaservice.automix.TransitionPlanner
@@ -54,9 +55,15 @@ import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.analysis.SongAnalyses // fork
+import com.simpmusic.media_jvm.fork.automix.MpvAutomix // fork
+import com.simpmusic.media_jvm.fork.automix.PreviewPlayer // fork
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
 import com.simpmusic.media_jvm.fork.SongLoudness // fork
+import com.simpmusic.media_jvm.fork.addons.PcCopies // fork
+import com.simpmusic.media_jvm.fork.addons.PcDeck // fork
+import org.simpmusic.fork.addonplay.play.ReadyCopy // fork
 import com.simpmusic.media_jvm.fork.SurroundOutput // fork
 import com.simpmusic.media_jvm.memory.MemoryTrimmer
 import kotlinx.coroutines.CancellationException
@@ -119,6 +126,7 @@ class MpvPlayerAdapter(
     private val coroutineScope: CoroutineScope,
     private val dataStoreManager: DataStoreManager,
     private val streamRepository: StreamRepository,
+    private val copies: PcCopies, // fork
 ) : MediaPlayerInterface {
     // Internal state enum for proper state machine
     private enum class InternalState {
@@ -367,6 +375,7 @@ class MpvPlayerAdapter(
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private fun setCrossfading(value: Boolean) {
+        if (!value) automix.cancel() // fork
         if (isCrossfading != value) {
             isCrossfading = value
             notifyListeners { onCrossfadeStateChanged(value) }
@@ -374,6 +383,28 @@ class MpvPlayerAdapter(
     }
 
     private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository) // fork
+
+    // fork: "Mix on the beat", in place of the Auto crossfade where both songs are analysed
+    private val songAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered)) // fork
+    private val automix = // fork
+        MpvAutomix(
+            scope = coroutineScope,
+            analysis = songAnalyses::get,
+            analysed = { songAnalyses.count },
+            decode = songAnalyses::decode,
+            gain = songLoudness::gain,
+            open = ::openRendered,
+            temporary = songAnalyses.temporary,
+            enter = { triggerCrossfadeTransition(getNextMediaItemIndex()) },
+        ) // fork
+
+    /** A player with the user's sound settings, holding a rendered mix paused and silent. */ // fork
+    private fun openRendered(file: File, startSec: Double): MpvPlayer? = // fork
+        createMediaPlayerInternal(PlayableSource(isVideo = false, url = file.absolutePath))?.apply {
+            applyPlaybackLevels()
+            setFadeGain(0.0)
+            loadFile(file.absolutePath, startPaused = true, startMs = (startSec * 1000).toLong())
+        } // fork
 
     // Retry system - mirrors Android CrossfadeExoPlayerAdapter retry logic
     private val recovery = ForkRecovery() // fork: replaces retryCount, retryVideoId and maxRetryCount
@@ -419,6 +450,7 @@ class MpvPlayerAdapter(
         val audioSlaveUrl: String? = null, // For merging: audio URL, becomes a second edl:// stream
         // A live broadcast's HLS playlist; its handle is opened differently (MpvPlayer.create).
         val isLive: Boolean = false,
+        val copy: ReadyCopy? = null, // fork
     )
 
     // ========== Playback Control ==========
@@ -1308,6 +1340,7 @@ class MpvPlayerAdapter(
      * removed from [precachedPlayers] before being promoted, so it belongs to neither collection.
      */
     private fun forEachLiveHandle(action: (MpvPlayer) -> Unit) {
+        automix.player?.let(action) // fork
         currentPlayer?.let(action)
         secondaryPlayer?.let(action)
         precachedPlayers.values.forEach { action(it.player) }
@@ -1611,6 +1644,21 @@ class MpvPlayerAdapter(
         }
         return 0f
     }
+
+    /** A song's audio alone, with a new link when the known one has run out. */ // fork
+    private suspend fun audioUrlForAnalysis(mediaItem: GenericMediaItem): String? = // fork
+        withContext(Dispatchers.IO) { // fork
+            waveformSourceUrl(mediaItem.mediaId)
+                ?: streamRepository.getStream(dataStoreManager, mediaItem.mediaId, isDownloading = false, isVideo = false).lastOrNull()
+        } // fork
+
+    /** The song playing and the next ones, while crossfade is on Auto. */ // fork
+    private fun songsToAnalyse(): List<GenericMediaItem> { // fork
+        if (!crossfadeEnabled || crossfadeDurationMs != DataStoreManager.CROSSFADE_DURATION_AUTO || crossfadeSuppressed) return emptyList()
+        if (internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE) return emptyList()
+        val indices = generateSequence(localCurrentMediaItemIndex) { i -> getNextMediaItemIndex(i).takeIf { it != i } }
+        return indices.take(songAnalyses.ahead).distinct().mapNotNull(playlist::getOrNull).filterNot { LiveStreamRegistry.isLive(it.mediaId) }.toList()
+    } // fork
 
     /**
      * The track's audio alone, found the way [extractPlayableUrl] finds it: a download first, then the
@@ -2072,6 +2120,7 @@ class MpvPlayerAdapter(
         } else {
             Logger.d(TAG, "Creating audio-only player")
             MpvPlayer.create(audioOnly = true, networkCacheSeconds = cacheSeconds, liveStream = source.isLive)
+                ?.also { source.copy?.let(it::playCopy) } // fork
         }
     }
 
@@ -2227,6 +2276,7 @@ class MpvPlayerAdapter(
      * failed. False when its retries are used up.
      */
     private suspend fun retryInternal(): Boolean {
+        if (addons.tookOver(currentPlayer)) return true
         val videoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
         if (isOwnSong(videoId)) return false // fork: the relay has tried again by itself
         val resumeMs = recovery.onFailure(videoId, cachedPosition) ?: return false
@@ -2398,6 +2448,7 @@ class MpvPlayerAdapter(
             Logger.d(TAG, "handleTrackEndInternal: crossfade in progress, ignoring track end")
             return
         }
+        if (automix.heard) return // fork: the mix goes on past this song's end
 
         val shouldCrossfade =
             crossfadeEnabled &&
@@ -2466,6 +2517,7 @@ class MpvPlayerAdapter(
         crossfadeJob =
             coroutineScope.launch {
                 try {
+                    if (skip) automix.cancel() // fork: a mix waiting for the song's end
                     setCrossfading(true)
                     val nextMediaItem = playlist[nextIndex]
                     val nextVideoId = nextMediaItem.mediaId
@@ -2482,7 +2534,7 @@ class MpvPlayerAdapter(
                         } else {
                             null
                         }
-                    val incomingStartMs = plan?.incomingStartMs ?: 0L
+                    val incomingStartMs = automix.incomingStartMs ?: plan?.incomingStartMs ?: 0L // fork
 
                     // Extract URL on IO thread (network), mpv native calls stay on service thread
                     val cachedPrecache = takePrecachedInternal(nextVideoId) // fork: was precachedPlayers.remove
@@ -2565,6 +2617,13 @@ class MpvPlayerAdapter(
                     }
 
                     Logger.d(TAG, "Now playing updated to track $nextIndex during crossfade")
+
+                    if (automix.mixing) { // fork
+                        automix.handOver(nextPlayer)
+                        currentCoroutineContext().ensureActive()
+                        finalizeCrossfade(nextIndex, nextPlayer)
+                        return@launch
+                    } // fork
 
                     // AutoMix: resolve duration and BPM ratio
                     val resolvedConfigDurationMs =
@@ -2651,6 +2710,7 @@ class MpvPlayerAdapter(
         }
         crossfadeFromIndex = -1
         setCrossfading(false)
+        if (revertIndex) currentPlayer?.setFadeVolume(100) // fork: it may have been faded out already
     }
 
     /**
@@ -2740,9 +2800,6 @@ class MpvPlayerAdapter(
     ) {
         val steps = 50
         val delayPerStep = (effectiveDurationMs / steps).coerceAtLeast(20)
-        // A pure 0..100 attenuation per handle: the user's level rides on the master volume and must
-        // come out of the crossfade exactly as it went in.
-        val targetVolume = 100
         val wantDjFilter = djCrossfadeEnabled
         val wantAutoMixRamp = targetSpeedRatio != 1.0f || targetPitchRatio != 1.0f
         val outgoingPlayer = currentPlayer
@@ -2808,11 +2865,9 @@ class MpvPlayerAdapter(
                 val progress = (fadeStart.elapsedNow().inWholeMilliseconds.toFloat() / effectiveDurationMs).coerceIn(0f, 1f)
                 val angle = progress * Math.PI / 2.0
 
-                val fadeOutVolume = (targetVolume * kotlin.math.cos(angle)).toInt()
-                currentPlayer?.setFadeVolume(fadeOutVolume)
-
-                val fadeInVolume = (targetVolume * kotlin.math.sin(angle)).toInt()
-                nextPlayer.setFadeVolume(fadeInVolume)
+                // fork: as loudness; mpv's volume is cubic, so setFadeVolume dipped by 6 dB in the middle
+                currentPlayer?.setFadeGain(kotlin.math.cos(angle)) // fork
+                nextPlayer.setFadeGain(kotlin.math.sin(angle)) // fork
 
                 // DJ-style filter sweep, alongside the volume fade.
                 // S-curve (sigmoid) on the time axis holds both tracks near full spectrum at the
@@ -3384,6 +3439,8 @@ class MpvPlayerAdapter(
                                 }
                             }
 
+                            if (songAnalyses.on) songAnalyses.want(songsToAnalyse()) // fork
+
                             // Check if should trigger crossfade.
                             // Use currentPlayer's time (not the timeline player) for trigger detection.
                             // Block when paused (internalPlayWhenReady=false) to prevent
@@ -3394,16 +3451,14 @@ class MpvPlayerAdapter(
                                 internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE &&
                                 !isCrossfading &&
                                 internalPlayWhenReady &&
-                                !isCurrentTrackVideo() &&
-                                !isNextTrackVideo() &&
+                                (songAnalyses.on || (!isCurrentTrackVideo() && !isNextTrackVideo())) && // fork: a mix may have a picture
                                 !isCurrentTrackLive() &&
                                 !isNextTrackLive() &&
                                 !isCurrentTrackTooShortForCrossfade() &&
                                 !isPassthroughInvolved() && // fork
                                 !isWithinAlbum()
                             ) {
-                                val player = currentPlayer
-                                if (player != null) {
+                                currentPlayer?.let { player -> // fork: was an if, so that a mix can leave it
                                     val dur = player.length
                                     val pos = player.time
                                     if (dur > 0 && pos > 0) {
@@ -3413,6 +3468,14 @@ class MpvPlayerAdapter(
                                         val preparationBufferMs = if (isPrecached) 0L else 3000L
                                         val isAutoMode = crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO
                                         val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: ""
+                                        if (isAutoMode && songAnalyses.on) { // fork
+                                            val nextItem = if (hasNextMediaItem()) playlist.getOrNull(getNextMediaItemIndex()) else null
+                                            val plain = internalPlaybackSpeed == 1f && internalPlaybackPitch == 1f
+                                            if (automix.tick(player, playlist[localCurrentMediaItemIndex], nextItem, plain, mayPlan = !addons.swapping)) return@let
+                                        } else { // fork
+                                            automix.cancel() // fork
+                                        }
+                                        if (isCurrentTrackVideo() || isNextTrackVideo()) return@let // fork
                                         if (isAutoMode) measureTrackStructures(currentVideoId, nextVideoId ?: "")
                                         val plan = if (isAutoMode) transitionPlan(currentVideoId, nextVideoId ?: "") else null
                                         val resolvedDurationMs =
@@ -3440,6 +3503,8 @@ class MpvPlayerAdapter(
                                         }
                                     }
                                 }
+                            } else if (internalPlayWhenReady && !isCrossfading && !automix.mixing) { // fork
+                                automix.cancel() // fork: no longer allowed, and a rendered mix would start by itself
                             }
                         }
                     } catch (_: Exception) {
@@ -3455,6 +3520,72 @@ class MpvPlayerAdapter(
         positionUpdateJob?.cancel()
         positionUpdateJob = null
     }
+
+    // fork
+    /** What the addons' copies need of this player; the work itself is in `fork/addons`. */
+    private val addonDeck =
+        object : PcDeck {
+            override val steady: MpvPlayer?
+                get() =
+                    currentPlayer?.takeIf {
+                        internalState == InternalState.PLAYING && !isCrossfading && remote == null && currentLoadJob?.isActive != true && !currentPlayerIsVideo
+                    }
+            override val item get() = currentMediaItem
+            override val nextItem
+                get() = playlist.getOrNull(getNextMediaItemIndex())?.takeIf { hasNextMediaItem() && internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE }
+            override val wantsToPlay get() = internalPlayWhenReady
+            override val speed get() = internalPlaybackSpeed
+
+            override fun isOffLimits(item: GenericMediaItem) =
+                remote != null || LiveStreamRegistry.isLive(item.mediaId) || (watchVideoEnabled && item.isVideo())
+
+            override fun msUntilNext(): Long {
+                val player = currentPlayer ?: return 0
+                val from = currentMediaItem?.mediaId.orEmpty()
+                val to = nextItem?.mediaId.orEmpty()
+                val fadeMs =
+                    when {
+                        !crossfadeEnabled -> 0
+                        crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO -> resolveAutoCrossfadeDurationMs(from, to)
+                        else -> crossfadeDurationMs
+                    }
+                val end = automix.startsAtMs ?: transitionPlans["$from>$to"]?.outgoingStartMs ?: (player.length - fadeMs)
+                return ((end - player.time) / internalPlaybackSpeed.coerceAtLeast(0.1f)).toLong()
+            }
+
+            override fun knownDurationMs(videoId: String) = precachedPlayers[videoId]?.player?.length?.takeIf { it > 0 }
+
+            override fun build(videoId: String): MpvPlayer? =
+                MpvPlayer.create(audioOnly = true)?.also {
+                    it.setFadeVolume(0)
+                    it.applyPlaybackLevels()
+                    songLoudness.follow(it, videoId)
+                }
+
+            override suspend fun youtubeUrl(item: GenericMediaItem) =
+                withContext(Dispatchers.IO) { youtubeSource(item.mediaId, shouldFindVideo = false) }?.takeIf { !it.isLive }?.let(::buildPlaybackUrl)
+
+            override fun take(spare: MpvPlayer) {
+                val old = currentPlayer
+                setupPlayerEventsInternal(spare)
+                currentPlayer = spare
+                old?.let(::cleanupPlayerInternal)
+                spare.applyPlaybackLevels()
+            }
+
+            override fun reload() {
+                currentMediaItem?.let { precachedPlayers.remove(it.mediaId)?.player?.release() }
+                loadAndPlayTrackInternal(localCurrentMediaItemIndex, cachedPosition, shouldPlay = internalPlayWhenReady)
+            }
+
+            override fun prepareAgain(videoId: String) {
+                if (isCrossfading || videoId == currentMediaItem?.mediaId) return
+                precachedPlayers.remove(videoId)?.let { cleanupPlayerInternal(it.player) }
+                triggerPrecachingInternal()
+            }
+        }
+    private val addons = copies.attach(addonDeck, coroutineScope) { id -> waveformSourceUrl(id)?.let(StreamRelay::wrap) }
+    // end fork
 
     /**
      * Trigger precaching
@@ -3503,6 +3634,7 @@ class MpvPlayerAdapter(
                             continue
                         }
 
+                        loadOwnSongAhead(mediaItem.mediaId) // fork
                         // Network extraction on IO, mpv native calls on the service thread
                         val source = withContext(Dispatchers.IO) { extractPlayableUrl(mediaItem) }
 
@@ -3750,7 +3882,7 @@ class MpvPlayerAdapter(
             mediaItem.isVideo() &&
                 dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == DataStoreManager.TRUE
         val videoId = mediaItem.mediaId
-        if (isOwnSong(videoId)) return ownSongAddress(videoId)?.let { PlayableSource(isVideo = false, url = it) } // fork
+        if (isOwnSong(videoId)) return ownSongAddress(videoId)?.let { PlayableSource(isVideo = false, url = it, isLive = LiveStreamRegistry.isLive(videoId)) } // fork
 
         // Check downloads first
         val downloadFiles =
@@ -3765,6 +3897,16 @@ class MpvPlayerAdapter(
             }
         }
 
+        if (!shouldFindVideo) copies.readyFor(videoId)?.let { return PlayableSource(isVideo = false, url = copies.relay.link(it), copy = it) } // fork
+
+        return youtubeSource(videoId, shouldFindVideo) // fork: the rest was one function with the above
+    }
+
+    /** YouTube's own streams. */ // fork
+    private suspend fun youtubeSource( // fork
+        videoId: String, // fork
+        shouldFindVideo: Boolean, // fork
+    ): PlayableSource? { // fork
         // A live broadcast is one HLS playlist carrying audio and video together: there is nothing
         // to merge, and nothing about it is in the format table (see StreamRepositoryImpl).
         if (LiveStreamRegistry.isLive(videoId)) return liveStreamSource(videoId, asVideo = shouldFindVideo)

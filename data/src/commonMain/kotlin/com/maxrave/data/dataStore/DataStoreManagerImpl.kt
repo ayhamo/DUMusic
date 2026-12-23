@@ -574,6 +574,18 @@ internal class DataStoreManagerImpl(
     // fork
     override suspend fun setDuetSides(on: Boolean) = store(LYRICS_DUET_SIDES, if (on) TRUE else FALSE)
 
+    // fork
+    override val automixV2: Flow<Boolean> = settingsDataStore.data.map { it[AUTOMIX_V2] == TRUE }.distinctUntilChanged()
+
+    // fork
+    override suspend fun setAutomixV2(on: Boolean) = store(AUTOMIX_V2, if (on) TRUE else FALSE)
+
+    // fork
+    override val automixAppleBeats: Flow<Boolean> = settingsDataStore.data.map { it[AUTOMIX_APPLE_BEATS] == TRUE }.distinctUntilChanged()
+
+    // fork
+    override suspend fun setAutomixAppleBeats(on: Boolean) = store(AUTOMIX_APPLE_BEATS, if (on) TRUE else FALSE)
+
     override val translationLanguage =
         settingsDataStore.data.map { preferences ->
             val languageValue = language.first()
@@ -2262,6 +2274,8 @@ internal class DataStoreManagerImpl(
         val LYRICS_YOUTUBE_TRANSCRIPT_FOR_VIDEOS = stringPreferencesKey("lyrics_youtube_transcript_for_videos")
         val LYRICS_YOUTUBE_AUTO_CAPTIONS = stringPreferencesKey("lyrics_youtube_auto_captions")
         val LYRICS_DUET_SIDES = stringPreferencesKey("lyrics_duet_sides") // fork
+        val AUTOMIX_V2 = stringPreferencesKey("automix_v2") // fork
+        val AUTOMIX_APPLE_BEATS = stringPreferencesKey("automix_apple_beats") // fork
         val TRANSLATION_LANGUAGE = stringPreferencesKey("translation_language")
         val USE_TRANSLATION_LANGUAGE = stringPreferencesKey("use_translation_language")
 
