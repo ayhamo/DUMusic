@@ -91,6 +91,7 @@ import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.repository.UsageStatisticsRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.LyricsCanvasRepository
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
@@ -214,6 +215,7 @@ class SharedViewModel(
     var showedUpdateDialog: Boolean = false
 
     private val appIdentity: AppIdentity by inject()
+    private val lyricsOffsetRepository: LyricsOffsetRepository by inject() // fork
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
@@ -2558,13 +2560,7 @@ class SharedViewModel(
 
     fun getLyricsStyle() = dataStoreManager.lyricsStyle
 
-    fun getLyricsOffsetMs() = dataStoreManager.lyricsOffsetMs
-
-    fun setLyricsOffsetMs(offsetMs: Int) {
-        viewModelScope.launch {
-            dataStoreManager.setLyricsOffsetMs(offsetMs)
-        }
-    }
+    fun getLyricsOffsetMs() = lyricsOffsetRepository.totalMs // fork: all offsets together
 
     fun setThemeMode(mode: String) {
         viewModelScope.launch {
@@ -2854,6 +2850,8 @@ enum class LyricsProvider {
     LRC_RED,
     KUGOU,
     NETEASE,
+    MUSIXMATCH, // fork
+    PAXSENIX, // fork
     AI,
     OFFLINE,
 }
@@ -2869,6 +2867,8 @@ val LyricsSource.provider: LyricsProvider
             LyricsSource.KUGOU -> LyricsProvider.KUGOU
             LyricsSource.NETEASE -> LyricsProvider.NETEASE
             LyricsSource.YOUTUBE -> LyricsProvider.YOUTUBE
+            LyricsSource.MUSIXMATCH -> LyricsProvider.MUSIXMATCH // fork
+            LyricsSource.PAXSENIX -> LyricsProvider.PAXSENIX // fork
         }
 
 data class NowPlayingScreenData(

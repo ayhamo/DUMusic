@@ -63,7 +63,7 @@ internal fun LyricText(
             text = text,
             style = style.copy(textDirection = TextDirection.ContentOrLtr),
             modifier = modifier,
-            textAlign = if (alignmentDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
+            textAlign = lineSideTextAlign() ?: if (alignmentDirection == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left, // fork: duet sides
             color = color,
             maxLines = maxLines,
             softWrap = softWrap,

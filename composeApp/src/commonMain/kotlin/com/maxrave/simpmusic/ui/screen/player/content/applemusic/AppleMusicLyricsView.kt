@@ -96,7 +96,9 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_betterlyrics
 import simpmusic.composeapp.generated.resources.lyrics_provider_lrc
 import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
+import simpmusic.composeapp.generated.resources.musixmatch // fork
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.paxsenix // fork
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.rich_synced
 import simpmusic.composeapp.generated.resources.spotify_lyrics_provider
@@ -304,8 +306,6 @@ internal fun AppleMusicLyricsView(
                     ) {
                         if (lyricsData.hasTiming()) {
                             LyricsOffsetFloatingControl(
-                                offsetMs = state.lyricsOffsetMs.toInt(),
-                                onOffsetChange = actions.onLyricsOffsetChange,
                                 backdrop = null,
                                 // Adjusting counts as touching the page, or the cluster hides mid-tap.
                                 onInteraction = { interactionTick++ },
@@ -417,5 +417,7 @@ private fun appleMusicLyricsProviderText(lyricsData: NowPlayingScreenData.Lyrics
         LyricsProvider.LRC_RED -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.lrc_red))
         LyricsProvider.KUGOU -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.kugou))
         LyricsProvider.NETEASE -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.netease))
+        LyricsProvider.MUSIXMATCH -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.musixmatch)) // fork
+        LyricsProvider.PAXSENIX -> stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.paxsenix)) // fork
         LyricsProvider.AI -> ""
     }

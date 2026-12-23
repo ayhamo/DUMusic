@@ -1162,7 +1162,6 @@ private fun FullscreenLyricsList(
     color: Color,
     backdrop: PlatformBackdrop,
 ) {
-    val lyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
     Box(modifier = Modifier.fillMaxSize()) {
         Crossfade(
             targetState = lyricsData != null,
@@ -1212,8 +1211,6 @@ private fun FullscreenLyricsList(
         // over the dimmest lines. Glass, like the rest of this page's floating chrome.
         if (lyricsData.hasTiming()) {
             LyricsOffsetFloatingControl(
-                offsetMs = lyricsOffsetMs,
-                onOffsetChange = { sharedViewModel.setLyricsOffsetMs(it) },
                 backdrop = backdrop,
                 modifier =
                     Modifier

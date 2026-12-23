@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.maxrave.domain.data.model.streams.TimeLine
-import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.mediaservice.handler.ControlState
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.titleMarquee
@@ -1020,6 +1020,6 @@ private fun rememberPreviousVolume(volume: Float): Float {
  */
 @Composable
 private fun rememberLyricsNowMs(timeline: TimeLine): Long {
-    val offsetMs by koinInject<DataStoreManager>().lyricsOffsetMs.collectAsState(0)
+    val offsetMs by koinInject<LyricsOffsetRepository>().totalMs.collectAsState(0) // fork: all offsets together
     return timeline.current - offsetMs
 }

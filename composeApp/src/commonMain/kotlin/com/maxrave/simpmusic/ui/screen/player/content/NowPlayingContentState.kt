@@ -207,8 +207,6 @@ class NowPlayingContentActions(
     val onWriteComment: (draft: String) -> Unit,
     val onShowFullscreenLyrics: () -> Unit,
     val onShowVoteDialog: () -> Unit,
-    /** Writes the lyrics timing offset — the same value Settings › Lyrics edits. */
-    val onLyricsOffsetChange: (Int) -> Unit,
     val onEnterFullscreenVideo: () -> Unit,
     val onDismiss: () -> Unit,
     val onToolbarVisibilityChange: (Boolean) -> Unit,

@@ -89,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.repository.LyricsRomanizerRepository
 import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.domain.data.model.metadata.Line
@@ -454,6 +455,7 @@ fun LyricsView(
     footerContent: (@Composable () -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
+    offsets: LyricsOffsetRepository = koinInject(), // fork
 ) {
     val listState = rememberLazyListState()
     // AMLL drops blur to zero while the user is scrolling by hand (resolveBlurLevel:
@@ -472,7 +474,8 @@ fun LyricsView(
     // earlier moment is the one the sheet must light up for. Early in a track this can go negative,
     // which the `now <= 0L` guard below already reads as "no line yet" — correct, since in heard
     // time the song has not reached its first line.
-    val lyricsOffsetMs by dataStoreManager.lyricsOffsetMs.collectAsStateWithLifecycle(0)
+    val lyricsOffsetMs by offsets.totalMs.collectAsStateWithLifecycle(0) // fork: all offsets together
+    val duetSides by dataStoreManager.duetSides.collectAsStateWithLifecycle(true) // fork
 
     // Read here rather than taken as a parameter: all four call sites (the fullscreen sheet and
     // the three player styles) want the user's one choice, so making them each thread it through
@@ -817,12 +820,12 @@ fun LyricsView(
                                         ),
                             ) {
                                 Box(modifier = Modifier.padding(horizontal = AppleMusicLyricPaddingX)) {
-                                    renderLine()
+                                    OnLineSide(line.side.takeIf { duetSides }) { renderLine() } // fork
                                 }
                             }
                         }
                     } else {
-                        renderLine()
+                        OnLineSide(line.side.takeIf { duetSides }) { renderLine() } // fork
                     }
                 }
             }
@@ -1009,7 +1012,7 @@ fun RichSyncLyricsLineItem(
         CompositionLocalProvider(LocalLayoutDirection provides lineDirection) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = lineSideArrangement(4.dp), // fork: duet sides
                 verticalArrangement =
                     if (wrappedLineSpacing > 0.dp) Arrangement.spacedBy(wrappedLineSpacing) else Arrangement.Center,
             ) {

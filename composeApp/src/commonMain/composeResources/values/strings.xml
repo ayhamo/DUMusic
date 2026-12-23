@@ -525,6 +525,10 @@
     <string name="lyrics_offset">Lyrics timing offset</string>
     <string name="lyrics_offset_message">Shift every lyric line by this many milliseconds. Use a positive number when you hear the audio later than you see it, which is what Bluetooth headphones do, and a negative number to make the lyrics appear earlier.</string>
     <string name="lyrics_offset_value">%1$s ms</string>
+    <string name="lyrics_offset_all_songs">All songs</string> <!-- fork -->
+    <string name="lyrics_offset_this_song">This song</string> <!-- fork -->
+    <string name="lyrics_duet_sides">Duet sides</string> <!-- fork -->
+    <string name="lyrics_duet_sides_description">Show each singer of a duet on their own side of the lyrics</string> <!-- fork -->
     <string name="lyrics_offset_invalid">Enter a whole number of milliseconds</string>
     <string name="lyrics_romanization">Lyrics romanization</string>
     <string name="lyrics_romanization_description">Show lyrics in Latin script for the languages you pick</string>
@@ -647,6 +651,8 @@
     <string name="lrc_red" translatable="false">lrc.red</string>
     <string name="kugou" translatable="false">KuGou</string>
     <string name="netease" translatable="false">NetEase</string>
+    <string name="musixmatch" translatable="false">Musixmatch</string> <!-- fork -->
+    <string name="paxsenix" translatable="false">PaxSenix (Apple Music)</string> <!-- fork -->
     <string name="lyrics_provided_by">Lyrics provided by %1$s</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
