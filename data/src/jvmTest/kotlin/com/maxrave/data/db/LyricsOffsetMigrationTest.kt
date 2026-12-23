@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.maxrave.domain.data.entities.LyricsOutputOffsetEntity
 import com.maxrave.domain.data.entities.LyricsSongOffsetEntity
+import com.maxrave.domain.data.entities.SavedQueueEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -17,11 +18,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** A database as each released version left it opens in this one, keeps its rows and takes offsets. */
+/** A database as each released version left it opens in this one, keeps its rows and takes offsets and saved queues. */
 class LyricsOffsetMigrationTest {
     @Test
     fun everyReleasedVersionSince29Migrates() {
-        for (version in 29..35) {
+        for (version in 29..36) {
             val folder = File.createTempFile("offsets", "").apply { delete(); mkdirs() }
             try {
                 val file = File(folder, "music.db").absolutePath
@@ -77,6 +78,14 @@ class LyricsOffsetMigrationTest {
                 val buds = LyricsOutputOffsetEntity("bluetooth:Buds", 250)
                 dao.saveOutputOffset(buds)
                 assertEquals(listOf(buds), dao.outputOffsets().first())
+                val queues = database.getSavedQueueDao()
+                for (name in listOf("first", "second", "third")) {
+                    queues.insert(SavedQueueEntity(name = name, listTrack = emptyList(), trackIndex = 0, positionMs = 73_000))
+                }
+                queues.keepNewest(2)
+                assertEquals(listOf("third", "second"), queues.all().first().map { it.name })
+                queues.delete(queues.all().first().first().id)
+                assertEquals(listOf("second"), queues.all().first().map { it.name })
                 assertEquals(listOf("kept"), database.getDatabaseDao().getSearchHistory().map { it.query })
             } finally {
                 database.close()

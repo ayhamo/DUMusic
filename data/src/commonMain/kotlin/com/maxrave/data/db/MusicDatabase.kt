@@ -55,6 +55,7 @@ import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.entities.QueueEntity
 import com.maxrave.domain.data.entities.RecognizedSongEntity
+import com.maxrave.domain.data.entities.SavedQueueEntity // fork
 import com.maxrave.domain.data.entities.SearchHistory
 import com.maxrave.domain.data.entities.SetVideoIdEntity
 import com.maxrave.domain.data.entities.SongEntity
@@ -78,9 +79,9 @@ import com.maxrave.domain.data.entities.PendingDownloadEntity
         BlockedSongEntity::class, BlockedArtistEntity::class, PlaybackPositionEntity::class, RecognizedSongEntity::class,
         EqualizerPresetEntity::class, EqualizerOutputEntity::class, PendingDownloadEntity::class,
         CarPinnedPlaylistEntity::class,
-        LyricsSongOffsetEntity::class, LyricsOutputOffsetEntity::class, // fork
+        LyricsSongOffsetEntity::class, LyricsOutputOffsetEntity::class, SavedQueueEntity::class, // fork
     ],
-    version = 36, // fork
+    version = 37, // fork
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3), AutoMigration(
@@ -183,6 +184,15 @@ import com.maxrave.domain.data.entities.PendingDownloadEntity
         AutoMigration(31, 36),
         AutoMigration(30, 36),
         AutoMigration(29, 36),
+        // fork: 37 adds saved_queue. One new table and nothing else.
+        AutoMigration(36, 37),
+        AutoMigration(35, 37),
+        AutoMigration(34, 37),
+        AutoMigration(33, 37),
+        AutoMigration(32, 37),
+        AutoMigration(31, 37),
+        AutoMigration(30, 37),
+        AutoMigration(29, 37),
     ],
 )
 @ConstructedBy(MusicDatabaseConstructor::class)
@@ -193,6 +203,8 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun getSyncDao(): SyncDao
 
     abstract fun getLyricsOffsetDao(): LyricsOffsetDao // fork
+
+    abstract fun getSavedQueueDao(): SavedQueueDao // fork
 
     /**
      * Rewrite the database file so the pages a bulk delete freed go back to the filesystem.

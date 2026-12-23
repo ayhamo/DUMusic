@@ -23,10 +23,14 @@ import com.maxrave.domain.data.player.AudioEffects
 import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.PassthroughState // fork
+import com.simpmusic.media_jvm.fork.SurroundOutput // fork
+import com.simpmusic.media_jvm.fork.mpvVolumeFactor // fork
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import java.util.Locale
 import kotlin.math.log2 // fork
+import kotlinx.coroutines.Job // fork
 
 private const val TAG = "MpvPlayer"
 
@@ -96,6 +100,9 @@ open class MpvPlayerEventAdapter {
 
     /** `MPV_EVENT_START_FILE`. */
     open fun opening(player: MpvPlayer) {}
+
+    /** fork: this song is about to take the whole output for itself, see SurroundOutput. */
+    open fun passingThrough(player: MpvPlayer) {}
 }
 
 /**
@@ -345,6 +352,13 @@ class MpvPlayer private constructor(
                 },
             )
 
+            // fork
+            if (SurroundOutput.enabled) {
+                option("audio-channels", SurroundOutput.LAYOUTS)
+                option("audio-spdif", SurroundOutput.PASSED_CODECS)
+            }
+            // end fork
+
             // ALWAYS pin the video output explicitly, on every branch.
             //
             // mpv picks the VO during mpv_initialize(). Leaving it unset lets mpv auto-probe, and
@@ -421,6 +435,8 @@ class MpvPlayer private constructor(
                     lib.mpv_set_property_string(ctx, "vo", "null")
                 }
             }
+
+            if (SurroundOutput.enabled) lib.mpv_hook_add(ctx, 0L, "on_preloaded", 0) // fork
 
             return MpvPlayer(ctx, lib, frameSource).also {
                 it.start()
@@ -562,8 +578,17 @@ class MpvPlayer private constructor(
                 // it exists. An earlier setMasterVolume/setFadeVolume therefore may have fallen back
                 // to the software volume — which would then multiply against the mixer level the
                 // previous track left behind. Re-apply now that the real target is reachable.
+                // fork
+                if (passthrough.onOutputOpened(getPropertyString("audio-out-params/format"))) {
+                    Logger.w(TAG, "The output takes no untouched stream; mpv decodes it")
+                    applyAudioFilters()
+                    setRate(rate)
+                }
+                // end fork
                 applyVolume()
             }
+
+            MpvEventId.HOOK -> event.data?.let { onFileOpened(MpvEventHook(it).apply { read() }.id) } // fork
 
             MpvEventId.SEEK -> listener?.seeking(this)
 
@@ -627,6 +652,41 @@ class MpvPlayer private constructor(
         lastEmittedPlaying = playing
         if (playing) eventListener?.playing(this) else eventListener?.paused(this)
     }
+
+    // fork
+    private val passthrough = PassthroughState()
+
+    /** This song goes to the receiver untouched: volume, filters and fades must leave it alone. */
+    val isPassedThrough: Boolean get() = passthrough.isOn
+
+    /** Loaded ahead of its turn, and it would have taken the output from the song playing. */
+    val isHeldBack: Boolean get() = passthrough.isHeldBack
+
+    /** Call before this handle is to be heard. False when it was held back: load the song again. */
+    fun claim(): Boolean = passthrough.claim()
+
+    @Volatile
+    private var rate = 1f
+
+    /** mpv has opened the file and waits here, before it opens the output. */
+    private fun onFileOpened(hookId: Long) {
+        try {
+            val tracks = getPropertyString("track-list/count")?.toIntOrNull() ?: 0
+            val audio = (0 until tracks).firstOrNull { getPropertyString("track-list/$it/type") == "audio" }
+            val codec = audio?.let { getPropertyString("track-list/$it/codec") }
+            when (passthrough.onFileOpened(codec, rate)) {
+                PassthroughState.Decision.DECODE -> if (SurroundOutput.isPassed(codec)) setPropertyString("audio-spdif", "")
+                PassthroughState.Decision.HOLD_BACK -> setPropertyString("aid", "no")
+                PassthroughState.Decision.PASS -> {
+                    writeAf("")
+                    eventListener?.passingThrough(this)
+                }
+            }
+        } finally {
+            lib.mpv_hook_continue(ctx, hookId)
+        }
+    }
+    // end fork
 
     // ================= transport =================
 
@@ -769,6 +829,27 @@ class MpvPlayer private constructor(
         }
     }
 
+    // fork
+    /** This song's own level, see SongLoudness. Rides on the software volume, which belongs to this handle alone. */
+    @Volatile
+    private var loudnessFactor = 1.0
+    private var loudnessJob: Job? = null
+
+    fun setLoudnessGain(gainDb: Float) {
+        if (isReleased) return
+        synchronized(volumeLock) {
+            loudnessFactor = mpvVolumeFactor(gainDb)
+            applyVolume()
+        }
+    }
+
+    /** [job] sets this handle's level and is cancelled with the handle. */
+    fun followLoudness(job: Job) {
+        loudnessJob?.cancel()
+        loudnessJob = job
+    }
+    // end fork
+
     /**
      * `volume` is mpv's *software* volume: applied inside the filter chain, so audio already queued
      * in the audio-output buffer keeps playing at the previous level — audible as a couple of
@@ -778,15 +859,17 @@ class MpvPlayer private constructor(
      * multiply). When the audio output exposes no mixer control, all three collapse into the
      * software volume so the user's level is still honoured.
      */
-    private fun applyVolume() =
+    private fun applyVolume() {
+        if (isPassedThrough) return // fork: `ao-volume` would be Windows' own volume here
         synchronized(volumeLock) {
             val master = masterPercent * sleepPercent / 100.0
             if (setPropertyDouble("ao-volume", master, logFailure = false) >= 0) {
-                setPropertyDouble("volume", fadePercent.toDouble())
+                setPropertyDouble("volume", fadePercent * loudnessFactor) // fork: loudnessFactor
             } else {
-                setPropertyDouble("volume", master * fadePercent / 100.0)
+                setPropertyDouble("volume", master * fadePercent / 100.0 * loudnessFactor) // fork: loudnessFactor
             }
         }
+    }
 
     fun setMute(mute: Boolean) {
         if (isReleased) return
@@ -795,6 +878,8 @@ class MpvPlayer private constructor(
 
     fun setRate(rate: Float) {
         if (isReleased) return
+        this.rate = rate // fork
+        if (isPassedThrough) return // fork
         setPropertyDouble("speed", rate.toDouble())
     }
 
@@ -1047,6 +1132,7 @@ class MpvPlayer private constructor(
      * mpv's own speed filter follows this whole list; a fixed gain per channel sounds the same on either side.
      */
     private fun applyAudioFilters(): Boolean {
+        if (isPassedThrough) return true // fork
         val others = listOfNotNull(eqEntry) + fxEntries + crossfadeEntries
         val last = listOfNotNull(outputMixEntry)
         val eightD = eightDEntries()
@@ -1358,6 +1444,7 @@ class MpvPlayer private constructor(
     fun release() {
         if (isReleased) return
         isReleased = true
+        loudnessJob?.cancel() // fork
         eventListener = null
         pumpRunning = false
         // Kick a concurrent mpv_wait_event awake so the pump sees pumpRunning=false now
@@ -1372,7 +1459,7 @@ class MpvPlayer private constructor(
         pumpThread = null
         val frameSource = videoFrames
 
-        Thread({
+        val closing = Thread({ // fork: had no name
             // Join WITHOUT a timeout. The pump may still be inside a JNA call against this
             // handle (e.g. AUDIO_RECONFIG -> applyVolume -> mpv_set_property during the EOF
             // audio teardown), and destroying the core underneath that call is a
@@ -1396,7 +1483,9 @@ class MpvPlayer private constructor(
             } catch (e: Throwable) {
                 Logger.w(TAG, "Error destroying mpv handle: ${e.message}")
             }
-        }, "Mpv-Release").apply { isDaemon = true }.start()
+        }, "Mpv-Release").apply { isDaemon = true }
+        if (isPassedThrough) SurroundOutput.closing = closing // fork
+        closing.start()
     }
 
     // ================= native helpers =================
