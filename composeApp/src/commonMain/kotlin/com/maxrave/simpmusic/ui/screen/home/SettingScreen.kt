@@ -516,6 +516,8 @@ import simpmusic.composeapp.generated.resources.maxrave_dev
 import simpmusic.composeapp.generated.resources.monthly
 import simpmusic.composeapp.generated.resources.never
 import simpmusic.composeapp.generated.resources.no_account
+import simpmusic.composeapp.generated.resources.fork_crossfade_on_skip // fork
+import simpmusic.composeapp.generated.resources.fork_crossfade_on_skip_description // fork
 import simpmusic.composeapp.generated.resources.fork_surround // fork
 import simpmusic.composeapp.generated.resources.fork_surround_description // fork
 import simpmusic.composeapp.generated.resources.normalize_volume
@@ -2186,6 +2188,19 @@ fun SettingScreen(
                                 switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
                                 isEnable = !castState.isRemote,
                             )
+                            // fork
+                            ForkSwitchItem(
+                                key = ForkPrefs.CROSSFADE_ON_SKIP,
+                                title = stringResource(Res.string.fork_crossfade_on_skip),
+                                subtitle =
+                                    if (castState.isRemote) {
+                                        stringResource(Res.string.not_available_while_casting)
+                                    } else {
+                                        stringResource(Res.string.fork_crossfade_on_skip_description)
+                                    },
+                                enabled = !castState.isRemote,
+                            )
+                            // end fork
     //                        }
                         }
                     }

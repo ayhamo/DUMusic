@@ -66,7 +66,8 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/media/media-jvm/.../mpv/MpvLibrary.kt` | mpv's hook calls |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
 | `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
-| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough |
+| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt`, `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Crossfade on Next and Previous: `skipTo` starts SimpMusic's own crossfade, a plain one when it is set to Auto (`core/domain/.../fork/SkipFade.kt`) |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough. Under Crossfade: Crossfade on Next and Previous |
 | `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
 | `core/data/.../db/MusicDatabase.kt`, `core/data/.../di/RepositoryModule.kt` | Database 37: one table, `saved_queue` (`SavedQueueEntity`, `SavedQueueDao`, `SavedQueuesImpl`) |
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |

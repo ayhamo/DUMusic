@@ -1567,4 +1567,6 @@
     <string name="fork_sort_reversed">Reversed, last added first</string>
     <string name="fork_sort_title">Title, A to Z</string>
     <string name="fork_sort_title_reversed">Title, Z to A</string>
+    <string name="fork_crossfade_on_skip">Crossfade on Next and Previous</string>
+    <string name="fork_crossfade_on_skip_description">Blend into the song you skip to instead of cutting. Pressing again during the blend cuts</string>
 </resources>

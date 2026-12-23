@@ -37,6 +37,7 @@ fun ForkSwitchItem(
     key: String,
     title: String,
     subtitle: String,
+    enabled: Boolean = true,
 ) {
     val dataStoreManager = koinInject<DataStoreManager>()
     val scope = rememberCoroutineScope()
@@ -44,6 +45,8 @@ fun ForkSwitchItem(
     SettingItem(
         title = title,
         subtitle = subtitle,
+        smallSubtitle = true,
         switch = on to { scope.launch { dataStoreManager.setForkSwitch(key, it) } },
+        isEnable = enabled,
     )
 }
