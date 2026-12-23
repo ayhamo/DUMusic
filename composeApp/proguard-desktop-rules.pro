@@ -415,3 +415,9 @@
 # JNA references the signature-polymorphic java.lang.invoke.MethodHandle.invoke(...) overloads, which
 # ProGuard can't resolve as concrete methods. JNA itself is kept above; suppress these warnings.
 -dontwarn com.sun.jna.**
+
+# fork: InnerTubeX (serializers) and the JavaScript engine it runs YouTube's player code in
+-keep class com.metrolist.innertubex.** { *; }
+-dontwarn com.metrolist.innertubex.**
+-keep class meow.nyx.quackjs.** { *; }
+-dontwarn meow.nyx.quackjs.**

@@ -228,3 +228,6 @@
 -dontwarn io.sentry.instrumentation.file.SentryFileOutputStream$Factory
 -dontwarn io.sentry.okhttp.SentryOkHttpEventListener
 -dontwarn io.sentry.okhttp.SentryOkHttpInterceptor
+
+# fork: InnerTubeX runs YouTube's player code in QuackJS
+-keep class meow.nyx.quackjs.** { *; }
