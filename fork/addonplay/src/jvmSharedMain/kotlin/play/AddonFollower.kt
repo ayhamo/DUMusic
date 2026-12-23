@@ -61,6 +61,9 @@ internal class AddonFollower(
 
         @Volatile var failures = 0
 
+        /** Nothing was found, and the song's ISRC wasn't known then. */
+        @Volatile var missedWithoutIsrc = false
+
         /** For how many ticks the copy has been waiting for data. */
         var stalledTicks = 0
 
@@ -177,6 +180,11 @@ internal class AddonFollower(
         val work = work(song.id)
         val ready = work.ready?.takeIf(::isWanted)
         val asked = asked(addons, choice)
+        // The lyrics came after the search and told the ISRC: the kept answers are matched once more.
+        if (work.missedWithoutIsrc && !work.busy && song.withIsrc().isrc != null) {
+            work.missedWithoutIsrc = false
+            work.tryAt = 0
+        }
         when {
             // The very file that plays was found again.
             ready != null && source != null && ready !== source && ready.copy.isSameFile(source.copy) -> work.ready = source
@@ -222,7 +230,7 @@ internal class AddonFollower(
         // Its length arrives with its first bytes, and tells the right row from a remix.
         if (!work.searched && (track.song.durationSec != null || now.positionSec > LENGTH_WAIT_SEC)) {
             work.searched = true
-            scope.launch { guarded("a search") { resolver.find(asked, track.song, options(book.atmos.value, track.youtubeKbps)) } }
+            scope.launch { guarded("a search") { resolver.find(asked, track.song.withIsrc(), options(book.atmos.value, track.youtubeKbps)) } }
         }
         if (now.nextInSec > OPEN_AHEAD_SEC || work.busy || now() < work.tryAt || readyFor(id) != null) return
         look(work, track, asked, Quality.LOSSY) { player.reloadNext(id) }
@@ -234,8 +242,10 @@ internal class AddonFollower(
                 val options = options(book.atmos.value, track.youtubeKbps).copy(minRank = minRank)
                 // Also for a search that fails: it may have cost one of the addon's requests.
                 work.tryAt = now() + MISS_MS
-                val found = finder.find(asked, track.song, options)
+                val song = track.song.withIsrc()
+                val found = finder.find(asked, song, options)
                 work.tryAt = now() + if (found.limited) LIMITED_MS else MISS_MS
+                work.missedWithoutIsrc = found.ready == null && !found.limited && song.isrc == null
                 if (found.ready != null) {
                     work.ready = found.ready
                     then()

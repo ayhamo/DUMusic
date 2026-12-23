@@ -2227,7 +2227,7 @@ class SharedViewModel(
             LyricsSource.OWN -> // fork
                 flow { lyricsCanvasRepository.getOwnLyrics(song.videoId)?.let { emit(Resource.Success(it)) } }
 
-            else -> lyricsCanvasRepository.getLyricsFrom(source, song.title, artist, duration)
+            else -> lyricsCanvasRepository.getLyricsFrom(source, song.title, artist, duration, song.videoId) // fork: videoId
         }
 
     private class SourceLyrics(

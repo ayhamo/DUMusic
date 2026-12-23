@@ -125,6 +125,8 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 | `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt` | The same three things as on the phone |
 | `composeApp/.../ui/screen/player/NowPlayingScreen.kt` | Addon rows in the menu, and the sheet for this song's source |
 | `composeApp/.../ui/screen/player/content/NowPlayingContentState.kt`, `NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `composeApp/.../ui/screen/MiniPlayer.kt` | The quality badge |
+| `core/` `service/lyricsService/.../LyricsSourceSearch.kt`, `LyricsSourceResponses.kt`, `am/AMModels.kt`, `data/.../LyricsCanvasRepositoryImpl.kt`, `domain/.../LyricsCanvasRepository.kt`, `viewModel/SharedViewModel.kt` | The ISRC that lyrics are filed under is kept for the addon search (`core/domain/.../fork/KnownIsrcs.kt`) |
+
 ## Playback extras
 
 Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataStoreManager.getString`.

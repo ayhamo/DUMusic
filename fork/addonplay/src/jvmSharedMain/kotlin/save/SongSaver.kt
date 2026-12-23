@@ -28,6 +28,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.simpmusic.fork.addonplay.files.stoppable
 import org.simpmusic.fork.addonplay.play.CopyFinder
+import org.simpmusic.fork.addonplay.play.withIsrc
 import org.simpmusic.fork.addonplay.store.AddonBook
 import org.simpmusic.fork.addons.Song
 import org.simpmusic.fork.addons.pick.Quality
@@ -98,7 +99,7 @@ internal class SongSaver(
     private suspend fun run(song: SongToSave): SavingSong {
         val addons = book.active.value.filter { it.downloads }.map { it.addon }
         val options = AddonOptions(slackSec = SLACK_SEC, atmos = book.atmos.value, forDownload = true, minRank = Quality.LOSSLESS)
-        val wanted = Song(song.videoId, song.title, song.artists.joinToString(", "), song.durationSec, song.album)
+        val wanted = Song(song.videoId, song.title, song.artists.joinToString(", "), song.durationSec, song.album).withIsrc()
         val found = finder()?.find(addons, wanted, options)
         val ready = found?.ready ?: return SavingSong.Failed(song.videoId, if (found?.limited == true) SaveFailure.LIMIT_REACHED else SaveFailure.NO_LOSSLESS_COPY)
 

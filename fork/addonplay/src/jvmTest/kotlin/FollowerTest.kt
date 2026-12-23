@@ -7,6 +7,7 @@
  */
 package org.simpmusic.fork.addonplay
 
+import com.maxrave.domain.fork.KnownIsrcs
 import com.maxrave.domain.fork.addons.QualityBadge
 import com.maxrave.domain.fork.addons.SaveFailure
 import com.maxrave.domain.fork.addons.SavingSong
@@ -192,6 +193,45 @@ class FollowerTest {
         assertEquals(QualityBadge.LOSSLESS, follower.quality.value?.badge)
         assertEquals("one", follower.quality.value?.addonName)
         assertEquals(1, player.swaps.size)
+    }
+
+    /** The addon files the song under a title the matcher can't know, so only the code finds it. */
+    private suspend fun addonWithCode(name: String, code: String) {
+        addon(name)
+        net.json("$name.example/search", """{"tracks":[{"id":"$name-x","title":"Something Else","artist":"Nobody","duration":200,"isrc":"$code"}]}""")
+    }
+
+    @Test
+    fun `lyrics that come later tell the recording, and no addon is asked twice`() = runBlocking<Unit> {
+        addonWithCode("one", "USUG11904206")
+        val song = first.copy(id = "isrc-later")
+        player.track = Track(song, usable = true)
+        follow { net.count("/search") > 0 }
+        repeat(30) {
+            follower.tick(book.active.value.map { it.addon })
+            delay(10)
+        }
+        assertNull(player.source)
+        val searches = net.count("/search")
+
+        KnownIsrcs.learn(song.id, "us-ug1-19-04206")
+        follow { player.source != null }
+        assertEquals("one-x", player.source?.copy?.rowId)
+        assertEquals(searches, net.count("/search"))
+    }
+
+    @Test
+    fun `the code of another recording changes nothing`() = runBlocking<Unit> {
+        addonWithCode("one", "USUG11904206")
+        KnownIsrcs.learn("isrc-other", "GBAYE0601498")
+        player.track = Track(first.copy(id = "isrc-other"), usable = true)
+        repeat(60) {
+            follower.tick(book.active.value.map { it.addon })
+            delay(10)
+        }
+        assertTrue(net.count("/search") > 0)
+        assertNull(player.source)
+        assertEquals(0, net.count("/stream/"))
     }
 
     @Test

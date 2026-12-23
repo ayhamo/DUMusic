@@ -7,6 +7,7 @@
  */
 package org.simpmusic.fork.addonplay.play
 
+import com.maxrave.domain.fork.KnownIsrcs
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Song
 
@@ -33,6 +34,9 @@ interface AddonPlayer {
  *   everything while another device plays.
  * @param youtubeKbps what YouTube's audio of it has, when known.
  */
+/** With the recording's ISRC, if the app has come across it: rows with the same one go first. */
+internal fun Song.withIsrc(): Song = if (isrc != null) this else copy(isrc = KnownIsrcs.of(id))
+
 class Track(val song: Song, val usable: Boolean, val youtubeKbps: Int? = null)
 
 /**
