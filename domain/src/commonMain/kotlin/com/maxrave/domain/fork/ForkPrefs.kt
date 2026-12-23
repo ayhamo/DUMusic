@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.map
 object ForkPrefs {
     /** PC: 5.1 and 7.1 go to the system as they are, Dolby and DTS untouched. */
     const val SURROUND_PASSTHROUGH = "fork_surround_passthrough"
+
+    /** Next and Previous blend like the end of a song does, while crossfade is on. */
+    const val CROSSFADE_ON_SKIP = "fork_crossfade_on_skip"
 }
 
 fun DataStoreManager.forkSwitch(key: String): Flow<Boolean> = getString(key).map { it == DataStoreManager.TRUE }.distinctUntilChanged()
