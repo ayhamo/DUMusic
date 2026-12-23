@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 
 /** The loop mix as the players get it: whole bars of both songs loop while the tempo goes from one song's to the other's. */
 object ForkV2Loop {
-    /** The loop mix for a pair, or null when a blend plays: nothing to loop, another transition saved, or the blend is better. */
+    /** The loop mix for a pair, or null when a blend plays: nothing to loop, another transition saved, or the blend is better. [refused] is told why a picked one can't play. */
     internal fun plan(
         fromId: String,
         toId: String,
@@ -19,13 +19,18 @@ object ForkV2Loop {
         pos: Double,
         saved: ForkV2MixOverride?,
         settings: ForkV2Planner.Settings,
+        refused: (String) -> Unit,
     ): ForkV2Transition? {
         val picked = saved?.loop() == true
         if (from == null || to == null || (saved != null && !picked)) return null
         val out = ForkV2Planner.asOutgoing(from.copy().also { it.durationSec = durationSec })
-        if (!ForkV2Planner.gridOk(out) || !ForkV2Planner.gridOk(to)) return null
-        val loop = ForkV2Planner.planLoopMix(3, out, loudness(from), to, loudness(to), pos + ForkV2Planner.LOOP_SETUP_SEC, null) ?: return null
-        if (loop.none != null) return null
+        fun no(why: String): ForkV2Transition? {
+            if (picked) refused("no loop mix: $why")
+            return null
+        }
+        if (!ForkV2Planner.gridOk(out) || !ForkV2Planner.gridOk(to)) return no("no steady beat")
+        val loop = ForkV2Planner.planLoopMix(3, out, loudness(from), to, loudness(to), pos + ForkV2Planner.LOOP_SETUP_SEC, null) ?: return no("no steady beat")
+        loop.none?.let { return no(it) }
         val blend = ForkV2Planner.plan(settings, fromId, toId, from, to, durationSec, pos, pos + ForkV2Automix.LATCH_LEAD_SEC, null)
         if (!picked && !ForkV2Planner.loopOrBlend(3, blend, loop).loop) return null
         val plan = blend.copy()

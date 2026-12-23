@@ -4,7 +4,10 @@ import com.maxrave.domain.fork.SongPair
 import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.fork.TransitionPicture
 import fork.automix.plan.ForkV2Analysis
+import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
+import fork.automix.plan.ForkV2Transition
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.abs
@@ -50,6 +53,25 @@ class SavedTransitionsTest {
             at(startSec)
             at(endSec)
         }
+    }
+
+    /**
+     * A loop from our own beats, key and loudness. Only who sings is set by hand: Open-Unmix takes these made drums for a
+     * voice about 30% of the time, as the rulebook's "no-voice" case notes too.
+     */
+    @Test
+    fun songsWithoutSingingCanLoop() {
+        val loop = ForkV2MixOverride.fromJson(mapOf("v" to 1.0, "preset" to "loop"))
+        val made = loadModels().use { m -> SongAnalyzer(m.beats, m.vocals).let { s -> songs.map { (id, song) -> s.analyse(id, song) } } }
+        fun plan(voice: Float): ForkV2Transition {
+            made.forEach { a -> a.vocals.forEach { it.curve.fill(voice) } }
+            return ForkV2Automix.planBlend(pair.from, pair.to, made[0], made[1], made[0].durationSec, 30.0, loop)
+        }
+        val instrumental = plan(voice = 0f)
+        println("MEASURED LOOP ${instrumental.plan.warnings} ${instrumental.plan.loop}")
+        assertEquals("loop", instrumental.plan.style)
+        val sung = plan(voice = 1f)
+        assertTrue(sung.plan.style != "loop" && sung.plan.warnings!!.any { it.startsWith("no loop mix: ") }, "${sung.plan.warnings}")
     }
 
     @Test
