@@ -40,6 +40,9 @@ import com.maxrave.domain.mediaservice.automix.TransitionPlanner
 import com.maxrave.domain.data.player.PlayerConstants
 import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.extension.isVideo
+import com.maxrave.domain.extension.now // fork
+import com.maxrave.domain.fork.ForkRecovery // fork
+import com.maxrave.domain.fork.ForkWays // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.player.BassEnvelope
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
@@ -350,9 +353,7 @@ class MpvPlayerAdapter(
     }
 
     // Retry system - mirrors Android CrossfadeExoPlayerAdapter retry logic
-    private var retryCount = 0
-    private var retryVideoId: String? = null
-    private val maxRetryCount = 2
+    private val recovery = ForkRecovery() // fork: replaces retryCount, retryVideoId and maxRetryCount
 
     // LAN cast (DLNA, Sonos, FCast): while a receiver is connected the queue plays there and no mpv
     // handle is open. Followed from RemoteOutputs.active, written only by the output switcher.
@@ -1963,7 +1964,7 @@ class MpvPlayerAdapter(
                     } else {
                         val source = resolvedSource
                         if (source != null) {
-                            player.loadFile(buildPlaybackUrl(source), startPaused = !shouldPlay)
+                            player.loadFile(buildPlaybackUrl(source), startPaused = !shouldPlay, startMs = startPositionMs) // fork: a seek is lost until the file is open
                         } else {
                             Logger.e(TAG, "resolvedSource is null — should not happen")
                             transitionToState(InternalState.ERROR)
@@ -1972,8 +1973,10 @@ class MpvPlayerAdapter(
                     }
 
                     if (startPositionMs > 0) {
-                        delay(100)
-                        player.seekTo(startPositionMs)
+                        if (cachedPrecache != null) { // fork: any other file was opened at this position
+                            delay(100)
+                            player.seekTo(startPositionMs)
+                        } // fork
                         cachedPosition = startPositionMs
                     }
 
@@ -2070,6 +2073,7 @@ class MpvPlayerAdapter(
                             Logger.d(TAG, "Ignoring finished() during crossfade (old player ended)")
                             return@launch
                         }
+                        if (isCutOffInternal() && retryInternal()) return@launch // fork: the link stopped, not the song
                         transitionToState(InternalState.ENDED)
                         handleTrackEndInternal()
                     }
@@ -2091,39 +2095,8 @@ class MpvPlayerAdapter(
                             Logger.w(TAG, "Ignoring error() during crossfade (old player error)")
                             return@launch
                         }
-                        val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
-                        if (currentVideoId != null) {
-                            // Reset retry count for new track
-                            if (retryVideoId != currentVideoId) {
-                                retryVideoId = currentVideoId
-                                retryCount = 0
-                            }
-                            if (retryCount < maxRetryCount) {
-                                retryCount++
-                                Logger.w(TAG, "Retrying playback (attempt $retryCount/$maxRetryCount) for $currentVideoId")
-                                try {
-                                    // Invalidate cached format so fresh URL is fetched
-                                    streamRepository.invalidateFormat(currentVideoId)
-                                    streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$currentVideoId")
-                                    // Evict stale precache
-                                    precachedPlayers.remove(currentVideoId)?.player?.release()
-                                    // Reload the track
-                                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, 0L, shouldPlay = true)
-                                    return@launch
-                                } catch (e: Exception) {
-                                    if (e is CancellationException) throw e
-                                    Logger.e(TAG, "Retry failed: ${e.message}", e)
-                                }
-                            }
-                            Logger.e(TAG, "Max retries ($maxRetryCount) exhausted for $currentVideoId")
-                        }
-                        val error =
-                            PlayerError(
-                                errorCode = PlayerConstants.ERROR_CODE_TIMEOUT,
-                                errorCodeName = "MPV_ERROR",
-                                message = "Playback error",
-                            )
-                        listeners.forEach { it.onPlayerError(error) }
+                        if (retryInternal()) return@launch // fork: was a retry of the same link from 0:00
+                        // fork: ERROR reports the failure once; a second report here would skip two songs
                         transitionToState(InternalState.ERROR)
                     }
                 }
@@ -2133,9 +2106,6 @@ class MpvPlayerAdapter(
                         if (currentPlayer !== player) return@launch
                         if (internalState != InternalState.PLAYING) {
                             transitionToState(InternalState.PLAYING)
-                            // Reset retry counter on successful playback
-                            retryCount = 0
-                            retryVideoId = null
                         }
                         // Audio is up, so mpv can name its driver: the output caption has its answer
                         // before anyone opens the sheet, and again once a device switch has settled.
@@ -2206,6 +2176,36 @@ class MpvPlayerAdapter(
 
         player.setEventListener(listener)
     }
+
+    // fork
+    /** Whether the song that just "ended" stopped well before its length. */
+    private fun isCutOffInternal(): Boolean {
+        val videoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
+        return !isCurrentTrackLive() && recovery.endedEarly(videoId, cachedPosition, cachedDuration)
+    }
+
+    /**
+     * Plays the current song on from where its stream failed, over another way than the one that
+     * failed. False when its retries are used up.
+     */
+    private suspend fun retryInternal(): Boolean {
+        val videoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
+        val resumeMs = recovery.onFailure(videoId, cachedPosition) ?: return false
+        Logger.w(TAG, "Stream of $videoId failed, trying another way from $resumeMs ms")
+        ForkWays.failed(videoId)
+        try {
+            streamRepository.invalidateFormat(videoId)
+            streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Logger.e(TAG, "Retry failed: ${e.message}", e)
+            return false
+        }
+        precachedPlayers.remove(videoId)?.player?.release()
+        loadAndPlayTrackInternal(localCurrentMediaItemIndex, resumeMs, shouldPlay = internalPlayWhenReady)
+        return true
+    }
+    // end fork
 
     /**
      * Clean up event listener from current player
@@ -3689,7 +3689,7 @@ class MpvPlayerAdapter(
         if (LiveStreamRegistry.isLive(videoId)) return liveStreamSource(videoId, asVideo = shouldFindVideo)
 
         // Try new format API (returns both audio and video URLs)
-        streamRepository.getNewFormat(videoId).lastOrNull()?.let { format ->
+        streamRepository.getNewFormat(videoId).lastOrNull()?.takeIf { it.expiredTime > now() }?.let { format -> // fork: a failed link is marked expired
             val audioUrl = format.audioUrl
             val videoUrl = format.videoUrl
 

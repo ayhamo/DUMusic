@@ -57,6 +57,8 @@ import com.maxrave.domain.mediaservice.automix.TransitionPlanner
 import com.maxrave.domain.data.player.PlayerConstants
 import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.extension.isVideo
+import com.maxrave.domain.fork.ForkRecovery // fork
+import com.maxrave.domain.fork.ForkWays // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.mediaservice.player.MediaPlayerListener
@@ -518,8 +520,7 @@ internal class CrossfadeExoPlayerAdapter(
 
     // ========== Retry on Source Error ==========
     // Track retry attempts per media item to avoid infinite retry loops
-    private var retryCount = 0
-    private var retryVideoId: String? = null
+    private val recovery = ForkRecovery() // fork: replaces retryCount and retryVideoId
     private val maxRetryCount = 2
 
     // ========== AutoMix Metadata Cache ==========
@@ -2042,9 +2043,6 @@ internal class CrossfadeExoPlayerAdapter(
                             // Duration should be available now
                             val dur = player.duration
                             if (dur > 0) cachedDuration = dur
-                            // Reset retry counter on successful playback
-                            retryCount = 0
-                            retryVideoId = null
                         }
 
                         Player.STATE_BUFFERING -> {
@@ -2089,7 +2087,7 @@ internal class CrossfadeExoPlayerAdapter(
                     //   lists FileNotFoundException as non-retriable, so this layer is the only chance
                     //   to recover; reloading re-runs the resolver, which now sees an incomplete cache
                     //   and resolves a real URL.
-                    val isRetryableSourceError = error.isRetryableSourceError()
+                    val isRetryableSourceError = error.isRetryableSourceError() || error.isConnectionError() // fork: + connection errors
 
                     val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
                     // The progressive resolver found this track to be a live broadcast. Loading it
@@ -2113,17 +2111,13 @@ internal class CrossfadeExoPlayerAdapter(
                         )
                     }
                     if (isRetryableSourceError && currentVideoId != null) {
-                        // Reset retry count if this is a different track
-                        if (retryVideoId != currentVideoId) {
-                            retryVideoId = currentVideoId
-                            retryCount = 0
-                        }
-                        if (retryCount < maxRetryCount) {
-                            retryCount++
-                            Logger.w(TAG, "Retryable source error (attempt $retryCount/$maxRetryCount) for $currentVideoId: ${error.errorCodeName}")
-                            // Snapshot the current position so the retry resumes where playback
-                            // failed instead of restarting the track from the beginning.
-                            val resumePositionMs = cachedPosition.coerceAtLeast(0L)
+                        // Snapshot the current position so the retry resumes where playback
+                        // failed instead of restarting the track from the beginning.
+                        val resumePositionMs = recovery.onFailure(currentVideoId, cachedPosition) // fork: counts the retries too
+                        if (resumePositionMs != null) { // fork
+                            Logger.w(TAG, "Retryable source error for $currentVideoId at $resumePositionMs ms: ${error.errorCodeName}") // fork
+                            // fork: evicted cache spans are no stream's fault
+                            if (error.errorCode != PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) ForkWays.failed(currentVideoId) // fork
                             coroutineScope.launch {
                                 try {
                                     // Invalidate cached format so ResolvingDataSource fetches a fresh URL
@@ -2141,7 +2135,7 @@ internal class CrossfadeExoPlayerAdapter(
                             }
                             return
                         }
-                        Logger.e(TAG, "Max retries ($maxRetryCount) exhausted for $currentVideoId")
+                        Logger.e(TAG, "Retries exhausted for $currentVideoId") // fork
                     }
 
                     propagatePlayerError(error)
@@ -3512,6 +3506,7 @@ internal class CrossfadeExoPlayerAdapter(
                 Logger.w(TAG, "Precache source error (attempt $attempts/$maxRetryCount) for $videoId: ${error.errorCodeName}")
                 coroutineScope.launch {
                     try {
+                        if (error.errorCode != PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) ForkWays.failed(videoId) // fork
                         streamRepository.invalidateFormat(videoId)
                         streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
                         // Promoted or released while the format was being dropped: nothing left to retry.
@@ -3529,6 +3524,11 @@ internal class CrossfadeExoPlayerAdapter(
         errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
             errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
             errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+
+    /** fork: a connection Media3's own retries could not bring back; another way may use another host. */
+    private fun PlaybackException.isConnectionError(): Boolean =
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+            errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
 
     private fun clearPrecacheExceptCurrentInternal() {
         Logger.d(TAG, "Clearing precache")

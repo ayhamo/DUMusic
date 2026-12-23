@@ -102,6 +102,7 @@ kotlin {
                 implementation(libs.pipepipe.extractor)
                 implementation(libs.brave.extractor)
                 implementation(libs.okhttp3.okhttp)
+                implementation(projects.forkResolver) // fork
             }
         }
 
@@ -121,6 +122,7 @@ kotlin {
                 implementation(libs.pipepipe.extractor)
                 implementation(libs.brave.extractor)
                 implementation(libs.okhttp3.okhttp)
+                implementation(projects.forkResolver) // fork
             }
         }
     }

@@ -37,6 +37,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CastStream
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.utils.Resource
+import com.maxrave.kotlinytmusicscraper.ForkAsk // fork
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.MediaType
 import com.maxrave.kotlinytmusicscraper.models.response.PlayerResponse
@@ -247,6 +248,7 @@ internal class StreamRepositoryImpl(
                     videoId,
                     noLogIn = muxed,
                     preferredAudioLanguage = dataStoreManager.preferredAudioLanguage.first(),
+                    forkAsk = if (isVideo || muxed || audioMimeType != null) null else ForkAsk(itag, keepItag = keepItag != null), // fork
                 )
                 .onSuccess { data ->
                     val response = data.second
