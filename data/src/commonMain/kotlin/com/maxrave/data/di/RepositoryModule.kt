@@ -34,6 +34,8 @@ import com.maxrave.data.lyrics.LyricsRomanizerRepositoryImpl
 import com.maxrave.data.repository.CommonRepositoryImpl
 import com.maxrave.data.repository.DiscordRepositoryImpl
 import com.maxrave.data.db.MusicDatabase // fork
+import com.maxrave.data.fork.SavedQueuesImpl // fork
+import com.maxrave.domain.fork.SavedQueues // fork
 import com.maxrave.data.repository.EqualizerRepositoryImpl
 import com.maxrave.data.repository.LyricsOffsetRepositoryImpl // fork
 import com.maxrave.data.repository.HomeRepositoryImpl
@@ -182,6 +184,9 @@ val repositoryModule =
         single<PlaybackPositionRepository> {
             PlaybackPositionRepositoryImpl(get())
         }
+
+        // fork
+        single<SavedQueues> { SavedQueuesImpl(get<MusicDatabase>().getSavedQueueDao(), get()) }
 
         // fork
         single<LyricsOffsetRepository> {
