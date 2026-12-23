@@ -7,5 +7,6 @@ import org.simpmusic.fork.sources.device.deviceMediaStore
 import java.io.File
 
 val ownMusicModule: Module = ownMusicModule {
-    Platform(File(androidContext().filesDir, "ownmusic"), androidSecretCipher(), deviceMediaStore(androidContext()))
+    val context = androidContext()
+    Platform(File(context.filesDir, "ownmusic"), androidSecretCipher(), deviceMediaStore(context), networkBack(context))
 }

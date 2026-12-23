@@ -1,0 +1,83 @@
+package org.simpmusic.fork.ownmusic
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.simpmusic.fork.sources.Problem
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+
+class OwnLinkTest {
+    private val folder = Files.createTempDirectory("own-link").toFile()
+    private val scope = CoroutineScope(Dispatchers.Default)
+
+    @AfterTest
+    fun clean() {
+        scope.cancel()
+        folder.deleteRecursively()
+    }
+
+    private suspend fun until(condition: () -> Boolean) = withTimeout(5_000) { while (!condition()) delay(5) }
+
+    @Test
+    fun `what waits is sent when the network is back`(): Unit = runBlocking {
+        val server = FakeServer()
+        val sources = server.added(folder)
+        val back = MutableSharedFlow<Unit>()
+        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), back, scope)
+        server.problem = Problem.Unreachable
+        link.setHeart(server.song("1").toString(), true)
+        until { back.subscriptionCount.value == 1 }
+        server.problem = null
+        back.emit(Unit)
+        until { server.liked["1"] == true }
+    }
+
+    @Test
+    fun `a play and what plays now reach the song's server`(): Unit = runBlocking {
+        val server = FakeServer()
+        val sources = server.added(folder)
+        val link = OwnLink(sources, OwnHearts(sources, folder.resolve("hearts.txt")), emptyFlow(), scope)
+        link.playing(server.song("1").toString())
+        link.heard(server.song("1").toString(), 7)
+        until { server.played.isNotEmpty() && server.shown.isNotEmpty() }
+        assertEquals(listOf("1" to 7L), server.played.toList())
+        link.playing("dQw4w9WgXcQ")
+        link.heard("own:song:other:1", 7)
+        assertNull(link.heart("dQw4w9WgXcQ"))
+        assertEquals(1, server.played.size)
+    }
+
+    @Test
+    fun `the outbox tries again while something waits and then rests`(): Unit = runBlocking {
+        val tries = AtomicInteger()
+        val outbox = OwnOutbox(scope, emptyFlow(), 5.milliseconds, 10.milliseconds) { if (tries.incrementAndGet() < 5) 1 else 0 }
+        outbox.nudge()
+        until { tries.get() == 5 }
+        delay(60)
+        assertEquals(5, tries.get())
+        outbox.nudge()
+        until { tries.get() == 6 }
+    }
+
+    @Test
+    fun `a nudge doesn't wait for the pause`(): Unit = runBlocking {
+        val tries = AtomicInteger()
+        val outbox = OwnOutbox(scope, emptyFlow(), 1.hours, 1.hours) { tries.incrementAndGet() }
+        outbox.nudge()
+        until { tries.get() == 1 }
+        outbox.nudge()
+        until { tries.get() == 2 }
+    }
+}

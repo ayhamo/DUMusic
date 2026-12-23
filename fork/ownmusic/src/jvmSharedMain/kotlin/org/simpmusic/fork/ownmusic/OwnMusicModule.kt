@@ -4,6 +4,7 @@ import com.maxrave.ktorext.network.applyAppNetwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import okhttp3.OkHttpClient
 import org.koin.core.module.Module
 import org.koin.core.scope.Scope
@@ -16,14 +17,22 @@ import org.simpmusic.fork.sources.media.LocationOpener
 import java.io.File
 
 /** What differs between a phone and a PC: where the app keeps its files, who guards the logins, the device's music. */
-internal class Platform(val folder: File, val cipher: SecretCipher, val device: DeviceSource)
+internal class Platform(
+    val folder: File,
+    val cipher: SecretCipher,
+    val device: DeviceSource,
+    /** Emits when the device gets a network again. Empty where nothing tells. */
+    val networkBack: Flow<Unit>,
+)
 
 /** Nothing in it is made before something asks for it, and nothing uses the network before a source is added. */
 internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
+    includes(ownServerModule)
+    single { platform() }
     // No logging on this one: its requests hold logins.
     single { OwnHttp(OkHttpClient.Builder().applyAppNetwork().build()) }
     single {
-        val here = platform()
+        val here = get<Platform>()
         Sources(
             store = FileAccountStore(File(here.folder, "accounts.json"), here.cipher),
             folder = File(here.folder, "sources"),
