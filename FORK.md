@@ -55,3 +55,14 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
 
 New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/automix/`.
+
+## Playback extras
+
+Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataStoreManager.getString`.
+
+| File | Change |
+|---|---|
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt`, `MpvPlayerAdapter.kt` | Normalize volume: each handle carries its song's level (`media-jvm/.../fork/SongLoudness.kt`) |
+| `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
+| `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume |

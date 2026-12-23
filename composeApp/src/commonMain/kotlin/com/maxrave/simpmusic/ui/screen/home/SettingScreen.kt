@@ -1836,6 +1836,19 @@ fun SettingScreen(
                     }
                 }
             }
+            // fork
+            if (getPlatform() == Platform.Desktop) {
+                item(key = "audio") {
+                    SettingGroup(title = stringResource(Res.string.audio)) {
+                        SettingItem(
+                            title = stringResource(Res.string.normalize_volume),
+                            subtitle = stringResource(Res.string.balance_media_loudness),
+                            switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                        )
+                    }
+                }
+            }
+            // end fork
             if (getPlatform() == Platform.Android) {
                 item(key = "audio") {
                     SettingGroup(title = stringResource(Res.string.audio)) {
