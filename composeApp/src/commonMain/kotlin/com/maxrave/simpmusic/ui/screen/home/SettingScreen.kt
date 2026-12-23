@@ -174,6 +174,7 @@ import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.fork.spotify.SpotifySettingsGroup // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasSettingsGroup // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
@@ -2631,6 +2632,8 @@ fun SettingScreen(
             item(key = "canvas") {
                 CanvasSettingsGroup(onAlert = viewModel::setAlertData, onConfirm = viewModel::setBasicAlertData)
             }
+            // fork
+            item(key = "spotify_library") { SpotifySettingsGroup(navController) }
             item(key = "discord") {
                 SettingGroup(title = stringResource(Res.string.discord_integration)) {
                     SettingItem(

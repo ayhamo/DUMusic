@@ -1,0 +1,106 @@
+package org.simpmusic.fork.spotifyapp.youtube
+
+import com.maxrave.kotlinytmusicscraper.models.response.BrowseResponse
+import io.ktor.client.plugins.ClientRequestException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import org.simpmusic.fork.spotify.model.Listing
+import org.simpmusic.fork.spotify.model.YouTubeSong
+import org.simpmusic.fork.spotify.sync.YouTubeAccount
+import org.simpmusic.fork.spotify.sync.YouTubePlaylist
+import java.io.IOException
+
+/**
+ * The signed-in YouTube Music account, for the sync. A list is [Listing.complete] only when every page came and was
+ * understood, because the sync takes a song missing from a complete list for one the user took away.
+ */
+class LibraryAccount(
+    private val calls: YouTubeCalls,
+    private val signedInAs: suspend () -> String?,
+    private val pause: suspend () -> Unit = { delay(300) },
+) : YouTubeAccount {
+    override suspend fun channel(): String? = signedInAs()
+
+    override suspend fun likedSongs(): Listing<YouTubeSong> {
+        val songs = rows(ask { calls.page("VLLM") })
+        // Near the most it shows, a new like pushes an old one out of the list without the user having done anything.
+        return Listing(songs.items.map { it.song }, songs.complete && songs.items.size < LIKES_LIMIT)
+    }
+
+    override suspend fun like(videoIds: List<String>) = each(videoIds) { calls.like(it) }
+
+    override suspend fun unlike(videoIds: List<String>) = each(videoIds) { calls.unlike(it) }
+
+    override suspend fun playlists(): Listing<YouTubePlaylist> {
+        val listed = list(ask { calls.page("FEmusic_liked_playlists") }, BrowseResponse::firstPlaylists, BrowseResponse::nextPlaylists)
+        // The library doesn't tell the user's own playlists from saved ones; their pages do.
+        val own = listed.items.distinctBy { it.id }.filter { playlist -> pageOf(playlist.id)?.isEditable() == true }
+        return Listing(own, listed.complete)
+    }
+
+    override suspend fun playlistSongs(id: String): Listing<YouTubeSong>? {
+        val songs = rows(pageOf(id) ?: return null)
+        return Listing(songs.items.map { it.song }, songs.complete)
+    }
+
+    override suspend fun createPlaylist(name: String): String = ask { calls.create(name) }
+
+    override suspend fun renamePlaylist(id: String, name: String) = ask { calls.rename(id, name) }
+
+    override suspend fun addToPlaylist(id: String, videoIds: List<String>) = each(videoIds) { calls.add(id, it) }
+
+    override suspend fun removeFromPlaylist(id: String, videoIds: List<String>) {
+        val wanted = videoIds.toSet()
+        val rows = rows(pageOf(id) ?: return).items.filter { it.song.videoId in wanted }
+        each(rows) { row -> calls.remove(id, row.song.videoId, row.setVideoId ?: throw IOException("a song without its place in the playlist")) }
+    }
+
+    /** Null when YouTube Music says it doesn't exist. */
+    private suspend fun pageOf(id: String): BrowseResponse? = ask {
+        try {
+            calls.page("VL$id")
+        } catch (e: ClientRequestException) {
+            if (e.response.status.value == 404) null else throw e
+        }
+    }
+
+    private suspend fun rows(first: BrowseResponse) = list(first, BrowseResponse::firstRows, BrowseResponse::nextRows)
+
+    private suspend fun <T> list(first: BrowseResponse, read: BrowseResponse.() -> Page<T>, readNext: BrowseResponse.() -> Page<T>): Listing<T> {
+        val seen = HashSet<String>()
+        var page = first.read()
+        val items = page.items.toMutableList()
+        while (page.readable) {
+            val token = page.next ?: return Listing(items, complete = true)
+            if (!seen.add(token)) break // it would go round forever
+            page = try {
+                ask { calls.nextPage(token) }.readNext()
+            } catch (_: IOException) {
+                break
+            }
+            items += page.items
+        }
+        return Listing(items, complete = false)
+    }
+
+    private suspend fun <T> each(items: List<T>, change: suspend (T) -> Unit) = items.forEachIndexed { index, item ->
+        if (index > 0) pause()
+        ask { change(item) }
+    }
+
+    /** All failures as one kind, which costs the sync the list and not the run. Their text could name the request, so it is dropped. */
+    private suspend fun <T> ask(request: suspend () -> T): T = try {
+        request()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException("YouTube Music: ${e.javaClass.simpleName}")
+    }
+
+    private companion object {
+        /** YouTube Music shows about 5,000 likes, and leaves out those it can't play. */
+        const val LIKES_LIMIT = 4_500
+    }
+}

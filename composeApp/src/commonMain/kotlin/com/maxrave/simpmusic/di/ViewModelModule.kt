@@ -62,6 +62,7 @@ import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
 import com.maxrave.simpmusic.viewModel.TasteViewModel
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import com.maxrave.simpmusic.fork.canvas.canvasModule // fork
+import com.maxrave.simpmusic.fork.spotify.spotifyUiModule // fork
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.maxrave.simpmusic.viewModel.MediaQualityViewModel
@@ -70,6 +71,7 @@ val viewModelModule =
     module {
         includes(canvasModule) // fork
         includes(ownMusicScreensModule) // fork
+        includes(spotifyUiModule) // fork
         single {
             SharedViewModel(
                 get(),

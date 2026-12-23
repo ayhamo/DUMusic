@@ -110,3 +110,17 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `media/media-jvm/build.gradle.kts`, `.../StreamRelay.kt`, `MpvPlayerAdapter.kt`, `DesktopPlayerModule.kt`, `DownloadUtils.kt` | The same on the PC, through the relay's `/own` address |
 | `ui/screen/library/LibraryScreen.kt`, `ui/screen/home/HomeScreen.kt`, `ui/screen/other/SearchScreen.kt` | Own music: the row in Library, shelves on Home, results above YouTube's |
 | `ui/navigation/graph/LibraryScreenGraph.kt`, `ListScreenGraph.kt` | Pages of the own library; an own album or artist opens there |
+
+## Spotify
+
+`fork/spotify` is the logic. `fork/spotifyapp` joins it to SimpMusic: sign-ins, YouTube Music, statistics, background work, and its own database file `fork_spotify.db`, so `MusicDatabase` has no table for it. `composeApp/.../fork/spotify` holds the screens. iOS has none of it, and its rows stay hidden there.
+
+| File | Change |
+|---|---|
+| `composeApp/build.gradle.kts` | Depends on `:fork-spotifyapp` |
+| `composeApp/.../di/ViewModelModule.kt` | Includes `spotifyUiModule` |
+| `composeApp/.../ui/navigation/graph/AppNavigationGraph.kt` | `spotifyScreens` |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Spotify library |
+| `composeApp/.../ui/screen/home/HomeScreen.kt` | "Made for you" shelf |
+| `composeApp/.../ui/screen/library/LibraryScreen.kt` | Chip for Spotify playlists |
+| `composeApp/.../composeResources/values/strings.xml` | `spotify_…` texts at the end |

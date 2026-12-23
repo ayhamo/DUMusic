@@ -156,6 +156,7 @@ import com.maxrave.simpmusic.extension.isScrollingUp
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
+import com.maxrave.simpmusic.fork.spotify.MadeForYouShelf // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.BlogPromoDialog
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
@@ -965,6 +966,7 @@ fun HomeScreen(
                                 }
                             }
                         }
+                        item(key = "spotify_mixes") { MadeForYouShelf(navController) } // fork
                         item {
                             AnimatedVisibility(
                                 homeListState == ListState.PAGINATING,
