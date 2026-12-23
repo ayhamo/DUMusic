@@ -100,18 +100,23 @@ internal class LoopFiles(
 
     fun size(): Long = videos().sumOf { it.length() }
 
-    fun trim(maxBytes: Long) {
+    /** [keep] is the path of a loop as [load] gave it. */
+    fun trim(
+        maxBytes: Long,
+        keep: String? = null,
+    ) {
+        val kept = keep?.let { ClipFraming.withoutFraming(it) }
         var total = 0L
         videos().sortedByDescending { it.lastModified() }.forEach { video ->
             total += video.length()
-            if (total > maxBytes) delete(video)
+            if (total > maxBytes && video.toURI().toString() != kept) delete(video)
         }
     }
 
     private fun videos(): List<File> = folder.listFiles { file -> file.name.endsWith(".mp4") }.orEmpty().toList()
 
     private fun delete(video: File) {
-        video.delete()
-        notes(video).delete()
+        // Windows doesn't delete a file that is being played. Its notes stay with it, or nobody would know the loop any more.
+        if (video.delete() || !video.exists()) notes(video).delete()
     }
 }

@@ -36,6 +36,12 @@ class ResolverRulesTest {
     }
 
     @Test
+    fun aFailureIsLoggedWithoutItsAddress() {
+        val e = IllegalStateException("timeout [url=https://x.googlevideo.com/v?ip=1.2.3.4]", IllegalArgumentException("https://x"))
+        assertEquals("IllegalStateException < IllegalArgumentException", forLog(e))
+    }
+
+    @Test
     fun readsAnExactQueryName() {
         assertEquals("251", queryOf("https://x/v?aitags=1&itag=251&clen=5", "itag"))
         assertNull(queryOf("https://x/v?aitags=1", "itag"))

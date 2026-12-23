@@ -26,7 +26,7 @@ internal class Verdict(val certainty: Certainty, val best: Recording? = null, va
  * user's account, so anything less is unsure. The rules come from Prism (GPL-3.0).
  */
 internal object MatchJudge {
-    private const val SAME_LENGTH_MS = 3_000L
+    const val SAME_LENGTH_MS = 3_000L
     private const val SAME_LENGTH_REMASTER_MS = 2_000L
     private const val SIMILAR = 0.6
 
@@ -71,7 +71,8 @@ internal object MatchJudge {
         val similarName = sameName || likeness(found.title.name, wanted.title.name) >= SIMILAR
         val sameArtist = found.artists.any { it in wanted.artists }
         val sameVersion = found.title.versions == wanted.title.versions &&
-            (found.title.remasterYear == null || wanted.title.remasterYear == null || found.title.remasterYear == wanted.title.remasterYear)
+            (found.title.remasterYear == null || wanted.title.remasterYear == null || found.title.remasterYear == wanted.title.remasterYear) &&
+            (found.title.numbers.isEmpty() || wanted.title.numbers.isEmpty() || found.title.numbers == wanted.title.numbers)
         val sameMaster = found.title.isRemaster == wanted.title.isRemaster
         val isKnockOff = (found.title.versions - wanted.title.versions).any { it in SongTitle.KnockOffs }
         val hasOtherNotes = (found.title.otherNotes - wanted.title.otherNotes - wanted.title.name.split(' ').toSet()).isNotEmpty()

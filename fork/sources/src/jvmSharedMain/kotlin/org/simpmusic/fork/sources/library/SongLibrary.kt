@@ -36,17 +36,17 @@ import org.simpmusic.fork.sources.model.SourceSong
  * Never changes; a new scan makes a new one.
  */
 internal class SongLibrary(private val source: String, songs: List<SourceSong>) {
-    private val byName by lazy { songs.sortedBy { it.title.folded() } }
+    private val byName by lazy { songs.sortedByName { it.title } }
     private val byKey by lazy { songs.associateBy { it.key } }
 
     private val albumPages: Map<SourceKey, AlbumPage> by lazy {
         byName.filter { it.albumKey != null }.groupBy { it.albumKey!! }.mapValues { (key, songs) -> albumPage(key, songs) }
     }
-    private val albumsByName by lazy { albumPages.values.map { it.album }.sortedBy { it.name.folded() } }
+    private val albumsByName by lazy { albumPages.values.map { it.album }.sortedByName { it.name } }
 
     private val artistPages: Map<SourceKey, ArtistPage> by lazy { makeArtistPages() }
 
-    val artists: List<SourceArtist> by lazy { artistPages.values.map { it.artist }.sortedBy { it.name.folded() } }
+    val artists: List<SourceArtist> by lazy { artistPages.values.map { it.artist }.sortedByName { it.name } }
 
     private val songsByGenre: Map<SourceKey, Pair<String, List<SourceSong>>> by lazy {
         byName.flatMap { song -> song.genres.map { it to song } }
@@ -54,7 +54,7 @@ internal class SongLibrary(private val source: String, songs: List<SourceSong>) 
             .mapValues { (_, rows) -> rows.first().first to rows.map { it.second }.distinct() }
     }
     val genres: List<SourceGenre> by lazy {
-        songsByGenre.map { (key, value) -> SourceGenre(key, value.first, value.second.size) }.sortedBy { it.name.folded() }
+        songsByGenre.map { (key, value) -> SourceGenre(key, value.first, value.second.size) }.sortedByName { it.name }
     }
 
     private val searchTexts by lazy { byName.associateWith { it.searchText() } }
@@ -66,7 +66,7 @@ internal class SongLibrary(private val source: String, songs: List<SourceSong>) 
     }
 
     fun albums(order: AlbumOrder): List<SourceAlbum> = when (order) {
-        AlbumOrder.Artist -> albumsByName.sortedBy { it.artists.firstOrNull()?.name.orEmpty().folded() }
+        AlbumOrder.Artist -> albumsByName.sortedByName { it.artists.firstOrNull()?.name.orEmpty() }
         AlbumOrder.Newest -> albumsByName.sortedByDescending { it.addedAtMs ?: 0 }
         AlbumOrder.Random -> albumsByName.shuffled()
         else -> albumsByName
@@ -139,6 +139,10 @@ internal class SongLibrary(private val source: String, songs: List<SourceSong>) 
             ArtistPage(SourceArtist(key, name, own.size, own.firstNotNullOfOrNull { it.cover }), own)
         }
     }
+
+    /** Folds each name once and not at every comparison. */
+    private inline fun <T> List<T>.sortedByName(name: (T) -> String): List<T> =
+        map { name(it).folded() to it }.sortedBy { it.first }.map { it.second }
 
     companion object {
         /** An artist who is only known by name; the same name in any spelling of case or accents is the same artist. */

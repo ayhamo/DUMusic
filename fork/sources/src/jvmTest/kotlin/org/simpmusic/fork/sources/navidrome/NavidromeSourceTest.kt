@@ -186,4 +186,13 @@ class NavidromeSourceTest {
         val place = checkNotNull(source.queue.read())
         assertEquals(0 to 0L, place.index to place.positionMs)
     }
+
+    @Test
+    fun `a playlist says when songs are missing in the answer`() = withServer(
+        "getPlaylist" to "\"playlist\":{\"id\":\"2\",\"name\":\"b\",\"songCount\":3,\"entry\":[$song]}",
+    ) { source, _ ->
+        val songs = source.playlists.songs(key(ItemKind.Playlist, "2"))
+        assertEquals(1 to 3, songs.items.size to songs.total)
+        assertNull(songs.next)
+    }
 }

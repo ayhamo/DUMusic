@@ -21,6 +21,7 @@ package org.simpmusic.fork.spotify.sync
 import org.simpmusic.fork.spotify.match.youtubeSong
 import org.simpmusic.fork.spotify.model.Listing
 import org.simpmusic.fork.spotify.model.YouTubeSong
+import java.io.IOException
 
 /** A YouTube Music account in memory, which can list late, list partly, and fail. */
 class TestYouTubeAccount : YouTubeAccount {
@@ -35,6 +36,15 @@ class TestYouTubeAccount : YouTubeAccount {
 
     var signedInAs: String? = "channel"
     var complete = true
+
+    /** The header's count of songs is the number of rows. */
+    var counted = true
+
+    /** Songs it never takes. */
+    var refused = emptySet<String>()
+
+    /** Called after each change. */
+    var afterChange: () -> Unit = {}
 
     /** What the lists show instead of the truth. */
     var likedShown: List<String>? = null
@@ -52,21 +62,25 @@ class TestYouTubeAccount : YouTubeAccount {
         failBefore?.let { failBefore = null; throw it }
         make()
         changes += what
+        afterChange()
         failAfter?.let { failAfter = null; throw it }
     }
 
     override suspend fun channel() = signedInAs
 
-    override suspend fun likedSongs() = Listing((likedShown ?: liked).map(catalogue::getValue), complete)
+    override suspend fun likedSongs() = Listing((likedShown ?: liked).map(catalogue::getValue), complete, counted)
 
-    override suspend fun like(videoIds: List<String>) = change("like $videoIds") { videoIds.forEach { liked.add(0, it) } }
+    override suspend fun like(videoIds: List<String>) = change("like $videoIds") {
+        if (videoIds.any { it in refused }) throw IOException("refused")
+        videoIds.forEach { liked.add(0, it) }
+    }
 
     override suspend fun unlike(videoIds: List<String>) = change("unlike $videoIds") { liked -= videoIds.toSet() }
 
     override suspend fun playlists() =
         Listing(playlists.filterKeys { playlistsShown?.contains(it) ?: true }.map { (id, it) -> YouTubePlaylist(id, it.name) }, complete)
 
-    override suspend fun playlistSongs(id: String) = playlists[id]?.let { Listing(it.songs.map(catalogue::getValue), complete) }
+    override suspend fun playlistSongs(id: String) = playlists[id]?.let { Listing(it.songs.map(catalogue::getValue), complete, counted) }
 
     override suspend fun createPlaylist(name: String): String {
         val id = "yt${playlists.size + 1}"

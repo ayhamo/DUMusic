@@ -22,6 +22,7 @@ import com.sun.nio.file.ExtendedWatchEventModifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -56,6 +57,9 @@ internal fun folderChanges(folders: List<String>, settleMs: Long = 1_500): Flow<
             emit(Unit)
         }
     }
+}.catch { e ->
+    if (e !is IOException) throw e
+    // Then nobody tells of changes, and only the scan at the next start finds them.
 }.debounce(settleMs).flowOn(Dispatchers.IO)
 
 private class Watch(private val service: WatchService) {
@@ -63,7 +67,15 @@ private class Watch(private val service: WatchService) {
     private val wholeTree = System.getProperty("os.name").lowercase(Locale.ROOT).startsWith("windows")
 
     fun add(folder: Path) {
-        if (wholeTree) register(folder) else Files.walkFileTree(folder, eachFolder)
+        if (!wholeTree) {
+            Files.walkFileTree(folder, eachFolder)
+            return
+        }
+        try {
+            register(folder)
+        } catch (_: IOException) {
+            // Some network drives can't tell of changes; the other folders still do.
+        }
     }
 
     /** Waits for changes. Too many at once ("overflow") come without saying what, which is a change like any other. */

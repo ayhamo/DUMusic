@@ -20,6 +20,7 @@ package org.simpmusic.fork.spotify.sync
 
 import kotlinx.coroutines.runBlocking
 import org.simpmusic.fork.spotify.MINUTE_MS
+import org.simpmusic.fork.spotify.MockSpotify.Reply
 import org.simpmusic.fork.spotify.developer.TestSpotifyAccount
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -86,6 +87,8 @@ class PlaylistSyncTest : SyncTestBase() {
         run()
         spotify.playlists.getValue("road").tracks -= "alpha"
         youtube.playlists.getValue("yt1").songs.apply { remove("v-beta"); add("v-delta") }
+        run()
+        assertEquals(listOf("beta", "gamma", "delta"), spotifySongs("Road")) // new songs at once, removals on a second look
         run()
         assertEquals(listOf("gamma", "delta"), spotifySongs("Road"))
         assertEquals(listOf("v-gamma", "v-delta"), youtubeSongs("Road"))
@@ -192,6 +195,56 @@ class PlaylistSyncTest : SyncTestBase() {
         assertTrue(youtube.playlists.isEmpty())
         run()
         assertEquals(listOf("v-alpha"), youtubeSongs("Road"))
+        assertEquals(1, youtube.playlists.size)
+    }
+
+    @Test
+    fun `a playlist without its name is neither paired nor does it rename the other`() {
+        onSpotify("road", "Road", "alpha")
+        turnOn(playlists = true)
+        run()
+        onSpotify("nameless", "", "beta")
+        spotify.playlists.getValue("road").name = ""
+        assertQuiet()
+        assertEquals(listOf("Road"), youtube.playlists.values.map { it.name })
+    }
+
+    @Test
+    fun `no twin is made where a playlist couldn't be read`() {
+        onYouTube("gym", "Gym", "delta")
+        turnOn(playlists = true)
+        spotify.trouble = {
+            if (it.path == "/v1/me/playlists" && it.method == "GET") Reply(200, """{"total":1,"next":null,"items":[null]}""") else null
+        }
+        assertEquals(Untouched.PartialListing, run().lists.single().untouched)
+        assertTrue(spotify.playlists.isEmpty())
+        spotify.trouble = { null }
+        run()
+        assertEquals(listOf("delta"), spotifySongs("Gym"))
+    }
+
+    @Test
+    fun `nothing is added to a playlist that may have the song already`() {
+        onSpotify("road", "Road", "alpha", "beta")
+        onYouTube("other", "Road", "alpha")
+        turnOn(playlists = true, removals = true)
+        youtube.counted = false
+        assertEquals(Untouched.PartialListing, run().lists.single().untouched)
+        assertEquals(listOf("v-alpha"), youtubeSongs("Road"))
+        youtube.counted = true
+        run()
+        assertEquals(listOf("v-alpha", "v-beta"), youtubeSongs("Road"))
+        assertQuiet()
+    }
+
+    @Test
+    fun `another Spotify account in the middle of a run ends it`() {
+        onSpotify("road", "Road", "alpha")
+        onSpotify("home", "Home", "beta")
+        turnOn(playlists = true)
+        youtube.afterChange = { connections.connection = connections.connection!!.copy(userId = "partner") }
+        assertEquals(SyncProblem.OtherAccount(Side.Spotify), run().problem)
+        assertEquals(1, youtube.changes.size)
         assertEquals(1, youtube.playlists.size)
     }
 

@@ -77,6 +77,20 @@ class LibraryAccountTest {
     }
 
     @Test
+    fun `a list is counted when the header says the same`() = runBlocking {
+        like(250)
+        youtube.playlists["PL1"] = TestYouTube.Playlist("Mine", mutableListOf("v1", "v2"))
+        youtube.playlists["PL2"] = TestYouTube.Playlist("Empty")
+        assertTrue(account.likedSongs().counted)
+        assertTrue(account.playlistSongs("PL1")!!.counted)
+        assertTrue(account.playlistSongs("PL2")!!.counted)
+        youtube.countShown = 251
+        assertEquals(true to false, account.likedSongs().let { it.complete to it.counted })
+        assertEquals(true to false, account.playlistSongs("PL1")!!.let { it.complete to it.counted })
+        assertFalse(account.playlistSongs("PL2")!!.counted)
+    }
+
+    @Test
     fun `near the most likes YouTube Music shows it is never complete`() = runBlocking {
         like(4_499)
         assertTrue(account.likedSongs().complete)

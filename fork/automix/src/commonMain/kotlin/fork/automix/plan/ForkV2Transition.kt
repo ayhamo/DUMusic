@@ -150,6 +150,10 @@ class ForkV2Transition internal constructor(
      */
     fun startingAt(offset: Double): ForkV2Transition = ForkV2Transition(plan, mix, offset.coerceIn(0.0, mix.D))
 
+    /** The speed the outgoing song's player runs at (its playlist speed), and the one the incoming song goes on at. */
+    val pace: Double get() = if (plan.speedOut > 0 && ForkSongSpeed.off1(plan.speedOut)) plan.speedOut else 1.0
+    val incomingPace: Double get() = if (plan.speedIn > 0 && ForkSongSpeed.off1(plan.speedIn)) plan.speedIn else 1.0
+
     /** The first and the last song second of the incoming song that the mix itself plays. */
     val incomingFirst: Double get() = mix.`in`.trackAt(max(mix.t0 + startOffset, mix.`in`.startAt))
     val incomingLast: Double get() = mix.`in`.trackAt(mix.elementAt)

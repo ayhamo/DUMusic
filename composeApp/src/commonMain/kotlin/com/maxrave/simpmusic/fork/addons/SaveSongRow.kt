@@ -32,6 +32,8 @@ import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.icon.Download
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import multiplatform.network.cmptoast.ToastGravity
+import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.getKoin
 import simpmusic.composeapp.generated.resources.Res
@@ -57,11 +59,13 @@ internal fun SaveSongRow(
     if (!offered) return
     val state by downloads.state.collectAsStateWithLifecycle()
     val saving = state?.takeIf { it.videoId == song.videoId }
-    ActionButton(icon = SimpIcons.Download, text = null, textString = saving.text()) {
-        if (state is SavingSong.Looking || state is SavingSong.Loading) {
-            // Another song's isn't stopped from here.
-            if (saving != null) downloads.cancel()
-        } else {
+    val notWritten = stringResource(Res.string.addons_save_disk)
+    val askAndSave =
+        rememberSavePermission { granted ->
+            if (!granted) {
+                showToast(notWritten, ToastGravity.Bottom)
+                return@rememberSavePermission
+            }
             downloads.save(
                 SongToSave(
                     videoId = song.videoId,
@@ -74,6 +78,13 @@ internal fun SaveSongRow(
                     folder = getDownloadFolderPath(),
                 ),
             )
+        }
+    ActionButton(icon = SimpIcons.Download, text = null, textString = saving.text()) {
+        if (state is SavingSong.Looking || state is SavingSong.Loading) {
+            // Another song's isn't stopped from here.
+            if (saving != null) downloads.cancel()
+        } else {
+            askAndSave()
         }
     }
 }

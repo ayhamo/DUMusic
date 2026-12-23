@@ -103,6 +103,16 @@ object ForkV2EditorGeometry {
         return Limits(lo, max(lo, hi), 0.0, max(0.0, toDur - 0.3 - inSpan)) // B's window ends 0.3 s before B does (§6, 2026-11-26; was 10 s)
     }
 
+    /**
+     * The earliest mix-out a move may save with the playhead at [pos], for [m] planned from the song's start. Once the
+     * playhead is past the point where [m] could still start, the move is for the next time the song plays: then the
+     * playhead holds nothing back.
+     */
+    fun earliestMove(m: ForkV2Planner.Plan, pos: Double): Double {
+        val now = pos + ForkV2Automix.LATCH_LEAD_SEC
+        return if (m.mixOutTrackTime - m.rampSongSec < now) ForkV2Automix.LATCH_LEAD_SEC else now
+    }
+
     /** A song's grid as the editor snaps to it. */
     class EditorGrid(val beatSec: Double, val downbeatSec: Double, val bpm: Double)
 

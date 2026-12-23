@@ -187,7 +187,7 @@ object InnerTubeXSource : ForkStreamSource {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.w(TAG, "${request.videoId}: ${e::class.simpleName}: ${e.message}")
+            Logger.w(TAG, "${request.videoId}: ${forLog(e)}")
             null
         }
 
@@ -215,7 +215,7 @@ object InnerTubeXSource : ForkStreamSource {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.w(TAG, "probe: ${e::class.simpleName}: ${e.message}")
+            Logger.w(TAG, "probe: ${forLog(e)}")
             false
         }
 
@@ -225,6 +225,9 @@ object InnerTubeXSource : ForkStreamSource {
     private const val ATTEMPTS = 3
     private const val TOTAL_MS = 10_000L
 }
+
+/** Only the kind of failure: Ktor's messages carry the whole address, and a song's address names the user's IP. */
+internal fun forLog(e: Throwable): String = generateSequence(e) { it.cause }.take(4).joinToString(" < ") { it::class.simpleName.orEmpty() }
 
 internal const val PROBE_BYTES = 16L * 1024
 private const val CUT_OFF_BYTES = 1024L * 1024

@@ -100,7 +100,7 @@ actual val spotifyAppModule: Module = module {
         val accounts = get<DatabaseDao>()
         LibraryAccount(SignedInYouTube(get()), {
             val signedIn = settings.loggedIn.first() == DataStoreManager.TRUE
-            accounts.getUsedGoogleAccount()?.takeIf { signedIn }?.let { "${it.email} ${it.pageId.orEmpty()}".trim() }
+            accounts.getUsedGoogleAccount()?.takeIf { signedIn }?.let { "${it.email} ${it.pageId.orEmpty()}".trim() }?.ifEmpty { null }
         })
     }
     single { SavedSync(Notes(get())) }

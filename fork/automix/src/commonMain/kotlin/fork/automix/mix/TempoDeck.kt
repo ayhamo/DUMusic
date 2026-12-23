@@ -31,9 +31,12 @@ import kotlin.math.sqrt
  * from each other, so an error can't add up. Each grain may move [tolerance] frames to continue the one before it. At
  * rate 1 the output is the source sample for sample, which is what makes both hand-overs clean.
  *
- * Frames are at [rate]; mix frame 0 is the plan's mix second 0.
+ * Frames are at [rate]; mix frame 0 is the plan's mix second 0. What is rendered is
+ * played at [pace] afterwards, so a mix second has that many times more frames.
  */
-class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, private val rate: Int) {
+class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, private val rate: Int, private val pace: Double = 1.0) {
+    /** Mix frames in a mix second. */
+    private val perSec = rate * pace
     val hop = (rate / 48).coerceAtLeast(64)
     private val window = FloatArray(hop * 2) { (0.5 - 0.5 * cos(PI * it / hop)).toFloat() }
     private val tolerance = (rate * TOLERANCE_SEC).toInt().coerceAtLeast(8)
@@ -45,7 +48,7 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
     private var newer = 0L
 
     /** The song frame the plan wants heard at mix frame [t]. */
-    fun wanted(t: Double): Double = deck.unwrappedAt(t / rate) * rate
+    fun wanted(t: Double): Double = deck.unwrappedAt(t / perSec) * rate
 
     /** The first song frame not needed to play up to mix frame [t]. */
     fun needs(t: Long): Long {
@@ -93,7 +96,7 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
         val target = target(g)
         val natural = previous + hop
         val gap = abs(target - natural)
-        val speed = deck.rateAt((g + 1) * hop / rate.toDouble())
+        val speed = deck.rateAt((g + 1) * hop / perSec) / pace
         return when {
             gap <= 1.0 -> natural
             abs(speed - 1.0) < 1e-6 && gap <= tolerance -> natural

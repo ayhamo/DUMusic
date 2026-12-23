@@ -122,4 +122,12 @@ class LoadAheadTest {
         streams.locate(id("1"))
         assertEquals(listOf(StreamQuality.Converted(128, "mp3"), StreamQuality.Converted(128, "mp3"), StreamQuality.Original), server.qualities.toList())
     }
+
+    @Test
+    fun nothingStaysOfARemovedSource(): Unit = runBlocking {
+        ahead.prepare(id("1"))
+        ahead.clear()
+        assertNull(ahead.song(key(ItemKind.Song, "1")))
+        assertEquals(0, folder.list()?.size)
+    }
 }

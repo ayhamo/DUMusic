@@ -43,6 +43,9 @@ data class SongMatch(
     val lookedUpAtMs: Long = 0,
 )
 
+/** Not [SongMatch.key] when an earlier version saved it, which may have given two songs one key. */
+internal fun SongMatch.keyToday(): String = SongKey.of(title, artists.firstOrNull().orEmpty())
+
 /** Where matches are kept. A database table with [SongMatch.key] as its key fits. */
 interface MatchStore {
     suspend fun get(keys: Collection<String>): List<SongMatch>

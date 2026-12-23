@@ -79,7 +79,8 @@ abstract class SyncTestBase {
         val words = plainText(query).split(' ')
         youtube.catalogue.values.filter { song -> plainText(song.title).split(' ').any { it in words } }
     }
-    protected val matcher = SongMatcher(TestMatchStore(), search, clock.time)
+    protected val matches = TestMatchStore()
+    protected val matcher = SongMatcher(matches, search, clock.time)
     private val account = DeveloperAccount(http, connections, clock.time, spotify.url + "/token", spotify.url + "/v1")
     protected val sync = TwoWaySync(account, youtube, matcher, store, scheduler, clock.time)
 

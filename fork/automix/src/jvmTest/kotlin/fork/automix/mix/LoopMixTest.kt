@@ -21,6 +21,8 @@ package fork.automix.mix
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2MixOverride
+import fork.automix.plan.ForkV2Planner
+import fork.automix.plan.ForkV2Sung
 import fork.automix.plan.ForkV2Transition
 import kotlin.math.abs
 import kotlin.math.log10
@@ -28,6 +30,9 @@ import kotlin.math.max
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The loop mix, measured on two click songs: the bars go round on the beat, nothing clicks, and both ends are the songs themselves. */
@@ -140,6 +145,34 @@ class LoopMixTest {
         check("128@44.1k > 125@48k", ClickSong(128.0, 44_100, 0, 0.21), ClickSong(125.0, 48_000, 1, 0.37))
         check("94@96k > 100@44.1k", ClickSong(94.0, 96_000, 0, 0.21), ClickSong(100.0, 44_100, 1, 0.37))
         check("174@48k > 88@48k", ClickSong(174.0, 48_000, 0, 0.21), ClickSong(88.0, 48_000, 1, 0.37, bars = 60))
+    }
+
+    @Test
+    fun aLoopDoesNotGiveTheBlendsReason() {
+        val from = measured(ClickSong(120.0, 48_000, 0, 0.21), "a")
+        val to = measured(ClickSong(124.0, 44_100, 1, 0.37), "b").also { it.introEndSec = 0.0 } // no intro: no plain blend
+        val blend = ForkV2Planner.plan(ForkV2Automix.settings(), "a", "b", from, to, from.durationSec, 30.0, 30.0 + ForkV2Automix.LATCH_LEAD_SEC, null)
+        assertNotNull(blend.reason)
+        val p = ForkV2Automix.planShown("a", "b", from, to, from.durationSec, 30.0, loop).plan
+        assertEquals("loop", p.style)
+        assertNull(p.reason)
+        assertNull(p.tools)
+        assertNull(p.preset)
+        assertFalse(p.handoff || p.bridge)
+    }
+
+    @Test
+    fun aLyricLineLeavesNothingToLoop() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        try {
+            ForkV2Sung.remember("b", null, arrayOf(doubleArrayOf(0.0, b.seconds)))
+            assertTrue(plan(a, b).plan.style != "loop")
+            ForkV2Sung.remember("b", null)
+            assertEquals("loop", plan(a, b).plan.style)
+        } finally {
+            ForkV2Sung.clear()
+        }
     }
 
     @Test

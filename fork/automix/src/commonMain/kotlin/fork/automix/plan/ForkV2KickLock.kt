@@ -173,8 +173,51 @@ object ForkV2KickLock {
         return base + k * beatSec + (t - G.at[k]) * rates[k]
     }
 
+    /**
+     * A whole song's kick onsets, small enough to keep: a byte for every ms. [data] is the song in mono from its start, at
+     * a [rate] of whole kHz.
+     */
+    fun keptOnsets(data: FloatArray, rate: Double, wanted: () -> Unit = {}): ByteArray {
+        require(rate % 1000 == 0.0) { "$rate Hz" }
+        val side = Side(data, rate, 0.0)
+        val kept = ByteArray((data.size / (rate / 1000)).toInt())
+        for (from in kept.indices step KEPT_PIECE) {
+            wanted()
+            val to = min(kept.size, from + KEPT_PIECE)
+            // a second before the piece, for the filters to settle
+            val at = kickOnsets(side, from * HOP - 1, to * HOP + 0.05) ?: continue
+            for (i in from until to) {
+                val v = at(i * HOP)
+                if (!v.isNaN()) kept[i] = min(255L, jround(v * KEPT_STEPS)).toInt().toByte()
+            }
+        }
+        return kept
+    }
+
+    private fun kept(onsets: ByteArray): ((Double) -> Double)? {
+        if (onsets.size * HOP < 1) return null
+        return { t ->
+            val i = jround(t / HOP)
+            if (i >= 0 && i < onsets.size) (onsets[i.toInt()].toInt() and 0xff) / KEPT_STEPS else Double.NaN
+        }
+    }
+
+    private const val KEPT_PIECE = 30_000
+    private const val KEPT_STEPS = 30.0
+
+    /** The same from both songs' [keptOnsets]. */
+    fun kickLock(m: ForkV2Planner.Plan, outKept: ByteArray, inKept: ByteArray): Result? =
+        lock(m, { _, _ -> kept(outKept) }, { _, _ -> kept(inKept) })
+
     /** null for a plan that isn't a beatmatched blend. */
-    fun kickLock(m: ForkV2Planner.Plan, outSide: Side, inSide: Side): Result? {
+    fun kickLock(m: ForkV2Planner.Plan, outSide: Side, inSide: Side): Result? =
+        lock(m, { a, b -> kickOnsets(outSide, a, b) }, { a, b -> kickOnsets(inSide, a, b) })
+
+    private fun lock(
+        m: ForkV2Planner.Plan,
+        outOnsets: (Double, Double) -> ((Double) -> Double)?,
+        inOnsets: (Double, Double) -> ((Double) -> Double)?,
+    ): Result? {
         val interval = m.beatSec
         if (m.windowIn) {
             // a mix-in placed in the editor: a shift of up to an eighth of a beat would undo a nudge
@@ -185,8 +228,8 @@ object ForkV2KickLock {
         if (!ForkV2Planner.kickLockAllowed(m) || !(interval > 0)) return null
         val ck = blendClocks(m)
         val context = CONTEXT_BEATS * interval
-        val outAt = kickOnsets(outSide, ck.out(-context) - 0.05, ck.out(ck.D + context) + 0.05)
-        val inAt = kickOnsets(inSide, ck.`in`(-context) - 0.05, ck.`in`(ck.D + context) + 0.05)
+        val outAt = outOnsets(ck.out(-context) - 0.05, ck.out(ck.D + context) + 0.05)
+        val inAt = inOnsets(ck.`in`(-context) - 0.05, ck.`in`(ck.D + context) + 0.05)
         val r = Result()
         if (outAt == null || inAt == null) {
             r.none = "not enough audio"

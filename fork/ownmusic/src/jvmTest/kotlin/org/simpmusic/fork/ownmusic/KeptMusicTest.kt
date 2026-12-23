@@ -228,7 +228,8 @@ class KeptMusicTest {
         kept.keep(album)
         kept.settled()
         assertEquals("There isn't enough room left on this device", kept.state.first { it.problem != null }.problem)
-        assertTrue(server.streamed.size <= 2)
+        // two at once, and a second round when the request comes while the first look round is still going
+        assertTrue(server.streamed.size <= 4)
         assertEquals(0, onDisk())
     }
 

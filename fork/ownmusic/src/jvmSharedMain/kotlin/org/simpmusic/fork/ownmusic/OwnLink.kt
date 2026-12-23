@@ -25,11 +25,11 @@ import com.maxrave.domain.fork.OwnRadioPart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.Sources
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.Lyrics
 import org.simpmusic.fork.sources.model.SourceKey
+import java.io.IOException
 
 /** The app's questions and news about own songs, each to the source the song is from. */
 internal class OwnLink(
@@ -79,7 +79,8 @@ internal class OwnLink(
 
     private fun MixPart.toPart() = OwnRadioPart(songs.map { it.toTrack() }, next.toString())
 
-    private suspend fun flushPlays(): Int = sources.all().sumOf { added -> quietly { added.source?.plays?.flush() } ?: 0 }
+    /** One that fails still has something to send, as far as anyone knows. */
+    private suspend fun flushPlays(): Int = sources.all().sumOf { added -> quietly { added.source?.plays?.flush() ?: 0 } ?: 1 }
 
     private fun key(song: String) = SourceKey.parse(song)?.takeIf { it.kind == ItemKind.Song }
 }
@@ -87,9 +88,9 @@ internal class OwnLink(
 internal fun Lyrics.toOwnLyrics() =
     OwnLyrics(lines.map { line -> OwnLyricsLine(line.startMs, line.endMs, line.text, line.words.map { it.startMs to it.text }) }, synced)
 
-/** Null instead of a source's failure, for what the user didn't ask for just now. */
+/** Null instead of a failure of the source or of this device's storage, for what the user didn't ask for just now. */
 internal suspend fun <T> quietly(action: suspend () -> T): T? = try {
     action()
-} catch (_: SourceException) {
+} catch (_: IOException) { // a SourceException is one
     null
 }

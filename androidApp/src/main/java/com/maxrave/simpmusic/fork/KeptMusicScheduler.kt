@@ -46,6 +46,9 @@ class KeptMusicScheduler(
         val onMobile: Boolean,
     )
 
+    /** The network rule the waiting [NOW] work was given. */
+    private var askedOnMobile: Boolean? = null
+
     /** Call from a scope that lives as long as the application. */
     suspend fun observeAndSchedule() {
         combine(kept.state, settings.forkSwitch(OwnPrefs.KEEP_ON_MOBILE)) { state, onMobile ->
@@ -66,7 +69,10 @@ class KeptMusicScheduler(
         work.enqueueUniquePeriodicWork(REGULAR, ExistingPeriodicWorkPolicy.UPDATE, regular)
         if (need.missing) {
             val now = OneTimeWorkRequestBuilder<KeptMusicWorker>().setConstraints(constraints).build()
-            work.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, now)
+            // Work that waits keeps the network rule it was made with, so a changed rule needs new work.
+            val changed = askedOnMobile != null && askedOnMobile != need.onMobile
+            work.enqueueUniqueWork(NOW, if (changed) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, now)
+            askedOnMobile = need.onMobile
         }
     }
 

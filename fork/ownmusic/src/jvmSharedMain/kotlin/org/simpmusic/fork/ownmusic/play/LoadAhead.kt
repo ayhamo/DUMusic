@@ -59,6 +59,15 @@ class LoadAhead(
         synchronized(running) { running.remove(key) }?.cancel()
     }
 
+    /** For when a source is removed. The files don't say whose they are, and the others are soon here again. */
+    fun clear() {
+        synchronized(running) {
+            running.values.forEach { it.cancel() }
+            running.clear()
+        }
+        files.keepOnly(emptySet())
+    }
+
     private fun start(key: SourceKey): Job = synchronized(running) {
         running.values.removeAll { !it.isActive }
         running.getOrPut(key) { scope.launch { fetch(key) } }

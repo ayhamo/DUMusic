@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -130,6 +131,53 @@ class AddonBookTest {
         book.remove(one)
         assertTrue(book.active.value.isEmpty())
         assertNull(book.choice("song"))
+    }
+
+    @Test
+    fun `addons that can't be written stay as they were`() = runBlocking {
+        val book = book()
+        assertNull(book.add("https://one.example/$KEY"))
+        val id = book.addons.value.single().id
+        // Where the new text is written first.
+        val inTheWay = File(folder.root, "addons.json.new").apply { mkdir() }
+        book.setEnabled(id, false)
+        book.setChoice("song", id)
+        book.setAtmos(true)
+        book.remove(id)
+        assertNotNull(book.add("https://two.example"))
+        assertTrue(book.addons.value.single().enabled)
+        assertFalse(book.atmos.value)
+        assertNull(book.choice("song"))
+
+        inTheWay.delete()
+        book.setEnabled(id, false)
+        assertFalse(book.addons.value.single().enabled)
+    }
+
+    @Test
+    fun `a file that can't be read ends nothing and is not written over`() = runBlocking {
+        list.mkdir()
+        val book = book()
+        delay(200)
+        assertTrue(scope.isActive)
+        assertNull(book.choice("song"))
+        assertNotNull(book.add("https://one.example/$KEY"))
+        assertTrue(list.isDirectory)
+    }
+
+    @Test
+    fun `a key store that fails is told in words`() = runBlocking {
+        val broken = object : SecretCipher {
+            override fun encrypt(plain: ByteArray): ByteArray = throw IllegalStateException("key store")
+
+            override fun decrypt(encrypted: ByteArray): ByteArray? = throw IllegalStateException("key store")
+        }
+        book().add("https://one.example/$KEY")
+        val book = book(broken)
+        withTimeout(5000) { while (book.addons.value.isEmpty()) delay(5) }
+        assertNotNull(book.add("https://two.example"))
+        assertFalse(book.addons.value.single().usable)
+        assertTrue(scope.isActive)
     }
 
     @Test

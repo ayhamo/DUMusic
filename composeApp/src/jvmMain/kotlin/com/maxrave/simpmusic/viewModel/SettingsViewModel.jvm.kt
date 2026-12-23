@@ -22,11 +22,13 @@ package com.maxrave.simpmusic.viewModel
 import com.eygraber.uri.Uri
 import com.maxrave.common.DB_NAME
 import com.maxrave.common.SETTINGS_FILENAME
+import com.maxrave.data.fork.canOpenBackupDatabase // fork
 import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.extension.zipOutputStream
+import com.maxrave.simpmusic.fork.refuseBackup // fork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -39,6 +41,7 @@ import simpmusic.composeapp.generated.resources.restore_success
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream // fork
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -48,11 +51,34 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
 
 actual suspend fun readPickedFile(uri: Uri): ByteArray = File(uri.toString()).readBytes()
 
+// fork
+/** Reads up to the database only. A file that isn't a zip, or has no database, is left to the restore itself. */
+private fun holdsUnknownDatabase(backup: InputStream): Boolean {
+    ZipInputStream(backup).use { zip ->
+        var entry =
+            try {
+                zip.nextEntry
+            } catch (e: Exception) {
+                null
+            }
+        while (entry != null) {
+            if (entry.name == DB_NAME) return !canOpenBackupDatabase { zip.read(it) }
+            entry = zip.nextEntry
+        }
+    }
+    return false
+}
+// end fork
+
 actual suspend fun restoreNative(
     commonRepository: CommonRepository,
     uri: Uri,
+    beforeRestore: suspend () -> Unit, // fork
     getData: () -> Unit,
 ) {
+    // fork: before anything is overwritten, as the settings come before the database in the file
+    if (FileInputStream(File(uri.toString())).use { holdsUnknownDatabase(it) }) return refuseBackup() // fork
+    beforeRestore() // fork
     ZipInputStream(
         FileInputStream(File(uri.toString())),
     ).use { inputStream ->

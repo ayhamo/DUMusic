@@ -30,7 +30,8 @@ import java.io.IOException
 
 /**
  * The signed-in YouTube Music account, for the sync. A list is [Listing.complete] only when every page came and was
- * understood, because the sync takes a song missing from a complete list for one the user took away.
+ * understood, because the sync takes a song missing from a complete list for one the user took away. It is
+ * [Listing.counted] only when YouTube Music's own count of songs says the same.
  */
 class LibraryAccount(
     private val calls: YouTubeCalls,
@@ -42,7 +43,7 @@ class LibraryAccount(
     override suspend fun likedSongs(): Listing<YouTubeSong> {
         val songs = rows(ask { calls.page("VLLM") })
         // Near the most it shows, a new like pushes an old one out of the list without the user having done anything.
-        return Listing(songs.items.map { it.song }, songs.complete && songs.items.size < LIKES_LIMIT)
+        return Listing(songs.items.map { it.song }, songs.complete && songs.items.size < LIKES_LIMIT, songs.counted)
     }
 
     override suspend fun like(videoIds: List<String>) = each(videoIds) { calls.like(it) }
@@ -58,7 +59,7 @@ class LibraryAccount(
 
     override suspend fun playlistSongs(id: String): Listing<YouTubeSong>? {
         val songs = rows(pageOf(id) ?: return null)
-        return Listing(songs.items.map { it.song }, songs.complete)
+        return Listing(songs.items.map { it.song }, songs.complete, songs.counted)
     }
 
     override suspend fun createPlaylist(name: String): String = ask { calls.create(name) }
@@ -83,6 +84,7 @@ class LibraryAccount(
     }
 
     private suspend fun rows(first: BrowseResponse) = list(first, BrowseResponse::firstRows, BrowseResponse::nextRows)
+        .let { it.copy(counted = first.countsRows(it.items.size)) }
 
     private suspend fun <T> list(first: BrowseResponse, read: BrowseResponse.() -> Page<T>, readNext: BrowseResponse.() -> Page<T>): Listing<T> {
         val seen = HashSet<String>()

@@ -47,9 +47,9 @@ object ForkV2Loop {
             return null
         }
         if (!ForkV2Planner.gridOk(out) || !ForkV2Planner.gridOk(to)) return no("no steady beat")
-        val loop = ForkV2Planner.planLoopMix(3, out, loudness(from), to, loudness(to), pos + ForkV2Planner.LOOP_SETUP_SEC, null) ?: return no("no steady beat")
+        val loop = ForkV2Planner.planLoopMix(3, out, loudness(from), to, loudness(to), pos + ForkV2Planner.LOOP_SETUP_SEC, ForkV2Sung.liveLoopSung(fromId, toId)) ?: return no("no steady beat")
         loop.none?.let { return no(it) }
-        val blend = ForkV2Planner.plan(settings, fromId, toId, from, to, durationSec, pos, pos + ForkV2Automix.LATCH_LEAD_SEC, null)
+        val blend = ForkV2Planner.plan(settings, fromId, toId, from, to, durationSec, pos, pos + ForkV2Automix.LATCH_LEAD_SEC, ForkV2Sung.liveSung(fromId, toId))
         if (!picked && !ForkV2Planner.loopOrBlend(3, blend, loop).loop) return null
         val plan = blend.copy()
         plan.style = "loop"
@@ -57,6 +57,12 @@ object ForkV2Loop {
         plan.echo = null
         plan.glide = null
         plan.fallback = false
+        // what the blend was and why says nothing about the loop
+        plan.reason = null
+        plan.handoff = false
+        plan.bridge = false
+        plan.tools = null
+        plan.preset = null
         plan.loop = loop
         plan.curves = loop.curves
         plan.mixOutTrackTime = loop.out!!.loopStart

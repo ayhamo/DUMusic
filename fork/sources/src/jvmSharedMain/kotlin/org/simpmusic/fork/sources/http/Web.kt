@@ -110,7 +110,7 @@ internal fun statusFailure(status: Int): SourceException = when (status) {
     403 -> SourceException(Problem.NotAllowed, "This account isn't allowed to do that")
     404, 410 -> SourceException(Problem.NotFound, "The server doesn't have that")
     in 300..399 -> SourceException(Problem.Address, "That address leads on to another one. Use that one, often the same with https://")
-    else -> SourceException(Problem.Server, "The server had an error (HTTP $status). Try again in a moment")
+    else -> SourceException(Problem.Server, "The server had an error (HTTP $status). Try again in a moment", status = status)
 }
 
 /** Only the types: the messages can quote an address, and with it a login. */

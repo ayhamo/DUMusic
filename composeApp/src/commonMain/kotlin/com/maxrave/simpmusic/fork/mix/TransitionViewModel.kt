@@ -26,6 +26,7 @@ import com.maxrave.domain.fork.TransitionPicture
 import com.maxrave.domain.fork.TransitionStudio
 import com.maxrave.domain.mediaservice.handler.PlayerEvent
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -112,6 +113,11 @@ class TransitionViewModel : BaseViewModel() {
                 playing.value = Preview(null)
                 try {
                     if (!studio.preview(pair) { playing.value = Preview(it) }) makeToast(getString(Res.string.transition_preview_failed))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // no room left for the songs, for one
+                    makeToast(getString(Res.string.transition_preview_failed))
                 } finally {
                     withContext(NonCancellable) {
                         playing.value = null

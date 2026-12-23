@@ -35,6 +35,7 @@ import com.maxrave.common.DB_NAME
 import com.maxrave.common.DOWNLOAD_EXOPLAYER_FOLDER
 import com.maxrave.common.EXOPLAYER_DB_NAME
 import com.maxrave.common.SETTINGS_FILENAME
+import com.maxrave.data.fork.canOpenBackupDatabase // fork
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.logger.Logger
@@ -43,6 +44,7 @@ import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.extension.getSizeOfFile
 import com.maxrave.simpmusic.extension.zipInputStream
 import com.maxrave.simpmusic.extension.zipOutputStream
+import com.maxrave.simpmusic.fork.refuseBackup // fork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -55,6 +57,7 @@ import simpmusic.composeapp.generated.resources.restore_success
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream // fork
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -118,12 +121,35 @@ actual suspend fun readPickedFile(uri: Uri): ByteArray {
         ?: error("Cannot open $uri")
 }
 
+// fork
+/** Reads up to the database only. A file that isn't a zip, or has no database, is left to the restore itself. */
+private fun holdsUnknownDatabase(backup: InputStream): Boolean {
+    ZipInputStream(backup).use { zip ->
+        var entry =
+            try {
+                zip.nextEntry
+            } catch (e: Exception) {
+                null
+            }
+        while (entry != null) {
+            if (entry.name == DB_NAME) return !canOpenBackupDatabase { zip.read(it) }
+            entry = zip.nextEntry
+        }
+    }
+    return false
+}
+// end fork
+
 actual suspend fun restoreNative(
     commonRepository: CommonRepository,
     uri: Uri,
+    beforeRestore: suspend () -> Unit, // fork
     getData: () -> Unit,
 ) {
     val application: Context = getKoin().get()
+    // fork: before anything is overwritten, as the settings come before the database in the file
+    if (application.contentResolver.openInputStream(uri.toAndroidUri())?.use { holdsUnknownDatabase(it) } == true) return refuseBackup() // fork
+    beforeRestore() // fork
     application.applicationContext.contentResolver.openInputStream(uri.toAndroidUri())?.use {
         it.zipInputStream().use { inputStream ->
             var entry =

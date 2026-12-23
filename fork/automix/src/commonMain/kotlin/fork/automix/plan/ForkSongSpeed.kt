@@ -50,10 +50,21 @@ object ForkSongSpeed {
     @Volatile
     var cameFrom: Pair<String, String?>? = null
 
-    /** A blend's speeds, [out, in], or null when both are 1: A's as it plays ([cameFrom]), B's from this mix. */
+    /** The next song and the one after it, so that a blend brings B in at the speed B then keeps. */
+    @Volatile
+    var goesTo: Pair<String, String?>? = null
+
+    /** Tells where [id] plays, between [before] and [next] with [afterNext] behind them, and returns its speed there. */
+    fun playing(before: String?, id: String?, next: String?, afterNext: String?): Double {
+        cameFrom = id?.let { it to before }
+        goesTo = next?.let { it to afterNext }
+        return of(id, before, next)
+    }
+
+    /** A blend's speeds, [out, in], or null when both are 1: A's as it plays ([cameFrom]), B's as it goes on ([goesTo]). */
     fun pair(fromId: String, toId: String): DoubleArray? {
         val o = of(fromId, cameFrom?.takeIf { it.first == fromId }?.second, toId)
-        val i = of(toId, fromId, null)
+        val i = of(toId, fromId, goesTo?.takeIf { it.first == toId }?.second)
         return if (off1(o) || off1(i)) doubleArrayOf(o, i) else null
     }
 

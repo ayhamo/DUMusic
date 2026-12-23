@@ -26,6 +26,9 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+/** The file is not built the way it should be; the disk is fine. */
+internal class BrokenFile(message: String) : IOException(message)
+
 /** Writes tags into FLAC files: a new head, then the sound as it was. */
 internal object FlacFile {
     private const val STREAMINFO = 0
@@ -54,17 +57,17 @@ internal object FlacFile {
         val id3 = if (String(start, 0, 3, Charsets.ISO_8859_1) == "ID3") 10 + (6..9).fold(0) { sum, i -> (sum shl 7) or (start[i].toInt() and 0x7F) } else 0
         file.seek(id3.toLong())
         val magic = ByteArray(4)
-        if (file.length() < id3 + 42) throw IOException("not a FLAC file")
+        if (file.length() < id3 + 42) throw BrokenFile("not a FLAC file")
         file.readFully(magic)
-        if (String(magic, Charsets.ISO_8859_1) != "fLaC") throw IOException("not a FLAC file")
+        if (String(magic, Charsets.ISO_8859_1) != "fLaC") throw BrokenFile("not a FLAC file")
         val blocks = ArrayList<Block>()
         do {
             val head = file.readInt()
             val size = head and MOST_BLOCK
-            if (file.filePointer + size > file.length()) throw IOException("a broken FLAC file")
+            if (file.filePointer + size > file.length()) throw BrokenFile("a broken FLAC file")
             blocks += Block((head ushr 24) and 0x7F, ByteArray(size).also(file::readFully))
         } while (head >= 0)
-        if (blocks.first().type != STREAMINFO) throw IOException("a broken FLAC file")
+        if (blocks.first().type != STREAMINFO) throw BrokenFile("a broken FLAC file")
         return blocks
     }
 
@@ -136,7 +139,7 @@ internal fun copyRest(from: RandomAccessFile, to: java.io.OutputStream, until: L
     val buffer = ByteArray(1 shl 16)
     while (from.filePointer < until) {
         val read = from.read(buffer, 0, minOf(buffer.size.toLong(), until - from.filePointer).toInt())
-        if (read < 0) throw IOException("the file ended early")
+        if (read < 0) throw BrokenFile("the file ended early")
         to.write(buffer, 0, read)
     }
 }

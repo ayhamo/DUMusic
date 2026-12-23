@@ -37,6 +37,10 @@ import kotlin.math.sqrt
  * the block holds the very samples it replaces. The blend follows; from [settledFrame] on, the incoming song plays
  * sample by sample at its own speed, and [handOver] fades it out where its own player takes over.
  *
+ * An outgoing song at its playlist speed ([ForkV2Transition.pace]) is slowed or sped up by its player, after this. The
+ * whole mix is therefore laid out in that song's own time: the song passes through untouched here too, and the incoming
+ * one is rendered at its speed over the outgoing one's.
+ *
  * [listen], [wantsOutgoing], [endOutgoing] and [render] belong to the audio thread.
  */
 class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private val incoming: IncomingSong) {
@@ -45,7 +49,14 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
     /** The outgoing song's frame at mix second 0. */
     private val origin = (mix.takeoverSong * rate).roundToLong()
 
-    private fun clock(mixSec: Double) = origin + (mixSec * rate).roundToLong()
+    /** The speed the player runs at after this, and the frames of a mix second before it. */
+    val pace = transition.pace
+    private val perSec = rate * pace
+
+    /** Frames of the incoming song per frame of this counter once it has settled. */
+    private val incomingStep = transition.incomingPace / pace
+
+    private fun clock(mixSec: Double) = origin + (mixSec * perSec).roundToLong()
 
     val startFrame = clock(START_SEC)
 
@@ -66,8 +77,8 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
     private val outgoing = PcmWindow(((2 + mix.out.loopB - mix.out.loopA) * rate).toInt())
     private var listening = false
     private var outgoingOver = false
-    private val outDeck = TempoDeck(outgoing, mix.out, rate)
-    private val inDeck = TempoDeck(incoming.pcm, mix.`in`, rate)
+    private val outDeck = TempoDeck(outgoing, mix.out, rate, pace)
+    private val inDeck = TempoDeck(incoming.pcm, mix.`in`, rate, pace)
     private val outShelf = ForkMixShelf()
     private val inShelf = ForkMixShelf()
     private val fx = ForkMixFx()
@@ -90,16 +101,22 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
     var position = startFrame
         private set
 
-    /** Past [settledFrame], what to add to a frame of this counter for the incoming song's frame playing there; null before. */
+    private class Settled(val frame: Long, val song: Double)
+
     @Volatile
-    var incomingShift: Long? = null
-        private set
+    private var settled: Settled? = null
+
+    /** The incoming song's frame playing at frame [at] of this counter, past [settledFrame]; null before. */
+    fun incomingAt(at: Long): Double? = settled?.let { it.song + (at - it.frame) * incomingStep }
+
+    /** What [incomingAt] adds to a frame when both songs play at the same speed; null before [settledFrame]. */
+    val incomingShift: Long? get() = settled?.takeIf { incomingStep == 1.0 }?.let { it.song.toLong() - it.frame }
 
     @Volatile
     private var fadeFrom = Long.MAX_VALUE
 
     /** The last frame that still plays the incoming song from what was decoded. */
-    val lastFrame: Long get() = incomingShift?.let { incoming.pcm.end - it } ?: Long.MAX_VALUE
+    val lastFrame: Long get() = settled?.let { it.frame + ((incoming.pcm.end - it.song) / incomingStep).toLong() } ?: Long.MAX_VALUE
 
     /** Whether the hand-over's fade is done: only silence (and an effect's tail) is left. */
     val finished: Boolean get() = position >= fadeFrom && position - fadeFrom >= fadeFrames
@@ -108,7 +125,7 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
 
     init {
         inShelf.snap(0f, 0f)
-        transition.fxTime?.let { fx.times(it[0], it[1]) }
+        transition.fxTime?.let { fx.times(it[0] * pace, it[1] * pace) }
         if (transition.echo != null) outShelf.echoRecord()
         if (late) inShelf.lateHold()
     }
@@ -159,19 +176,22 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
         limiter.process(out, blockFrames * 2, 2, rate, active = if (summing) blockFrames else 0)
         fadeOut(out)
         position += blockFrames
-        if (incomingShift == null && position > settledFrame) incomingShift = inDeck.next - position
+        if (settled == null && position > settledFrame) {
+            // a stretched song wavers by some ms around its plan, so the plan says where it is
+            settled = Settled(position, if (incomingStep == 1.0) inDeck.next.toDouble() else inDeck.wanted((position - origin).toDouble()))
+        }
     }
 
     private fun control(at: Long, n: Int, out: FloatArray) {
-        val t = (at - origin + CONTROL).toDouble() / rate
+        val t = (at - origin + CONTROL) / perSec
         transition.frameAt(t, frame)
         val outOn = at < outgoingEnd
         val inOn = at + CONTROL > heardFrame
         if (outOn) {
             outDeck.render(at - origin, CONTROL, a)
             if (at >= blendStart) {
-                transition.echo?.let { outShelf.echoCatch(it.delaySec, it.beats, it.feedback, it.cutSec) }
-                if (transition.loopSongSec > 0) outShelf.loopStart(transition.loopOutputSec)
+                transition.echo?.let { outShelf.echoCatch(it.delaySec * pace, it.beats, it.feedback, it.cutSec) }
+                if (transition.loopSongSec > 0) outShelf.loopStart(transition.loopOutputSec * pace)
             }
             outShelf.set(frame.outLowDb, frame.outHighDb, frame.outLowPassHz, frame.outHighPassHz, frame.outBassBand)
             outShelf.aimMid(frame.outMidDb)

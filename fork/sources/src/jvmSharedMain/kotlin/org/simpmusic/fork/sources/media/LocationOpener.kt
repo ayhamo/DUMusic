@@ -20,6 +20,7 @@ package org.simpmusic.fork.sources.media
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.http.Web
@@ -40,6 +41,28 @@ import java.net.URI
 class OpenedBytes(val input: InputStream, val length: Long?, val type: String?, val seekable: Boolean) : AutoCloseable {
     override fun close() = input.close()
 }
+
+/**
+ * Whether a file that begins with [start] is no song or picture but a server's message: many send their
+ * errors and sign-in pages as if all were well. [type] alone proves nothing, simple servers call songs text.
+ */
+fun isMessage(start: ByteArray, count: Int = start.size, type: String? = null): Boolean {
+    if (count <= 0) return false
+    val first = (0 until count).firstOrNull { start[it].toInt().toChar() !in BLANKS } ?: return true
+    if (start[first] == '<'.code.toByte() || start[first] == '{'.code.toByte()) return true
+    return type != null && TEXT_TYPES.any { it in type.lowercase() } &&
+        (0 until count).none { start[it].toInt() in 0 until 32 && start[it].toInt().toChar() !in BLANKS }
+}
+
+/** The same for a file on this device, which an older version may have stored. Blocks. */
+fun File.holdsMessage(): Boolean = inputStream().use { input ->
+    val start = ByteArray(MESSAGE_START)
+    isMessage(start, input.read(start))
+}
+
+private const val BLANKS = " \t\r\n"
+private const val MESSAGE_START = 256
+private val TEXT_TYPES = listOf("text/", "json", "xml", "html")
 
 /** Opens any [MediaLocation] but Android's `content:` ones. Blocks; failures are [SourceException]s. */
 class LocationOpener(http: OkHttpClient) {
@@ -70,6 +93,8 @@ class LocationOpener(http: OkHttpClient) {
         location.headers.forEach { (name, value) -> request.header(name, value) }
         request.header("Range", "bytes=$position-").header("Accept-Encoding", "identity")
         val response = web.send(request.build(), alsoFine = AFTER_THE_END)
+        // Only the start of a file tells: in its middle there can be any bytes.
+        if (response.code == 200 || position == 0L) refuseMessage(response)
         val total = response.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
         return when (response.code) {
             AFTER_THE_END -> response.use { OpenedBytes(ByteArrayInputStream(ByteArray(0)), total ?: position, null, seekable = true) }
@@ -80,10 +105,30 @@ class LocationOpener(http: OkHttpClient) {
             // The whole file, whatever was asked for.
             else -> {
                 val input = response.body.byteStream()
-                skip(input, position)
+                try {
+                    skip(input, position)
+                } catch (e: IOException) {
+                    response.close()
+                    throw e
+                }
                 OpenedBytes(input, response.body.contentLength().takeIf { it >= 0 }, response.header("Content-Type"), seekable = false)
             }
         }
+    }
+
+    private fun refuseMessage(response: Response) {
+        val start = ByteArray(MESSAGE_START)
+        val count = try {
+            response.body.source().peek().read(start)
+        } catch (e: IOException) {
+            // Whoever reads the bytes meets a dropped connection again, and may go on after it.
+            if (e !is InterruptedIOException || e is SocketTimeoutException) return
+            response.close()
+            throw e
+        }
+        if (!isMessage(start, count, response.header("Content-Type"))) return
+        response.close()
+        throw SourceException(Problem.Server, "The server sent a message instead of the file")
     }
 
     private fun openReader(reader: RangeReader, position: Long) =

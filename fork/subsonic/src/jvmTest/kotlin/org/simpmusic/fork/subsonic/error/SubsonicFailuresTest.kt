@@ -154,4 +154,10 @@ class SubsonicFailuresTest : SubsonicServerTest() {
             assertNull(error.cause)
         }
     }
+
+    @Test
+    fun `too many requests is a reason to wait`() {
+        server.reply("", status = 429)
+        pingFailure<SubsonicException.ServerFailure>()
+    }
 }

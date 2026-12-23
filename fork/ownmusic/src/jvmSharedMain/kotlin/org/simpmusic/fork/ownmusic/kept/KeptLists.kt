@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.files.replaceWith
 import java.io.File
 import java.io.IOException
@@ -46,10 +48,17 @@ internal class KeptLists(private val file: File) {
     /** False once the file couldn't be read: nobody knows then which songs are unneeded, so none may be deleted. */
     val areAllKnown: Boolean get() = !unreadable.exists()
 
+    /** Throws a [SourceException], and changes nothing, when it can't be written down. */
     suspend fun edit(change: (List<KeptList>) -> List<KeptList>) = writing.withLock {
         val new = change(state.value)
         if (new == state.value) return@withLock
-        withContext(Dispatchers.IO) { file.replaceWith(JSON.encodeToString(Content.serializer(), Content(new))) }
+        withContext(Dispatchers.IO) {
+            try {
+                file.replaceWith(JSON.encodeToString(Content.serializer(), Content(new)))
+            } catch (e: IOException) {
+                throw SourceException(Problem.Space, "That couldn't be saved on this device", e.javaClass.simpleName)
+            }
+        }
         state.value = new
     }
 

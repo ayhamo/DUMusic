@@ -23,6 +23,7 @@ import fork.analysis.apple.AppleSong
 import fork.automix.best.BestMix
 import fork.automix.best.SongSummary
 import fork.automix.plan.ForkV2Analysis
+import fork.automix.plan.ForkV2Automix
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ class UpcomingSongs(kept: File, temporary: File, client: OkHttpClient, private v
 
     private val apple by lazy { AppleLookup(client) }
     private val models = ModelFiles(File(kept, "models"), client)
+    private val kicks = KickTracks(File(kept, "kicks"), app::log)
     private var wanted = emptyList<String>()
 
     /** How many songs to have ready, with the one playing. More once Best Mix was asked for. */
@@ -64,7 +66,12 @@ class UpcomingSongs(kept: File, temporary: File, client: OkHttpClient, private v
                 },
             temporary = temporary,
             log = app::log,
+            kicks = kicks,
         )
+
+    init {
+        ForkV2Automix.kickLock = { from, to, plan, _ -> kicks.lock(from, to, plan) }
+    }
 
     /** The songs to have ready, nearest first. Does nothing while they stay the same, so ask as often as you like. */
     fun want(ids: List<String>) {

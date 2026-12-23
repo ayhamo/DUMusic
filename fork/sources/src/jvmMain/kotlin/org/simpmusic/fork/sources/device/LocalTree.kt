@@ -28,6 +28,7 @@ import org.simpmusic.fork.sources.media.RangeReader
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.AccessDeniedException
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
@@ -41,7 +42,7 @@ internal class LocalTree(folders: List<String>) : FileTree {
         .let { all -> all.filter { one -> all.none { it != one && one.startsWith(it) } } }
         .map { it.text() }
 
-    override fun list(folder: String): List<TreeEntry> = translated {
+    override fun list(folder: String): List<TreeEntry> = readingFiles {
         val here = Paths.get(folder)
         Files.newDirectoryStream(here).use { files -> files.mapNotNull { entry(here, it) } }
     }
@@ -58,19 +59,22 @@ internal class LocalTree(folders: List<String>) : FileTree {
         null
     }
 
-    override fun open(path: String): RangeReader = translated { ChannelReader(FileChannel.open(Paths.get(path))) }
+    override fun open(path: String): RangeReader = readingFiles { ChannelReader(FileChannel.open(Paths.get(path))) }
 
-    override fun location(path: String, cacheKey: String) = MediaLocation.Local(Paths.get(path).toUri().toString(), cacheKey)
+    /** Not `Path.toUri()`: that puts the server of `\\nas\music` where a [java.io.File] doesn't accept one. */
+    override fun location(path: String, cacheKey: String) = MediaLocation.Local(Paths.get(path).toFile().toURI().toString(), cacheKey)
 
     private fun Path.text(): String = toString().replace(fileSystem.separator, "/")
+}
 
-    private inline fun <T> translated(action: () -> T): T = try {
-        action()
-    } catch (e: NoSuchFileException) {
-        throw SourceException(Problem.NotFound, "That file or folder isn't there. Is its drive connected?", e.javaClass.simpleName)
-    } catch (e: AccessDeniedException) {
-        throw SourceException(Problem.NotAllowed, "This app may not open that file or folder", e.javaClass.simpleName)
-    } catch (e: IOException) {
-        throw SourceException(Problem.Server, "That file or folder can't be read", e.javaClass.simpleName)
-    }
+internal inline fun <T> readingFiles(action: () -> T): T = try {
+    action()
+} catch (e: NoSuchFileException) {
+    throw SourceException(Problem.NotFound, "That file or folder isn't there. Is its drive connected?", e.javaClass.simpleName)
+} catch (e: AccessDeniedException) {
+    throw SourceException(Problem.NotAllowed, "This app may not open that file or folder", e.javaClass.simpleName)
+} catch (e: IOException) {
+    throw SourceException(Problem.Server, "That file or folder can't be read", e.javaClass.simpleName)
+} catch (e: DirectoryIteratorException) { // the drive was pulled out in the middle of a folder; no IOException
+    throw SourceException(Problem.Server, "That file or folder can't be read", e.javaClass.simpleName)
 }

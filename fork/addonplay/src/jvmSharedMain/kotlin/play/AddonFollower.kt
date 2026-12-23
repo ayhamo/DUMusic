@@ -95,16 +95,21 @@ internal class AddonFollower(
             if (active.isEmpty()) return@collectLatest
             val addons = active.map { it.addon }
             while (true) {
-                try {
-                    tick(addons)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Its message could hold an address.
-                    Logger.w("Addons", "one look at the player failed: ${e.javaClass.simpleName}")
-                }
+                guarded("one look at the player") { tick(addons) }
                 delay(TICK_MS)
             }
+        }
+    }
+
+    /** What goes wrong in [work], such as a full disk, ends it alone and not the app. */
+    private suspend fun guarded(name: String, work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Its message could hold an address.
+            Logger.w("Addons", "$name failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -228,7 +233,7 @@ internal class AddonFollower(
         // Its length arrives with its first bytes, and tells the right row from a remix.
         if (!work.searched && (track.song.durationSec != null || now.positionSec > LENGTH_WAIT_SEC)) {
             work.searched = true
-            scope.launch { resolver.find(asked, track.song, options(book.atmos.value, track.youtubeKbps)) }
+            scope.launch { guarded("a search") { resolver.find(asked, track.song, options(book.atmos.value, track.youtubeKbps)) } }
         }
         if (now.nextInSec > OPEN_AHEAD_SEC || work.busy || now() < work.tryAt || readyFor(id) != null) return
         look(work, track, asked, Quality.LOSSY) { player.reloadNext(id) }
@@ -236,12 +241,16 @@ internal class AddonFollower(
 
     private fun look(work: Work, track: Track, asked: List<Addon>, minRank: Int, then: suspend () -> Unit = {}) {
         work.job = scope.launch {
-            val options = options(book.atmos.value, track.youtubeKbps).copy(minRank = minRank)
-            val found = finder.find(asked, track.song, options)
-            work.tryAt = now() + if (found.limited) LIMITED_MS else MISS_MS
-            if (found.ready != null) {
-                work.ready = found.ready
-                then()
+            guarded("a search") {
+                val options = options(book.atmos.value, track.youtubeKbps).copy(minRank = minRank)
+                // Also for a search that fails: it may have cost one of the addon's requests.
+                work.tryAt = now() + MISS_MS
+                val found = finder.find(asked, track.song, options)
+                work.tryAt = now() + if (found.limited) LIMITED_MS else MISS_MS
+                if (found.ready != null) {
+                    work.ready = found.ready
+                    then()
+                }
             }
         }
     }

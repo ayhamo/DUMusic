@@ -29,7 +29,7 @@ import org.simpmusic.fork.spotify.match.SongMatcher
 import org.simpmusic.fork.spotify.match.recording
 import org.simpmusic.fork.spotify.model.YouTubeSong
 
-/** Finds YouTube Music songs on Spotify. Only sure matches count. */
+/** Finds YouTube Music songs on Spotify. Only sure matches of a known length count: they are written to an account. */
 internal class SpotifyFinder(private val api: DeveloperApi, private val time: Time) {
     class Result(
         /** Video id to Spotify address. */
@@ -41,7 +41,8 @@ internal class SpotifyFinder(private val api: DeveloperApi, private val time: Ti
 
     suspend fun find(songs: List<YouTubeSong>, notOnSpotify: Map<String, Long>, limit: Int): Result {
         val due = songs.filter { song ->
-            song.artists.isNotEmpty() && notOnSpotify[song.videoId].let { it == null || time.now() - it >= SongMatcher.RETRY_AFTER_MS }
+            song.artists.isNotEmpty() && song.title.isNotBlank() && song.durationMs > 0 &&
+                notOnSpotify[song.videoId].let { it == null || time.now() - it >= SongMatcher.RETRY_AFTER_MS }
         }
         val found = HashMap<String, String>()
         val missing = notOnSpotify.toMutableMap()
@@ -53,8 +54,9 @@ internal class SpotifyFinder(private val api: DeveloperApi, private val time: Ti
                 return Result(found, missing, unfinished = true) // not an answer, so nothing is noted as missing
             }
             val verdict = MatchJudge.judge(song.recording(), results.map { it.recording() })
-            if (verdict.certainty == Certainty.Sure) {
-                found[song.videoId] = verdict.best!!.id
+            val best = verdict.best
+            if (verdict.certainty == Certainty.Sure && best != null && best.durationMs > 0) {
+                found[song.videoId] = best.id
                 missing -= song.videoId
             } else {
                 missing[song.videoId] = time.now()

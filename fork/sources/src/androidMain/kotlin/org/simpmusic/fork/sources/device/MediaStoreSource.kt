@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.simpmusic.fork.sources.DeviceSource
 import org.simpmusic.fork.sources.LyricsReader
 import org.simpmusic.fork.sources.Problem
@@ -81,7 +82,9 @@ internal class MediaStoreSource(private val context: Context, override val info:
 
     private suspend fun load(): Loaded {
         val rows = runInterruptible(Dispatchers.IO) { query.songs() }
-        return Loaded(rows.associateBy { it.path }, SongLibrary(info.id, rows.map { it.toSong(info.id) })).also { loaded = it }
+        return withContext(Dispatchers.Default) {
+            Loaded(rows.associateBy { it.path }, SongLibrary(info.id, rows.map { it.toSong(info.id) }))
+        }.also { loaded = it }
     }
 
     override val scan = object : Scan {

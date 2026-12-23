@@ -167,6 +167,15 @@ class ForkV2EditorGeometryTest {
     }
 
     @Test
+    fun aMoveAfterTheMixOutIsNotHeldByThePlayhead() {
+        val plan = ForkV2Planner.Plan().also { it.mixOutTrackTime = 180.0; it.rampSongSec = 2.0 }
+        assertEquals(104.5, G.earliestMove(plan, 100.0), 1e-9)
+        assertEquals(178.0, G.earliestMove(plan, 173.5), 1e-9) // it can just start
+        assertEquals(4.5, G.earliestMove(plan, 173.6), 1e-9)
+        assertEquals(4.5, G.earliestMove(plan, 197.0), 1e-9)
+    }
+
+    @Test
     fun nudgesStepTenMsAndStopAtTwoSeconds() {
         val p = G.nudged(ForkV2MixOverride.Position(10, 0, 0, 20.5), 1)!!
         assertEquals(10, p.nudgeMs)

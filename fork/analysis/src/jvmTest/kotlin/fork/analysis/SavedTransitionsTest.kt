@@ -30,10 +30,12 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +68,7 @@ class SavedTransitionsTest {
             }
         }
 
-        override suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit) {
+        override suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) {
             assertTrue(file.length() > (endSec * rate).toLong() * 4)
             at(startSec)
             at(endSec)
@@ -91,6 +93,65 @@ class SavedTransitionsTest {
         val sung = plan(voice = 1f)
         assertTrue(sung.plan.style != "loop" && sung.plan.warnings!!.any { it.startsWith("no loop mix: ") }, "${sung.plan.warnings}")
     }
+
+    /** A song with a steady beat, made up without the models. */
+    private fun steady(id: String, seconds: Double, tempo: Double) =
+        ForkV2Analysis().apply {
+            fileKey = id
+            durationSec = seconds
+            bpm = tempo
+            beatIntervalSec = 60 / tempo
+            firstDownbeatSec = 0.4
+            gridConfidence = 1.0
+            introEndSec = 30.0
+            tailGrid =
+                ForkV2Analysis.LocalGrid().also {
+                    it.bpm = tempo
+                    it.beatIntervalSec = 60 / tempo
+                    it.firstDownbeatSec = 0.4
+                    it.gridConfidence = 1.0
+                }
+        }
+
+    private val steadyPair = SongPair("ccccccccccc", "ddddddddddd")
+
+    private fun withSteadySongs(block: suspend (SavedTransitions) -> Unit) {
+        val analyses = mapOf(steadyPair.from to steady(steadyPair.from, 200.0, 120.0), steadyPair.to to steady(steadyPair.to, 190.0, 122.0))
+        val job = Job()
+        try {
+            runBlocking { block(SavedTransitions(CoroutineScope(coroutineContext + job), MutableStateFlow(0), folder, App(analyses))) }
+        } finally {
+            job.cancel()
+            ForkV2Automix.kickLock = null
+            ForkV2OverrideStore.reset(steadyPair.from, steadyPair.to)
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aMoveNearTheEndKeepsTheMixOut() =
+        withSteadySongs { studio ->
+            val auto = assertNotNull(studio.look(steadyPair, 0.0))
+            assertTrue(assertNotNull(studio.look(steadyPair, 197.0)).fromSec > 200, "the playhead pushes the mix-out past the end")
+            for (outgoing in listOf(false, true)) {
+                assertTrue(studio.move(steadyPair, 197.0, outgoing, bySec = 0.01, exact = true))
+                val saved = assertNotNull(ForkV2OverrideStore.get(steadyPair.from, steadyPair.to))
+                assertEquals(auto.fromSec + if (outgoing) 0.01 else 0.0, saved.out!!.sec, 0.0011)
+                assertEquals(auto.toSec + if (outgoing) 0.0 else 0.01, saved.`in`!!.sec, 0.0011)
+                ForkV2OverrideStore.reset(steadyPair.from, steadyPair.to)
+            }
+        }
+
+    @Test
+    fun aPlannerThatFailsShowsNothing() =
+        withSteadySongs { studio ->
+            ForkV2Automix.kickLock = { _, _, _, _ -> error("broken") }
+            assertNull(studio.look(steadyPair, 30.0))
+            assertFalse(studio.move(steadyPair, 30.0, outgoing = true, bySec = 0.01, exact = true))
+            assertFalse(studio.preview(steadyPair) {})
+            ForkV2Automix.kickLock = { _, _, _, _ -> throw CancellationException("stopped") }
+            assertFailsWith<CancellationException> { studio.look(steadyPair, 30.0) }
+        }
 
     @Test
     fun aTransitionIsShownChangedAndPlayed() {

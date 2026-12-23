@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 /**
  * Automix v2's kick lock: [ForkV2KickLock.kickLock] on two synthetic songs whose kicks sit a known
  * distance apart, and [ForkV2Automix.kickLocked], which moves the plan's mix-in by what an app
- * measured (the PC; the phone sets no [ForkV2Automix.kickLock]).
+ * measured.
  */
 class ForkV2KickLockTest {
 
@@ -85,6 +85,14 @@ class ForkV2KickLockTest {
     }
 
     @Test
+    fun `the kept onsets give the same shift`() {
+        fun kept(seconds: Double, first: Double) = kicks(0.0, seconds, first, 0.5).let { ForkV2KickLock.keptOnsets(it.data, it.rate) }
+        val r = assertNotNull(ForkV2KickLock.kickLock(blend(), kept(130.0, 0.0), kept(50.0, 0.025)))
+        assertNull(r.none, r.toString())
+        assertTrue(abs(r.shift - 0.025) < 0.003, r.toString())
+    }
+
+    @Test
     fun `kicks that already line up are left alone`() {
         val p = blend()
         val r = assertNotNull(ForkV2KickLock.kickLock(p, kicks(90.0, 130.0, 100.0, 0.5), kicks(10.0, 50.0, 20.0, 0.5)))
@@ -111,7 +119,7 @@ class ForkV2KickLockTest {
     @Test
     fun `nothing moves without a measurement, a refusal, a placed mix-in or a cue before the song`() {
         val p = blend()
-        assertSame(p, ForkV2Automix.kickLocked(p, "a", "b", 60.0), "no app measures it (the phone)")
+        assertSame(p, ForkV2Automix.kickLocked(p, "a", "b", 60.0), "no app measures it")
         ForkV2Automix.kickLock = { _, _, _, _ -> null }
         assertSame(p, ForkV2Automix.kickLocked(p, "a", "b", 60.0), "not measured yet")
         ForkV2Automix.kickLock = { _, _, _, _ -> ForkV2KickLock.Result().apply { none = "no clear kick" } }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.koin.core.module.Module
 import org.koin.core.scope.Scope
@@ -52,7 +53,7 @@ import org.simpmusic.fork.sources.media.LocationOpener
 import java.io.File
 
 /** What differs between a phone and a PC: where the app keeps its files, who guards the logins, the device's music, its network. */
-internal class Platform(val folder: File, val cipher: SecretCipher, val device: DeviceSource, val connection: Connection)
+internal class Platform(val folder: File, val cipher: SecretCipher, val device: DeviceSource, val connection: Connection, val forgetCovers: () -> Unit = {})
 
 /** Nothing in it is made before something asks for it, and nothing uses the network before a source is added. */
 internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
@@ -73,7 +74,13 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     single { LocationOpener(get<OwnHttp>().client) }
     single { get<Sources>().let { sources -> OwnStreams(get(), onDevice = { get<KeptMusic>().song(it) ?: get<LoadAhead>().run { stop(it); song(it) } }, qualityOf = { get<MobileQuality>().of(it) }, radio = get(), offline = ::isOffline) { sources.of(it) } } }
     single { get<Sources>().let { sources -> OwnLibrary(KeptView(get(), ::isOffline)) { sources.of(it) } } }
-    single { OwnSources(get(), get(), background(), onRemoved = { get<KeptMusic>().removeSource(it) }) }
+    single { OwnSources(get(), get(), background(), onRemoved = { id ->
+        get<KeptMusic>().removeSource(id)
+        withContext(Dispatchers.IO) {
+            get<LoadAhead>().clear()
+            get<Platform>().forgetCovers()
+        }
+    }) }
     single {
         val here = get<Platform>()
         val sources = get<Sources>()

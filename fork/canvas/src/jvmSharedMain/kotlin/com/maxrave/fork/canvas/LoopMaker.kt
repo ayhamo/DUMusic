@@ -81,7 +81,10 @@ class LoopMaker(
 
     override suspend fun size(): Long = runInterruptible(Dispatchers.IO) { files.size() }
 
-    override suspend fun trim(maxBytes: Long) = runInterruptible(Dispatchers.IO) { files.trim(maxBytes) }
+    override suspend fun trim(
+        maxBytes: Long,
+        keep: String?,
+    ) = runInterruptible(Dispatchers.IO) { files.trim(maxBytes, keep) }
 
     private fun search(
         song: LoopSong,

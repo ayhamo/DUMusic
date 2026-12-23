@@ -28,6 +28,7 @@ import org.simpmusic.fork.sources.Sources
 import org.simpmusic.fork.sources.files.replaceWith
 import org.simpmusic.fork.sources.model.SourceKey
 import java.io.File
+import java.io.IOException
 
 /** Hearts on their way to the servers. Only the last wish for a song counts, and it waits in [file] until the server has it. */
 internal class OwnHearts(private val sources: Sources, private val file: File) {
@@ -87,7 +88,13 @@ internal class OwnHearts(private val sources: Sources, private val file: File) {
 
     private suspend fun keep(new: Map<SourceKey, Boolean>) {
         kept = new
-        withContext(Dispatchers.IO) { file.replaceWith(new.entries.joinToString("\n") { (song, liked) -> (if (liked) LIKED else UNLIKED) + song }) }
+        withContext(Dispatchers.IO) {
+            try {
+                file.replaceWith(new.entries.joinToString("\n") { (song, liked) -> (if (liked) LIKED else UNLIKED) + song })
+            } catch (_: IOException) {
+                // Still known until the app closes, and written with the next change.
+            }
+        }
     }
 
     private companion object {

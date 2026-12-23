@@ -59,6 +59,7 @@ import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.notification.DesktopNotificationManager
 import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.simpmusic.fork.LoginLinks // fork
 import com.maxrave.simpmusic.fork.afterPortableStart // fork
 import com.maxrave.simpmusic.fork.updaterModule // fork
 import org.simpmusic.fork.portable.PortableFolder // fork
@@ -611,6 +612,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .build()
                     imageLoader
                 }
+                LoginLinks { // fork
                 App(
                     showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
                     onDismissDesktopNotificationPermissionDialog =
@@ -620,6 +622,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     // macOS only; full screen hides the title bar, so the panels get their gap back.
                     desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
                 )
+                } // fork
                 LibrarySyncLoginPrompt(sharedViewModel)
                 ToastHost()
             }

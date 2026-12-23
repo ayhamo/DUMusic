@@ -21,6 +21,7 @@ package com.maxrave.simpmusic.fork.canvas
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.canvas.CanvasResult
+import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.fork.NO_CANVAS
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CacheRepository
@@ -175,14 +176,17 @@ class SongCanvas(
     suspend fun loopsSize(): Long = loops?.size() ?: 0
 
     suspend fun clearLoops() {
-        loops?.trim(0)
+        loops?.trim(0, keep = shownLoop)
     }
 
     suspend fun trimCaches() {
         val limit = settings.limitMb.first() * 1024L * 1024
-        loops?.trim(limit)
-        cache.trimCache(Config.CANVAS_CACHE, limit)
+        loops?.trim(limit, keep = shownLoop)
+        // SimpMusic's own canvas cache has no limit of its own, so it is left alone unless our loops are used.
+        if (CanvasSource.MUSIC_VIDEO in settings.sourcesOn()) cache.trimCache(Config.CANVAS_CACHE, limit)
     }
+
+    private val shownLoop: String? get() = _shown.value?.loop?.path
 
     /** Null: the source has nothing for this song. Throws when it could not be asked. */
     private suspend fun ask(
@@ -194,7 +198,10 @@ class SongCanvas(
         val songId = song.videoId
         if (source == CanvasSource.MUSIC_VIDEO) {
             val maker = loops ?: return null
-            val loop = maker.saved(songId, choice) ?: maker.find(loopSong(song, durationSeconds), choice) ?: return null
+            val loop = maker.saved(songId, choice) ?: run {
+                AppOnScreen.onScreen.first { it } // nobody sees it before that, and making one costs data and time
+                maker.find(loopSong(song, durationSeconds), choice)
+            } ?: return null
             return ShownCanvas(songId, source, CanvasResult(isVideo = true, canvasUrl = loop.path, canvasThumbUrl = null), loop)
         }
         val answer =

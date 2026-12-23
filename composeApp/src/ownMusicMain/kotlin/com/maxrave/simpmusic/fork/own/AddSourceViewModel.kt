@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.simpmusic.fork.ownmusic.OwnSources
 import org.simpmusic.fork.ownmusic.PlexSignInFactory
+import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.SourceLogin
@@ -109,7 +110,14 @@ class AddSourceViewModel(
             repeat(PLEX_TRIES) {
                 if (token == null) {
                     delay(PLEX_PAUSE_MS)
-                    token = signIn.token(attempt)
+                    token =
+                        try {
+                            signIn.token(attempt)
+                        } catch (e: SourceException) {
+                            // While the browser is in front, the phone may have no connection for a moment.
+                            if (e.problem != Problem.Unreachable) throw e
+                            null
+                        }
                 }
             }
             val servers = token?.let { signIn.servers(it) }

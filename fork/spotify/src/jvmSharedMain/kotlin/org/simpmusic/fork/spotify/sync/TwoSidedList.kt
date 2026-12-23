@@ -31,6 +31,9 @@ internal interface TwoSidedList {
     /** The services list liked songs newest first; they are added oldest first to end up in the same order. */
     val newestFirst: Boolean
 
+    /** Adding a song that is there already makes a second one of it. A like stays one like. */
+    val canRepeat: Boolean
+
     /** Null when the list doesn't exist. */
     suspend fun onSpotify(): Listing<SpotifySong>?
 
@@ -44,6 +47,7 @@ internal interface TwoSidedList {
 internal class LikedSongs(private val spotify: DeveloperApi, private val youtube: YouTubeAccount) : TwoSidedList {
     override val id = SyncStore.LIKED_SONGS
     override val newestFirst = true
+    override val canRepeat = false
 
     override suspend fun onSpotify() = spotify.likedSongs()
 
@@ -64,6 +68,7 @@ internal class PairedPlaylists(
     private val youtube: YouTubeAccount,
 ) : TwoSidedList {
     override val newestFirst = false
+    override val canRepeat = true
 
     override suspend fun onSpotify() = if (justMade == Side.Spotify) Empty else spotify.playlistSongs(spotifyId)
 

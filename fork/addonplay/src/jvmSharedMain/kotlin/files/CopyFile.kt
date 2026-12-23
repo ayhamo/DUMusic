@@ -218,8 +218,8 @@ class CopyFile internal constructor(
 
         private fun place(answer: Response) = answer.header("Content-Range")?.let { PLACE.find(it) }?.groupValues
 
-        fun startOf(answer: Response): Long? = place(answer)?.get(1)?.toLong()
+        fun startOf(answer: Response): Long? = place(answer)?.get(1)?.toLongOrNull()
 
-        fun sizeOf(answer: Response): Long? = place(answer)?.get(2)?.toLong()
+        fun sizeOf(answer: Response): Long? = place(answer)?.get(2)?.toLongOrNull()
     }
 }

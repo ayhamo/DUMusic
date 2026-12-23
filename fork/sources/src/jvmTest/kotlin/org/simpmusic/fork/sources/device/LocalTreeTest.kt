@@ -24,13 +24,19 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
+import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.assertProblem
 import org.simpmusic.fork.sources.files.walk
 import org.simpmusic.fork.sources.inTemporaryFolder
 import org.simpmusic.fork.sources.put
 import java.io.File
+import java.io.IOException
+import java.net.URI
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class LocalTreeTest {
     @Test
@@ -74,5 +80,19 @@ class LocalTreeTest {
             watching.cancel()
         }
         assertEquals(1, seen)
+    }
+
+    @Test
+    fun `a drive pulled out in the middle of a folder is a problem like others`() {
+        assertProblem(Problem.Server) { readingFiles<Unit> { throw DirectoryIteratorException(IOException("gone")) } }
+    }
+
+    /** The shares of Windows (`\\nas\music`) can only be tried there; here the way there and back is. */
+    @Test
+    fun `an address leads back to its file and names no server`() = inTemporaryFolder { folder ->
+        val file = folder.put("Ä b#c/100%.mp3")
+        val uri = URI(LocalTree(listOf(folder.path)).location(file.path, "k").uri)
+        assertNull(uri.rawAuthority)
+        assertEquals(file, File(uri))
     }
 }

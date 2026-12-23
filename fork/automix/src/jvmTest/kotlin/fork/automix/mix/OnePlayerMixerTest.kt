@@ -18,8 +18,10 @@
  */
 package fork.automix.mix
 
+import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2MixOverride
+import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Transition
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -103,6 +105,61 @@ class OnePlayerMixerTest {
         assertTrue(worst.max() < 10.0, "worst beat distances $worst ms")
     }
 
+    /** Songs at their playlist speeds: the mix is laid out in the outgoing song's time, its player then runs at that song's speed. */
+    @Test
+    fun songsAtTheirPlaylistSpeedsStayInStep() {
+        for ((o, i) in listOf(1.03228 to 1.0, 1.0 to 1.03333, 0.97057 to 1.03228, 1.08 to 1.08)) {
+            val a = ClickSong(120.0, 48_000, 0, 0.21)
+            val b = ClickSong(Math.round(120.0 * o / i * 1.01 * 10) / 10.0, 48_000, 1, 0.37)
+            val r = atSpeeds(o, i) { run(a, b, it, 6.0) }
+            val m = r.plan.mix
+            assertEquals("blend", r.plan.plan.style)
+            assertEquals(o, r.mixer.pace, 1e-9)
+            assertEquals(o, r.plan.plan.speedOut, 1e-9)
+            // the outgoing song itself up to the blend, though it plays at another speed
+            val same = (r.mixer.startFrame.toInt() * 2 until ((m.takeoverSong + 3.9 * o) * a.rate).toInt() * 2).maxOf { abs(r.out[it] - a.stereo[it]) }
+            assertTrue(same < 1e-5, "x$o: the outgoing song differs by $same")
+            // the beats fall together
+            var beats = 0
+            for (k in 0 until 400) {
+                val t = (0..4000).map { m.t0 + m.D * it / 4000 }.firstOrNull { m.out.unwrappedAt(it) >= a.beatAt(k) } ?: continue
+                if (t < m.t0 + 0.5 || t > m.t0 + m.D - 0.5) continue
+                val x = clickAt(r.out, 0, a.rate, m.takeoverSong + t * o) ?: continue
+                val y = clickAt(r.out, 1, a.rate, m.takeoverSong + t * o) ?: continue
+                assertTrue(abs(y - x) < 0.010, "x$o > x$i: beat $k is ${(y - x) * 1000} ms off")
+                beats++
+            }
+            assertTrue(beats >= 12, "only $beats beats heard on both sides")
+            // settled, the incoming song goes on at its own speed over the outgoing one's, and is where the mixer says
+            val from = r.mixer.settledFrame
+            val song = { at: Long -> r.mixer.incomingAt(at)!! / a.rate }
+            assertEquals(i / o, song(from + a.rate) - song(from), 1e-9)
+            assertEquals(m.`in`.unwrappedAt((from.toDouble() / a.rate - m.takeoverSong) / o), song(from), 0.0055)
+            var heard = 0
+            for (k in 0 until 400) {
+                val at = from + ((b.beatAt(k) - song(from)) * o / i * a.rate).toLong()
+                if (at < from + a.rate / 2 || at > r.mixer.position - a.rate / 2) continue
+                val y = clickAt(r.out, 1, a.rate, at.toDouble() / a.rate) ?: continue
+                assertEquals(at.toDouble() / a.rate, y, 0.0075, "x$o > x$i: the next song's beat $k")
+                heard++
+            }
+            assertTrue(heard >= 6, "only $heard beats of the next song alone")
+        }
+    }
+
+    private fun <T> atSpeeds(o: Double, i: Double, block: (ForkV2MixOverride) -> T): T {
+        val ov = ForkV2MixOverride().apply { speedOut = o; speedIn = i }
+        ForkV2OverrideStore.put("a", "b", ov)
+        ForkSongSpeed.on = true
+        try {
+            ForkSongSpeed.playing(null, "a", "b", null)
+            return block(ov)
+        } finally {
+            ForkSongSpeed.on = false
+            ForkV2OverrideStore.clear()
+        }
+    }
+
     @Test
     fun theTakeoverIsTheSongItselfAndTheHandOverTheNextSongItself() {
         val a = ClickSong(120.0, 96_000, 0, 0.21)
@@ -131,7 +188,7 @@ class OnePlayerMixerTest {
     fun theFadeAndTheNextPlayersFadeAddUpToTheSong() {
         val a = ClickSong(120.0, 48_000, 0, 0.21)
         val b = ClickSong(124.0, 48_000, 1, 0.37)
-        val plan = ForkV2Automix.planBlend("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0)
+        val plan = ForkV2Automix.planShown("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0)
         val (song, mixer) = decoded(b, a.rate) { OnePlayerMixer(plan, a.rate, it) }
         mixer.endOutgoing()
         val block = FloatArray(mixer.blockFrames * 2)

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.maxrave.simpmusic.fork.orNextFree // fork
 import org.simpmusic.fork.portable.PortableFolder // fork: was getHomeFolderPath
 import java.awt.FileDialog
 import java.awt.Frame
@@ -78,6 +79,6 @@ actual fun fileSaverResult(
 ): FilePickerLauncher =
     object : FilePickerLauncher {
         override fun launch() {
-            onResultUri(File(PortableFolder.userHome, fileName).absolutePath)
+            onResultUri(File(PortableFolder.userHome, fileName).orNextFree().absolutePath) // fork: orNextFree, there is no dialog that asks
         }
     }

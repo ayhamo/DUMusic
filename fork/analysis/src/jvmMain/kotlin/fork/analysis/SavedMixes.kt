@@ -24,13 +24,18 @@ import com.maxrave.domain.fork.MixSong
 import fork.automix.plan.ForkV2MixFile
 import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
-/** The saved transitions, kept in one JSON [file]; the planner reads them from [ForkV2OverrideStore]. */
-class SavedMixes(file: File) : MixLibrary {
+/** The saved transitions, kept in one JSON file, [store]; the planner reads them from [ForkV2OverrideStore]. */
+class SavedMixes(private val store: File) : MixLibrary {
     private class Read(val file: ForkV2MixFile.Read, val plan: ForkV2MixFile.Plan)
 
+    /** What could not be written yet; null while the file holds everything. */
+    private var unsaved: String? = null
+
     init {
-        ForkV2OverrideStore.install(load = { file.takeIf { it.isFile }?.readText() }, save = { save(file, it) })
+        ForkV2OverrideStore.install(load = { store.takeIf { it.isFile }?.readText() }, save = ::write)
     }
 
     override fun read(text: String): MixImport {
@@ -53,6 +58,7 @@ class SavedMixes(file: File) : MixLibrary {
         val plan = (file.file as Read).plan
         val mixes = plan.add + if (replace) plan.replace.map { it.mix } else emptyList()
         ForkV2OverrideStore.putAll(mixes.map { ForkV2OverrideStore.Put(it.from.videoId, it.to.videoId, it.override) })
+        writeUnsaved()
     }
 
     override suspend fun export(names: suspend (videoId: String) -> Pair<String, String>?): String? {
@@ -65,12 +71,20 @@ class SavedMixes(file: File) : MixLibrary {
         return if (ForkV2MixFile.writable(mixes) > 0) ForkV2MixFile.write(mixes) else null
     }
 
+    /** [ForkV2OverrideStore] keeps a failed write to itself. This tries once more, and throws when it fails again. */
     @Synchronized
-    private fun save(file: File, text: String) {
-        file.parentFile?.mkdirs()
-        val part = File(file.path + ".part")
+    private fun writeUnsaved() {
+        unsaved?.let(::write)
+    }
+
+    /** Written beside the file and moved over it, so the old mixes are there until the new ones are. */
+    @Synchronized
+    private fun write(text: String) {
+        unsaved = text
+        store.absoluteFile.parentFile?.mkdirs()
+        val part = File(store.path + ".part")
         part.writeText(text)
-        file.delete()
-        check(part.renameTo(file)) { "can't save $file" }
+        Files.move(part.toPath(), store.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        unsaved = null
     }
 }

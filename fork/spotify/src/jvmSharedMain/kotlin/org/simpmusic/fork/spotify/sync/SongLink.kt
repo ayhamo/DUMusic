@@ -32,12 +32,20 @@ internal data class SongLink(
     val youtube: Known,
     /** Spotify's time of the like, to notice a song liked again. */
     val spotifyAddedAtMs: Long = 0,
+    /** The lengths, to tell songs of the same name apart. 0 when not known. */
+    val spotifyMs: Long = 0,
+    val youtubeMs: Long = 0,
 ) {
     fun on(side: Side): Known = if (side == Side.Spotify) spotify else youtube
 
     fun with(side: Side, known: Known) = if (side == Side.Spotify) copy(spotify = known) else copy(youtube = known)
 
     fun id(side: Side): String = if (side == Side.Spotify) uri else videoId
+
+    fun lengthMs(side: Side): Long =
+        if (side == Side.Spotify) spotifyMs.takeIf { it > 0 } ?: youtubeMs else youtubeMs.takeIf { it > 0 } ?: spotifyMs
+
+    fun withLength(side: Side, ms: Long) = if (ms <= 0) this else if (side == Side.Spotify) copy(spotifyMs = ms) else copy(youtubeMs = ms)
 }
 
 @Serializable
@@ -51,7 +59,14 @@ enum class Side {
 
 /** [atMs] is when the sync itself last changed it, 0 for what the user did. */
 @Serializable
-internal data class Known(val state: State, val atMs: Long = 0) {
+internal data class Known(
+    val state: State,
+    val atMs: Long = 0,
+    /** When a run first missed it in the list, 0 while it is there. One look isn't enough to take it away elsewhere. */
+    val missingSinceMs: Long = 0,
+    /** How often adding it was begun without success. */
+    val tries: Int = 0,
+) {
     enum class State {
         /** Seen in the service's list. */
         Here,
@@ -84,6 +99,9 @@ internal data class Known(val state: State, val atMs: Long = 0) {
     companion object {
         /** YouTube Music takes a while to list a change, so the sync's own changes prove nothing for this long. */
         const val SETTLING_MS = 30 * MINUTE_MS
+
+        /** A song the service refused this often isn't sent again. */
+        const val MOST_TRIES = 3
     }
 }
 

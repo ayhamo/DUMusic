@@ -36,6 +36,9 @@ class PortableFolder(
     val update = File(root, "update")
     val new = File(update, "new")
 
+    /** What the user starts, and what a link opens. make-portable.ps1 gives it this name. */
+    val launcher = File(root, "SimpMusic Fork.exe")
+
     /** The build that was tried and did not start. It is not offered again. */
     val failedBuild: Int?
         get() = File(update, "failed.txt").takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()

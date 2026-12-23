@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.simpmusic.fork.spotify.developer.BrowserAnswer
 import org.simpmusic.fork.spotify.developer.ConnectionRequest
 import org.simpmusic.fork.spotify.developer.DeveloperAccount
@@ -95,13 +96,15 @@ class SyncKeeper(
 
     private suspend fun connectNow(request: ConnectionRequest, page: String, openBrowser: (String) -> Unit): ConnectTrouble? {
         val answer = try {
-            browser.await(request, page) { openBrowser(request.address) }
+            // A browser window that was closed never answers, and waiting holds the port.
+            withTimeoutOrNull(ANSWER_WITHIN_MS) { browser.await(request, page) { openBrowser(request.address) } }
         } catch (_: IOException) {
             return ConnectTrouble.PortTaken
-        }
+        } ?: return ConnectTrouble.Failed
         if (answer !is ConnectionRequest.Answer.Code) return ConnectTrouble.Refused
         return try {
             account.connect(request, answer.code)
+            sync.connected()
             null
         } catch (e: CancellationException) {
             throw e
@@ -187,5 +190,6 @@ class SyncKeeper(
 
     private companion object {
         const val TAG = "SpotifySync"
+        const val ANSWER_WITHIN_MS = 10 * 60_000L
     }
 }

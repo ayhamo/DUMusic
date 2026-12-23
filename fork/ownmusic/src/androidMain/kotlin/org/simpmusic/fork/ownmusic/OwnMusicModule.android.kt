@@ -26,5 +26,8 @@ import org.simpmusic.fork.sources.device.deviceMediaStore
 import java.io.File
 
 val ownMusicModule: Module = ownMusicModule {
-    Platform(File(androidContext().filesDir, "ownmusic"), androidSecretCipher(), deviceMediaStore(androidContext()), AndroidConnection(androidContext()))
+    val context = androidContext()
+    Platform(File(context.filesDir, "ownmusic"), androidSecretCipher(), deviceMediaStore(context), AndroidConnection(context)) {
+        File(context.cacheDir, "owncovers").deleteRecursively() // Android Auto's, from OwnCoverProvider
+    }
 }

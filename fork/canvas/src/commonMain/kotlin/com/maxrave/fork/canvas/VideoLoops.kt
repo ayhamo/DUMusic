@@ -79,6 +79,9 @@ interface VideoLoops {
 
     suspend fun size(): Long
 
-    /** Deletes the oldest loops until at most [maxBytes] are left. */
-    suspend fun trim(maxBytes: Long)
+    /** Deletes the oldest loops until at most [maxBytes] are left. The one at the path [keep] stays: it is on screen. */
+    suspend fun trim(
+        maxBytes: Long,
+        keep: String? = null,
+    )
 }

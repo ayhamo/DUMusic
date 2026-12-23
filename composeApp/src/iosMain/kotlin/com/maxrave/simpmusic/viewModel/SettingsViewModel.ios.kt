@@ -134,7 +134,8 @@ internal fun applyPendingIosRestore() {
     fs.deleteRecursively(root)
 }
 
-actual suspend fun restoreNative(commonRepository: CommonRepository, uri: Uri, getData: () -> Unit) {
+actual suspend fun restoreNative(commonRepository: CommonRepository, uri: Uri, beforeRestore: suspend () -> Unit, getData: () -> Unit) { // fork: beforeRestore
+    beforeRestore() // fork
     val root = pendingRoot
     fs.deleteRecursively(root, mustExist = false)
     fs.createDirectories(root)

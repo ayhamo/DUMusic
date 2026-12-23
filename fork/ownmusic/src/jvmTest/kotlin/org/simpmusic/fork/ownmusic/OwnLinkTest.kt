@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.simpmusic.fork.sources.Problem
+import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -117,5 +118,13 @@ class OwnLinkTest {
         delay(50)
         assertEquals(1, back.get(), "it was there all along")
         waiting.cancel()
+    }
+
+    @Test
+    fun `storage that fails doesn't end the outbox`(): Unit = runBlocking {
+        val tries = AtomicInteger()
+        val outbox = OwnOutbox(scope, emptyFlow(), 5.milliseconds, 10.milliseconds) { if (tries.incrementAndGet() < 3) throw IOException("full") else 0 }
+        outbox.nudge()
+        until { tries.get() == 3 }
     }
 }

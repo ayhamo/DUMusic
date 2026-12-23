@@ -21,6 +21,7 @@ package org.simpmusic.fork.sources.files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import org.simpmusic.fork.sources.LyricsReader
 import org.simpmusic.fork.sources.Scan
 import org.simpmusic.fork.sources.SourceInfo
@@ -57,7 +58,7 @@ internal class FileSource(
         runInterruptible(Dispatchers.IO) { tree.roots.forEach(tree::list) }
     }
 
-    override suspend fun library(): SongLibrary = scanner.found().library
+    override suspend fun library(): SongLibrary = scanner.found().let { found -> withContext(Dispatchers.Default) { found.library } }
 
     override suspend fun stream(song: SourceKey, quality: StreamQuality): MediaLocation {
         val record = record(itemOf(song, ItemKind.Song))
@@ -67,7 +68,12 @@ internal class FileSource(
     /** Pictures come in the size they have. */
     override suspend fun cover(cover: SourceKey, sizePx: Int?): MediaLocation {
         val item = itemOf(cover, ItemKind.Cover)
-        if (item.startsWith(BESIDE)) return tree.location(item.removePrefix(BESIDE), cover.toString())
+        if (item.startsWith(BESIDE)) {
+            val path = item.removePrefix(BESIDE)
+            // Other apps can ask for covers too, and get no other file of the user's.
+            if (path !in scanner.found().covers) throw notFound("cover")
+            return tree.location(path, cover.toString())
+        }
         val record = record(item.removePrefix(INSIDE))
         return MediaLocation.Reader("$cover:${record.stamp}") { MemoryReader(picture(record)) }
     }

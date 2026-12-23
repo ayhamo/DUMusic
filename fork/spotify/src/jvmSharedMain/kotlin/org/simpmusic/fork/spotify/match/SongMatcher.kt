@@ -36,7 +36,7 @@ class SongMatcher(
 
     /** Notes [songs] for looking up. What Spotify now says about length and ISRC is added to songs already known. */
     suspend fun remember(songs: Collection<SpotifySong>) = rememberAll(
-        songs.filter { it.artists.isNotEmpty() }.map {
+        songs.filter { it.artists.isNotEmpty() && it.title.isNotBlank() }.map {
             SongMatch(SongKey.of(it), it.title, it.artists, it.album, it.durationMs, isrc = it.isrc, explicit = it.explicit)
         },
     )
@@ -44,9 +44,13 @@ class SongMatcher(
     internal suspend fun rememberAll(songs: List<SongMatch>) = editing.withLock {
         val fresh = songs.distinctBy { it.key }
         val known = get(fresh.map { it.key })
+        // Keys said less in an earlier version. What was found or chosen for a song then goes on under its key of today.
+        val shorter = get(fresh.filter { it.key !in known }.map { SongKey.withoutNotes(it.key) })
         val changed = fresh.mapNotNull { song ->
-            val old = known[song.key] ?: return@mapNotNull song
-            old.withDetailsOf(song).takeIf { it != old }
+            val saved = known[song.key]
+            val old = saved ?: shorter[SongKey.withoutNotes(song.key)]?.takeIf { it.keyToday() == song.key }?.copy(key = song.key)
+                ?: return@mapNotNull song
+            old.withDetailsOf(song).takeIf { it != saved }
         }
         if (changed.isNotEmpty()) store.put(changed)
     }

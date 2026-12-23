@@ -106,4 +106,18 @@ class OwnHeartsTest {
         assertNull(OwnHearts(without.added(folder), folder.resolve("other")).of(without.song("1")))
         assertEquals(0, local.flush())
     }
+
+    @Test
+    fun `a heart that can't be written down is still known`(): Unit = runBlocking {
+        val server = FakeServer()
+        val sources = server.added(folder)
+        // Nothing can be written into a folder that is a file.
+        val hearts = OwnHearts(sources, folder.resolve("blocked").apply { writeText("") }.resolve("hearts.txt"))
+        server.problem = Problem.Unreachable
+        hearts.set(server.song("1"), true)
+        assertEquals(true, hearts.of(server.song("1")))
+        server.problem = null
+        assertEquals(0, hearts.flush())
+        assertEquals(true, server.liked["1"])
+    }
 }

@@ -70,7 +70,8 @@ class MixFilesViewModel(
 
     fun save(file: MixImport, replace: Boolean) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { MixLibrary.instance?.save(file, replace) }
+            val saved = withContext(Dispatchers.IO) { runCatching { MixLibrary.instance?.save(file, replace) }.isSuccess }
+            if (!saved) return@launch makeToast(getString(Res.string.mix_files_cannot_save))
             shown.value = Imported(file, saved = true)
         }
     }

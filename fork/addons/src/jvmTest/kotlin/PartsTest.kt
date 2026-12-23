@@ -18,11 +18,17 @@
  */
 package org.simpmusic.fork.addons
 
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.simpmusic.fork.addons.check.ManifestLinks
 import org.simpmusic.fork.addons.check.ManifestRefused
 import org.simpmusic.fork.addons.parts.CopyParts
 import org.simpmusic.fork.addons.parts.DashParts
 import org.simpmusic.fork.addons.parts.HlsParts
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -82,6 +88,23 @@ class PartsTest {
     fun `nothing on this machine is ever named`() {
         assertFailsWith<ManifestRefused> { hls("#EXTINF:4,\nhttps://127.0.0.1/x") }
         assertFailsWith<ManifestRefused> { dash("<BaseURL>https://localhost/x</BaseURL>") }
+    }
+
+    @Test
+    fun `a manifest that turned into something else is an ordinary failure`() {
+        val copy = AddonCopy(
+            "1", "One", "one.example", "a", "https://cdn.example/list?sig=secret", emptyMap(), "UA",
+            Transport.DASH, AudioFormat(), null, null, null, cached = false, verified = true, why = "",
+        )
+        for (text in listOf("Expired", "", "<html><p>Expired</html>")) {
+            val http = OkHttpClient.Builder().addInterceptor(
+                Interceptor {
+                    Response.Builder().request(it.request()).protocol(Protocol.HTTP_1_1).code(200).message("").body(text.toResponseBody()).build()
+                },
+            ).build()
+            val failure = assertFailsWith<IOException> { CopyParts.of(copy, http) }
+            assertFalse("secret" in failure.toString())
+        }
     }
 
     @Test

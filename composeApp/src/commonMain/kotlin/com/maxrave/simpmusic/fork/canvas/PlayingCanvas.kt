@@ -20,6 +20,7 @@ package com.maxrave.simpmusic.fork.canvas
 
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.canvas.CanvasResult
+import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.extension.isSong
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -31,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Runs the canvas and best part lookups of the playing song. A new song ends those of the one before. */
@@ -90,6 +92,7 @@ class PlayingCanvas(
     private suspend fun prepareNext() {
         for (step in 1..SONGS_AHEAD) {
             delay(WAIT_MS)
+            AppOnScreen.onScreen.first { it }
             if (getPlatform() != Platform.Desktop && !isOnUnmeteredNetwork()) return
             // Read again each time: the queue may have changed while the last loop was made.
             val tracks = player.queueData.value?.data?.listTracks.orEmpty()

@@ -217,6 +217,7 @@ class SyncKeeperTest {
         }
         app.turnOn(likes)
         repeat(10) { app.youtube.liked.removeAt(0) }
+        assertEquals(0, app.run().lists.single().heldRemovals, "one look isn't enough")
         val held = app.run().lists.single()
         assertEquals(10 to 0, held.heldRemovals to held.removedFromSpotify)
         assertEquals(20, app.spotify.liked.size)
@@ -259,7 +260,7 @@ class SyncKeeperTest {
     }
 
     /** 4,400 likes are in step. Then so many new ones come that YouTube Music, which shows 5,000, drops the oldest from its list. */
-    private suspend fun likeBeyondTheLimit(app: App): ListOutcome {
+    private suspend fun likeBeyondTheLimit(app: App, new: Int = 650): ListOutcome {
         app.connect()
         repeat(4_400) {
             app.both("$it")
@@ -268,7 +269,7 @@ class SyncKeeperTest {
         }
         app.turnOn(likes)
         assertTrue(app.spotify.changes.isEmpty())
-        repeat(650) { app.youtube.liked.add(0, app.youtube.song("new-$it", "New $it")) }
+        repeat(new) { app.youtube.liked.add(0, app.youtube.song("new-$it", "New $it")) }
         return app.run().lists.single()
     }
 
@@ -280,11 +281,12 @@ class SyncKeeperTest {
         assertEquals(SyncForecast.Likes.Unreadable, app.keeper.preview(likes).likes)
     }
 
-    /** Shows that the test above can fail: with a list that wrongly calls itself complete, the same likes are lost. */
+    /** Shows that the test above can fail: with a list that wrongly calls itself complete and counted, likes are lost. */
     @Test
     fun `the same with a dishonest list would delete`() = test(::Dishonest) { app ->
-        assertEquals(50, likeBeyondTheLimit(app).removedFromSpotify)
-        assertEquals(4_350, app.spotify.liked.size)
+        assertEquals(0, likeBeyondTheLimit(app, new = 620).removedFromSpotify)
+        assertEquals(20, app.run().lists.single().removedFromSpotify)
+        assertEquals(4_380, app.spotify.liked.size)
     }
 
     private class Dishonest(private val account: YouTubeAccount) : YouTubeAccount by account {

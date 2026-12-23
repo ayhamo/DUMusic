@@ -42,7 +42,7 @@ internal object Mp4 {
                 1L -> file.readLong()
                 else -> short
             }
-            if (size < body - at || at + size > file.length()) throw IOException("a broken MP4 file")
+            if (size < body - at || at + size > file.length()) throw BrokenFile("a broken MP4 file")
             all += Box(type, at, body, at + size)
             at += size
         }
@@ -84,7 +84,7 @@ internal object Mp4 {
     private fun DataOutputStream.writeBytesLatin(text: String) = write(text.toByteArray(Charsets.ISO_8859_1))
 
     fun read(file: RandomAccessFile, box: Box, limit: Int = 64 * 1024 * 1024): ByteArray {
-        if (box.end - box.start > limit) throw IOException("a broken MP4 file")
+        if (box.end - box.start > limit) throw BrokenFile("a broken MP4 file")
         file.seek(box.start)
         return ByteArray((box.end - box.start).toInt()).also(file::readFully)
     }
@@ -101,7 +101,7 @@ internal object Mp4Tagger {
     fun tag(from: File, to: File, tags: FileTags) {
         RandomAccessFile(from, "r").use { file ->
             val boxes = Mp4.boxes(file)
-            val place = boxes.firstOrNull { it.type == "moov" } ?: throw IOException("not an MP4 file")
+            val place = boxes.firstOrNull { it.type == "moov" } ?: throw BrokenFile("not an MP4 file")
             val old = Mp4.read(file, place)
             val sized = moov(old, tags, 0)
             // The sound after it moves by as much as it grows, and is found by its place in the file.
@@ -200,10 +200,10 @@ internal object FlacFromMp4 {
         RandomAccessFile(from, "r").use { file ->
             val boxes = Mp4.boxes(file)
             val moov = Mp4.read(file, boxes.first { it.type == "moov" })
-            val blocks = blocks(description(moov) ?: throw IOException("no FLAC in it"))
+            val blocks = blocks(description(moov) ?: throw BrokenFile("no FLAC in it"))
             val defaults = Mp4.find(moov, "mvex", "trex", from = 8)?.let { moov.from(it.body.toInt() + 12) }
             val runs = boxes.filter { it.type == "moof" }.flatMap { runs(Mp4.read(file, it), it.start, defaults?.getInt(0) ?: 0, defaults?.getInt(4) ?: 0) }
-            if (runs.isEmpty()) throw IOException("no sound in it")
+            if (runs.isEmpty()) throw BrokenFile("no sound in it")
             to.outputStream().buffered(1 shl 16).use { out ->
                 FlacFile.writeHead(out, withLength(blocks, runs.sumOf { it.samples }))
                 for (run in runs) {
@@ -223,7 +223,7 @@ internal object FlacFromMp4 {
             if (size > buffer.remaining()) break
             all += FlacFile.Block((head ushr 24) and 0x7F, ByteArray(size).also { buffer.get(it) })
         }
-        if (all.firstOrNull()?.type != STREAMINFO) throw IOException("no FLAC in it")
+        if (all.firstOrNull()?.type != STREAMINFO) throw BrokenFile("no FLAC in it")
         return all
     }
 

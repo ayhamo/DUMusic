@@ -68,7 +68,10 @@ class OnnxModels(beatFile: File, vocalFile: File) : Closeable {
     }
 
     private companion object {
-        val environment: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
+        val environment: OrtEnvironment by lazy {
+            // it would report to Microsoft otherwise
+            OrtEnvironment.getEnvironment().also { it.setTelemetry(false) }
+        }
 
         fun open(file: File): OrtSession =
             OrtSession.SessionOptions().use { options ->

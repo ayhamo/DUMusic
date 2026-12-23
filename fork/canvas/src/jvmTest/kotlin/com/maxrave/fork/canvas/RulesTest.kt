@@ -94,6 +94,19 @@ class RulesTest {
     }
 
     @Test
+    fun theLoopOnScreenIsKept() {
+        val folder = createTempDirectory("loops").toFile()
+        val files = LoopFiles(folder)
+        listOf("shown", "other").forEach { files.save(it, SongChoice(), ByteArray(100), "video", 0, emptyList(), ClipFraming()) }
+        files.trim(0, keep = assertNotNull(files.load("shown", SongChoice())).path)
+        assertNotNull(files.load("shown", SongChoice()))
+        assertNull(files.load("other", SongChoice()))
+        files.trim(0)
+        assertTrue(folder.listFiles()!!.isEmpty())
+        folder.delete()
+    }
+
+    @Test
     fun framingFillsTheBoxWithoutTheBars() {
         // A 16:9 clip with an eighth black above and below, in an upright box: the picture is as high as the box.
         val place = ClipFraming(1f, 0f, 0.125f, 0f, 0.125f).place(1600f, 800f, 300f, 600f)

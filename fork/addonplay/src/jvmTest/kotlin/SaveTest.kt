@@ -27,6 +27,7 @@ import org.simpmusic.fork.addonplay.save.FlacFile
 import org.simpmusic.fork.addonplay.save.FlacFromMp4
 import org.simpmusic.fork.addonplay.save.Mp4
 import org.simpmusic.fork.addonplay.save.Mp4Tagger
+import org.simpmusic.fork.addonplay.save.SongSaver
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -89,6 +90,16 @@ class SaveTest {
         assertEquals("one", FileTags.of(song.copy(lyrics = listOf(Line("0", "0", words = "one"))), null).lyrics)
         assertNull(FileTags.of(song.copy(lyrics = listOf(Line("0", "0", words = " "))), null).lyrics)
         assertNull(FileTags.of(song.copy(lyrics = null), null).lyrics)
+    }
+
+    @Test
+    fun `a long name is cut to what every disk takes, between whole characters`() {
+        fun name(title: String) = SongSaver.nameOf(song.copy(title = title, artists = emptyList()))
+        assertEquals("a_b", name(" a/b. "))
+        assertEquals("a".repeat(150), name("a".repeat(400)))
+        assertEquals("\u591C".repeat(80), name("\u591C".repeat(200)))
+        assertEquals("a" + "\uD83C\uDFB5".repeat(59), name("a" + "\uD83C\uDFB5".repeat(100)))
+        assertEquals("v1", name("..."))
     }
 
     @Test

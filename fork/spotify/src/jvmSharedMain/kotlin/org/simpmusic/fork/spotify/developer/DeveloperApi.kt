@@ -29,7 +29,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.addJsonObject
 import org.simpmusic.fork.spotify.http.SpotifyException
-import org.simpmusic.fork.spotify.http.array
 import org.simpmusic.fork.spotify.http.long
 import org.simpmusic.fork.spotify.http.obj
 import org.simpmusic.fork.spotify.http.objects
@@ -42,7 +41,7 @@ import org.simpmusic.fork.spotify.model.SpotifySong
 /** The calls the sync needs from Spotify's Web API, in the shape it has had since February 2026. */
 class DeveloperApi(private val account: DeveloperAccount) {
     suspend fun likedSongs(): Listing<SpotifySong> =
-        listing("/me/tracks?limit=50") { DeveloperAnswers.song(it.obj("track") ?: it.obj("item"), it.text("added_at")) }
+        listing("/me/tracks?limit=50", ::isNoSong) { DeveloperAnswers.song(trackOf(it), it.text("added_at")) }
 
     suspend fun like(uris: List<String>) = library(HttpMethod.Put, uris)
 
@@ -52,12 +51,12 @@ class DeveloperApi(private val account: DeveloperAccount) {
         uris.chunked(40).forEach { account.send(method, "/me/library?uris=" + it.joinToString(",").encodeURLParameter()) }
     }
 
-    suspend fun playlists(): Listing<SpotifyPlaylist> = listing("/me/playlists?limit=50", DeveloperAnswers::playlist)
+    suspend fun playlists(): Listing<SpotifyPlaylist> = listing("/me/playlists?limit=50", read = DeveloperAnswers::playlist)
 
     /** Null when it doesn't exist (any more). Only the user's own and shared playlists can be read; others are refused. */
     suspend fun playlistSongs(id: String): Listing<SpotifySong>? = try {
-        listing("${playlist(id)}/items?limit=50&additional_types=track") {
-            DeveloperAnswers.song(it.obj("item") ?: it.obj("track"), it.text("added_at"))
+        listing("${playlist(id)}/items?limit=50&additional_types=track", ::isNoSong) {
+            DeveloperAnswers.song(trackOf(it), it.text("added_at"))
         }
     } catch (_: SpotifyException.NotFound) {
         null
@@ -90,16 +89,24 @@ class DeveloperApi(private val account: DeveloperAccount) {
     suspend fun search(query: String): List<SpotifySong> {
         val answer = parseObject(account.send(HttpMethod.Get, "/search?type=track&limit=10&q=" + query.encodeURLParameter()))
         val tracks = answer.obj("tracks") ?: throw SpotifyException.UnknownAnswer("no search result")
-        return tracks.objects("items").mapNotNull { DeveloperAnswers.song(it, addedAt = null) }
+        return tracks.objects("items").mapNotNull { DeveloperAnswers.song(it, addedAt = null) }.filter { it.title.isNotBlank() }
     }
+
+    private fun trackOf(row: JsonObject): JsonObject? = row.obj("item") ?: row.obj("track")
+
+    private fun isNoSong(row: JsonObject) = DeveloperAnswers.isNoSong(trackOf(row))
 
     private fun playlist(id: String) = "/playlists/" + id.encodeURLPathPart()
 
-    /** Complete only when every page came and they hold as many rows as Spotify says there are, before and after. */
-    private suspend fun <T : Any> listing(path: String, read: (JsonObject) -> T?): Listing<T> {
+    /**
+     * Complete only when every page came and they hold as many rows as Spotify says there are, before and after.
+     * A row that can't be read and isn't one to [leaveOut] makes it uncounted.
+     */
+    private suspend fun <T : Any> listing(path: String, leaveOut: (JsonObject) -> Boolean = { false }, read: (JsonObject) -> T?): Listing<T> {
         val items = ArrayList<T>()
         val totals = HashSet<Long?>()
         var rows = 0L
+        var unreadable = 0
         var next: String? = path
         var pages = 0
         while (next != null && pages++ < MAX_PAGES) {
@@ -107,10 +114,14 @@ class DeveloperApi(private val account: DeveloperAccount) {
             val entries = page["items"] as? JsonArray ?: throw SpotifyException.UnknownAnswer("a page without a list")
             rows += entries.size
             totals += page.long("total")
-            page.array("items").filterIsInstance<JsonObject>().mapNotNullTo(items, read)
+            for (entry in entries) {
+                val row = entry as? JsonObject
+                val item = row?.let(read)
+                if (item != null) items += item else if (row == null || !leaveOut(row)) unreadable++
+            }
             next = page.text("next")
         }
-        return Listing(items, complete = next == null && totals.singleOrNull() == rows)
+        return Listing(items, complete = next == null && totals.singleOrNull() == rows, counted = unreadable == 0)
     }
 
     private companion object {

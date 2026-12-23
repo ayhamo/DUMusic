@@ -15,7 +15,7 @@
          SaveImagePermission grants without asking — so the declaration stops at 28 to match. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
+        android:maxSdkVersion="29" /> <!-- fork: was 28; Android 10 needs it to save a lossless file into Downloads -->
     <!-- fork: the music on this device, before Android 13 split READ_MEDIA_AUDIO off. Asked for only when the user adds it. -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -447,6 +447,12 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/insights_widget_info" />
         </receiver>
+        <!-- fork: the beat models' library would report to Microsoft from every start of the app -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
+
     </application>
 
 </manifest>

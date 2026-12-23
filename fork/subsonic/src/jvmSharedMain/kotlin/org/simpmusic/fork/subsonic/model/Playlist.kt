@@ -48,6 +48,8 @@ data class PlaylistWithSongs(
     @Serializable(BlankAsNull::class) val owner: String? = null,
     val public: Boolean = false,
     val readonly: Boolean? = null,
+    /** Can be more than [songs]: those whose files the server doesn't find now may be left out. */
+    val songCount: Int? = null,
     val duration: Int? = null,
     @Serializable(BlankAsNull::class) val coverArt: String? = null,
     @Serializable(BlankAsNull::class) val changed: String? = null,

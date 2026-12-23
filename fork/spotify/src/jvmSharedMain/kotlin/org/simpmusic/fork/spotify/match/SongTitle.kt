@@ -40,6 +40,11 @@ internal class SongTitle(title: String) {
         .flatMap { it.split(' ') }
         .filterTo(HashSet()) { word -> word.isNotEmpty() && word !in PlainNotes && !word.all(Char::isDigit) }
 
+    /** Which part it is: "(Part 1)" and "(Part 2)" are two songs. Years say something about the release instead. */
+    val numbers: Set<String> = notes.filterNot { it.startsWith("from ") }
+        .flatMap { it.split(' ') }
+        .filterTo(HashSet()) { word -> word in RomanNumbers || (word.isNotEmpty() && word.all(Char::isDigit) && !Year.matches(word)) }
+
     private fun List<String>.foundInNotes() = any { phrase -> notes.any { " $phrase " in " $it " } }
 
     companion object {
@@ -50,6 +55,7 @@ internal class SongTitle(title: String) {
         private val Brackets = Regex("\\s*\\([^)]*\\)")
         private val Ending = Regex("\\s+[-–—]\\s+.*$")
         private val Year = Regex("\\b(?:19|20)\\d\\d\\b")
+        private val RomanNumbers = setOf("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
         private val Remaster = listOf("remaster", "remastered", "remasterizado", "remasterise")
 
         // "mix" alone is missing on purpose: an "Original Mix" is the song itself.
@@ -75,7 +81,7 @@ internal class SongTitle(title: String) {
 
         private val PlainNotes: Set<String> = (Versions.values.flatten() + Remaster).flatMap { it.split(' ') }.toSet() + setOf(
             "version", "edition", "original", "album", "single", "explicit", "clean", "mono", "stereo", "deluxe", "bonus",
-            "track", "radio", "mix", "official", "audio", "video", "music", "lyric", "lyrics", "visualizer", "the", "from", "vault", "at", "in",
+            "track", "radio", "mix", "official", "oficial", "officiel", "hd", "hq", "audio", "video", "music", "lyric", "lyrics", "visualizer", "the", "from", "vault", "at", "in",
         )
     }
 }

@@ -25,6 +25,7 @@ import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.media.OpenedBytes
+import org.simpmusic.fork.sources.media.isMessage
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -54,7 +55,6 @@ class FileFetcher(
 
     private fun write(opened: OpenedBytes, part: File, atMost: Long) {
         val length = opened.length
-        if (opened.type?.let(::isText) == true) throw notAFile()
         if (length != null && length > atMost) throw SourceException(Problem.Space, "The file is too large")
         if (roomLeft(part.absoluteFile.parentFile) < (length ?: 0) + RESERVE) {
             throw SourceException(Problem.Space, "There isn't enough room left on this device")
@@ -66,7 +66,9 @@ class FileFetcher(
                 if (Thread.interrupted()) throw InterruptedException()
                 val read = opened.input.read(buffer)
                 if (read < 0) break
-                if (written == 0L && read > 0 && looksLikeText(buffer, read)) throw notAFile()
+                if (written == 0L && isMessage(buffer, read, opened.type)) {
+                    throw SourceException(Problem.Server, "The server sent a message instead of the file")
+                }
                 output.write(buffer, 0, read)
                 written += read
                 if (written > atMost) throw SourceException(Problem.Space, "The file is too large")
@@ -78,19 +80,8 @@ class FileFetcher(
         }
     }
 
-    /** A server's error page or message, sent as if it were the song. */
-    private fun isText(type: String) = TEXT.any { it in type.lowercase() }
-
-    private fun looksLikeText(bytes: ByteArray, count: Int): Boolean {
-        val start = (0 until count).firstOrNull { bytes[it].toInt().toChar() !in " \t\r\n" } ?: return true
-        return bytes[start] == '<'.code.toByte() || bytes[start] == '{'.code.toByte()
-    }
-
-    private fun notAFile() = SourceException(Problem.Server, "The server sent a message instead of the file")
-
     private companion object {
         /** Never fills the device up completely. */
         const val RESERVE = 200L * 1024 * 1024
-        val TEXT = listOf("text/", "json", "xml", "html")
     }
 }

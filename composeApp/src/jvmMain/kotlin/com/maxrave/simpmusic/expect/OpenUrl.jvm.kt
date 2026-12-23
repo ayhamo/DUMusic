@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.expect
 
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.fork.withLoginLink // fork
 import multiplatform.network.cmptoast.showToast
 import java.awt.Desktop
 import java.awt.Toolkit
@@ -41,7 +42,9 @@ private const val TAG = "OpenUrl"
  *
  * Hence the per-OS launcher below it, and a toast when even that fails.
  */
-actual fun openUrl(url: String) {
+actual fun openUrl(url: String) = withLoginLink(url) { openInBrowser(url) } // fork
+
+private fun openInBrowser(url: String) { // fork: was openUrl
     if (openWithDesktopApi(url)) return
     if (openWithSystemLauncher(url)) return
 

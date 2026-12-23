@@ -34,10 +34,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** The song is longer than [SongAnalyzer.LONGEST_SEC]: never to be asked for again. */
+class SongTooLong : Exception("too long")
 
 /** What the queue needs from the app it runs in. */
 interface SongSource {
-    /** Decodes a song whole into [into], or null when it can't be had now. Must not disturb what is playing. */
+    /** Decodes a song whole into [into], or null when it can't be had now. Must not disturb what is playing. May throw [SongTooLong] before that. */
     suspend fun decode(id: String, into: File): PcmFile?
 
     /** The same song on Apple Music, or null: not there, not allowed, not reachable. */
@@ -54,6 +58,8 @@ class SongQueue(
     private val source: SongSource,
     private val temporary: File,
     private val log: (String) -> Unit,
+    private val retryMs: Long = RETRY_MS,
+    private val kicks: KickTracks? = null,
 ) {
     private val worker =
         Executors.newSingleThreadExecutor { Thread(it, "song-analysis").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } }
@@ -62,6 +68,7 @@ class SongQueue(
     private var wanted = emptyList<String>()
     private var running: Pair<String, Job>? = null
     private val failures = HashMap<String, Failure>()
+    private var noModels: Failure? = null // held against no song
     private val calls = Channel<Unit>(Channel.CONFLATED)
     private val finished = MutableStateFlow(0)
     private val current = MutableStateFlow<String?>(null)
@@ -76,10 +83,12 @@ class SongQueue(
 
     init {
         // left behind when the app was closed in the middle
-        temporary.listFiles()?.forEach { it.delete() }
+        temporary.listFiles()?.forEach { it.deleteRecursively() }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            for (call in calls) {
+            while (true) {
                 while (true) (start() ?: break).join()
+                val wait = nextTry()
+                if (wait == null) calls.receive() else withTimeoutOrNull(wait) { calls.receive() }
             }
         }
     }
@@ -97,20 +106,37 @@ class SongQueue(
     @Synchronized
     private fun start(): Job? {
         running = null
+        if (modelsWait() > 0) return null
         val id = wanted.firstOrNull { it.isNotBlank() && !heldBack(it) && store.get(it) == null } ?: return null
         return scope.launch { analyse(id) }.also { running = id to it }
     }
 
     private fun heldBack(id: String): Boolean {
         val f = failures[id] ?: return false
-        return f.times >= TRIES || System.currentTimeMillis() - f.at < RETRY_MS
+        return f.times >= TRIES || left(f, retryMs) > 0
+    }
+
+    /** Without a connection or room the models fail for every song; each time they are left alone for twice as long. */
+    private fun modelsWait(): Long = noModels?.let { left(it, retryMs shl minOf(it.times - 1, MOST_DOUBLED)) } ?: 0L
+
+    private fun left(f: Failure, wait: Long) = (f.at + wait - System.currentTimeMillis()).coerceAtMost(wait)
+
+    /** Milliseconds until a wanted song that failed may be tried again, or null when none is waiting. */
+    @Synchronized
+    private fun nextTry(): Long? {
+        val models = modelsWait()
+        return wanted
+            .filter { it.isNotBlank() && (failures[it]?.times ?: 0) < TRIES && store.get(it) == null }
+            .minOfOrNull { id -> maxOf(models, failures[id]?.let { left(it, retryMs) } ?: 0L, 1L) }
     }
 
     private suspend fun analyse(id: String) {
         val started = System.currentTimeMillis()
         current.value = id
         try {
-            if (!models.ensure()) return failed(id, "no models: ${models.state.value}")
+            val ready = models.ensure()
+            modelsTried(ready)
+            if (!ready) return
             temporary.mkdirs()
             val pcm = source.decode(id, File(temporary, "song.pcm")) ?: return failed(id, "can't be decoded")
             pcm.use { song ->
@@ -119,6 +145,7 @@ class SongQueue(
                 val apple = source.apple(id, song.seconds)
                 val job = currentCoroutineContext()
                 val a = models.open().use { SongAnalyzer(it.beats, it.vocals).analyse(id, song, apple, { why -> log("$id: $why") }) { job.ensureActive() } }
+                kicks?.keep(id, song) { job.ensureActive() }
                 store.put(id, a)
                 finished.value++
                 log(
@@ -130,12 +157,20 @@ class SongQueue(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SongTooLong) {
+            failed(id, "too long", forGood = true)
         } catch (e: Throwable) {
             // also a missing native library or too little memory: the song then plays unanalysed
             failed(id, e.toString())
         } finally {
             current.value = null
         }
+    }
+
+    @Synchronized
+    private fun modelsTried(ready: Boolean) {
+        noModels = if (ready) null else Failure((noModels?.times ?: 0) + 1, System.currentTimeMillis())
+        if (!ready) log("no models: ${models.state.value}")
     }
 
     @Synchronized
@@ -147,5 +182,6 @@ class SongQueue(
     private companion object {
         const val TRIES = 3
         const val RETRY_MS = 60_000L
+        const val MOST_DOUBLED = 4
     }
 }

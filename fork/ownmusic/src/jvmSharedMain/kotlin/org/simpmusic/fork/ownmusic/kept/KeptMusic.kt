@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.simpmusic.fork.sources.MusicSource
@@ -112,7 +113,7 @@ class KeptMusic(
     }
 
     /** [list] is what the screen already knows about it; the rest is asked for. */
-    suspend fun keep(list: KeptList) {
+    suspend fun keep(list: KeptList) = told {
         lists.edit { old ->
             val back = if (list.key.kind == ItemKind.Song) old.map { it.copy(without = it.without - list.key) } else old
             if (back.any { it.key == list.key || (list.key.kind == ItemKind.Song && it.wanted.any { song -> song.key == list.key }) }) back else back + list
@@ -121,7 +122,7 @@ class KeptMusic(
     }
 
     /** Takes a list, or a song out of every list it is in, off this device. */
-    suspend fun remove(key: SourceKey) {
+    suspend fun remove(key: SourceKey) = told {
         lists.edit { old ->
             old.filterNot { it.key == key }.map { list ->
                 if (key.kind == ItemKind.Song && list.songs.any { it.key == key }) list.copy(without = list.without + key) else list
@@ -131,14 +132,23 @@ class KeptMusic(
     }
 
     /** For a source the user removed. */
-    suspend fun removeSource(id: String) {
+    suspend fun removeSource(id: String) = told {
         lists.edit { old -> old.filterNot { it.key.source == id } }
         sweep()
     }
 
-    suspend fun removeAll() {
+    suspend fun removeAll() = told {
         lists.clear()
         sweep()
+    }
+
+    /** What the user asked for either happens or its problem shows in [state]. */
+    private suspend fun told(act: suspend () -> Unit) {
+        try {
+            act()
+        } catch (e: SourceException) {
+            work.update { Work(it.working, it.waiting, e.message, it.served) }
+        }
     }
 
     /** Compares with the source now, not only when it is time to. */

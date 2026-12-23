@@ -26,9 +26,14 @@ class ListRecord internal constructor(
     internal val links: List<SongLink> = emptyList(),
     /** Songs Spotify's search didn't have, by video id, with the time it was asked. */
     internal val notOnSpotify: Map<String, Long> = emptyMap(),
+    /** The [Removal.id] of each removal that waits for the user's word. */
+    internal val held: Set<String> = emptySet(),
 ) {
-    internal fun copy(links: List<SongLink> = this.links, notOnSpotify: Map<String, Long> = this.notOnSpotify) =
-        ListRecord(links, notOnSpotify)
+    internal fun copy(
+        links: List<SongLink> = this.links,
+        notOnSpotify: Map<String, Long> = this.notOnSpotify,
+        held: Set<String> = this.held,
+    ) = ListRecord(links, notOnSpotify, held)
 
     /** [link] in the place of the one for the same song, or added. */
     internal fun with(link: SongLink): ListRecord {

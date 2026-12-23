@@ -18,8 +18,11 @@
  */
 package org.simpmusic.fork.sources
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.simpmusic.fork.sources.account.AccountStore
 import org.simpmusic.fork.sources.account.Secret
@@ -27,6 +30,7 @@ import org.simpmusic.fork.sources.account.SourceAccount
 import org.simpmusic.fork.sources.model.SourceKey
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 
 /** Opens the device's own music: `deviceMediaStore(context)` on Android, `deviceFolders` on a PC. */
 fun interface DeviceSource {
@@ -73,19 +77,32 @@ class Sources(private val store: AccountStore, folder: File, http: OkHttpClient,
      * a new address or password for: it keeps its id, so every playlist and queue with its songs still works.
      */
     suspend fun add(login: SourceLogin, replaces: SourceAccount? = null): MusicSource {
-        val (account, secret) = opener.signIn(login, replaces)
+        // A share is also closed there, and Android allows no network on the main thread.
+        val (account, secret) = withContext(Dispatchers.IO) { opener.signIn(login, replaces) }
         return lock.withLock {
-            store.save(account, secret)
-            open.remove(account.id)?.close()
+            saving { store.save(account, secret) }
+            close(account.id)
             opener.open(account, secret).also { open[account.id] = it }
         }
     }
 
     /** Forgets the account and everything kept for it. The music itself stays where it is. */
     suspend fun remove(id: String): Unit = lock.withLock {
-        open.remove(id)?.close()
-        store.remove(id)
+        saving { store.remove(id) }
+        close(id)
         opener.filesOf(id).forEach { it.delete() }
+    }
+
+    /** A share says goodbye to its server, which is no work for the main thread. */
+    private suspend fun close(id: String) {
+        val source = open.remove(id) ?: return
+        withContext(NonCancellable + Dispatchers.IO) { source.close() }
+    }
+
+    private inline fun saving(action: () -> Unit) = try {
+        action()
+    } catch (e: IOException) {
+        throw SourceException(Problem.Space, "That couldn't be saved on this device", e.javaClass.simpleName)
     }
 
     private suspend fun opened(account: SourceAccount): MusicSource? =

@@ -58,6 +58,7 @@
     <string name="everything_you_need">Everything you need</string>
     <string name="restore_failed">Restore Failed</string>
     <string name="restore_success">Restore Success</string>
+    <string name="restore_other_version">This backup is damaged or comes from another version of SimpMusic, so it can't be restored here. Your library is unchanged.</string> <!-- fork -->
     <string name="search">Search</string>
     <string name="songs">Songs</string>
     <string name="albums">Albums</string>

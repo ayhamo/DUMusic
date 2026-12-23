@@ -27,6 +27,7 @@ import org.simpmusic.fork.sources.audio
 import org.simpmusic.fork.sources.device.LocalTree
 import org.simpmusic.fork.sources.inTemporaryFolder
 import org.simpmusic.fork.sources.media.MediaLocation
+import org.simpmusic.fork.sources.media.MemoryReader
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.put
@@ -197,5 +198,49 @@ class FileSourceTest {
         val source = source(SpyTree(folder.music()), folder)
         assertEquals(0, source.songs().items.size)
         assertEquals(1, source.scan.run().songs)
+    }
+
+    @Test
+    fun `an unplugged drive that is all music keeps its songs`() = inTemporaryFolder { folder ->
+        var plugged = true
+        val drive = object : FileTree {
+            override val roots = listOf("E:/")
+
+            override fun list(folder: String): List<TreeEntry> {
+                if (!plugged) throw SourceException(Problem.NotFound, "gone")
+                return listOf(TreeEntry("E:/a.mp3", isFolder = false, size = 1, modifiedMs = 1))
+            }
+
+            override fun open(path: String) = MemoryReader(audio("v23.mp3"))
+
+            override fun location(path: String, cacheKey: String) = MediaLocation.Local(path, cacheKey)
+        }
+        val source = source(drive, folder)
+        assertEquals(1, source.scan.run().songs)
+        plugged = false
+        assertEquals(1, source.scan.run().songs)
+    }
+
+    @Test
+    fun `only pictures of songs are covers`() = inTemporaryFolder { folder ->
+        folder.put("music/song.wav", audio("info.wav"))
+        folder.put("music/front.jpg", byteArrayOf(1))
+        val secret = folder.put("secret.jpg", byteArrayOf(1))
+        val source = source(SpyTree(folder.music()), folder)
+        source.scan.run()
+        val cover = source.songs().items.single().cover!!
+        source.cover(cover)
+        val other = SourceKey(cover.source, ItemKind.Cover, cover.item.replace("music/front.jpg", secret.name))
+        assertNotEquals(cover, other)
+        assertProblem(Problem.NotFound) { source.cover(other) }
+    }
+
+    @Test
+    fun `a full disk doesn't stop the scan`() = inTemporaryFolder { folder ->
+        folder.put("music/a.flac", audio("full.flac"))
+        // Nothing can be written into a folder that is a file.
+        val source = source(SpyTree(folder.music()), folder.put("blocked"))
+        assertEquals(1, source.scan.run().songs)
+        assertEquals(1, source.songs().items.size)
     }
 }

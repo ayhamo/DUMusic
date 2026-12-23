@@ -43,15 +43,21 @@ class RenderedMix private constructor(
     val takeover: Double,
     /** The incoming song is first heard. */
     val entry: Double,
-    /** From here on the incoming song plays unchanged ... */
+    /** From here on the incoming song plays at its own speed ... */
     val settled: Double,
-    /** ... at the file's second plus this ... */
-    val incomingShift: Double,
+    /** ... from this second of it ... */
+    private val incomingAtSettled: Double,
     /** ... up to here. */
     val end: Double,
+    /** The speed to play the file at: the outgoing song's playlist speed. */
+    val pace: Double,
+    private val incomingStep: Double,
 ) : Closeable {
     /** The file's second at mix second [mixSec]. */
-    fun secondOf(mixSec: Double) = takeover + mixSec - OnePlayerMixer.START_SEC
+    fun secondOf(mixSec: Double) = takeover + (mixSec - OnePlayerMixer.START_SEC) * pace
+
+    /** The incoming song's second at the file's second [sec], past [settled]. */
+    fun incomingAt(sec: Double) = incomingAtSettled + (sec - settled) * incomingStep
 
     override fun close() {
         file.delete()
@@ -77,7 +83,7 @@ class RenderedMix private constructor(
             fun sec(frame: Long) = (frame - start).toDouble() / rate
 
             var frames = 0L
-            var shift = 0L
+            var incomingAtSettled = 0.0
             file.outputStream().buffered(1 shl 16).use { out ->
                 out.write(ByteArray(WAV_HEADER))
                 val wav = Samples(out)
@@ -100,8 +106,8 @@ class RenderedMix private constructor(
                     while (mixer.wantsOutgoing()) if (next(Long.MAX_VALUE) == 0) mixer.endOutgoing()
                     mixer.render(mixed)
                     wav.write(mixed, mixer.blockFrames)
-                    mixer.incomingShift?.let {
-                        shift = it
+                    mixer.incomingAt(mixer.settledFrame)?.let {
+                        incomingAtSettled = it / rate
                         last = min(mixer.settledFrame + (ROOM_SEC * rate).toLong(), mixer.lastFrame - rate / 10)
                     }
                 }
@@ -114,8 +120,10 @@ class RenderedMix private constructor(
                 takeover = sec(mixer.startFrame),
                 entry = sec(mixer.entryFrame),
                 settled = sec(mixer.settledFrame),
-                incomingShift = (start + shift).toDouble() / rate,
+                incomingAtSettled = incomingAtSettled,
                 end = frames.toDouble() / rate,
+                pace = plan.pace,
+                incomingStep = plan.incomingPace / plan.pace,
             )
         }
 

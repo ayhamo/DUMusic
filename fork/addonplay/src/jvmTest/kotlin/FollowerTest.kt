@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -52,9 +53,11 @@ import org.simpmusic.fork.addons.Song
 import org.simpmusic.fork.addons.check.Decoders
 import org.simpmusic.fork.addons.fit.WindowFit
 import org.simpmusic.fork.sources.account.SecretCipher
+import org.xml.sax.SAXException
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -128,14 +131,19 @@ class FollowerTest {
         var copyIsAnother = false
         var broken = false
 
+        /** What reading a copy throws. */
+        var trouble: Exception? = null
+
         override suspend fun youtube(videoId: String, fromSec: Double, seconds: Double) = Sound(noise(1, fromSec, seconds))
 
-        override suspend fun copy(copy: AddonCopy, fromSec: Double, seconds: Double): Sound? =
-            when {
+        override suspend fun copy(copy: AddonCopy, fromSec: Double, seconds: Double): Sound? {
+            trouble?.let { throw it }
+            return when {
                 broken -> null
                 copy.format.atmos -> Sound(noise(1, fromSec - shiftSec - 0.03, seconds, mix = 3, volume = 0.25f), "eac3-joc", 200.0, 48_000, 16, 2)
                 else -> Sound(noise(if (copyIsAnother) 2 else 1, fromSec - shiftSec, seconds), "flac", 200.0, 44_100, 16, 2)
             }
+        }
 
         /** @param mix the same instruments, but louder and quieter at other moments. */
         private fun noise(seed: Int, fromSec: Double, seconds: Double, mix: Int = seed, volume: Float = 1f): FloatArray {
@@ -382,6 +390,49 @@ class FollowerTest {
         withTimeout(20_000) { saver.state.first { it is SavingSong.Failed } }
         assertEquals(SavingSong.Failed("v1", SaveFailure.NO_LOSSLESS_COPY), saver.state.value)
         assertEquals(2, target.list()!!.size)
+    }
+
+    @Test
+    fun `a search that breaks ends alone, and isn't repeated at once`() = runBlocking<Unit> {
+        addon("one")
+        reader.trouble = IOException("the disk is full")
+        player.track = Track(first, usable = true)
+        repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertTrue(scope.isActive)
+        assertEquals(1, net.count("/stream/"))
+
+        reader.trouble = null
+        clock += 11 * 60_000
+        follow { player.source != null }
+        assertNotNull(player.source)
+    }
+
+    @Test
+    fun `whatever goes wrong while saving is told, and is told right`() = runBlocking<Unit> {
+        addon("one")
+        val work = folder.newFolder("work").apply { File(this, "raw").writeText("from a killed app") }
+        val saver = SongSaver(book, { CopyFinder(resolver, reader) { clock } }, { net.client }, net.client, work, { false }, scope)
+        withTimeout(5000) { while (work.exists()) delay(5) }
+
+        suspend fun save(folder: File): SaveFailure {
+            delay(100) // the last one says how it went a moment before it ends
+            saver.save(SongToSave("v1", first.title, listOf(first.artist), null, 200.0, null, null, folder.path))
+            return withTimeout(20_000) { saver.state.first { it is SavingSong.Failed } as SavingSong.Failed }.why
+        }
+
+        // Neither an IOException nor a RuntimeException.
+        reader.trouble = SAXException("not XML")
+        save(folder.newFolder("a"))
+        assertTrue(scope.isActive)
+
+        reader.trouble = null
+        assertEquals(SaveFailure.DISK, save(folder.newFile("no-folder")))
+
+        // The head was checked; the whole file is another one.
+        val good = flac()
+        net.on("cdn.example/one") { "audio/flac" to if (it.header("Range") != null) good else ByteArray(500) }
+        assertEquals(SaveFailure.NO_LOSSLESS_COPY, save(folder.newFolder("b")))
+        assertTrue(File(folder.root, "b").list()!!.isEmpty())
     }
 
     @Test

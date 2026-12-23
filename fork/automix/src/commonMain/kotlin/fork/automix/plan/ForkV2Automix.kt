@@ -34,8 +34,46 @@ object ForkV2Automix {
         return s
     }
 
-    /** The blend from [from] to [to] with the playhead at [pos]. A song not analysed (null) gets a plain crossfade; a saved loop mix ([ov]) that finds no loop plays as Auto. */
+    /**
+     * The blend to play, with the pair's saved pick [ov] (null: none): as [planShown], but refused with an
+     * [IllegalStateException] when too little of the playing song is left for it. Played, such a mix would begin after
+     * the song's end, with silence before it; the players' own transition runs instead.
+     */
     fun planBlend(
+        fromId: String,
+        toId: String,
+        from: ForkV2Analysis?,
+        to: ForkV2Analysis?,
+        durationSec: Double,
+        pos: Double,
+        ov: ForkV2MixOverride?,
+        phraseBars: Int = 0,
+    ): ForkV2Transition {
+        val t = planShown(fromId, toId, from, to, durationSec, pos, ov, phraseBars)
+        check(t.plan.durationSec > 0 && t.plan.mixOutTrackTime < durationSec) { "too close to the end of the song for a mix" }
+        return t
+    }
+
+    /**
+     * [planBlend] as the players ask for it. A song not analysed yet leaves only a saved mix ([ov]) with its own place or
+     * length, played as saved and without beat match ([ForkV2Planner.Plan.unanalysed]); null when there is none.
+     */
+    fun planPlayed(
+        fromId: String,
+        toId: String,
+        from: ForkV2Analysis?,
+        to: ForkV2Analysis?,
+        durationSec: Double,
+        pos: Double,
+        ov: ForkV2MixOverride?,
+    ): ForkV2Transition? {
+        val analysed = from != null && to != null
+        if (!analysed && ov == null) return null
+        return planBlend(fromId, toId, from, to, durationSec, pos, ov).takeIf { analysed || it.plan.unanalysed }
+    }
+
+    /** Only to look at or compare, never refused: the blend from [from] to [to] with the playhead at [pos]. A song not analysed (null) gets a plain crossfade; a saved loop mix ([ov]) that finds no loop plays as Auto. */
+    fun planShown(
         fromId: String,
         toId: String,
         from: ForkV2Analysis?,

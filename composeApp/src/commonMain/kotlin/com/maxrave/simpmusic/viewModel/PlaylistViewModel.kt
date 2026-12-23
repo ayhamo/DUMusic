@@ -28,6 +28,7 @@ import com.maxrave.domain.fork.setPageSort // fork
 import com.maxrave.domain.manager.DataStoreManager // fork
 import kotlinx.coroutines.flow.SharingStarted // fork
 import kotlinx.coroutines.flow.combine // fork
+import kotlinx.coroutines.withTimeoutOrNull // fork
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
@@ -121,9 +122,11 @@ class PlaylistViewModel(
     val sortedTracks: StateFlow<List<Track>> =
         combine(_tracks, _sort) { tracks, sort -> sort.of(tracks) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private var sortJob: Job? = null
+    private var playJob: Job? = null
 
     private fun followSort(id: String) {
         sortJob?.cancel()
+        playJob?.cancel()
         _sort.value = PageSort.ORIGINAL
         // A radio has no end to load, so it has no order either.
         if (id.isRadioPlaylistId()) return
@@ -134,6 +137,32 @@ class PlaylistViewModel(
                 combine(_sort, _continuation, _tracksListState) { sort, next, state ->
                     next.takeIf { sort != PageSort.ORIGINAL && state == ListState.IDLE && !it.isNullOrEmpty() }
                 }.collect { next -> if (next != null) getContinuationTrack(id, next) }
+            }
+    }
+
+    /**
+     * A queue takes the pages still to come in the playlist's own order, so a sorted one starts once all of them are here.
+     * If they don't come, it plays the songs that did. [play] gets the continuation for its queue.
+     */
+    private fun whenSorted(play: (next: String?) -> Unit) {
+        val last = playJob
+        last?.cancel()
+        if (_sort.value == PageSort.ORIGINAL) return play(continuation.value)
+        if (_tracksListState.value == ListState.PAGINATION_EXHAUST) return play(null)
+        playJob =
+            viewModelScope.launch {
+                last?.join() // it hides the dialog as it ends
+                showLoadingDialog()
+                try {
+                    withTimeoutOrNull(REST_OF_PLAYLIST_MS) {
+                        combine(_sort, _tracksListState) { sort, state ->
+                            sort == PageSort.ORIGINAL || state == ListState.PAGINATION_EXHAUST || state == ListState.ERROR
+                        }.first { it }
+                    }
+                } finally {
+                    hideLoadingDialog()
+                }
+                play(continuation.value.takeIf { _sort.value == PageSort.ORIGINAL })
             }
     }
 
@@ -535,9 +564,9 @@ class PlaylistViewModel(
     fun onUIEvent(event: PlaylistUIEvent) {
         val data = uiState.value.data ?: return
         when (event) {
-            is PlaylistUIEvent.ItemClick -> {
+            is PlaylistUIEvent.ItemClick -> whenSorted { next -> // fork: whenSorted
                 val videoId = event.videoId
-                val loadedList = sortedTracks.value // fork: was tracks
+                val loadedList = sort.value.of(tracks.value) // fork: was tracks
                 val clickedSong = loadedList.first { it.videoId == videoId }
                 val index = loadedList.indexOf(clickedSong)
                 setQueueData(
@@ -547,7 +576,7 @@ class PlaylistViewModel(
                         playlistId = data.id,
                         playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
-                        continuation = continuation.value,
+                        continuation = next, // fork: was continuation.value
                     ),
                 )
                 loadMediaItem(
@@ -557,13 +586,13 @@ class PlaylistViewModel(
                 )
             }
 
-            PlaylistUIEvent.PlayAll -> {
-                val loadedList = sortedTracks.value // fork: was tracks
+            PlaylistUIEvent.PlayAll -> whenSorted { next -> // fork: whenSorted
+                val loadedList = sort.value.of(tracks.value) // fork: was tracks
                 if (loadedList.isEmpty()) {
                     makeToast(
                         getString(Res.string.playlist_is_empty),
                     )
-                    return
+                    return@whenSorted // fork
                 }
                 val clickedSong = loadedList.first()
                 setQueueData(
@@ -573,7 +602,7 @@ class PlaylistViewModel(
                         playlistId = data.id,
                         playlistName = queueName(data),
                         playlistType = PlaylistType.PLAYLIST,
-                        continuation = continuation.value,
+                        continuation = next, // fork: was continuation.value
                     ),
                 )
                 loadMediaItem(
@@ -812,6 +841,9 @@ enum class ListState {
     ERROR,
     PAGINATION_EXHAUST,
 }
+
+/** How long a tap on a sorted playlist waits for the pages still to come. */
+private const val REST_OF_PLAYLIST_MS = 10_000L // fork
 
 // The params YouTube puts on a Shuffle button: playlists and albums (PL…, OLAK…) carry SHUFFLE_PARAMS, which
 // ytmusicapi also sends for `get_watch_playlist(shuffle=True)`; RD… ids (RDCLAK… playlists, an artist's RDAO…

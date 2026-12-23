@@ -37,6 +37,7 @@ import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.media.MediaLocation
+import org.simpmusic.fork.sources.media.isMessage
 import org.simpmusic.fork.sources.model.SourceKey
 import java.io.File
 import java.io.IOException
@@ -62,6 +63,7 @@ class OwnCovers(
                     if (bytes.size > MAX_BYTES) throw IOException("The picture is too large")
                 }
             }
+            if (bytes.exhausted()) throw IOException("The picture is empty")
             bytes.readByteArray()
         }
     }
@@ -96,6 +98,18 @@ class OwnCoverFetcher private constructor(
         if (!options.diskCachePolicy.readEnabled) return null
         val cache = diskCache ?: return null
         val snapshot = cache.openSnapshot(key) ?: return null
+        // Stored by an older version, when a server's error was taken for the picture.
+        val start = ByteArray(256)
+        val count = try {
+            cache.fileSystem.read(snapshot.data) { read(start) }
+        } catch (_: IOException) {
+            0
+        }
+        if (count <= 0 || isMessage(start, count)) {
+            snapshot.close()
+            cache.remove(key)
+            return null
+        }
         val source = ImageSource(snapshot.data, cache.fileSystem, key, snapshot)
         return SourceFetchResult(source, mimeType = null, DataSource.DISK)
     }

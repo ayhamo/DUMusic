@@ -60,7 +60,30 @@ class QueuedPlaysTest {
         val source = FileSource(SourceInfo("x", SourceKind.Emby, "x"), LocalTree(emptyList()), File(folder, "i"))
         val target = PlayTarget("x", { _, _ -> throw SourceException(Problem.NotFound, "gone") }, { null })
         val plays = QueuedPlays(source, File(folder, "plays"), target)
-        plays.played(song, 1)
+        plays.played(song, 10_000)
         assertEquals(0, plays.flush())
+    }
+
+    @Test
+    fun `a play waits as long as it isn't the server that refuses it`() = inTemporaryFolder { folder ->
+        val source = FileSource(SourceInfo("x", SourceKind.Emby, "x"), LocalTree(emptyList()), File(folder, "i"))
+        var failure = SourceException(Problem.Server, "stopped", status = 502)
+        val plays = QueuedPlays(source, File(folder, "plays"), PlayTarget("x", { _, _ -> throw failure }, { null }))
+        plays.played(song, 10_000)
+        for (passing in listOf(failure, SourceException(Problem.Server, "a sign-in page"), SourceException(Problem.Address, "moved"), SourceException(Problem.Login, "expired"))) {
+            failure = passing
+            repeat(6) { assertEquals(1, plays.flush(), passing.message) }
+        }
+        failure = SourceException(Problem.Server, "bad request", status = 400)
+        repeat(5) { plays.flush() }
+        assertEquals(0, plays.flush())
+    }
+
+    @Test
+    fun `a 404 of a server that is off is no missing song`() = inTemporaryFolder { folder ->
+        val off = FileSource(SourceInfo("x", SourceKind.Emby, "x"), LocalTree(listOf(File(folder, "gone").path)), File(folder, "i"))
+        val plays = QueuedPlays(off, File(folder, "plays"), PlayTarget("x", { _, _ -> throw SourceException(Problem.NotFound, "404") }, { null }))
+        plays.played(song, 10_000)
+        assertEquals(1, plays.flush())
     }
 }

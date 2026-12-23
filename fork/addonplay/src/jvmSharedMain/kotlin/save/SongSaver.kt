@@ -37,11 +37,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.simpmusic.fork.addonplay.files.stoppable
 import org.simpmusic.fork.addonplay.play.CopyFinder
 import org.simpmusic.fork.addonplay.store.AddonBook
 import org.simpmusic.fork.addons.Song
 import org.simpmusic.fork.addons.pick.Quality
 import org.simpmusic.fork.addons.resolve.AddonOptions
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 
@@ -64,6 +66,9 @@ internal class SongSaver(
     override val state: StateFlow<SavingSong?> = _state.asStateFlow()
     private var job: Job? = null
 
+    /** What a killed app left. */
+    private val cleaned = scope.launch(Dispatchers.IO) { work.deleteRecursively() }
+
     override fun save(song: SongToSave) {
         if (job?.isActive == true) return
         val asked = _state.value == SavingSong.AskMobileData(song.videoId)
@@ -80,9 +85,11 @@ internal class SongSaver(
                 throw e
             } catch (e: DiskTrouble) {
                 failed(song, SaveFailure.DISK, e.cause)
+            } catch (e: BrokenFile) {
+                failed(song, SaveFailure.NO_LOSSLESS_COPY, e)
             } catch (e: IOException) {
                 failed(song, SaveFailure.NETWORK, e)
-            } catch (e: RuntimeException) {
+            } catch (e: Exception) {
                 // A file that isn't built the way it says.
                 failed(song, SaveFailure.NO_LOSSLESS_COPY, e)
             }
@@ -106,6 +113,7 @@ internal class SongSaver(
         val found = finder()?.find(addons, wanted, options)
         val ready = found?.ready ?: return SavingSong.Failed(song.videoId, if (found?.limited == true) SaveFailure.LIMIT_REACHED else SaveFailure.NO_LOSSLESS_COPY)
 
+        cleaned.join()
         val raw = File(work, "raw")
         val sound = File(work, "sound")
         val tagged = File(work, "tagged")
@@ -149,15 +157,13 @@ internal class SongSaver(
         return target.name
     }
 
-    private fun nameOf(song: SongToSave) =
-        listOf(song.artists.joinToString(", "), song.title).filter { it.isNotBlank() }.joinToString(" - ")
-            .replace(UNSAFE, "_").trim(' ', '.').take(MOST_NAME).ifBlank { song.videoId }
-
     /** Without it the file is still worth having. */
     private suspend fun cover(url: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
-            covers.newCall(Request.Builder().url(url.replace(SMALL, "=w1000-h1000-l90-rj")).build()).execute().use { response ->
-                response.body.takeIf { response.isSuccessful && (it.contentLength() < MOST_COVER) }?.bytes()?.takeIf { it.isJpeg() || it.isPng() }
+            covers.stoppable { client ->
+                client.newCall(Request.Builder().url(url.replace(SMALL, "=w1000-h1000-l90-rj")).build()).execute().use { response ->
+                    response.body.takeIf { response.isSuccessful && (it.contentLength() < MOST_COVER) }?.bytes()?.takeIf { it.isJpeg() || it.isPng() }
+                }
             }
         } catch (e: IOException) {
             null
@@ -170,21 +176,46 @@ internal class SongSaver(
 
     private inline fun <T> disk(block: () -> T): T = try {
         block()
+    } catch (e: BrokenFile) {
+        throw e
+    } catch (e: EOFException) {
+        throw BrokenFile("the file ends too early")
     } catch (e: IOException) {
         throw DiskTrouble(e)
     } catch (e: SecurityException) {
         throw DiskTrouble(e)
     }
 
-    private companion object {
+    internal companion object {
         /** Closer than for playing: a file is kept. */
-        const val SLACK_SEC = 2.0
-        const val WAV = "wav"
-        const val MOST_NAME = 150
-        const val MOST_COVER = 8L * 1024 * 1024
-        val UNSAFE = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
+        private const val SLACK_SEC = 2.0
+        private const val WAV = "wav"
+        private const val MOST_NAME = 150
+
+        /** Android and Linux take 255, with the number and the ending. */
+        private const val MOST_NAME_BYTES = 240
+        private const val MOST_COVER = 8L * 1024 * 1024
+        private val UNSAFE = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 
         /** The size YouTube Music writes into a cover's address. */
-        val SMALL = Regex("=w\\d+-h\\d+.*$")
+        private val SMALL = Regex("=w\\d+-h\\d+.*$")
+
+        /** Without its ending. */
+        fun nameOf(song: SongToSave): String =
+            cut(listOf(song.artists.joinToString(", "), song.title).filter { it.isNotBlank() }.joinToString(" - ").replace(UNSAFE, "_").trim(' ', '.'))
+                .ifBlank { song.videoId }
+
+        /** Whole characters only: an emoji is two of Kotlin's. */
+        private fun cut(name: String): String {
+            var end = 0
+            var bytes = 0
+            while (end < minOf(name.length, MOST_NAME)) {
+                val next = end + Character.charCount(name.codePointAt(end))
+                bytes += name.substring(end, next).toByteArray().size
+                if (bytes > MOST_NAME_BYTES) break
+                end = next
+            }
+            return name.substring(0, end)
+        }
     }
 }

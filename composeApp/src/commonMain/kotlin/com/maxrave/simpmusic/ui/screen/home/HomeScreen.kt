@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.fork.home.HomeOffline // fork
 import com.maxrave.simpmusic.fork.home.HomeParts // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
@@ -811,6 +812,7 @@ fun HomeScreen(
             Crossfade(targetState = loading && !offlineOnly, label = "Home Shimmer") { loading ->
                 if (!loading) {
                     if (homeData.isEmpty() || offlineOnly) {
+                        HomeOffline(navController, top = with(LocalDensity.current) { topAppBarHeightPx.toDp() }) { // fork
                         OfflineErrorState(
                             offlineOnly = offlineOnly,
                             onRetry = if (offlineOnly) viewModel::turnOffOfflineOnly else onRefresh,
@@ -822,6 +824,7 @@ fun HomeScreen(
                                 )
                             },
                         )
+                        } // fork
                         return@Crossfade
                     }
                     LazyColumn(

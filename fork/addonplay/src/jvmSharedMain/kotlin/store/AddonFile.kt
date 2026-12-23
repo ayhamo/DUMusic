@@ -25,6 +25,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.simpmusic.fork.sources.account.SecretCipher
 import java.io.File
+import java.io.IOException
 import java.util.Base64
 
 /** One addon as the file holds it. Only [secret], its encrypted address, could tell the user's key. */
@@ -66,12 +67,17 @@ internal class AddonFile(private val file: File, private val cipher: SecretCiphe
 
     fun write(content: SavedAddons) = file.replaceWith(JSON.encodeToString(SavedAddons.serializer(), content))
 
-    fun lock(address: String): String = Base64.getEncoder().encodeToString(cipher.encrypt(address.encodeToByteArray()))
+    /** @throws IOException also when the device's key store fails, which has many exceptions of its own for that. */
+    fun lock(address: String): String = try {
+        Base64.getEncoder().encodeToString(cipher.encrypt(address.encodeToByteArray()))
+    } catch (e: Exception) {
+        throw IOException("the address couldn't be encrypted", e)
+    }
 
-    /** Null when it was encrypted on another device. */
+    /** Null when it was encrypted on another device, or the key store fails. */
     fun unlock(secret: String): String? = try {
         cipher.decrypt(Base64.getDecoder().decode(secret))?.decodeToString()
-    } catch (_: IllegalArgumentException) {
+    } catch (_: Exception) {
         null
     }
 }

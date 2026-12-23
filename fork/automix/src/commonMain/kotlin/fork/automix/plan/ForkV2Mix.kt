@@ -158,8 +158,11 @@ class ForkV2Mix {
          */
         var startAt = Double.NEGATIVE_INFINITY
 
-        /** After the last knot: on at rate 1 (the incoming song), or stop. */
+        /** After the last knot: on at [runRate] (the incoming song), or stop. */
         var runOn = false
+
+        /** The rate after the last knot with [runOn]: 1, or the song's playlist speed. */
+        var runRate = 1.0
         var stopAt = 1e9
         val gain = Lane(0.0)
         val lowDb = Lane(0.0)
@@ -189,7 +192,7 @@ class ForkV2Mix {
         fun unwrappedAt(t: Double): Double {
             val n = knotT.size
             if (t <= knotT[0]) return knotP[0] + (t - knotT[0]) * rate(0)
-            if (t >= knotT[n - 1]) return knotP[n - 1] + (if (runOn) t - knotT[n - 1] else 0.0)
+            if (t >= knotT[n - 1]) return knotP[n - 1] + (if (runOn) (t - knotT[n - 1]) * runRate else 0.0)
             var i = 1
             while (knotT[i] < t) i++
             val f = (t - knotT[i - 1]) / (knotT[i] - knotT[i - 1])
@@ -222,7 +225,7 @@ class ForkV2Mix {
         /** Song seconds per mix second at [t]. */
         fun rateAt(t: Double): Double {
             val n = knotT.size
-            if (t >= knotT[n - 1]) return if (runOn) 1.0 else 0.0
+            if (t >= knotT[n - 1]) return if (runOn) runRate else 0.0
             if (t < knotT[0]) return rate(0)
             var i = 1
             while (knotT[i] <= t) i++
@@ -452,7 +455,8 @@ class ForkV2Mix {
             val rate = p.rate
             val n = if (p.style == "blend") p.rampBeats else 0
             val rampSong = n * (if (b > 0) b else 0.0)
-            m.takeoverSong = mixOut - HAND_LEAD - rampSong
+            // (a song at its playlist speed plays at it in the lead too)
+            m.takeoverSong = mixOut - HAND_LEAD * (if (ForkSongSpeed.off1(p.speedOut) && p.speedOut > 0) p.speedOut else 1.0) - rampSong
             // outgoing: rate 1 to the ramp, one 0.75% step per beat up to R (rampOutgoing), R through the blend
             val ok = ArrayList<DoubleArray>()
             ok.add(doubleArrayOf(0.0, m.takeoverSong))
@@ -560,6 +564,7 @@ class ForkV2Mix {
             }
             m.`in`.knots(ik)
             m.`in`.runOn = true
+            m.`in`.runRate = to
             m.elementAt = it + 0.5
             m.`in`.needFrom = mixIn - 1
             m.`in`.needTo = m.`in`.trackAt(m.elementAt) + 30

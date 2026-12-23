@@ -129,6 +129,7 @@ class LikesSyncTest : SyncTestBase() {
         run()
         youtube.liked -= "v-alpha"
         spotify.liked -= "beta"
+        assertQuiet(1) // one look may be wrong
         val report = run().lists.single()
         assertEquals(1 to 1, report.removedFromSpotify to report.removedFromYouTube)
         assertEquals(listOf("gamma"), spotifyLikes)
@@ -205,6 +206,7 @@ class LikesSyncTest : SyncTestBase() {
         turnOn(likes = true, removals = true)
         run()
         repeat(6) { youtube.liked.removeAt(0) }
+        assertQuiet(1)
         assertEquals(6, run().lists.single().heldRemovals)
         assertEquals(12, spotifyLikes.size)
         assertEquals(6, run("liked").lists.single().removedFromSpotify)
@@ -262,6 +264,7 @@ class LikesSyncTest : SyncTestBase() {
         turnOn(likes = true, removals = true)
         run()
         spotify.liked -= "beta"
+        assertQuiet(1)
         clock.nowMs += 60 * MINUTE_MS
         val shown = youtube.liked.toList()
         runNow()
@@ -286,6 +289,7 @@ class LikesSyncTest : SyncTestBase() {
         clock.nowMs += 5 * MINUTE_MS
         runNow()
         youtube.likedShown = null
+        run()
         run()
         assertEquals(listOf("alpha"), spotifyLikes)
         assertEquals(listOf("v-alpha"), youtube.liked)
@@ -324,6 +328,7 @@ class LikesSyncTest : SyncTestBase() {
         turnOn(likes = true, removals = true)
         run()
         spotify.liked -= "beta"
+        assertQuiet(1)
         youtube.failAfter = IOException("the answer got lost")
         assertIs<SyncProblem.Failed>(run().problem)
         assertQuiet()

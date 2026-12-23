@@ -29,6 +29,7 @@ static class Launcher
     static readonly string Failed = Path.Combine(Update, "failed");
     static readonly string Started = Path.Combine(Update, "started");
     static readonly string Kept = Path.Combine(Update, "data-before");
+    static readonly string Restored = Path.Combine(Update, "data-restored");
     static readonly string Data = Path.Combine(Root, "data", ".simpmusic");
 
     [STAThread]
@@ -36,6 +37,11 @@ static class Launcher
     {
         try
         {
+            if (!CanWrite())
+            {
+                Say(Name + " can't write to its folder:\n" + Root + "\n\nMove the folder to a place you can write to, such as your Documents, and start it again.");
+                return 1;
+            }
             // A second click while the app runs: it only comes to the front.
             if (IsRunning()) { Start(args); return 0; }
             // And a double click too many is not a second start.
@@ -65,6 +71,7 @@ static class Launcher
         }
         if (File.Exists(Started)) FinishTrial();
         Remove(Failed);
+        Remove(Restored);
         if (!Directory.Exists(New) || Directory.Exists(Old)) return;
         try
         {
@@ -120,15 +127,28 @@ static class Launcher
     static void KeepData()
     {
         Remove(Kept);
+        // What is left of an older copy must not mix with this one.
+        if (Directory.Exists(Kept)) throw new IOException("can't remove " + Kept);
         if (Directory.Exists(Data)) CopyData(Data, Kept);
     }
 
     static void RestoreData()
     {
         if (!Directory.Exists(Kept)) return;
-        Remove(Path.Combine(Data, "db"));
+        Directory.CreateDirectory(Data);
+        // A file only the new version made goes too: a database's -wal left beside the older database would break it.
+        foreach (string file in Directory.GetFiles(Data))
+        {
+            string made = file;
+            if (!File.Exists(Path.Combine(Kept, Path.GetFileName(made)))) Retry(delegate { File.Delete(made); });
+        }
+        string db = Path.Combine(Data, "db");
+        Retry(delegate { if (Directory.Exists(db)) Directory.Delete(db, true); });
         CopyData(Kept, Data);
-        Remove(Kept);
+        // Renamed before it is removed: after a power cut a half removed copy must not be restored again.
+        Remove(Restored);
+        Move(Kept, Restored);
+        Remove(Restored);
     }
 
     // The settings files and the database. Songs, covers and logs are not touched by a version change.
@@ -164,12 +184,22 @@ static class Launcher
         catch (UnauthorizedAccessException) { return false; }
     }
 
+    static bool CanWrite()
+    {
+        string test = Path.Combine(Root, "write-test-" + Process.GetCurrentProcess().Id);
+        try { using (new FileStream(test, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    static void Move(string from, string to) { Retry(delegate { Directory.Move(from, to); }); }
+
     // A virus scanner can hold a new file for a moment.
-    static void Move(string from, string to)
+    static void Retry(Action action)
     {
         for (int attempt = 0; ; attempt++)
         {
-            try { Directory.Move(from, to); return; }
+            try { action(); return; }
             catch (Exception e)
             {
                 if (!(e is IOException || e is UnauthorizedAccessException) || attempt == 20) throw;

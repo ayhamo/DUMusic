@@ -24,13 +24,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.parts.CopyParts
+import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -43,7 +43,7 @@ class CopyLink(val copy: () -> AddonCopy, val renew: suspend () -> Boolean)
  * The bytes of copies that are one file. A FLAC without an index makes a player look around in it, each time with a
  * request of its own: dozens for one start. What was read is kept, so that few of them reach the server.
  */
-class CopyFiles(client: OkHttpClient, private val keep: Int) {
+class CopyFiles(client: OkHttpClient, private val keep: Int) : Closeable {
     /** A server that stalls is asked again, see [open]: waiting longer rarely helped. */
     val http: OkHttpClient = client.newBuilder().readTimeout(STALL_SEC, TimeUnit.SECONDS).build()
 
@@ -53,11 +53,20 @@ class CopyFiles(client: OkHttpClient, private val keep: Int) {
     private val files = LinkedHashMap<String, CopyFile>(8, 0.75f, true)
 
     init {
-        // Android doesn't delete them at the end, and a crash doesn't either.
-        val old = System.currentTimeMillis() - OLD_MS
+        // What a killed app left. Windows keeps one that another running app has open; elsewhere that app can still read it.
         File(System.getProperty("java.io.tmpdir").orEmpty())
-            .listFiles { file -> file.name.startsWith(CopyFile.NAME) && file.lastModified() < old }
+            .listFiles { file -> file.name.startsWith(CopyFile.NAME) && file.name.endsWith(".tmp") }
             ?.forEach { it.delete() }
+        // deleteOnExit alone leaves them: Windows doesn't delete an open file.
+        Runtime.getRuntime().addShutdownHook(Thread { close() })
+    }
+
+    /** Deletes everything that was kept. */
+    override fun close() {
+        synchronized(files) {
+            files.values.forEach { it.close() }
+            files.clear()
+        }
     }
 
     /** [link]'s file, or null when its server doesn't give parts of files; then it is to be read as it comes. */
@@ -112,7 +121,7 @@ class CopyFiles(client: OkHttpClient, private val keep: Int) {
             val asked = System.nanoTime()
             val answer =
                 try {
-                    withContext(Dispatchers.IO) { call.execute() }
+                    call.answer()
                 } catch (e: SocketTimeoutException) {
                     if (tries >= TRIES) throw e
                     Logger.w(TAG, "a copy's server gave no answer and is asked again")
@@ -139,7 +148,6 @@ class CopyFiles(client: OkHttpClient, private val keep: Int) {
         const val SLOW_MS = 2000L
         const val TRIES = 3
         const val AGAIN_MS = 250L
-        const val OLD_MS = 24 * 3600 * 1000L
         const val PARTIAL = 206
         const val RANGE_WRONG = 416
         val EXPIRED = setOf(401, 403, 404, 410)

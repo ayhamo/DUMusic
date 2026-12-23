@@ -54,6 +54,27 @@ class MatchingTest {
     }
 
     @Test
+    fun `parts of a song are songs of their own`() {
+        assertNotEquals(SongKey.of("Saga (Part 1)", "Artist"), SongKey.of("Saga (Part 2)", "Artist"))
+        assertNotEquals(SongKey.of("Saga (Part I)", "Artist"), SongKey.of("Saga (Part II)", "Artist"))
+        assertNotEquals(SongKey.of("Saga", "Artist"), SongKey.of("Saga (Part 2)", "Artist"))
+        assertEquals(SongKey.of("Saga (Part 1)", "Artist"), SongKey.of("Saga - Pt. 1", "Artist"))
+        assertEquals("saga|artist|", SongKey.withoutNotes(SongKey.of("Saga (Part 1)", "Artist")))
+        assertEquals(SongKey.of("Saga", "Artist"), SongKey.of("Saga - 2011 Remaster", "Artist"))
+        assertEquals(Certainty.Unsure, judge("Saga (Part 1)", 200, youtubeSong("p", "Saga (Part 2)")).certainty)
+        assertEquals(Certainty.Sure, judge("Saga (Part 1)", 200, youtubeSong("p", "Saga (Part 1)")).certainty)
+    }
+
+    @Test
+    fun `a choice saved under the shorter key of an earlier version goes on`(): Unit = runBlocking {
+        val mine = youtubeSong("mine", "Something else")
+        store.put(listOf(SongMatch("saga|artist|", "Saga (Part 1)", listOf("Artist"), certainty = Certainty.Sure, song = mine, chosenByUser = true)))
+        matcher.remember(listOf("Saga (Part 1)", "Saga (Part 2)").map { alpha.copy(uri = it, title = it) })
+        assertEquals(mine, store.rows.getValue(SongKey.of("Saga (Part 1)", "Artist")).song)
+        assertEquals(Certainty.Pending, store.rows.getValue(SongKey.of("Saga (Part 2)", "Artist")).certainty)
+    }
+
+    @Test
     fun `sure within three seconds, unsure beyond`() {
         assertEquals(Certainty.Sure, judge("Alpha", 200, youtubeSong("a", "Alpha", seconds = 203)).certainty)
         assertEquals(Certainty.Unsure, judge("Alpha", 200, youtubeSong("a", "Alpha", seconds = 208)).certainty)

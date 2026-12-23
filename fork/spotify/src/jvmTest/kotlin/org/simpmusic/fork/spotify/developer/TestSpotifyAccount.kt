@@ -54,6 +54,9 @@ class TestSpotifyAccount(private val clock: TestTime) {
     var missingRows = 0
     var pageSize = 50
 
+    /** Replaces a track's JSON in every answer. */
+    var row: (id: String) -> String? = { null }
+
     /** Answers instead of the account when it returns something. */
     var trouble: (Request) -> Reply? = { null }
 
@@ -119,7 +122,7 @@ class TestSpotifyAccount(private val clock: TestTime) {
         return Reply(200, """{"total":${rows.size + missingRows},"next":$next,"items":[${rows.subList(from, to).joinToString(",")}]}""")
     }
 
-    private fun json(id: String): String = catalogue.getValue(id).let {
+    private fun json(id: String): String = row(id) ?: catalogue.getValue(id).let {
         """{"type":"track","uri":"spotify:track:$id","name":"${it.title}","artists":[{"name":"${it.artist}"}],"duration_ms":${it.seconds * 1000},"album":{"name":"Album","images":[]}}"""
     }
 }

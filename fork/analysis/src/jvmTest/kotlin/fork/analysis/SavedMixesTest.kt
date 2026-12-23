@@ -22,6 +22,7 @@ import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
@@ -37,6 +38,27 @@ class SavedMixesTest {
             {"from":{"videoId":"$a","title":"One"},"to":{"videoId":"$b"},"override":{"bars":$bars}},
             {"from":{"videoId":"$b"},"to":{"videoId":"$c"},"override":{"bars":8}},
             {"from":{"videoId":"$c"},"to":{"videoId":"$c"},"override":{"bars":8}}]}"""
+
+    @Test
+    fun aFailedSaveIsToldAndTriedAgain() {
+        val dir = Files.createTempDirectory("mixes").toFile()
+        try {
+            val folder = File(dir, "app").apply { writeText("a file where the folder belongs") }
+            val saved = File(folder, "mixes.json")
+            val mixes = SavedMixes(saved)
+            assertFails { mixes.save(mixes.read(file(16)), replace = false) }
+
+            folder.delete()
+            // Nothing in the file is new any more, and it still has to reach the disk.
+            mixes.save(mixes.read(file(16)), replace = false)
+            assertEquals(2, SavedMixes(saved).read(file(16)).same)
+            assertEquals(listOf("mixes.json"), folder.list()?.toList())
+        } finally {
+            ForkV2OverrideStore.reset(a, b)
+            ForkV2OverrideStore.reset(b, c)
+            dir.deleteRecursively()
+        }
+    }
 
     @Test
     fun importsAsksBeforeReplacingAndExports() {

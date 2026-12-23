@@ -29,6 +29,7 @@ import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Transition
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -50,7 +51,7 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
         suspend fun decode(id: String, into: File): PcmFile?
 
         /** Plays [file] from [startSec] to [endSec] and says where it is; returns at the end, stops when cancelled. */
-        suspend fun play(file: File, startSec: Double, endSec: Double, at: (Double) -> Unit)
+        suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit)
     }
 
     private class Look(val from: ForkV2Analysis, val to: ForkV2Analysis, val planned: ForkV2Transition, val saved: ForkV2MixOverride?)
@@ -64,7 +65,15 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
         val from = app.analysis(pair.from) ?: return null
         val to = app.analysis(pair.to) ?: return null
         val saved = ForkV2OverrideStore.get(pair.from, pair.to)
-        return Look(from, to, ForkV2Automix.planBlend(pair.from, pair.to, from, to, from.durationSec, positionSec, saved), saved)
+        val planned =
+            try {
+                ForkV2Automix.planShown(pair.from, pair.to, from, to, from.durationSec, positionSec, saved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return null // nothing to show, rather than an app that closes
+            }
+        return Look(from, to, planned, saved)
     }
 
     override suspend fun change(pair: SongPair, change: TransitionChange) =
@@ -102,11 +111,12 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
 
     override suspend fun move(pair: SongPair, positionSec: Double, outgoing: Boolean, bySec: Double, exact: Boolean): Boolean =
         withContext(Dispatchers.Default) {
-            val now = plan(pair, positionSec) ?: return@withContext false
+            // planned from the song's start: near its end the playhead pushes the mix-out along, and that place would be saved
+            val now = plan(pair, 0.0) ?: return@withContext false
             val plan = now.planned.plan
             if (now.saved?.lock == true || plan.style == "loop") return@withContext false
             val playing = now.from
-            val limits = ForkV2EditorGeometry.windowLimits(plan, playing, now.to, positionSec + ForkV2Automix.LATCH_LEAD_SEC)
+            val limits = ForkV2EditorGeometry.windowLimits(plan, playing, now.to, ForkV2EditorGeometry.earliestMove(plan, positionSec))
             val outGrid = ForkV2EditorGeometry.editorGrid(playing, true)
             val inGrid = ForkV2EditorGeometry.editorGrid(now.to, false)
             val base = if (outgoing) plan.mixOutTrackTime else plan.mixInTrackTime
@@ -130,18 +140,18 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
             val planned = plan(pair, 0.0)?.planned ?: return@withContext false
             temporary.mkdirs()
             val file = File(temporary, "preview.wav")
-            val mix =
-                app.decode(pair.from, File(temporary, "preview-from.pcm"))?.use { a ->
-                    app.decode(pair.to, File(temporary, "preview-to.pcm"))?.use { b ->
-                        val job = currentCoroutineContext()
-                        RenderedMix.render(a, b, planned, file) { job.ensureActive() }
-                    }
-                }
             try {
+                val mix =
+                    app.decode(pair.from, File(temporary, "preview-from.pcm"))?.use { a ->
+                        app.decode(pair.to, File(temporary, "preview-to.pcm"))?.use { b ->
+                            val job = currentCoroutineContext()
+                            RenderedMix.render(a, b, planned, file) { job.ensureActive() }
+                        }
+                    }
                 if (mix == null) return@withContext false
                 val start = mix.secondOf(planned.mix.t0)
-                val length = planned.plan.durationSec
-                app.play(file, (start - AROUND_SEC).coerceAtLeast(0.0), (start + length + AROUND_SEC).coerceAtMost(mix.end)) { at(it - start) }
+                val length = planned.plan.durationSec * mix.pace
+                app.play(file, mix.pace, (start - AROUND_SEC).coerceAtLeast(0.0), (start + length + AROUND_SEC).coerceAtMost(mix.end)) { at((it - start) / mix.pace) }
                 true
             } finally {
                 // Windows can't delete it before the player has let go

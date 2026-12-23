@@ -26,9 +26,9 @@ import java.io.IOException
  * What went wrong with a source, with a [message] that can be shown as it is.
  *
  * There is no `cause`: the network libraries' own exceptions quote addresses, and those can hold a
- * login. [detail] names their types instead, which is enough for a log.
+ * login. [detail] names their types instead, which is enough for a log. [status] is the HTTP status, when that was all.
  */
-class SourceException(val problem: Problem, message: String, val detail: String? = null) : IOException(message)
+class SourceException(val problem: Problem, message: String, val detail: String? = null, val status: Int? = null) : IOException(message)
 
 enum class Problem {
     /** What was typed isn't an address. */

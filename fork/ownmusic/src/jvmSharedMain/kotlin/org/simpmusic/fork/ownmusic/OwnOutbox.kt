@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -57,7 +58,12 @@ internal class OwnOutbox(
         var pause = firstPause
         while (true) {
             nudges.tryReceive()
-            if (flush() == 0) {
+            val left = try {
+                flush()
+            } catch (_: IOException) {
+                1 // this device's storage failed: later it may work again
+            }
+            if (left == 0) {
                 pause = firstPause
                 nudges.receive()
             } else {

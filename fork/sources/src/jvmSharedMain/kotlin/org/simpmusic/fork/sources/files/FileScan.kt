@@ -39,6 +39,7 @@ import java.io.IOException
 /** What is known at one moment. */
 internal class Found(source: String, records: List<FileRecord>) {
     val byPath: Map<String, FileRecord> = records.associateBy { it.path }
+    val covers: Set<String> by lazy { records.mapNotNullTo(HashSet()) { it.cover } }
     val library by lazy { SongLibrary(source, records.map { it.toSong(source) }) }
 }
 
@@ -82,13 +83,20 @@ internal class FileScan(
             records[file.path] = file.copy(tags = tags)
         }
         // What is in a folder that didn't answer isn't gone: the drive may only be unplugged.
-        before.values.filterTo(ArrayList()) { old -> walk.skipped.any { old.path.startsWith("$it/") } }
+        val skipped = walk.skipped.map { it.trimEnd('/') + "/" } // a whole drive, `E:/`, has the slash already
+        before.values.filterTo(ArrayList()) { old -> skipped.any { old.path.startsWith(it) } }
             .forEach { records.putIfAbsent(it.path, it) }
         publish(records)
         val read = try {
             readTags(records)
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) { index.save(records.values) }
+            withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    index.save(records.values)
+                } catch (_: IOException) {
+                    // The songs are known until the app closes; the scan after that reads them again.
+                }
+            }
         }
         return ScanResult(records.size, read, walk.skipped)
     }

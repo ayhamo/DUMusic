@@ -1898,10 +1898,13 @@ class SettingsViewModel(
                 runCatching {
                     // The restored database replaces everything the sync log and the other device
                     // know about; pairing again starts both from it. A failure here must not stop the restore.
-                    runCatching { librarySyncRepository.unpairAll() }
-                        .onFailure { Logger.e(tag, "library sync: unpair before restore failed", it) }
+                    // fork: handed over, so that a backup that is refused leaves the devices paired
+                    val unpair: suspend () -> Unit = {
+                        runCatching { librarySyncRepository.unpairAll() }
+                            .onFailure { Logger.e(tag, "library sync: unpair before restore failed", it) }
+                    }
                     playbackPositionRepository.setSavingPaused(true)
-                    restoreNative(commonRepository, uri) {
+                    restoreNative(commonRepository, uri, unpair) { // fork: unpair
                         getData()
                     }
                 }.onFailure {
@@ -2797,6 +2800,7 @@ expect suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
 expect suspend fun restoreNative(
     commonRepository: CommonRepository,
     uri: Uri,
+    beforeRestore: suspend () -> Unit, // fork
     getData: () -> Unit = {},
 )
 

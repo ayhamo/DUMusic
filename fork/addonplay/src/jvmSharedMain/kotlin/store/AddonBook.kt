@@ -24,6 +24,7 @@ import com.maxrave.domain.fork.addons.AddonPause
 import com.maxrave.domain.fork.addons.AddonQuality
 import com.maxrave.domain.fork.addons.AddonRow
 import com.maxrave.domain.fork.addons.AddonSettings
+import com.maxrave.logger.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +67,7 @@ internal class AddonBook(
     override val atmos: StateFlow<Boolean> = _atmos.asStateFlow()
 
     init {
-        scope.launch { change { it } }
+        scope.launch { tried { change { it } } }
     }
 
     override suspend fun add(pasted: String): String? {
@@ -82,19 +83,19 @@ internal class AddonBook(
         }
     }
 
-    override suspend fun setOrder(ids: List<String>) = change { old ->
-        old.copy(addons = old.addons.sortedBy { ids.indexOf(it.id).takeIf { place -> place >= 0 } ?: Int.MAX_VALUE })
+    override suspend fun setOrder(ids: List<String>) = tried {
+        change { old -> old.copy(addons = old.addons.sortedBy { ids.indexOf(it.id).takeIf { place -> place >= 0 } ?: Int.MAX_VALUE }) }
     }
 
-    override suspend fun setEnabled(id: String, on: Boolean) = changeOne(id) { it.copy(enabled = on) }
+    override suspend fun setEnabled(id: String, on: Boolean) = tried { changeOne(id) { it.copy(enabled = on) } }
 
-    override suspend fun setQuality(id: String, quality: String?) = changeOne(id) { it.copy(quality = quality) }
+    override suspend fun setQuality(id: String, quality: String?) = tried { changeOne(id) { it.copy(quality = quality) } }
 
-    override suspend fun setAgent(id: String, agent: AddonAgent) = changeOne(id) { it.copy(agent = agent) }
+    override suspend fun setAgent(id: String, agent: AddonAgent) = tried { changeOne(id) { it.copy(agent = agent) } }
 
-    override suspend fun setLimits(id: String, limits: AddonLimits) = changeOne(id) { it.copy(limits = limits) }
+    override suspend fun setLimits(id: String, limits: AddonLimits) = tried { changeOne(id) { it.copy(limits = limits) } }
 
-    override suspend fun remove(id: String) {
+    override suspend fun remove(id: String) = tried {
         change { old -> old.copy(addons = old.addons.filterNot { it.id == id }, choices = old.choices.filterValues { it != id }) }
         limits.forget(id)
     }
@@ -123,15 +124,21 @@ internal class AddonBook(
 
     override fun playsAtmos(): Boolean = resolver.playsAtmos()
 
-    override suspend fun setAtmos(on: Boolean) = change { it.copy(atmos = on) }
+    override suspend fun setAtmos(on: Boolean) = tried { change { it.copy(atmos = on) } }
 
     /** [YOUTUBE], an addon's id, or null when the user left it to the app. */
-    suspend fun choice(videoId: String): String? = lock.withLock { load() }.choices[videoId]
+    suspend fun choice(videoId: String): String? = try {
+        lock.withLock { load() }.choices[videoId]
+    } catch (_: IOException) {
+        null // the file can't be read now, and then no addon is on either
+    }
 
-    suspend fun setChoice(videoId: String, choice: String?) = change { old ->
-        val others = old.choices - videoId
-        val all = if (choice == null) others else others + (videoId to choice)
-        old.copy(choices = all.entries.drop((all.size - CHOICES_KEPT).coerceAtLeast(0)).associate { it.key to it.value })
+    suspend fun setChoice(videoId: String, choice: String?) = tried {
+        change { old ->
+            val others = old.choices - videoId
+            val all = if (choice == null) others else others + (videoId to choice)
+            old.copy(choices = all.entries.drop((all.size - CHOICES_KEPT).coerceAtLeast(0)).associate { it.key to it.value })
+        }
     }
 
     private fun known(id: String): Addon? = _active.value.find { it.addon.id == id }?.addon
@@ -186,6 +193,15 @@ internal class AddonBook(
         limits = one.limits,
         usable = usable,
     )
+
+    /** With a full disk, or a file another program holds, everything stays as it was, and the screen shows that. */
+    private suspend fun tried(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (e: IOException) {
+            Logger.w("Addons", "the addons' file couldn't be read or written: ${e.javaClass.simpleName}")
+        }
+    }
 
     /** An addon's failure or a full disk, as words. Neither message can hold an address. */
     private suspend fun told(action: suspend () -> String?): String? = try {

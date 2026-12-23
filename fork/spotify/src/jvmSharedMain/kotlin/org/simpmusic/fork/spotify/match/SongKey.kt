@@ -23,13 +23,18 @@ import org.simpmusic.fork.spotify.model.YouTubeSong
 
 /**
  * One text per song: its name, main artist and version. The same song from a playlist, Liked Songs and the history gets
- * the same key and is looked up once; its live version gets another.
+ * the same key and is looked up once; its live version gets another, and so does "(Part 2)".
  */
 object SongKey {
     fun of(title: String, artist: String): String {
         val parts = SongTitle(title)
-        return listOf(parts.name, ArtistNames.plain(ArtistNames.main(artist)), parts.versions.sorted().joinToString("+")).joinToString("|")
+        val notes = (parts.otherNotes + parts.numbers).map { if (it == "pt") "part" else it }.toSortedSet()
+        return (listOf(parts.name, ArtistNames.plain(ArtistNames.main(artist)), parts.versions.sorted().joinToString("+")) +
+            listOfNotNull(notes.joinToString("+").ifEmpty { null })).joinToString("|")
     }
+
+    /** The key without what other brackets say. All keys were like this at first, and saved ones may still be. */
+    internal fun withoutNotes(key: String): String = key.split('|').take(3).joinToString("|")
 
     fun of(song: SpotifySong): String = of(song.title, song.artists.firstOrNull().orEmpty())
 

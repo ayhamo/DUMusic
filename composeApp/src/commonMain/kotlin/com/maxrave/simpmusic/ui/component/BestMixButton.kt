@@ -61,7 +61,7 @@ fun BestMixButton(
     var showTransition by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var sorting by remember { mutableStateOf(false) }
-    val undo by BestMix.undo.collectAsState()
+    val canRestore by remember(handler) { BestMix.canRestore(handler) }.collectAsState(false)
     val tooFew = stringResource(Res.string.best_mix_too_few)
     Row(modifier.padding(horizontal = 8.dp).horizontalScroll(rememberScrollState())) {
         TextButton(onClick = { showTransition = true }) { Text(stringResource(Res.string.transition_open), style = typo().bodySmall) }
@@ -78,7 +78,7 @@ fun BestMixButton(
                 }
             },
         ) { Text(stringResource(Res.string.best_mix), style = typo().bodySmall) }
-        if (undo != null) {
+        if (canRestore) {
             TextButton(enabled = !sorting, onClick = { scope.launch { BestMix.restore(handler) } }) {
                 Text(stringResource(Res.string.restore_order), style = typo().bodySmall)
             }

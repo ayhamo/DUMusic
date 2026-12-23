@@ -23,6 +23,8 @@ import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Json
 import java.io.File
 import java.net.URLEncoder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -52,9 +54,9 @@ class AnalysisStore(private val dir: File) {
         dir.mkdirs()
         val part = File(dir, "part")
         GZIPOutputStream(part.outputStream()).bufferedWriter().use { it.write(ForkV2Json.write(a.toJson())) }
-        val file = file(id)
-        file.delete()
-        if (part.renameTo(file)) recent[id] = a
+        // throws when it can't be kept: the song would be analysed again and again otherwise
+        Files.move(part.toPath(), file(id).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        recent[id] = a
         val all = dir.listFiles { f -> f.name.endsWith(TYPE) }.orEmpty()
         if (all.size > ON_DISK) all.sortedBy { it.lastModified() }.take(all.size - ON_DISK).forEach { it.delete() }
     }

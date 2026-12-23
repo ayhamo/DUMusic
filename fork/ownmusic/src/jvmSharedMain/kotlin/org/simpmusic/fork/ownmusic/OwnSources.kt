@@ -36,6 +36,7 @@ import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceLogin
 import org.simpmusic.fork.sources.Sources
 import org.simpmusic.fork.sources.account.SourceAccount
+import java.io.IOException
 
 /** What is known about one of the user's sources. [scanned] counts the files read so far while [scanning]. */
 data class SourceState(
@@ -94,7 +95,7 @@ class OwnSources(
         val added = sources.add(login, replaces)
         streams.forget()
         val account = sources.all().first { it.account.id == added.info.id }.account
-        stop(account.id)
+        withContext(NonCancellable) { stop(account.id) } // it is kept by now, so it must also show
         states.update { old ->
             val new = SourceState(account, added)
             if (old.any { it.account.id == account.id }) old.map { if (it.account.id == account.id) new else it } else old + new
@@ -105,9 +106,16 @@ class OwnSources(
         return added
     }
 
-    suspend fun remove(id: String) {
+    /** Goes on to its end once begun. */
+    suspend fun remove(id: String) = withContext(NonCancellable) {
         stop(id)
-        sources.remove(id)
+        try {
+            sources.remove(id)
+        } catch (e: SourceException) {
+            change(id) { it.copy(problem = e.message) }
+            states.value.find { it.account.id == id }?.source?.let(::watch)
+            return@withContext
+        }
         onRemoved(id)
         streams.forget()
         states.update { old -> old.filterNot { it.account.id == id } }
@@ -143,8 +151,8 @@ class OwnSources(
                 var problem: String? = null
                 try {
                     result = scan.run()
-                } catch (e: SourceException) {
-                    problem = e.message
+                } catch (e: IOException) {
+                    problem = if (e is SourceException) e.message else "This device's storage can't be read or written"
                 } finally {
                     // Waited for: a late report of progress would leave it scanning for ever.
                     withContext(NonCancellable) { watching.cancelAndJoin() }
@@ -160,9 +168,10 @@ class OwnSources(
         synchronized(watches) { watches.put(source.info.id, scope.launch { moved.collect { scan(source.info.id) } })?.cancel() }
     }
 
-    private fun stop(id: String) {
-        synchronized(scans) { scans.remove(id)?.cancel() }
-        synchronized(watches) { watches.remove(id)?.cancel() }
+    /** Waits for the scan's end: it still writes down what it found. */
+    private suspend fun stop(id: String) {
+        synchronized(watches) { watches.remove(id) }?.cancelAndJoin()
+        synchronized(scans) { scans.remove(id) }?.cancelAndJoin()
     }
 
     private fun change(id: String, edit: (SourceState) -> SourceState) =

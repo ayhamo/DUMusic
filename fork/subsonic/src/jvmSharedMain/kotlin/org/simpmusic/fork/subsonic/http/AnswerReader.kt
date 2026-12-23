@@ -53,7 +53,7 @@ internal class AnswerReader(private val address: ServerAddress, private val vers
             404, 405, 410, 501 ->
                 throw if (version.isKnown) SubsonicException.NotSupported(endpoint) else SubsonicException.WrongPath()
         }
-        if (answer.status >= 500) throw SubsonicException.ServerFailure(answer.status)
+        if (answer.status >= 500 || answer.status == 408 || answer.status == 429) throw SubsonicException.ServerFailure(answer.status)
         throw SubsonicException.Refused(0, "Server refused the request (HTTP ${answer.status})")
     }
 

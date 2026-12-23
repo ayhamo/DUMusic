@@ -34,7 +34,7 @@ class RenderedMixTest {
         val a = Tape(MadeSong(200.0, "drums", listOf(MadeSong.Part(0.4, 120.0))).render())
         val b = Tape(MadeSong(190.0, "drums", listOf(MadeSong.Part(0.9, 124.0))).render())
         val (x, y) = loadModels().use { m -> SongAnalyzer(m.beats, m.vocals).let { it.analyse("a", a) to it.analyse("b", b) } }
-        val plan = assertNotNull(ForkV2Automix.planBlend("a", "b", x, y, 200.0, 30.0), "a plan")
+        val plan = assertNotNull(ForkV2Automix.planShown("a", "b", x, y, 200.0, 30.0), "a plan")
         val file = Files.createTempFile("mix", ".wav").toFile()
         val mix = assertNotNull(RenderedMix.render(a, b, plan, file) {})
         println("MIX $plan: from ${mix.outgoingAtStart} s, taken over at ${mix.takeover}, next heard ${mix.entry}, settled ${mix.settled}, end ${mix.end}")
@@ -54,7 +54,7 @@ class RenderedMixTest {
         // whole frames on both sides, or the samples would not line up
         val inFrames = Math.round((mix.settled + 1) * rate) / rate.toDouble()
         val before = like(a, mix.outgoingAtStart + 2, 2.0)
-        val after = like(b, inFrames + mix.incomingShift, inFrames + 1e-7)
+        val after = like(b, mix.incomingAt(inFrames), inFrames + 1e-7)
         println("MIX differs from the songs by $before before and $after after")
         assertTrue(before < 1e-3 && after < 1e-3)
         mix.close()

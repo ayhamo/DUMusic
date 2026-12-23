@@ -100,6 +100,9 @@ private fun BrowseResponse.playlistHeader(): Any? =
     header?.musicEditablePlaylistDetailHeaderRenderer ?: header?.musicDetailHeaderRenderer
         ?: headerSection()?.let { it.musicEditablePlaylistDetailHeaderRenderer ?: it.musicResponsiveHeaderRenderer }
 
+/** Whether the header's count of songs is [rows]. Without any number only an empty list is sure: "No songs". */
+internal fun BrowseResponse.countsRows(rows: Int): Boolean = headerNumbers().let { if (it.isEmpty()) rows == 0 else rows in it }
+
 /** The numbers in the line with the count of songs, whatever its language. */
 private fun BrowseResponse.headerNumbers(): Set<Int> {
     val section = headerSection()

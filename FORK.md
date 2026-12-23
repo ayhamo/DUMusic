@@ -190,3 +190,28 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `ui/component/lyrics/ShareLyricsCard.kt`, `ui/screen/home/wrapped/cards/WrappedShareCard.kt` | The app's own name on shared cards |
 | `core/` `common/.../AppIdentity.kt`, `data/.../ListenTogetherModule.kt` | Our own name in requests |
 | `core/` `data/.../BrowserLoginRepositoryImpl.kt` | Looks for browsers in the person's folder, not the app's |
+| `androidApp/src/main/AndroidManifest.xml` | Without the telemetry hook of ONNX Runtime |
+
+## Fixes from the audit of 2026-12-23
+
+| File | What changed |
+|---|---|
+| `core/` `data/.../librarysync/SyncApplier.kt`, `SyncEngine.kt`, `SyncWire.kt` | Own songs keep their place when an order syncs (`OwnSongsInSync.kt`); a playlist keeps its own cover (`PlaylistMeta.ownCover`) |
+| `core/` `data/.../db/MusicDatabase.kt`, `composeApp/.../SettingsViewModel.kt` and its `android`, `jvm`, `ios` parts | A backup is checked before anything is overwritten (`BackupDatabase.kt`, `RefuseBackup.kt`); devices are unpaired only after that. iOS has no check |
+| `core/` `data/.../mediaservice/LongTrackResume.kt`, `domain/.../MediaPlayerHandler.kt` | A saved queue starts at its own second |
+| `core/` `media3/.../CrossfadeExoPlayerAdapter.kt` | A retry after a connection error doesn't start a paused song |
+| `composeApp/.../ui/screen/home/HomeScreen.kt` | Own shelves stay when YouTube's home is empty or offline (`HomeOffline.kt`) |
+| `composeApp/.../viewModel/PlaylistViewModel.kt` | A sorted playlist plays once all pages are loaded, or after 10 s with what is there |
+| `composeApp/src/jvmMain/.../WindowsProtocolRegistrar.kt`, `DesktopApp.kt`, `expect/OpenUrl.jvm.kt` | The portable launcher gets the links; a scheme another app holds is taken only for a login (`LoginLinks.kt`) |
+| `composeApp/src/jvmMain/.../expect/ui/FilePicker.jvm.kt` | The saver never overwrites a file (`FreeFile.kt`) |
+| `desktopApp/build.gradle.kts`, `desktopApp/.../Main.kt`, `conveyor.conf`, `scripts/wrap-mac-dmg.sh` | Our name and id in every package; no `vcs-url` until there is a public repository |
+| `scripts/windows/install.bat` | The package name is read from the .msix, so an installed SimpMusic is never removed |
+| `.github/workflows/android-release.yml`, `desktop-package.yml` | Our file names; Conveyor's files are found by their ending |
+| `androidApp/src/main/AndroidManifest.xml` | WRITE_EXTERNAL_STORAGE up to Android 10: saving a lossless file needs it there |
+| `core/` `media-jvm/.../MpvPlayerAdapter.kt`, `media3/.../CrossfadeExoPlayerAdapter.kt` | `isAlone` for the addon players |
+| `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | An own song that ends the queue is reported to its server (`ownPlays.onPlayerEnded`); a downloaded song that fails is skipped without asking YouTube |
+| `core/` `media-jvm/.../MpvPlayerAdapter.kt`, `media3/.../CrossfadeExoPlayerAdapter.kt` | `release()` ends a planned or playing mix; on the phone the last song of a queue is not mixed into itself |
+| `core/` `service/lyricsService/.../LrcTextParser.kt` | Two digits after the point are hundredths: such lines came up to 0.9 s early |
+| `core/` `media3/.../CrossfadeExoPlayerAdapter.kt` | `Automix` also hears whether mixing is on, for saved mixes of songs not analysed yet |
+
+- Song speeds from imported Spotify mixes: `MpvPlayer.songSpeed` and `setRate`, `MpvPlayerAdapter` and `CrossfadeExoPlayerAdapter` (`currentSongSpeed`, `nextSongSpeed`, `parametersOf`). They count only with "Mix on the beat" on, the user's speed at x1, and no casting or Listen Together.

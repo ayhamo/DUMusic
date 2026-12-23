@@ -39,7 +39,7 @@ internal class QueuedPlays(
     target: PlayReportTarget,
     private val show: (suspend (String) -> Unit)? = null,
 ) : PlayReports {
-    private val queue = PlayReportQueue(FilePlayReportStore(file), target)
+    private val queue = PlayReportQueue(FilePlayReportStore(file), Sure(source, target))
 
     override val showsPlaying: Boolean get() = show != null
 
@@ -55,6 +55,24 @@ internal class QueuedPlays(
     override suspend fun flush(): Int {
         queue.flush()
         return queue.waiting()
+    }
+}
+
+/** Believes that a song is gone only from a server that is there: some proxies answer 404 for one that is off. */
+private class Sure(private val source: MusicSource, private val target: PlayReportTarget) : PlayReportTarget by target {
+    override suspend fun report(play: PlayReport) = sure { target.report(play) }
+
+    override suspend fun hasCounted(play: PlayReport): Boolean = sure { target.hasCounted(play) }
+
+    private suspend fun <T> sure(action: suspend () -> T): T = try {
+        action()
+    } catch (e: SubsonicException.NotFound) {
+        try {
+            source.check()
+        } catch (away: SourceException) {
+            throw SubsonicException.ConnectionFailed(away.detail)
+        }
+        throw e
     }
 }
 
@@ -78,12 +96,17 @@ internal class PlayTarget(
         throw when (e.problem) {
             Problem.NotFound -> SubsonicException.NotFound(message)
             Problem.Login -> SubsonicException.WrongLogin(message)
-            Problem.Unreachable -> SubsonicException.ConnectionFailed(e.detail)
+            // Refused logins too: the plays go out once the user has signed in again.
+            Problem.Unreachable, Problem.Address -> SubsonicException.ConnectionFailed(e.detail)
+            // Without a status it wasn't the server that answered, but for instance a hotel's sign-in page.
+            Problem.Server -> if (e.status == null || e.status in AWAY) SubsonicException.ConnectionFailed(e.detail) else SubsonicException.Refused(0, message)
             else -> SubsonicException.Refused(0, message)
         }
     }
 
     private companion object {
+        /** "Later", and what a proxy says for a server that is off. A 500 is the server's own, and can be about this one play. */
+        val AWAY = setOf(408, 429, 502, 503, 504) + (520..530)
         const val ONE_SECOND = 1_000 // servers may drop the milliseconds
     }
 }

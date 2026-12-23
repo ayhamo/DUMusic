@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic
 
 import com.maxrave.logger.Logger
+import org.simpmusic.fork.portable.PortableFolder // fork
 
 internal enum class ProtocolRegistrationDecision {
     REGISTER,
@@ -54,7 +55,8 @@ object WindowsProtocolRegistrar {
 
     private fun regKeyOf(scheme: String) = "HKCU\\Software\\Classes\\$scheme"
 
-    fun register() {
+    /** [login]: the scheme a login that starts now comes back on. It is taken even from another app. */ // fork
+    fun register(login: String? = null) { // fork: login
         if (!System.getProperty("os.name", "").contains("Windows", ignoreCase = true)) return
 
         val exePath = resolveExePath() ?: run {
@@ -81,8 +83,8 @@ object WindowsProtocolRegistrar {
             }
 
             ProtocolRegistrationDecision.REGISTER -> {
-                register(SCHEME, "URL:SimpMusic Protocol", exePath)
-                register(LASTFM_SCHEME, "URL:SimpMusic Last.fm Callback", exePath)
+                register(SCHEME, "URL:SimpMusic Protocol", exePath, takeOver = login == SCHEME) // fork: takeOver
+                register(LASTFM_SCHEME, "URL:SimpMusic Last.fm Callback", exePath, takeOver = login == LASTFM_SCHEME) // fork: takeOver
             }
         }
     }
@@ -110,6 +112,19 @@ object WindowsProtocolRegistrar {
             normalized.contains("/javaw.exe")
     }
 
+    // fork
+    /** Whether a scheme registered as [command] is anyone's to take: its app is gone, or it never was a proper entry. */
+    internal fun isFree(
+        command: String?,
+        exists: (String) -> Boolean = { java.io.File(it).isFile },
+    ): Boolean {
+        if (command.isNullOrBlank() || shouldDeleteStaleHkcuCommand(command)) return true
+        val holder = Regex("\"([^\"]+)\"").find(command)?.groupValues?.get(1) ?: return false
+        // A path `reg` printed in another code page can't be checked, so it counts as held.
+        return '\uFFFD' !in holder && !exists(holder)
+    }
+    // end fork
+
     private fun cleanupStaleHkcuIfNeeded(scheme: String) {
         try {
             val existing = regQuery("${regKeyOf(scheme)}\\shell\\open\\command", null)
@@ -135,6 +150,7 @@ object WindowsProtocolRegistrar {
         scheme: String,
         description: String,
         exePath: String,
+        takeOver: Boolean, // fork
     ) {
         val regKey = regKeyOf(scheme)
         try {
@@ -142,6 +158,13 @@ object WindowsProtocolRegistrar {
                 Logger.d(TAG, "$scheme:// already registered with correct path")
                 return
             }
+
+            // fork: SimpMusic itself may be installed too, and its links stay its own
+            if (!takeOver && !isFree(regQuery("$regKey\\shell\\open\\command", null))) {
+                Logger.d(TAG, "$scheme:// belongs to another app, left as it is")
+                return
+            }
+            // end fork
 
             Logger.d(TAG, "Registering $scheme:// protocol handler -> $exePath")
 
@@ -177,6 +200,7 @@ object WindowsProtocolRegistrar {
     }
 
     private fun resolveExePath(): String? {
+        PortableFolder.current?.launcher?.takeIf { it.isFile }?.let { return it.absolutePath } // fork: it runs as javaw.exe
         // JPackage directory structure:
         //   <app>/runtime/...  (java.home points here)
         //   <app>/SimpMusic.exe

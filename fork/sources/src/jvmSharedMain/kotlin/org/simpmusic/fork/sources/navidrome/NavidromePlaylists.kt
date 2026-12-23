@@ -37,7 +37,10 @@ internal class NavidromePlaylists(
     override suspend fun all(): List<SourcePlaylist> = translated { api.playlists().map(items::playlist) }
 
     override suspend fun songs(playlist: SourceKey, page: Page): Listing<SourceSong> =
-        translated { Listing.whole(api.playlist(playlist.id()).songs.map(items::song), page) }
+        translated {
+            val found = api.playlist(playlist.id())
+            Listing.whole(found.songs.map(items::song), page).copy(total = maxOf(found.songs.size, found.songCount ?: 0))
+        }
 
     override val editor = object : PlaylistEditor {
         override suspend fun create(name: String, songs: List<SourceKey>): SourceKey =

@@ -229,7 +229,7 @@ object ForkV2Sung {
     // ---- the songs' spans in use (both apps) ----
 
     /** A song's spans once its lyrics were asked: null inside when it has none. */
-    private class Known(val spans: Array<DoubleArray>?)
+    private class Known(val spans: Array<DoubleArray>?, val loop: Array<DoubleArray>?)
 
     /** Songs remembered, as the extension's sungCache: the newest [KEEP]. */
     private const val KEEP = 24
@@ -245,13 +245,14 @@ object ForkV2Sung {
     /**
      * A song's sung spans from its synced lines, recorded where each app asks for the lyrics the loop
      * mix reads (the phone's `CrossfadeController.askLyrics`, the PC's `ForkDesktopLoopMix.askLyrics`):
-     * null when it has none, which the planner reads as "the vocal mask decides".
+     * null when it has none, which the planner reads as "the vocal mask decides". [loop]: the same for the loop mix
+     * ([loopSpansFromLines]).
      */
-    fun remember(id: String, spans: Array<DoubleArray>?) {
+    fun remember(id: String, spans: Array<DoubleArray>?, loop: Array<DoubleArray>? = null) {
         known.update { was ->
             val m = LinkedHashMap(was)
             m.remove(id)
-            m[id] = Known(spans)
+            m[id] = Known(spans, loop)
             while (m.size > KEEP) m.remove(m.keys.first())
             m
         }
@@ -281,6 +282,15 @@ object ForkV2Sung {
         val i = inId?.let { k[it] }
         s.out = if (o != null) o.spans else fallbackOut
         s.`in` = if (i != null) i.spans else fallbackIn
+        return s
+    }
+
+    /** The loop mix's spans for the pair, which are not carved; null inside for a song without any. */
+    fun liveLoopSung(outId: String, inId: String): ForkV2Planner.Sung {
+        val k = known.value
+        val s = ForkV2Planner.Sung()
+        s.out = k[outId]?.loop
+        s.`in` = k[inId]?.loop
         return s
     }
 

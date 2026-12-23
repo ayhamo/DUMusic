@@ -70,6 +70,9 @@ class CopyParts(
                     return list(response.request.url.toString(), text)
                 } catch (e: ManifestRefused) {
                     throw IOException("the playlist can't be used: ${e.why}")
+                } catch (e: Exception) {
+                    // Not even XML any more, say. The parser's own message can hold a piece of it.
+                    throw IOException("the playlist can't be read")
                 }
             }
         }

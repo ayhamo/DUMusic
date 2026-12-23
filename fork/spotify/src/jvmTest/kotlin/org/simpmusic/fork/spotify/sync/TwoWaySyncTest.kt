@@ -60,6 +60,34 @@ class TwoWaySyncTest : SyncTestBase() {
     }
 
     @Test
+    fun `what waits for the user is looked at again every day, and at once when they did it`(): Unit = runBlocking {
+        turnOn(likes = true)
+        youtube.signedInAs = null
+        run()
+        assertEquals(clock.nowMs + DAY_MS, scheduler.planned[SpotifyJob.Sync])
+        val connection = connections.connection!!
+        connections.connection = null
+        run()
+        assertEquals(clock.nowMs + DAY_MS, scheduler.planned[SpotifyJob.Sync])
+        connections.connection = connection
+        youtube.signedInAs = "channel"
+        sync.connected()
+        assertEquals(clock.nowMs, scheduler.planned[SpotifyJob.Sync])
+        assertNull(run().problem)
+
+        youtube.signedInAs = "other"
+        assertEquals(SyncProblem.OtherAccount(Side.YouTube), run().problem)
+        assertEquals(clock.nowMs + DAY_MS, scheduler.planned[SpotifyJob.Sync])
+        sync.startOver()
+        assertEquals(clock.nowMs, scheduler.planned[SpotifyJob.Sync])
+
+        turnOn(likes = false)
+        sync.connected()
+        sync.startOver()
+        assertTrue(scheduler.planned.isEmpty())
+    }
+
+    @Test
     fun `another account on either side stops the sync until the user starts over`(): Unit = runBlocking {
         spotify.like("alpha")
         youtube.liked += "v-beta"
