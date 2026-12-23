@@ -72,6 +72,7 @@ import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.extension.toSongEntity
+import com.maxrave.domain.fork.ForkSkipLimit // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -1059,6 +1060,7 @@ internal class MediaServiceHandlerImpl(
                         // half the track or four minutes, so five seconds of granularity is plenty
                         // and the 100ms loop stays as cheap as it was.
                         scrobbler.onProgress(player.currentPosition, player.isPlaying)
+                        if (player.isPlaying) skipLimit.onProgress(player.currentMediaItem?.mediaId, player.currentPosition) // fork
                     }
                 }
             }
@@ -3115,6 +3117,27 @@ internal class MediaServiceHandlerImpl(
         reportPlayerError(error)
     }
 
+    // fork
+    private val skipLimit = ForkSkipLimit()
+
+    /** Every way to play this song failed: goes on to the next one, or pauses after a few in a row. */
+    private fun skipFailedSong() {
+        val failed = player.currentMediaItem?.mediaId to player.currentMediaItemIndex
+        coroutineScope.launch {
+            // The player reports the error first and settles in its error state after; skip after both.
+            delay(200)
+            if (player.currentMediaItem?.mediaId to player.currentMediaItemIndex != failed) return@launch
+            val wanted = player.playWhenReady && player.repeatMode != PlayerConstants.REPEAT_MODE_ONE
+            if (wanted && player.hasNextMediaItem() && skipLimit.trySkip()) {
+                Logger.w(TAG, "Nothing plays ${failed.first}, skipping it")
+                player.seekToNext()
+            } else {
+                player.pause()
+            }
+        }
+    }
+    // end fork
+
     private fun reportPlayerError(error: PlayerError) {
         when (error.errorCode) {
             PlayerConstants.ERROR_CODE_TIMEOUT -> {
@@ -3124,7 +3147,7 @@ internal class MediaServiceHandlerImpl(
                 } else {
                     Logger.w("Player Error", "App is not in foreground, skipping toast")
                 }
-                player.pause()
+                skipFailedSong() // fork: was player.pause()
             }
 
             else -> {
@@ -3137,7 +3160,7 @@ internal class MediaServiceHandlerImpl(
                 } else {
                     Logger.w("Player Error", "App is not in foreground, skipping toast")
                 }
-                player.pause()
+                skipFailedSong() // fork: was player.pause()
             }
         }
     }

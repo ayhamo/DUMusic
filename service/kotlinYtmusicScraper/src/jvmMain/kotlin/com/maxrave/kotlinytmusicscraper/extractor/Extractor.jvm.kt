@@ -19,6 +19,9 @@
 
 package com.maxrave.kotlinytmusicscraper.extractor
 
+import com.maxrave.domain.fork.ForkStreams // fork
+import com.maxrave.domain.fork.ForkWays // fork
+import com.maxrave.fork.resolver.InnerTubeXSource // fork
 import com.maxrave.kotlinytmusicscraper.models.SongItem
 import com.maxrave.kotlinytmusicscraper.models.response.DownloadProgress
 import com.maxrave.logger.Logger
@@ -40,6 +43,7 @@ actual class Extractor {
     private val faradayDecoder = FaradayJsDecoder()
 
     actual fun init() {
+        ForkStreams.source = InnerTubeXSource // fork
         NewPipe.init(newPipeDownloader)
         BraveNewPipe.init(braveNewPipeDownloader)
         YoutubeApiDecoder.setLocalDecoder(faradayDecoder)
@@ -62,7 +66,7 @@ actual class Extractor {
         // throws, and the getter is package-private so its state cannot be read from here. Setting
         // it again turns "disabled forever" into "skipped for one track".
         YoutubeApiDecoder.setLocalDecoder(faradayDecoder)
-        pipePipeStreams(videoId, LOCAL_TIER)?.let { return it }
+        ForkWays.tryWay(videoId, LOCAL_TIER) { pipePipeStreams(videoId, LOCAL_TIER) }?.let { return it } // fork
 
         // Tier 2 — same extractor with no local decoder at all, so every challenge is solved at
         // api.pipepipe.dev. This is the tier a 403 from tier 1 must reach.
@@ -73,10 +77,10 @@ actual class Extractor {
         // PipePipe's own `disableLocalDecoder` does exactly this but is private, which is why it
         // cannot simply be called from here.
         YoutubeApiDecoder.setLocalDecoder(null)
-        pipePipeStreams(videoId, REMOTE_TIER)?.let { return it }
+        ForkWays.tryWay(videoId, REMOTE_TIER) { pipePipeStreams(videoId, REMOTE_TIER) }?.let { return it } // fork
 
         // Tier 3 — a different extractor entirely.
-        return braveStreams(videoId)
+        return ForkWays.tryWay(videoId, "bravepipe") { braveStreams(videoId).ifEmpty { null } }.orEmpty() // fork
     }
 
     actual fun liveHlsUrl(videoId: String): String? {

@@ -1803,6 +1803,7 @@ class YouTube {
         playlistId: String? = null,
         noLogIn: Boolean = false,
         preferredAudioLanguage: String? = null,
+        forkAsk: ForkAsk? = null, // fork
     ): Result<Triple<String?, PlayerResponse, MediaType>> =
         runCatching {
             val cpn =
@@ -1903,6 +1904,7 @@ class YouTube {
                 return@runCatching Triple(cpn, tempRes.asLiveStream(liveHlsUrl), MediaType.Video)
             }
 
+            forkPlayer(videoId, tempRes, forkAsk, preferredAudioLanguage)?.let { return@runCatching it.toPlayback(cpn) } // fork
             val response = newPipePlayer(videoId, tempRes, preferredAudioLanguage)
             if (response != null) {
                 decodedSigResponse = response
@@ -1926,7 +1928,7 @@ class YouTube {
                 ),
                 thumbnails,
             )
-        }
+        }.let { forkRescue(videoId, it, forkAsk, preferredAudioLanguage) } // fork
 
     suspend fun updateWatchTime(
         watchtimeUrl: String,
