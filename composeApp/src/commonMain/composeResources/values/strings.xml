@@ -1562,4 +1562,5 @@
     <string name="fork_saved_queues_description">Put a queue aside and return to the same second</string>
     <string name="fork_save_queue">Save this queue</string>
     <string name="fork_saved_queue_place">Song %1$d of %2$d, at %3$s</string>
+    <string name="fork_undo">Undo</string>
 </resources>

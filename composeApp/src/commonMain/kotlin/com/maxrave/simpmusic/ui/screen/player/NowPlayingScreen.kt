@@ -78,6 +78,7 @@ import com.maxrave.common.Config.MAIN_PLAYER
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -199,6 +200,7 @@ fun NowPlayingScreen(
 fun NowPlayingScreenContent(
     sharedViewModel: SharedViewModel = koinInject(),
     mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+    queueUndo: QueueUndo = koinInject(), // fork
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
@@ -748,12 +750,10 @@ fun NowPlayingScreenContent(
             onDismiss = onDismiss,
             onToolbarVisibilityChange = { shouldShowToolbar = it },
             onMoveQueueItem = { from, to ->
-                coroutineScope.launch {
-                    mediaPlayerHandler.swap(from, to)
-                }
+                queueUndo.change { mediaPlayerHandler.swap(from, to) } // fork: was coroutineScope.launch
             },
             onRemoveQueueItem = { index ->
-                mediaPlayerHandler.removeMediaItem(index)
+                queueUndo.change { mediaPlayerHandler.removeMediaItem(index) } // fork
             },
             onQueueItemMore = { index, track -> queueMoreFor = index to track },
         )

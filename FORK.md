@@ -69,5 +69,6 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough |
 | `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
 | `core/data/.../db/MusicDatabase.kt`, `core/data/.../di/RepositoryModule.kt` | Database 37: one table, `saved_queue` (`SavedQueueEntity`, `SavedQueueDao`, `SavedQueuesImpl`) |
-| `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` |
+| `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |
+| `NowPlayingScreen.kt`, `ModalBottomSheet.kt`, `SharedViewModel.kt`, `LocalPlaylistViewModel.kt`, `SongSelectionViewModel.kt`, `NowPlayingBottomSheetViewModel.kt` | Every change the user makes to the queue runs inside `QueueUndo.change` (`core/domain/.../fork/QueueUndo.kt`; the rule is Metrolist's) |
 | `composeApp/.../ui/component/CreateSheet.kt` | "Saved queues" in the + sheet, for when nothing plays |

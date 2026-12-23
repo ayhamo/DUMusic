@@ -76,7 +76,7 @@ class SongSelectionViewModel(
                 makeToast(getString(Res.string.error_occurred))
                 return@launch
             }
-            songs.asReversed().forEach { mediaPlayerHandler.playNext(it.toTrack()) }
+            queueUndo.change { songs.asReversed().forEach { mediaPlayerHandler.playNext(it.toTrack()) } }.join() // fork: in change
             makeToast(getString(Res.string.play_next))
         }
     }
@@ -88,10 +88,14 @@ class SongSelectionViewModel(
                 makeToast(getString(Res.string.error_occurred))
                 return@launch
             }
-            mediaPlayerHandler.loadMoreCatalog(
-                ArrayList(songs.map { it.toTrack() }),
-                isAddToQueue = true,
-            )
+            // fork: in change
+            queueUndo
+                .change {
+                    mediaPlayerHandler.loadMoreCatalog(
+                        ArrayList(songs.map { it.toTrack() }),
+                        isAddToQueue = true,
+                    )
+                }.join()
             makeToast(getString(Res.string.added_to_queue))
         }
     }
