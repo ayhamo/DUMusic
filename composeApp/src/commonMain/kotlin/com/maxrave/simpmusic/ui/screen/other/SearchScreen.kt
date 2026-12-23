@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.fork.own.ownSearchOnly // fork
+import com.maxrave.simpmusic.fork.own.OwnSearchResults // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -850,6 +852,7 @@ fun SearchScreen(
                                                             ),
                                                         state = resultsState,
                                                     ) {
+                                                        item { OwnSearchResults(searchText, searchScreenState.searchType, navController) } // fork
                                                         items(currentResults) { result ->
                                                             when (result) {
                                                                 is SongsResult -> {
@@ -986,6 +989,7 @@ fun SearchScreen(
                                                         modifier = Modifier.padding(top = searchBarHeight, bottom = DesktopMiniPlayerClearance),
                                                     )
                                                 } else {
+                                                    if (ownSearchOnly(searchText, searchScreenState.searchType, searchBarHeight, navController)) return@Crossfade // fork
                                                     Box(
                                                         modifier = Modifier.fillMaxSize(),
                                                         contentAlignment = Alignment.Center,
@@ -1003,6 +1007,7 @@ fun SearchScreen(
                                     }
 
                                     is SearchScreenUIState.Error -> {
+                                        if (ownSearchOnly(searchText, searchScreenState.searchType, searchBarHeight, navController)) return@Crossfade // fork
                                         Box {
                                             // Error state
                                             Column(

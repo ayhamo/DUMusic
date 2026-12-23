@@ -1,0 +1,166 @@
+package org.simpmusic.fork.ownmusic
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import org.simpmusic.fork.sources.MusicSource
+import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.SourceException
+import org.simpmusic.fork.sources.model.AlbumOrder
+import org.simpmusic.fork.sources.model.ItemKind
+import org.simpmusic.fork.sources.model.Listing
+import org.simpmusic.fork.sources.model.Page
+import org.simpmusic.fork.sources.model.SearchHits
+import org.simpmusic.fork.sources.model.SongOrder
+import org.simpmusic.fork.sources.model.SourceAlbum
+import org.simpmusic.fork.sources.model.SourceArtist
+import org.simpmusic.fork.sources.model.SourceGenre
+import org.simpmusic.fork.sources.model.SourceKey
+import org.simpmusic.fork.sources.model.SourcePlaylist
+import org.simpmusic.fork.sources.model.SourceSong
+
+/** One row of a list in the library. */
+sealed interface OwnItem {
+    val key: SourceKey
+
+    data class Song(val song: SourceSong) : OwnItem {
+        override val key get() = song.key
+    }
+
+    data class Album(val album: SourceAlbum) : OwnItem {
+        override val key get() = album.key
+    }
+
+    data class Artist(val artist: SourceArtist) : OwnItem {
+        override val key get() = artist.key
+    }
+
+    data class Playlist(val playlist: SourcePlaylist) : OwnItem {
+        override val key get() = playlist.key
+    }
+
+    data class Genre(val genre: SourceGenre) : OwnItem {
+        override val key get() = genre.key
+    }
+}
+
+/** The lists of a source, in the order the library shows them. */
+enum class OwnList { Songs, Albums, Artists, Playlists, Genres }
+
+/** The lists this source has. */
+val MusicSource.lists: List<OwnList>
+    get() = OwnList.entries.filter {
+        when (it) {
+            OwnList.Playlists -> playlists != null
+            OwnList.Genres -> genres != null
+            else -> true
+        }
+    }
+
+/** The page of an album, artist, playlist or genre. [next] is where its songs go on, null when all are here. */
+data class OwnPage(
+    val key: SourceKey,
+    val title: String,
+    val subtitle: String,
+    val cover: SourceKey?,
+    val songs: List<SourceSong> = emptyList(),
+    val albums: List<SourceAlbum> = emptyList(),
+    val next: Page? = null,
+)
+
+/** A row of albums on Home. */
+data class OwnShelf(val source: String, val order: AlbumOrder, val albums: List<SourceAlbum>)
+
+/** Reads the user's sources the way the screens show them. Throws a [SourceException] when a source fails. */
+class OwnLibrary(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
+    suspend fun list(source: MusicSource, list: OwnList, songOrder: SongOrder?, albumOrder: AlbumOrder?, page: Page): Listing<OwnItem> =
+        when (list) {
+            OwnList.Songs -> source.songs(songOrder ?: source.songOrders.first(), page).map { OwnItem.Song(it) }
+            OwnList.Albums -> source.albums(albumOrder ?: source.albumOrders.first(), page).map { OwnItem.Album(it) }
+            OwnList.Artists -> source.artists(page).map { OwnItem.Artist(it) }
+            OwnList.Playlists -> whole(source.playlists?.all().orEmpty().map { OwnItem.Playlist(it) }, page)
+            OwnList.Genres -> whole(source.genres?.all().orEmpty().map { OwnItem.Genre(it) }, page)
+        }
+
+    suspend fun page(key: SourceKey): OwnPage {
+        val source = source(key)
+        return when (key.kind) {
+            ItemKind.Album -> source.album(key).let { found ->
+                val album = found.album
+                val by = album.artists.joinToString(", ") { it.name }
+                OwnPage(key, album.name, listOfNotNull(by.ifEmpty { null }, album.year?.toString()).joinToString(" · "), album.cover, found.songs)
+            }
+            ItemKind.Artist -> source.artist(key).let { OwnPage(key, it.artist.name, source.info.name, it.artist.cover, albums = it.albums) }
+            ItemKind.Playlist -> {
+                val playlist = source.playlists?.all()?.find { it.key == key } ?: throw gone()
+                val songs = songs(source, key, Page(limit = PAGE))
+                OwnPage(key, playlist.name, source.info.name, playlist.cover, songs.items, next = songs.next)
+            }
+            ItemKind.Genre -> {
+                val genre = source.genres?.all()?.find { it.key == key } ?: throw gone()
+                val songs = songs(source, key, Page(limit = PAGE))
+                OwnPage(key, genre.name, source.info.name, null, songs.items, next = songs.next)
+            }
+            ItemKind.Song, ItemKind.Cover -> throw gone()
+        }
+    }
+
+    /** [page] with the next part of its songs. */
+    suspend fun more(page: OwnPage): OwnPage {
+        val songs = songs(source(page.key), page.key, page.next ?: return page)
+        return page.copy(songs = page.songs + songs.items, next = songs.next)
+    }
+
+    /** What playing the whole [page] plays: all its songs, or those of an artist's albums. */
+    suspend fun everySong(page: OwnPage): List<SourceSong> {
+        if (page.key.kind == ItemKind.Artist) {
+            val source = source(page.key)
+            return page.albums.take(MAX_ALBUMS).chunked(AT_ONCE).flatMap { some ->
+                coroutineScope { some.map { async { source.album(it.key).songs } }.awaitAll().flatten() }
+            }
+        }
+        var all = page
+        while (all.next != null && all.songs.size < MAX_SONGS) all = more(all)
+        return all.songs
+    }
+
+    /** What every source finds, each in its own order. A source that fails is left out: the others still answer. */
+    suspend fun search(sources: List<MusicSource>, query: String): SearchHits = coroutineScope {
+        val hits = sources.map { source -> async { answerOrNull { source.search(query) } } }.awaitAll().filterNotNull()
+        SearchHits(hits.flatMap { it.songs }, hits.flatMap { it.albums }, hits.flatMap { it.artists })
+    }
+
+    /** The rows for Home: only what a source can sort by, and none for a source that fails. */
+    suspend fun shelves(sources: List<MusicSource>): List<OwnShelf> = coroutineScope {
+        sources.flatMap { source ->
+            SHELVES.filter { it in source.albumOrders }.map { order ->
+                async { answerOrNull { OwnShelf(source.info.name, order, source.albums(order, Page(limit = SHELF)).items.take(SHELF)) } }
+            }
+        }.awaitAll().filterNotNull().filter { it.albums.isNotEmpty() }
+    }
+
+    private suspend fun source(key: SourceKey) = sourceOf(key)
+        ?: throw SourceException(Problem.Login, "This source was removed, or needs you to sign in again")
+
+    private suspend fun songs(source: MusicSource, key: SourceKey, page: Page): Listing<SourceSong> =
+        (if (key.kind == ItemKind.Genre) source.genres?.songs(key, page) else source.playlists?.songs(key, page)) ?: throw gone()
+
+    private fun gone() = SourceException(Problem.NotFound, "That isn't there any more")
+
+    private fun whole(all: List<OwnItem>, page: Page): Listing<OwnItem> = Listing.whole(all, page)
+
+    private suspend fun <T> answerOrNull(ask: suspend () -> T): T? = try {
+        ask()
+    } catch (_: SourceException) {
+        null
+    }
+
+    private companion object {
+        val SHELVES = listOf(AlbumOrder.Newest, AlbumOrder.MostPlayed)
+        const val PAGE = 200
+        const val SHELF = 20
+        const val AT_ONCE = 4
+        const val MAX_ALBUMS = 60
+        const val MAX_SONGS = 2_000
+    }
+}

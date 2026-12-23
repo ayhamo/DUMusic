@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.library
 
+import com.maxrave.simpmusic.fork.own.OwnLibraryRow // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -317,6 +318,8 @@ fun LibraryScreen(
                                 showReplayMix = localTrackingEnabled,
                             )
                         }
+
+                        item(key = "own_music") { OwnLibraryRow(navController) } // fork
 
                         // The reading is drawn from playback_event, so the card follows the same
                         // setting the Wrapped chip and the Analytics tab do.

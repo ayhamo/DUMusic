@@ -19,6 +19,10 @@
 
 package com.maxrave.simpmusic.ui.navigation.graph
 
+import com.maxrave.simpmusic.fork.own.OwnPageDestination // fork
+import com.maxrave.simpmusic.fork.own.OwnPage // fork
+import com.maxrave.simpmusic.fork.own.OwnLibraryPage // fork
+import com.maxrave.simpmusic.fork.own.OwnLibraryDestination // fork
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
@@ -32,6 +36,8 @@ fun NavGraphBuilder.libraryScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
+    screen<OwnLibraryDestination> { OwnLibraryPage(innerPadding, navController) } // fork
+    screen<OwnPageDestination> { entry -> OwnPage(entry.toRoute<OwnPageDestination>().key, innerPadding, navController) } // fork
     screen<LibraryDynamicPlaylistDestination> { entry ->
         val data = entry.toRoute<LibraryDynamicPlaylistDestination>()
         LibraryDynamicPlaylistScreen(

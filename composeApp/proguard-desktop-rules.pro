@@ -421,3 +421,9 @@
 -dontwarn com.metrolist.innertubex.**
 -keep class meow.nyx.quackjs.** { *; }
 -dontwarn meow.nyx.quackjs.**
+
+# fork: network shares (smbj) look classes up by name; what it names from Java EE is not on a phone or PC
+-keep class com.hierynomus.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-dontwarn javax.el.**
+-dontwarn org.ietf.jgss.**

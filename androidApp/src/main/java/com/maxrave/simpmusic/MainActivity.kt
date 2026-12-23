@@ -340,6 +340,8 @@ class MainActivity : AppCompatActivity() {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.TIME_OUT_ERROR, type.error) }
                     }
 
+                    is ToastType.OwnSong -> type.reason ?: runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.OWN_SONG_UNDECODABLE) } // fork
+
                     is ToastType.SponsorBlockSkip -> {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category) }
                     }

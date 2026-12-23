@@ -142,6 +142,7 @@ private fun showPlayerToast(type: ToastType) {
                 ToastType.NotDownloaded -> ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED)
                 is ToastType.PlayerError ->
                     getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, type.error)
+                is ToastType.OwnSong -> type.reason ?: ComposeResUtils.getResString(ComposeResUtils.StringType.OWN_SONG_UNDECODABLE) // fork
                 is ToastType.SponsorBlockSkip ->
                     ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category)
             }

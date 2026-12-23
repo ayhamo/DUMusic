@@ -1,0 +1,84 @@
+package org.simpmusic.fork.ownmusic
+
+import com.maxrave.common.MERGING_DATA_TYPE
+import com.maxrave.domain.fork.OwnSongFailureMemory
+import com.maxrave.domain.fork.OwnSongFailures
+import org.simpmusic.fork.sources.MusicSource
+import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.SourceException
+import org.simpmusic.fork.sources.media.LocationOpener
+import org.simpmusic.fork.sources.media.MediaLocation
+import org.simpmusic.fork.sources.media.OpenedBytes
+import org.simpmusic.fork.sources.model.SourceKey
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Where the players get the user's own songs from, by the id they have in the queue. What goes wrong is
+ * kept in [failures] for the message the user sees.
+ */
+class OwnStreams(
+    private val opener: LocationOpener,
+    private val failures: OwnSongFailureMemory = OwnSongFailures,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val sourceOf: suspend (SourceKey) -> MusicSource?,
+) {
+    private class Found(val location: MediaLocation, val at: Long)
+
+    private class Failed(val reason: SourceException, val at: Long)
+
+    // A player opens a song many times over: seeks, the waveform, the next song ahead of time.
+    private val found = ConcurrentHashMap<String, Found>()
+    private val failed = ConcurrentHashMap<String, Failed>()
+
+    /** Where song [id] is. A failure of a moment ago is given again instead of waiting for the server twice. */
+    suspend fun locate(id: String): MediaLocation {
+        val song = id.removePrefix(MERGING_DATA_TYPE.VIDEO)
+        failed[song]?.let { if (nowMs() - it.at < FAILURE_MS) throw it.reason else failed.remove(song) }
+        found[song]?.let { if (nowMs() - it.at < LOCATION_MS) return it.location }
+        return try {
+            val key = SourceKey.parse(song) ?: throw SourceException(Problem.NotFound, "That isn't one of your songs")
+            val source = sourceOf(key)
+                ?: throw SourceException(Problem.Login, "The place this song is from was removed, or needs you to sign in again")
+            source.stream(key).also { remember(song, it) }
+        } catch (e: SourceException) {
+            throw failure(song, e)
+        }
+    }
+
+    /** The song's bytes from [position] on. Blocks while it connects. */
+    suspend fun open(id: String, position: Long = 0): OpenedBytes = open(id, locate(id), position)
+
+    fun open(id: String, location: MediaLocation, position: Long): OpenedBytes {
+        val song = id.removePrefix(MERGING_DATA_TYPE.VIDEO)
+        return try {
+            opener.open(location, position, onGiveUp = { failure(song, it) }).also { failures.answered(song) }
+        } catch (e: SourceException) {
+            throw failure(song, e)
+        }
+    }
+
+    /** Forgets what was found out, for when a source is added, changed or removed. */
+    fun forget() {
+        found.clear()
+        failed.clear()
+    }
+
+    private fun remember(song: String, location: MediaLocation) {
+        if (found.size >= MAX_SONGS) found.clear()
+        found[song] = Found(location, nowMs())
+    }
+
+    private fun failure(song: String, reason: SourceException): SourceException {
+        found.remove(song)
+        if (failed.size >= MAX_SONGS) failed.clear()
+        failed[song] = Failed(reason, nowMs())
+        failures.noAnswer(song, reason.message.orEmpty())
+        return reason
+    }
+
+    private companion object {
+        const val LOCATION_MS = 5 * 60_000L
+        const val FAILURE_MS = 3_000L
+        const val MAX_SONGS = 200
+    }
+}
