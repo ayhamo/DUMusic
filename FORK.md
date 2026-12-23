@@ -100,7 +100,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/build.gradle.kts` | Source set `ownMusicMain` (Android and PC) with `:fork-ownmusic` |
 | `composeApp/.../values/strings.xml` | Own music strings, at the end |
 | `ui/screen/home/SettingScreen.kt`, `di/ViewModelModule.kt` | The Your music group and `ownMusicScreensModule` |
-| `ui/component/ModalBottomSheet.kt`, `viewModel/NowPlayingBottomSheetViewModel.kt` | No dislike, download, radio, share or YouTube link for an own song |
+| `ui/component/ModalBottomSheet.kt`, `viewModel/NowPlayingBottomSheetViewModel.kt` | No dislike, download, share or YouTube link for an own song; radio when its source has one; the rows of `fork/own/OwnSongMenu.kt` |
 | `core/` `service/ktorExt/.../AppOkHttp.kt` (both), `build.gradle.kts` | `OwnSongGuard`: a request with an own key in it never leaves the device |
 | `core/` `data/.../di/RepositoryModule.kt` | Song, stream and lyrics repositories wrapped so own songs never reach YouTube |
 | `core/` `data/.../librarysync/SyncChangeRecorder.kt`, `SyncSnapshot.kt`, `SyncEngine.kt`, `repository/LocalPlaylistRepositoryImpl.kt`, `genre/SongGenreFetcher.kt`, `scrobble/Scrobbler.kt` | Own songs are left out |
@@ -109,4 +109,8 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `media/media3/build.gradle.kts`, `.../Media3ServiceModule.kt`, `LiveStreamPlayback.kt`, `WaveformReader.kt`, `CrossfadeExoPlayerAdapter.kt`, `DownloadUtils.kt` | Own songs play through `OwnSongDataSource`; not retried or downloaded as YouTube songs |
 | `core/` `media/media-jvm/build.gradle.kts`, `.../StreamRelay.kt`, `MpvPlayerAdapter.kt`, `DesktopPlayerModule.kt`, `DownloadUtils.kt` | The same on the PC, through the relay's `/own` address |
 | `ui/screen/library/LibraryScreen.kt`, `ui/screen/home/HomeScreen.kt`, `ui/screen/other/SearchScreen.kt` | Own music: the row in Library, shelves on Home, results above YouTube's |
+| `viewModel/SharedViewModel.kt`, `ui/component/LyricsSourcesSheet.kt`, `.../content/NowPlayingContentSpotify.kt`, `NowPlayingExpressiveCards.kt`, `applemusic/AppleMusicLyricsView.kt` | "Your music" as a lyrics source |
+| `core/` `domain/.../lyrics/LyricsSource.kt`, `repository/LyricsCanvasRepository.kt`, `data/.../LyricsCanvasRepositoryImpl.kt`, `service/lyricsService/.../TimedPieces.kt` | The same: `OWN`, `getOwnLyrics`, and `toRichSyncWords` is public |
+| `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | `OwnPlays` hears what plays and what was heard |
+| `core/` `data/.../di/RepositoryModule.kt`, `service/kotlinYtmusicScraper/.../YouTube.kt` | Own plays in YouTube's history: `OwnHistory`, `playbackTracking` |
 | `ui/navigation/graph/LibraryScreenGraph.kt`, `ListScreenGraph.kt` | Pages of the own library; an own album or artist opens there |

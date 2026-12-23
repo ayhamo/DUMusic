@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +39,10 @@ import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.icon.Delete
+import com.maxrave.simpmusic.ui.icon.DragHandle
 import com.maxrave.simpmusic.ui.icon.PlayCircle
+import com.maxrave.simpmusic.ui.icon.Sensors
 import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
@@ -47,8 +53,14 @@ import org.simpmusic.fork.ownmusic.OwnPage
 import org.simpmusic.fork.ownmusic.ownCoverText
 import org.simpmusic.fork.sources.model.ItemKind
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.delete
+import simpmusic.composeapp.generated.resources.delete_playlist
+import simpmusic.composeapp.generated.resources.own_playlist_delete_ask
+import simpmusic.composeapp.generated.resources.own_playlist_delete_info
+import simpmusic.composeapp.generated.resources.own_playlist_order
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.shuffle
+import simpmusic.composeapp.generated.resources.start_radio
 
 /** The page of an album, artist, playlist or genre of the user's own. */
 @Composable
@@ -61,20 +73,33 @@ internal fun OwnPageView(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val playingId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    var deleting by remember { mutableStateOf(false) }
     LaunchedEffect(key) { viewModel.open(key) }
+    LaunchedEffect(state.deleted) { if (state.deleted) navController.navigateUp() }
     LaunchedEffect(listState) {
         snapshotFlow { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to listState.layoutInfo.totalItemsCount }
             .collect { (last, all) -> if (all > 0 && last >= all - LOAD_AHEAD) viewModel.more() }
     }
     Column {
-        OwnAppBar("", navController)
+        OwnAppBar("", navController) {
+            if (state.page?.editable == true) {
+                Row {
+                    IconButton(onClick = viewModel::startOrdering) {
+                        Icon(SimpIcons.DragHandle, contentDescription = stringResource(Res.string.own_playlist_order))
+                    }
+                    IconButton(onClick = { deleting = true }) {
+                        Icon(SimpIcons.Delete, contentDescription = stringResource(Res.string.delete_playlist))
+                    }
+                }
+            }
+        }
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
             modifier = Modifier.fillMaxSize(),
         ) {
             state.page?.let { page ->
-                item(key = "header") { Header(page, viewModel) }
+                item(key = "header") { Header(page, state.hasRadio, viewModel) }
                 // By position: a playlist may hold a song twice.
                 itemsIndexed(page.songs) { index, song ->
                     OwnSongRow(
@@ -83,6 +108,7 @@ internal fun OwnPageView(
                         navController = navController,
                         onPlay = { viewModel.play(index) },
                         index = index.takeIf { page.key.kind == ItemKind.Album },
+                        onRemove = if (page.editable) ({ viewModel.remove(page, index) }) else null,
                     )
                 }
                 items(page.albums, key = { it.key.toString() }) { OwnRow(OwnItem.Album(it), playingId, navController) {} }
@@ -98,11 +124,24 @@ internal fun OwnPageView(
         }
         VerticalScrollBar(scrollState = listState, modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance))
     }
+    state.page?.let { page ->
+        if (state.ordering) OwnOrderSheet(page.songs, onSave = viewModel::order, onDismiss = viewModel::stopOrdering)
+        if (deleting) {
+            OwnConfirm(
+                title = stringResource(Res.string.own_playlist_delete_ask, page.title),
+                text = stringResource(Res.string.own_playlist_delete_info, page.subtitle),
+                action = stringResource(Res.string.delete),
+                onDismiss = { deleting = false },
+                onConfirm = viewModel::delete,
+            )
+        }
+    }
 }
 
 @Composable
 private fun Header(
     page: OwnPage,
+    hasRadio: Boolean,
     viewModel: OwnPageViewModel,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
@@ -131,6 +170,11 @@ private fun Header(
                 }
                 IconButton(onClick = { viewModel.playAll(shuffled = false) }, modifier = Modifier.size(56.dp)) {
                     Icon(SimpIcons.PlayCircle, contentDescription = stringResource(Res.string.play_all), modifier = Modifier.size(56.dp))
+                }
+                if (hasRadio) {
+                    IconButton(onClick = viewModel::startRadio, modifier = Modifier.size(56.dp)) {
+                        Icon(SimpIcons.Sensors, contentDescription = stringResource(Res.string.start_radio), modifier = Modifier.size(28.dp))
+                    }
                 }
             }
         }

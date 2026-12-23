@@ -83,6 +83,7 @@ import simpmusic.composeapp.generated.resources.lyrics_sources
 import simpmusic.composeapp.generated.resources.lyrics_sources_off
 import simpmusic.composeapp.generated.resources.musixmatch // fork
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.own_music // fork
 import simpmusic.composeapp.generated.resources.paxsenix // fork
 import simpmusic.composeapp.generated.resources.prefer_word_by_word
 import simpmusic.composeapp.generated.resources.prefer_word_by_word_description
@@ -264,6 +265,7 @@ fun LyricsSource.label(): String =
             LyricsSource.YOUTUBE -> Res.string.youtube_transcript
             LyricsSource.MUSIXMATCH -> Res.string.musixmatch // fork
             LyricsSource.PAXSENIX -> Res.string.paxsenix // fork
+            LyricsSource.OWN -> Res.string.own_music // fork
         },
     )
 

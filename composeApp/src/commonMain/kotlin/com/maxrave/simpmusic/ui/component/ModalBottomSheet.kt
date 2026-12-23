@@ -203,6 +203,8 @@ import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.icon.AccessAlarm
 import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.simpmusic.fork.QueueTools // fork
+import com.maxrave.simpmusic.fork.own.OwnSongMenu // fork
+import com.maxrave.simpmusic.fork.own.ownSongHasRadio // fork
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.AddCircleOutline
 import com.maxrave.simpmusic.ui.icon.AddPhotoAlternate
@@ -1868,7 +1870,8 @@ fun NowPlayingBottomSheet(
                             navController.navigate(AlbumDestination(browseId = id))
                         }
                     }
-                    if (!own) ActionButton( // fork
+                    if (own) OwnSongMenu(uiState.songUIState.videoId, hideModalBottomSheet) // fork
+                    if (!own || ownSongHasRadio(uiState.songUIState.videoId)) ActionButton( // fork
                         icon = SimpIcons.Sensors,
                         text = Res.string.start_radio,
                     ) {

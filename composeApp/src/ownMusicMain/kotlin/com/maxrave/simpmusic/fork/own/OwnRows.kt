@@ -71,7 +71,7 @@ internal fun OwnRow(
     }
 }
 
-/** A song with its menu and the swipe that puts it in the queue. [index] shows its number in place of the cover. */
+/** A song with its menu and the swipe that puts it in the queue. [index] shows its number in place of the cover, [onRemove] takes it off its playlist. */
 @Composable
 internal fun OwnSongRow(
     song: SourceSong,
@@ -79,6 +79,7 @@ internal fun OwnSongRow(
     navController: NavController,
     onPlay: () -> Unit,
     index: Int? = null,
+    onRemove: (() -> Unit)? = null,
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val track = remember(song) { song.toTrack() }
@@ -92,7 +93,9 @@ internal fun OwnSongRow(
         onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(track)) },
         modifier = Modifier.fillMaxWidth(),
     )
-    if (menu) NowPlayingBottomSheet(onDismiss = { menu = false }, navController = navController, song = track.toSongEntity())
+    if (menu) {
+        NowPlayingBottomSheet(onDismiss = { menu = false }, navController = navController, song = track.toSongEntity(), onDelete = onRemove)
+    }
 }
 
 /** The album for a card. */

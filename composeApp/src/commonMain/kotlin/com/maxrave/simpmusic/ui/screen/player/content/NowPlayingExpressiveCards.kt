@@ -149,6 +149,7 @@ import simpmusic.composeapp.generated.resources.lyrics_provider_simpmusic
 import simpmusic.composeapp.generated.resources.lyrics_provider_youtube
 import simpmusic.composeapp.generated.resources.musixmatch // fork
 import simpmusic.composeapp.generated.resources.netease
+import simpmusic.composeapp.generated.resources.own_music // fork
 import simpmusic.composeapp.generated.resources.paxsenix // fork
 import simpmusic.composeapp.generated.resources.offline_mode
 import simpmusic.composeapp.generated.resources.published_at
@@ -775,6 +776,10 @@ internal fun ExpressiveBelowTheFold(
 
                                     LyricsProvider.PAXSENIX -> {
                                         stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.paxsenix))
+                                    } // fork
+
+                                    LyricsProvider.OWN -> {
+                                        stringResource(Res.string.lyrics_provided_by, stringResource(Res.string.own_music))
                                     } // fork
 
                                     else -> {

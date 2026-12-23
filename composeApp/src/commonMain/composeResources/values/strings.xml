@@ -1637,4 +1637,21 @@
     <string name="own_order_recent">Recently played</string>
     <string name="own_order_random">Random</string>
     <string name="own_order_unsorted">As the source has it</string>
+    <string name="own_info">Song info</string>
+    <string name="own_info_year">Year</string>
+    <string name="own_info_plays">Plays</string>
+    <string name="own_info_file">File</string>
+    <string name="own_info_source">Source</string>
+    <string name="own_info_rating">Rating</string>
+    <string name="own_rate">Rate it %1$d of 5</string>
+    <string name="own_no_radio">Your music has nothing that goes with this</string>
+    <string name="own_playlist_add">Add to a playlist on its server</string>
+    <string name="own_playlist_new">New playlist</string>
+    <string name="own_playlist_has_it">That playlist already has this song</string>
+    <string name="own_playlist_order">Change the order</string>
+    <string name="own_playlist_delete_ask">Delete %1$s?</string>
+    <string name="own_playlist_delete_info">It is deleted on %1$s, for every app. The songs stay.</string>
+    <string name="own_remove_ask">Remove %1$s?</string>
+    <string name="own_history">Count my own songs on YouTube too</string>
+    <string name="own_history_info">When YouTube Music has the very same song, a play goes into your YouTube history. Its title and artist are searched there. Needs a YouTube sign-in.</string>
 </resources>
