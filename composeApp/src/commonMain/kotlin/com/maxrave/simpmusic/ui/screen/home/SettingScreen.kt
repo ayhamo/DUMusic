@@ -142,7 +142,9 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
+import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.simpmusic.fork.ForkSwitchItem // fork
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
@@ -514,6 +516,8 @@ import simpmusic.composeapp.generated.resources.maxrave_dev
 import simpmusic.composeapp.generated.resources.monthly
 import simpmusic.composeapp.generated.resources.never
 import simpmusic.composeapp.generated.resources.no_account
+import simpmusic.composeapp.generated.resources.fork_surround // fork
+import simpmusic.composeapp.generated.resources.fork_surround_description // fork
 import simpmusic.composeapp.generated.resources.normalize_volume
 import simpmusic.composeapp.generated.resources.not_available_while_casting
 import simpmusic.composeapp.generated.resources.now_playing_style
@@ -1844,6 +1848,11 @@ fun SettingScreen(
                             title = stringResource(Res.string.normalize_volume),
                             subtitle = stringResource(Res.string.balance_media_loudness),
                             switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                        )
+                        ForkSwitchItem(
+                            key = ForkPrefs.SURROUND_PASSTHROUGH,
+                            title = stringResource(Res.string.fork_surround),
+                            subtitle = stringResource(Res.string.fork_surround_description),
                         )
                     }
                 }

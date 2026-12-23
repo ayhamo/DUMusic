@@ -62,7 +62,9 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 
 | File | Change |
 |---|---|
-| `core/media/media-jvm/.../mpv/MpvPlayer.kt`, `MpvPlayerAdapter.kt` | Normalize volume: each handle carries its song's level (`media-jvm/.../fork/SongLoudness.kt`) |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt`, `MpvPlayerAdapter.kt` | Normalize volume: each handle carries its song's level (`media-jvm/.../fork/SongLoudness.kt`). Surround and Dolby passthrough (`SurroundOutput.kt`): mpv's own options, a hook that reads the codec before the output opens, no fades or filters on a passed-through song |
+| `core/media/media-jvm/.../mpv/MpvLibrary.kt` | mpv's hook calls |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
 | `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
-| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough |
+| `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |

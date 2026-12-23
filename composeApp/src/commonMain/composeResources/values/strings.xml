@@ -1555,4 +1555,7 @@
     <string name="cast_unreachable">Lost the connection to the TV or speaker</string>
     <string name="cast_incompatible">This FCast receiver needs a newer protocol version</string>
     <string name="cast_ended_in_background">Casting stopped while SimpMusic was in the background</string>
+    <!-- fork: from here on -->
+    <string name="fork_surround">Surround and Dolby passthrough</string>
+    <string name="fork_surround_description">Sends 5.1 and 7.1 songs out with all their channels, and Dolby or DTS untouched to a receiver. The equalizer, effects, crossfade and this app's volume leave an untouched song alone. Counts from the next song</string>
 </resources>
