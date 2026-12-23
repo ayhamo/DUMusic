@@ -1606,6 +1606,26 @@
     <string name="addons_retry">Ask it again now</string>
     <string name="addons_remove">Remove</string>
     <string name="addons_remove_sure">Tap again to remove</string>
+    <string name="addons_atmos_info">Prefer Atmos mixes from your addons. They sound different from the stereo song.</string>
+    <string name="addons_upgrade">Upgrade quality</string>
+    <string name="addons_looking">Upgrading quality</string>
+    <string name="addons_use_youtube">Use YouTube quality</string>
+    <string name="addons_song_source">Source for this song</string>
+    <string name="addons_song_source_info">Remembered for the next time this song plays.</string>
+    <string name="addons_source_auto">Automatic</string>
+    <string name="addons_save">Save lossless file</string>
+    <string name="addons_save_metered">You are on mobile data. Tap again to save it anyway</string>
+    <string name="addons_save_looking">Looking for a lossless copy…</string>
+    <string name="addons_save_loading">Saving… %1$s</string>
+    <string name="addons_save_done">Saved to Downloads: %1$s</string>
+    <string name="addons_save_none">No lossless copy found. Tap to try again</string>
+    <string name="addons_save_limit">Your addons take no more requests for now. Try again in a minute</string>
+    <string name="addons_save_network">The connection failed. Tap to try again</string>
+    <string name="addons_save_disk">The file could not be written. Tap to try again</string>
+    <string name="quality_atmos">Dolby Atmos</string>
+    <string name="quality_hi_res">Hi-Res Lossless</string>
+    <string name="quality_lossless">Lossless</string>
+    <string name="quality_high">High Quality</string>
     <!-- fork: from here on -->
     <string name="fork_surround">Surround and Dolby passthrough</string>
     <string name="fork_surround_description">Sends 5.1 and 7.1 songs out with all their channels, and Dolby or DTS untouched to a receiver. The equalizer, effects, crossfade and this app's volume leave an untouched song alone. Counts from the next song</string>

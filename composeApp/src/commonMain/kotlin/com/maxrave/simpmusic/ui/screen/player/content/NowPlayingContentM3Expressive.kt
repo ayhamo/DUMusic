@@ -105,6 +105,7 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.ui.toReadableBitmap
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.elapsedLabel
+import com.maxrave.simpmusic.fork.addons.AddonBadgeLine // fork
 import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
@@ -911,6 +912,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             textAlign = TextAlign.Right,
         )
     }
+    AddonBadgeLine(state.addonBadge, state.secondaryTextColor()) // fork
     Spacer(
         modifier =
             Modifier
