@@ -31,6 +31,9 @@ object ForkPrefs {
 
     /** Next and Previous blend like the end of a song does, while crossfade is on. */
     const val CROSSFADE_ON_SKIP = "fork_crossfade_on_skip"
+
+    /** Portable PC app: look for a new version at every start. */
+    const val AUTO_UPDATE = "fork_auto_update"
 }
 
 fun DataStoreManager.forkSwitch(key: String): Flow<Boolean> = getString(key).map { it == DataStoreManager.TRUE }.distinctUntilChanged()
