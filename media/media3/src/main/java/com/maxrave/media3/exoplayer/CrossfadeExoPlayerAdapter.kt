@@ -68,6 +68,10 @@ import com.maxrave.logger.Logger
 import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.fork.SkipFade // fork
 import com.maxrave.domain.fork.forkSwitch // fork
+import com.maxrave.media3.fork.addons.AddonGain // fork
+import com.maxrave.media3.fork.addons.PhoneAddonPlayer // fork
+import com.maxrave.media3.fork.addons.PhoneCopies // fork
+import com.maxrave.media3.fork.addons.PhoneDeck // fork
 import com.maxrave.media3.fork.automix.Automix // fork
 import com.maxrave.media3.fork.automix.AutomixTest // fork
 import com.maxrave.media3.fork.automix.AutomixVoice // fork
@@ -135,6 +139,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val audioAttributes: AudioAttributes,
     private val streamRepository: StreamRepository,
     private val waveformReader: WaveformReader,
+    private val copies: PhoneCopies, // fork
 ) : MediaPlayerInterface {
     // ========== Internal State Enum (same as GstreamerPlayerAdapter) ==========
 
@@ -546,7 +551,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The mix that plays inside one player; it stands in for the crossfade where both songs are analysed. */ // fork
-    private val automix = Automix(context, coroutineScope, mediaSourceFactory, AutomixTest::analysis) // fork
+    private val automix = Automix(context, coroutineScope, copies.youtubeOnly, AutomixTest::analysis) // fork
 
     /**
      * Update crossfade state and notify listeners when it changes.
@@ -742,6 +747,7 @@ internal class CrossfadeExoPlayerAdapter(
      */
     private fun createExoPlayerInstance(mediaId: String? = null): PlayerWithFilter {
         val automixVoice = AutomixVoice() // fork
+        val addonGain = AddonGain() // fork
         val crossfadeFilter = CrossfadeFilterAudioProcessor()
         val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
@@ -778,7 +784,7 @@ internal class CrossfadeExoPlayerAdapter(
                                 // than the other way round. The sleep fade is the master
                                 // attenuation; only 8D and mono/balance, gain matrices it
                                 // commutes with, come after it (see below).
-                                arrayOf(automixVoice.processor, equalizer, colour, echo, reverb, headphone, crossfadeFilter, sleepFade), // fork
+                                arrayOf(addonGain, automixVoice.processor, equalizer, colour, echo, reverb, headphone, crossfadeFilter, sleepFade), // fork
                                 SilenceSkippingAudioProcessor(
                                     2_000_000,
                                     (20_000 / 2_000_000).toFloat(),
@@ -824,6 +830,7 @@ internal class CrossfadeExoPlayerAdapter(
                 .build()
 
         automix.register(player, automixVoice) // fork
+        copies.register(player, automixVoice, addonGain) // fork
 
         // The output the user picked, if any: a player built for the next track, a crossfade or a
         // precache starts where the others are playing rather than back on the system's choice.
@@ -2136,6 +2143,8 @@ internal class CrossfadeExoPlayerAdapter(
                         return
                     }
 
+                    if (addons.tookOver(player, error)) return // fork
+
                     // Retry for source errors (expired/invalid stream URL)
                     // ERROR_CODE_PARSING_CONTAINER_MALFORMED (3001) = server returned non-media response (e.g. HTML error page)
                     // ERROR_CODE_IO_BAD_HTTP_STATUS (2004) = HTTP 403/410 from expired URL
@@ -3382,6 +3391,70 @@ internal class CrossfadeExoPlayerAdapter(
         triggerPrecachingInternal()
     }
 
+    // ========== Addons (fork) ==========
+
+    /** What the addons' copies need of this player; the work itself is in `fork/addons`. */ // fork
+    private val addonDeck = // fork
+        object : PhoneDeck {
+            override val steady: ExoPlayer?
+                get() = currentPlayer?.takeIf { internalState == InternalState.PLAYING && !isCrossfading && !isCastActive && currentLoadJob?.isActive != true }
+            override val item get() = currentMediaItem
+            override val nextItem
+                get() = playlist.getOrNull(getNextMediaItemIndex())?.takeIf { hasNextMediaItem() && internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE }
+            override val wantsToPlay get() = internalPlayWhenReady
+            override val volume get() = internalVolume
+
+            override fun isOffLimits(item: GenericMediaItem) =
+                isCastActive || LiveStreamRegistry.isLive(item.mediaId) || (watchVideoEnabled && item.isVideo())
+
+            override fun msUntilNext(): Long {
+                val player = currentPlayer ?: return 0
+                val from = currentMediaItem?.mediaId.orEmpty()
+                val to = nextItem?.mediaId.orEmpty()
+                val fadeMs =
+                    when {
+                        !crossfadeEnabled -> 0
+                        crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO -> resolveAutoCrossfadeDurationMs(from, to)
+                        else -> crossfadeDurationMs
+                    }
+                val end = automix.takeoverMs ?: transitionPlans["$from>$to"]?.outgoingStartMs ?: (player.duration - fadeMs)
+                return ((end - player.currentPosition) / internalPlaybackSpeed.coerceAtLeast(0.1f)).toLong()
+            }
+
+            override fun knownDurationMs(videoId: String) = precachedPlayers[videoId]?.player?.duration?.takeIf { it > 0 }
+
+            override fun build(videoId: String): PhoneDeck.Spare = createExoPlayerInstance(videoId).let { PhoneDeck.Spare(it.player, it.filter) }
+
+            override fun take(spare: PhoneDeck.Spare) {
+                val old = currentPlayer
+                stopPositionUpdates()
+                automix.cancel()
+                setupPlayerListenerInternal(spare.player)
+                currentPlayer = spare.player
+                currentPlayerFilter = spare.own as CrossfadeFilterAudioProcessor
+                forwardingPlayer.swapDelegate(spare.player)
+                forwardingPlayer.notifyMediaItemChanged()
+                old?.let { cleanupPlayerInternal(it) }
+                spare.player.volume = internalVolume
+                spare.player.playbackParameters = PlaybackParameters(internalPlaybackSpeed, internalPlaybackPitch)
+                spare.player.skipSilenceEnabled = internalSkipSilence
+                startPositionUpdates()
+            }
+
+            override fun reload() {
+                val at = cachedPosition
+                currentMediaItem?.let { precachedPlayers.remove(it.mediaId)?.player?.release() }
+                loadAndPlayTrackInternal(localCurrentMediaItemIndex, at, shouldPlay = internalPlayWhenReady)
+            }
+
+            override fun prepareAgain(videoId: String) {
+                if (isCrossfading || videoId == currentMediaItem?.mediaId) return
+                precachedPlayers.remove(videoId)?.let { cleanupPlayerInternal(it.player) }
+                triggerPrecachingInternal()
+            }
+        } // fork
+    private val addons = PhoneAddonPlayer(addonDeck, copies).also { it.start(context) } // fork
+
     // ========== Internal: Position Updates ==========
 
     /**
@@ -3583,6 +3656,7 @@ internal class CrossfadeExoPlayerAdapter(
             private var attempts = 0
 
             override fun onPlayerError(error: PlaybackException) {
+                if (addons.nextTookOver(player, videoId, error)) return // fork
                 if (!error.isRetryableSourceError() || attempts >= maxRetryCount) return
                 if (precachedPlayers[videoId]?.player !== player) return
                 attempts++

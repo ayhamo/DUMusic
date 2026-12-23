@@ -55,6 +55,9 @@ import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
 import com.simpmusic.media_jvm.fork.SongLoudness // fork
+import com.simpmusic.media_jvm.fork.addons.PcCopies // fork
+import com.simpmusic.media_jvm.fork.addons.PcDeck // fork
+import org.simpmusic.fork.addonplay.play.ReadyCopy // fork
 import com.simpmusic.media_jvm.fork.SurroundOutput // fork
 import com.simpmusic.media_jvm.memory.MemoryTrimmer
 import kotlinx.coroutines.CancellationException
@@ -117,6 +120,7 @@ class MpvPlayerAdapter(
     private val coroutineScope: CoroutineScope,
     private val dataStoreManager: DataStoreManager,
     private val streamRepository: StreamRepository,
+    private val copies: PcCopies, // fork
 ) : MediaPlayerInterface {
     // Internal state enum for proper state machine
     private enum class InternalState {
@@ -417,6 +421,7 @@ class MpvPlayerAdapter(
         val audioSlaveUrl: String? = null, // For merging: audio URL, becomes a second edl:// stream
         // A live broadcast's HLS playlist; its handle is opened differently (MpvPlayer.create).
         val isLive: Boolean = false,
+        val copy: ReadyCopy? = null, // fork
     )
 
     // ========== Playback Control ==========
@@ -2069,6 +2074,7 @@ class MpvPlayerAdapter(
         } else {
             Logger.d(TAG, "Creating audio-only player")
             MpvPlayer.create(audioOnly = true, networkCacheSeconds = cacheSeconds, liveStream = source.isLive)
+                ?.also { source.copy?.let(it::playCopy) } // fork
         }
     }
 
@@ -2224,6 +2230,7 @@ class MpvPlayerAdapter(
      * failed. False when its retries are used up.
      */
     private suspend fun retryInternal(): Boolean {
+        if (addons.tookOver(currentPlayer)) return true
         val videoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
         val resumeMs = recovery.onFailure(videoId, cachedPosition) ?: return false
         Logger.w(TAG, "Stream of $videoId failed, trying another way from $resumeMs ms")
@@ -3452,6 +3459,72 @@ class MpvPlayerAdapter(
         positionUpdateJob = null
     }
 
+    // fork
+    /** What the addons' copies need of this player; the work itself is in `fork/addons`. */
+    private val addonDeck =
+        object : PcDeck {
+            override val steady: MpvPlayer?
+                get() =
+                    currentPlayer?.takeIf {
+                        internalState == InternalState.PLAYING && !isCrossfading && remote == null && currentLoadJob?.isActive != true && !currentPlayerIsVideo
+                    }
+            override val item get() = currentMediaItem
+            override val nextItem
+                get() = playlist.getOrNull(getNextMediaItemIndex())?.takeIf { hasNextMediaItem() && internalRepeatMode != PlayerConstants.REPEAT_MODE_ONE }
+            override val wantsToPlay get() = internalPlayWhenReady
+            override val speed get() = internalPlaybackSpeed
+
+            override fun isOffLimits(item: GenericMediaItem) =
+                remote != null || LiveStreamRegistry.isLive(item.mediaId) || (watchVideoEnabled && item.isVideo())
+
+            override fun msUntilNext(): Long {
+                val player = currentPlayer ?: return 0
+                val from = currentMediaItem?.mediaId.orEmpty()
+                val to = nextItem?.mediaId.orEmpty()
+                val fadeMs =
+                    when {
+                        !crossfadeEnabled -> 0
+                        crossfadeDurationMs == DataStoreManager.CROSSFADE_DURATION_AUTO -> resolveAutoCrossfadeDurationMs(from, to)
+                        else -> crossfadeDurationMs
+                    }
+                val end = transitionPlans["$from>$to"]?.outgoingStartMs ?: (player.length - fadeMs)
+                return ((end - player.time) / internalPlaybackSpeed.coerceAtLeast(0.1f)).toLong()
+            }
+
+            override fun knownDurationMs(videoId: String) = precachedPlayers[videoId]?.player?.length?.takeIf { it > 0 }
+
+            override fun build(videoId: String): MpvPlayer? =
+                MpvPlayer.create(audioOnly = true)?.also {
+                    it.setFadeVolume(0)
+                    it.applyPlaybackLevels()
+                    songLoudness.follow(it, videoId)
+                }
+
+            override suspend fun youtubeUrl(item: GenericMediaItem) =
+                withContext(Dispatchers.IO) { youtubeSource(item.mediaId, shouldFindVideo = false) }?.takeIf { !it.isLive }?.let(::buildPlaybackUrl)
+
+            override fun take(spare: MpvPlayer) {
+                val old = currentPlayer
+                setupPlayerEventsInternal(spare)
+                currentPlayer = spare
+                old?.let(::cleanupPlayerInternal)
+                spare.applyPlaybackLevels()
+            }
+
+            override fun reload() {
+                currentMediaItem?.let { precachedPlayers.remove(it.mediaId)?.player?.release() }
+                loadAndPlayTrackInternal(localCurrentMediaItemIndex, cachedPosition, shouldPlay = internalPlayWhenReady)
+            }
+
+            override fun prepareAgain(videoId: String) {
+                if (isCrossfading || videoId == currentMediaItem?.mediaId) return
+                precachedPlayers.remove(videoId)?.let { cleanupPlayerInternal(it.player) }
+                triggerPrecachingInternal()
+            }
+        }
+    private val addons = copies.attach(addonDeck, coroutineScope) { id -> waveformSourceUrl(id)?.let(StreamRelay::wrap) }
+    // end fork
+
     /**
      * Trigger precaching
      */
@@ -3760,6 +3833,16 @@ class MpvPlayerAdapter(
             }
         }
 
+        if (!shouldFindVideo) copies.readyFor(videoId)?.let { return PlayableSource(isVideo = false, url = copies.relay.link(it), copy = it) } // fork
+
+        return youtubeSource(videoId, shouldFindVideo) // fork: the rest was one function with the above
+    }
+
+    /** YouTube's own streams. */ // fork
+    private suspend fun youtubeSource( // fork
+        videoId: String, // fork
+        shouldFindVideo: Boolean, // fork
+    ): PlayableSource? { // fork
         // A live broadcast is one HLS playlist carrying audio and video together: there is nothing
         // to merge, and nothing about it is in the format table (see StreamRepositoryImpl).
         if (LiveStreamRegistry.isLive(videoId)) return liveStreamSource(videoId, asVideo = shouldFindVideo)
