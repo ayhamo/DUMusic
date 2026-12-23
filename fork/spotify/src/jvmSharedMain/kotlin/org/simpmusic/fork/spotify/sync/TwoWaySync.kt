@@ -1,0 +1,138 @@
+package org.simpmusic.fork.spotify.sync
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.simpmusic.fork.spotify.DAY_MS
+import org.simpmusic.fork.spotify.HOUR_MS
+import org.simpmusic.fork.spotify.JobScheduler
+import org.simpmusic.fork.spotify.SpotifyJob
+import org.simpmusic.fork.spotify.Time
+import org.simpmusic.fork.spotify.developer.DeveloperAccount
+import org.simpmusic.fork.spotify.developer.DeveloperApi
+import org.simpmusic.fork.spotify.http.SpotifyException
+import org.simpmusic.fork.spotify.match.SongMatcher
+
+/** What a run did, or why it did nothing. */
+data class SyncRun(val lists: List<ListReport> = emptyList(), val problem: SyncProblem? = null)
+
+sealed interface SyncProblem {
+    data object Off : SyncProblem
+
+    /** Connect to Spotify (again). */
+    data object NotConnected : SyncProblem
+
+    data object NotSignedInToYouTube : SyncProblem
+
+    /** The memory belongs to another account. Switch back, or call [TwoWaySync.startOver]. */
+    data class OtherAccount(val side: Side) : SyncProblem
+
+    data class Paused(val untilMs: Long) : SyncProblem
+
+    data class Failed(val message: String) : SyncProblem
+}
+
+/** Copies likes and playlists both ways between Spotify and YouTube Music. Off until the user turns it on. */
+class TwoWaySync(
+    private val account: DeveloperAccount,
+    private val youtube: YouTubeAccount,
+    matcher: SongMatcher,
+    private val store: SyncStore,
+    private val scheduler: JobScheduler,
+    private val time: Time = Time(),
+    limits: SyncLimits = SyncLimits(),
+) {
+    private val spotify = DeveloperApi(account)
+    private val songs = ListSync(store, matcher, SpotifyFinder(spotify, time), time, limits)
+    private val playlists = PlaylistSync(spotify, youtube, store, songs, time)
+    private val running = Mutex()
+    private val editing = Mutex()
+
+    suspend fun settings(): SyncSettings = store.settings()
+
+    /** The user's switches. */
+    suspend fun choose(likes: Boolean, playlists: PlaylistChoice, carryRemovals: Boolean) {
+        val chosen = edit { it.copy(likes = likes, playlists = playlists, carryRemovals = carryRemovals) }
+        if (chosen.isOn) scheduler.runAt(SpotifyJob.Sync, maxOf(time.now(), chosen.pausedUntilMs)) else scheduler.cancel(SpotifyJob.Sync)
+    }
+
+    /** What syncing liked songs would copy. Null when one of the lists can't be read whole. */
+    suspend fun previewLikes(): SyncPreview? = songs.preview(LikedSongs(spotify, youtube))
+
+    /** Forgets what was synced, for other accounts. Playlists and likes stay as they are on both services. */
+    suspend fun startOver() = running.withLock {
+        store.forgetLists()
+        edit { it.copy(spotifyUser = null, youtubeChannel = null, failures = 0, pausedUntilMs = 0) }
+    }
+
+    /** One run. [allowManyRemovals]: the lists whose [ListReport.heldRemovals] the user confirmed. */
+    suspend fun run(allowManyRemovals: Set<String> = emptySet()): SyncRun = running.withLock {
+        val settings = store.settings()
+        problemBefore(settings)?.let { return@withLock SyncRun(problem = it) }
+        val done = ArrayList<ListReport>()
+        try {
+            if (settings.likes) {
+                done += songs.run(LikedSongs(spotify, youtube), settings.carryRemovals, SyncStore.LIKED_SONGS in allowManyRemovals)
+            }
+            if (settings.playlists.any) {
+                val user = account.connection()?.userId ?: throw SpotifyException.NotSignedIn()
+                done += playlists.run(settings.playlists, user, settings.carryRemovals, allowManyRemovals)
+            }
+            edit { it.copy(failures = 0, pausedUntilMs = 0, lastRunMs = time.now()) }
+            schedule(time.now() + if (done.any { it.unfinished }) SOON_MS else USUALLY_MS)
+            SyncRun(done)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            SyncRun(done, problemAfter(e))
+        }
+    }
+
+    private suspend fun problemBefore(settings: SyncSettings): SyncProblem? {
+        if (!settings.isOn) return SyncProblem.Off
+        if (settings.pausedUntilMs > time.now()) {
+            schedule(settings.pausedUntilMs)
+            return SyncProblem.Paused(settings.pausedUntilMs)
+        }
+        val connection = account.connection()?.takeUnless { it.ended } ?: return SyncProblem.NotConnected
+        val channel = try {
+            youtube.channel()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return problemAfter(e)
+        } ?: return SyncProblem.NotSignedInToYouTube
+        if (settings.spotifyUser != null && settings.spotifyUser != connection.userId) return SyncProblem.OtherAccount(Side.Spotify)
+        if (settings.youtubeChannel != null && settings.youtubeChannel != channel) return SyncProblem.OtherAccount(Side.YouTube)
+        edit { it.copy(spotifyUser = connection.userId, youtubeChannel = channel) }
+        return null
+    }
+
+    /** Pauses for as long as Spotify asked, and for a day after [MOST_FAILURES] failed runs in a row. */
+    private suspend fun problemAfter(e: Exception): SyncProblem {
+        if (e is SpotifyException.AccessTaken || e is SpotifyException.NotSignedIn) return SyncProblem.NotConnected
+        val pausedUntil = when {
+            e is SpotifyException.RateLimited -> e.untilMs
+            store.settings().failures + 1 >= MOST_FAILURES -> time.now() + DAY_MS
+            else -> 0
+        }
+        edit {
+            it.copy(failures = if (pausedUntil > 0) 0 else it.failures + 1, pausedUntilMs = pausedUntil)
+        }
+        schedule(if (pausedUntil > 0) pausedUntil else time.now() + SOON_MS)
+        return if (pausedUntil > 0) SyncProblem.Paused(pausedUntil) else SyncProblem.Failed(e.message ?: e.javaClass.simpleName)
+    }
+
+    private suspend fun edit(change: (SyncSettings) -> SyncSettings): SyncSettings =
+        editing.withLock { change(store.settings()).also { store.save(it) } }
+
+    private suspend fun schedule(timeMs: Long) {
+        if (store.settings().isOn) scheduler.runAt(SpotifyJob.Sync, timeMs)
+    }
+
+    private companion object {
+        const val MOST_FAILURES = 5
+        const val SOON_MS = HOUR_MS
+        const val USUALLY_MS = 20 * HOUR_MS
+    }
+}
