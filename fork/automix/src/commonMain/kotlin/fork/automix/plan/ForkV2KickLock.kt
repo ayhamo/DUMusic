@@ -101,8 +101,10 @@ object ForkV2KickLock {
         val values = DoubleArray(n)
         for (i in 10 until n) values[i] = max(0.0, levels[i] - levels[i - 10])
         val origin = side.origin + a / r
+        // a step is whole samples: at 44.1 kHz's 3150 Hz it is 3, so 0.952 ms and not HOP's 1 ms
+        val hop = step / r
         return { t ->
-            val i = jround((t - origin) / HOP)
+            val i = jround((t - origin) / hop)
             if (i >= 0 && i < values.size) values[i.toInt()] else Double.NaN
         }
     }

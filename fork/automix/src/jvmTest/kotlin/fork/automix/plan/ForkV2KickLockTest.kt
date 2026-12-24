@@ -25,7 +25,6 @@ import kotlin.test.assertTrue
  */
 class ForkV2KickLockTest {
 
-    /** A rate whose kept side is a whole number of kHz, so [ForkV2KickLock.kickOnsets]' 1 ms hop is exact (as the PC decodes). */
     private val rate = 12_000.0
 
     @AfterTest
@@ -42,7 +41,7 @@ class ForkV2KickLockTest {
     }
 
     /** A song second [from] to [to] with a 50 Hz kick (40 ms decay) on every beat of [beatSec] from [first]. */
-    private fun kicks(from: Double, to: Double, first: Double, beatSec: Double): ForkV2KickLock.Side {
+    private fun kicks(from: Double, to: Double, first: Double, beatSec: Double, rate: Double = this.rate): ForkV2KickLock.Side {
         val n = ((to - from) * rate).toInt()
         val x = FloatArray(n)
         var k = Math.floor((from - first) / beatSec)
@@ -58,11 +57,11 @@ class ForkV2KickLockTest {
             }
             k++
         }
-        return side(x, from)
+        return side(x, from, rate)
     }
 
     /** Low-passed under 400 Hz twice and kept every few samples (about 3 kHz). */
-    private fun side(x: FloatArray, from: Double): ForkV2KickLock.Side {
+    private fun side(x: FloatArray, from: Double, rate: Double): ForkV2KickLock.Side {
         val low = ForkV2KickLock.biquad(ForkV2KickLock.biquad(x, true, 400.0, rate), true, 400.0, rate)
         val step = (rate / 3000).toInt()
         return ForkV2KickLock.Side(FloatArray(x.size / step) { low[it * step] }, rate / step, from)
@@ -77,6 +76,16 @@ class ForkV2KickLockTest {
         assertNull(r.none, r.toString())
         assertTrue(abs(r.shift - 0.025) < 0.003, r.toString())
         assertTrue(r.score >= ForkV2KickLock.MIN_MATCH && r.gain >= ForkV2KickLock.MIN_GAIN, r.toString())
+    }
+
+    /** A step of the onsets is whole samples: 0.952 ms at 44.1 kHz's 3150 Hz. Counted as 1 ms the kicks drifted 5%. */
+    @Test
+    fun `songs of 44 and 48 kHz lock too`() {
+        for (a in listOf(44_100.0, 48_000.0)) for (b in listOf(44_100.0, 48_000.0)) {
+            val r = assertNotNull(ForkV2KickLock.kickLock(blend(), kicks(90.0, 130.0, 100.0, 0.5, a), kicks(10.0, 50.0, 20.03, 0.5, b)))
+            assertNull(r.none, "$a into $b: $r")
+            assertEquals(0.03, r.shift, 0.002, "$a into $b: $r")
+        }
     }
 
     @Test
