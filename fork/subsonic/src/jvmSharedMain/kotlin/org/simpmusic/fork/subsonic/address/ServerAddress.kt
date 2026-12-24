@@ -34,7 +34,7 @@ data class ServerAddress private constructor(val value: String) {
             if (trimmed.isEmpty()) return null
             val url = if (trimmed.hasHttpScheme()) trimmed else schemeFor(trimmed) + trimmed
             val uri = runCatching { URI(url) }.getOrNull() ?: return null
-            if (uri.host.isNullOrBlank() || uri.port > MAX_PORT) return null
+            if (uri.host.isNullOrBlank() || uri.port == 0 || uri.port > MAX_PORT) return null
             return ServerAddress(url.withoutUserInfo(uri))
         }
 

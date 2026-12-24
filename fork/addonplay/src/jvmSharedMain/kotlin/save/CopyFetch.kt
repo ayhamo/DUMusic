@@ -16,12 +16,18 @@ import java.io.File
 import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
+/** The disk is full or can't be written, as opposed to a network that failed. */
+internal class DiskTrouble(cause: Throwable) : Exception(cause)
+
 /** Loads a whole copy into one file. */
 internal class CopyFetch(private val http: OkHttpClient) {
-    /** @param progress in percent, or null while the size isn't known. */
+    /**
+     * @param progress in percent, or null while the size isn't known.
+     * @throws DiskTrouble when [to] can't be written.
+     */
     suspend fun load(copy: AddonCopy, to: File, progress: (Int?) -> Unit) = http.stoppable { client ->
         val parts = CopyParts.of(copy, client).parts
-        to.outputStream().use { out ->
+        written { to.outputStream() }.use { out ->
             parts.forEachIndexed { i, part ->
                 client.newCall(CopyParts.request(copy, part.url, part.offset, part.length).build()).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("the server answered ${response.code}")
@@ -35,7 +41,7 @@ internal class CopyFetch(private val http: OkHttpClient) {
                         coroutineContext.ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
-                        out.write(buffer, 0, read)
+                        written { out.write(buffer, 0, read) }
                         done += read
                         val share = if (size != null && size > 0) done.toDouble() / size else if (parts.size > 1) 0.0 else null
                         progress(share?.let { ((i + it) / parts.size * 100).toInt().coerceIn(0, 100) })
@@ -44,5 +50,11 @@ internal class CopyFetch(private val http: OkHttpClient) {
                 }
             }
         }
+    }
+
+    private inline fun <T> written(write: () -> T): T = try {
+        write()
+    } catch (e: IOException) {
+        throw DiskTrouble(e)
     }
 }

@@ -27,6 +27,8 @@ data class Manifest(
     /** It answers only its own signed app, so it can't be used here. */
     val needsOwnApp: Boolean,
     val limits: StreamLimits,
+    /** False for the stand-in of an addon that gave none. */
+    val published: Boolean = true,
 ) {
     /** An addon that lists nothing gets the benefit of the doubt; one that lists things must have search. */
     val usable: Boolean get() = resources.isEmpty() || "search" in resources
@@ -63,7 +65,7 @@ data class Manifest(
 
         /** Stands in for an addon that publishes no manifest but answers a search. */
         internal fun unpublished(host: String) =
-            Manifest(host, host, "", listOf("search", "stream"), emptyList(), true, false, StreamLimits.DEFAULT)
+            Manifest(host, host, "", listOf("search", "stream"), emptyList(), true, false, StreamLimits.DEFAULT, published = false)
 
         private fun setting(o: JsonObject): AddonSetting? {
             val key = o["key"].text().trim().ifEmpty { return null }

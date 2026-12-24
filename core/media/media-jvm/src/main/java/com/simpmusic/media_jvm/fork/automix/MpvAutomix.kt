@@ -205,12 +205,13 @@ internal class MpvAutomix(
         val timeLeft = { fileSecond().let { if (it < 0) 0.0 else (mix.takeover - it) / mix.pace - 0.3 } } // none after a seek back
         InStep.bring(deck, ::fileSecond, timeLeft, stretched = mix.pace != 1.0) { Logger.i(TAG, "mix: $it") } ?: return Logger.w(TAG, "no mix: not in step in time")
         if (current.isPaused) return askAgain()
+        heard = true // before the first step: [drop] then gives the outgoing song its sound back
+        val end = current.length / 1000.0
         InStep.pass(out, deck)
-        heard = true
         Logger.i(TAG, "the mix is heard from ${deck.position} s of it")
         while (deck.position < mix.entry) {
             // paused or sought: the outgoing song's own player is right again
-            if (current.isReleased || current.isPaused || abs(fileSecond() - deck.position) > LOST_SEC) return askAgain()
+            if (current.isReleased || current.isPaused || sought(out.position, deck.position + mix.outgoingAtStart, end)) return askAgain()
             delay(10)
         }
         mixing = true
@@ -291,7 +292,18 @@ internal class MpvAutomix(
         /** Decoding and rendering take some seconds, a slow connection more. */
         const val PREPARE_SEC = 75.0
         const val HEAD_START_SEC = 1.0
-        const val LOST_SEC = 0.15
         const val JUMP_SEC = 1.5
     }
 }
+
+private const val LOST_SEC = 0.15
+
+/** How far a song's length may be off. */
+private const val END_SEC = 1.0
+
+/**
+ * Whether the outgoing song's player, heard at second [own] of it (0: nowhere), was moved away from the mix, which plays
+ * second [inMix]. A song that has ended before the next one enters is nowhere too: the mix plays on without it.
+ */
+internal fun sought(own: Double, inMix: Double, end: Double): Boolean =
+    abs(own - inMix) > LOST_SEC && !(own == 0.0 && inMix > end - END_SEC)

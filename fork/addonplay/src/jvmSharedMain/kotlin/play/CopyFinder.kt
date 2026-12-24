@@ -27,8 +27,9 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
     suspend fun find(addons: List<Addon>, song: Song, options: AddonOptions): Found {
         // An Atmos mix that waits for a stereo copy to say where it lies.
         var atmos: AddonCopy? = null
+        var asked = addons
         repeat(MAX_COPIES) {
-            val outcome = resolver.open(addons, song, if (atmos == null) options else options.copy(atmos = false))
+            val outcome = resolver.open(asked, song, if (atmos == null) options else options.copy(atmos = false))
             val copy = outcome.copy ?: return Found(null, outcome.limited).also { log(song, outcome.reports.joinToString { "${it.addonName}: ${it.notes}" }) }
             when (val verdict = check(copy, song, options.slackSec)) {
                 is Verdict.Good -> {
@@ -40,6 +41,13 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
                 is Verdict.Bad -> if (copy.format.atmos && verdict.refusal == ANOTHER) atmos = copy else {
                     log(song, "refuses $copy: ${verdict.refusal.why}")
                     resolver.refuse(song, copy, verdict.refusal)
+                }
+
+                // Its addon is left out this time only. Without any connection the others end here too.
+                Verdict.NotReached -> {
+                    log(song, "has no connection to $copy")
+                    asked = asked.filterNot { it.id == copy.addonId }
+                    if (asked.isEmpty()) return Found(null, false)
                 }
 
                 // Without YouTube's sound nothing can be compared, whichever copy it is.
@@ -54,6 +62,8 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
 
         class Bad(val refusal: Refusal) : Verdict
 
+        data object NotReached : Verdict
+
         data object Unknown : Verdict
     }
 
@@ -62,9 +72,11 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
         for (part in PARTS) {
             val at = max(0.0, length * part - WindowFit.WINDOW_SEC / 2)
             // A slow server looks the same as a broken file, so once more before it is refused for good.
-            val ours = reader.copy(copy, at, WindowFit.WINDOW_SEC)
-                ?: reader.copy(copy, at, WindowFit.WINDOW_SEC)
-                ?: return Verdict.Bad(Refusal("couldn't be decoded"))
+            val ours = try {
+                reader.copy(copy, at, WindowFit.WINDOW_SEC) ?: reader.copy(copy, at, WindowFit.WINDOW_SEC)
+            } catch (_: NotReached) {
+                return Verdict.NotReached
+            } ?: return Verdict.Bad(Refusal("couldn't be decoded"))
             CopyVerdict.refusal(copy.format, ours.codec, hasVideo = false, ours.durationSec, song.durationSec, slackSec)?.let { return Verdict.Bad(it) }
             // A pause in the song says nothing about it.
             if (isQuiet(ours.mono) && part != PARTS.last()) continue
@@ -85,7 +97,11 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
 
     private suspend fun placed(mix: AddonCopy, song: Song, nearSec: Double): ReadyCopy? {
         val length = mix.durationSec ?: song.durationSec ?: return null
-        val place = MixPlace(reader).find(song.id, mix, length, nearSec) ?: return null
+        val place = try {
+            MixPlace(reader).find(song.id, mix, length, nearSec)
+        } catch (_: NotReached) {
+            null
+        } ?: return null
         return ReadyCopy(song, mix, place.offsetSec, place.gainDb, mix.format, now())
     }
 

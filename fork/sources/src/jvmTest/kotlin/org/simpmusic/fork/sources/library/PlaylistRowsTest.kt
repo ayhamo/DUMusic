@@ -7,6 +7,7 @@
  */
 package org.simpmusic.fork.sources.library
 
+import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.model.Listing
 import kotlinx.coroutines.runBlocking
@@ -62,5 +63,13 @@ class PlaylistRowsTest {
     fun `a part of a list is refused`(): Unit = runBlocking {
         assertEquals(3, allRows { page -> Listing.of(rows("abc").drop(page.offset).take(2), page, 3) }.size)
         assertFailsWith<SourceException> { allRows { page -> Listing.of(rows("ab").drop(page.offset), page, 3) } }
+    }
+
+    @Test
+    fun `copies of a song that share a place aren't touched`() {
+        val rows = listOf(PlaylistRow("x", "a"), PlaylistRow("y", "b"), PlaylistRow("x", "a"))
+        assertEquals(Problem.NotSupported, assertFailsWith<SourceException> { rows.at(setOf(0)) }.problem)
+        assertEquals(Problem.NotSupported, assertFailsWith<SourceException> { rows.movesTo(wanted("baa")) }.problem)
+        assertEquals(listOf("y"), rows.at(setOf(1)))
     }
 }

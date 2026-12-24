@@ -21,9 +21,8 @@ import kotlin.math.sin
  * pair under "fromId>toId". A field left out is Auto; an override with nothing but Auto in it is
  * no override (Auto is the reset). A port of automix.js normalizeOverride, migratePick,
  * presetCurves and resolveWindow, checked against spec/automix/editor-cases.json; ported from the
- * phone's MixOverride.java. The planner reads it for the per-pair override ([ForkV2Planner.plan]),
- * which is where the fork's overview picks (ForkMixPicks) can feed it: a pick saved as
- * {style, bars} migrates as it is read ([fromJson]).
+ * phone's MixOverride.java. The planner reads it for the per-pair override ([ForkV2Planner.plan]); a pick
+ * saved as {style, bars} migrates as it is read ([fromJson]).
  */
 class ForkV2MixOverride {
     /** null: Auto. */

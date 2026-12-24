@@ -11,7 +11,7 @@ import kotlin.math.exp
 
 /**
  * Fork: a soft limiter for where two sources sum into one stream during a mix: the PC's blend
- * (both decks summed in software, `DesktopAudioEngine.blend`) and, on the phone, an Automix v2 echo
+ * (both decks summed in software) and, on the phone, an Automix v2 echo
  * out's catch, where for its 10 ms the dry cut still sounds under the repeat starting at full
  * ([ForkMixShelf]). The phones' playback found +5.4 dB peaks there (owner via the master,
  * 2026-11-24); a gain trim (`1 / sqrt(out + in)`, what both apps already apply) is sized on the

@@ -196,6 +196,18 @@ class SyncKeeperTest {
     }
 
     @Test
+    fun `all playlists leaves out those others share, in the preview and in the sync`() = test { app ->
+        app.connect()
+        app.spotify.playlists["1"] = TestSpotify.Playlist("Mix", owner = "other", collaborative = true)
+        app.youtube.playlists["PLx"] = TestYouTube.Playlist("Mix")
+        assertEquals(listOf("Mix"), app.keeper.preview(SyncChoice(spotifyIds = setOf("1"))).joined)
+        assertEquals(SyncForecast(newOnSpotify = listOf("Mix")), app.turnOn(SyncChoice(allPlaylists = true)))
+        assertEquals(listOf("other", "me"), app.spotify.playlists.values.map { it.owner })
+        assertEquals(SyncForecast(joined = listOf("Mix")), app.keeper.preview(SyncChoice(allPlaylists = true)))
+        assertEquals(1, app.youtube.playlists.size)
+    }
+
+    @Test
     fun `many removals wait for the user, and the report outlives the app`() = test { app ->
         app.connect()
         val names = List(20) { "$it" }

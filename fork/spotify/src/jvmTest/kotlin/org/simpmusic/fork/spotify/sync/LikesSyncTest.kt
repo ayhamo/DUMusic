@@ -8,6 +8,7 @@
 package org.simpmusic.fork.spotify.sync
 
 import kotlinx.coroutines.runBlocking
+import org.simpmusic.fork.spotify.DAY_MS
 import org.simpmusic.fork.spotify.MINUTE_MS
 import org.simpmusic.fork.spotify.MockSpotify.Reply
 import org.simpmusic.fork.spotify.match.SongKey
@@ -17,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LikesSyncTest : SyncTestBase() {
@@ -46,6 +48,27 @@ class LikesSyncTest : SyncTestBase() {
         turnOn(likes = true)
         run()
         assertEquals(listOf("v-alpha", "v-beta", "v-gamma"), youtube.liked)
+    }
+
+    @Test
+    fun `the order of the likes is kept over several runs, both ways`() {
+        fun songs(name: String) = (10..79).map { "$name$it" }.onEach {
+            spotify.track(it, it)
+            youtube.song("v-$it", it)
+        }
+        songs("one").forEach { spotify.like(it); clock.nowMs += 1000 }
+        turnOn(likes = true)
+        assertTrue(run().lists.single().unfinished)
+        run()
+        assertEquals(70, youtube.liked.size)
+        assertEquals(spotifyLikes.map { "v-$it" }, youtube.liked)
+
+        songs("two").forEach { youtube.liked.add(0, "v-$it") }
+        assertTrue(run().lists.single().unfinished)
+        run()
+        assertEquals(140, spotifyLikes.size)
+        assertEquals(youtube.liked, spotifyLikes.map { "v-$it" })
+        assertQuiet()
     }
 
     @Test
@@ -354,5 +377,33 @@ class LikesSyncTest : SyncTestBase() {
         spotify.trouble = { null }
         run()
         assertEquals(listOf("alpha"), spotifyLikes)
+    }
+
+    @Test
+    fun `a song Spotify can't be asked about doesn't hold up the others`() {
+        youtube.liked += listOf("v-alpha", "v-beta", "v-gamma")
+        turnOn(likes = true)
+        spotify.trouble = { if (it.path == "/v1/search" && it.query["q"].orEmpty().startsWith("beta")) Reply(400) else null }
+        val run = run()
+        assertNull(run.problem)
+        assertEquals(1, run.lists.single().notOnSpotify)
+        assertEquals(setOf("alpha", "gamma"), spotifyLikes.toSet())
+        assertQuiet()
+        spotify.trouble = { null }
+        clock.nowMs += 7 * DAY_MS
+        run()
+        assertTrue("beta" in spotifyLikes)
+    }
+
+    @Test
+    fun `a search Spotify answers wrongly for every song says nothing about the songs`() {
+        val names = (10..16).map { "song$it" }
+        names.forEach { spotify.track(it, it); youtube.song("v-$it", it); youtube.liked += "v-$it" }
+        turnOn(likes = true)
+        spotify.trouble = { if (it.path == "/v1/search") Reply(400) else null }
+        assertTrue(run().lists.single().unfinished)
+        spotify.trouble = { null }
+        run()
+        assertEquals(names.toSet(), spotifyLikes.toSet())
     }
 }

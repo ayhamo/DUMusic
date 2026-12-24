@@ -31,7 +31,7 @@ class TestConnectionStore(var connection: Connection? = null) : ConnectionStore 
 class TestSpotifyAccount(private val clock: TestTime) {
     class Track(val id: String, val title: String, val artist: String = "Artist", val seconds: Int = 200)
 
-    class Playlist(var name: String, val owner: String = "me", val tracks: MutableList<String> = ArrayList())
+    class Playlist(var name: String, val owner: String = "me", val tracks: MutableList<String> = ArrayList(), val collaborative: Boolean = false)
 
     val catalogue = LinkedHashMap<String, Track>()
 
@@ -83,14 +83,14 @@ class TestSpotifyAccount(private val clock: TestTime) {
                 Reply(201, """{"id":"$id"}""")
             }
             request.path == "/v1/me/playlists" ->
-                page(request, playlists.map { (id, it) -> """{"id":"$id","name":"${it.name}","owner":{"id":"${it.owner}"},"collaborative":false}""" })
+                page(request, playlists.map { (id, it) -> """{"id":"$id","name":"${it.name}","owner":{"id":"${it.owner}"},"collaborative":${it.collaborative}}""" })
             request.path == "/v1/search" -> {
                 val title = request.query["q"].orEmpty().substringBefore(" artist:")
                 check(request.query["limit"]!!.toInt() <= 10)
                 Reply(200, """{"tracks":{"items":[${catalogue.values.filter { it.title.lowercase().startsWith(title) }.joinToString(",") { json(it.id) }}]}}""")
             }
             playlist == null -> Reply(404)
-            playlist.owner != "me" -> Reply(403, """{"error":{"status":403,"message":"Forbidden"}}""")
+            playlist.owner != "me" && !playlist.collaborative -> Reply(403, """{"error":{"status":403,"message":"Forbidden"}}""")
             parts.size == 2 && request.method == "PUT" -> Reply(200, "").also { playlist.name = parseObject(request.body).text("name")!! }
             request.method == "GET" -> page(request, playlist.tracks.map { """{"added_at":null,"item":${json(it)}}""" })
             request.method == "POST" -> {

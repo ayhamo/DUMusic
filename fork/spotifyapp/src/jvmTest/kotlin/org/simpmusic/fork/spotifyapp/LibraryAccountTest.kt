@@ -132,4 +132,15 @@ class LibraryAccountTest {
         assertEquals(listOf("remove PL1 a VLPL1-0", "remove PL1 a VLPL1-2"), youtube.changes)
         assertEquals(listOf("b"), youtube.playlists.getValue("PL1").videoIds)
     }
+
+    @Test
+    fun `nothing is taken away from a playlist that didn't come whole`() = runBlocking {
+        youtube.playlists["PL1"] = TestYouTube.Playlist("Mine", MutableList(150) { youtube.song("v$it", "Song $it") })
+        youtube.beforePage = { _, from -> if (from == 100) throw IOException("offline") }
+        assertFailsWith<IOException> { account.removeFromPlaylist("PL1", listOf("v0", "v120")) }
+        assertTrue(youtube.changes.isEmpty())
+        youtube.beforePage = { _, _ -> }
+        account.removeFromPlaylist("PL1", listOf("v0", "v120"))
+        assertEquals(148, youtube.playlists.getValue("PL1").videoIds.size)
+    }
 }

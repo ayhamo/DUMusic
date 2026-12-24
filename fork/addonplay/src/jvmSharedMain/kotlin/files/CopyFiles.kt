@@ -76,7 +76,14 @@ class CopyFiles(client: OkHttpClient, private val keep: Int) : Closeable {
             first.close()
             return null
         }
-        val file = CopyFile(size, first.header("Content-Type"), scope, rest)
+        val file =
+            try {
+                CopyFile(size, first.header("Content-Type"), scope, rest)
+            } catch (e: IOException) {
+                // A full disk, say.
+                first.close()
+                throw e
+            }
         synchronized(files) {
             files[url]?.let { other ->
                 first.close()

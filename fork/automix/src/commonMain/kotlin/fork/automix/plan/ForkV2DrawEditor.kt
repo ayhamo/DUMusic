@@ -14,7 +14,7 @@ import kotlin.math.pow
 /**
  * The drawing editor's rules (spec/automix/editor.md §10 rule 6; the extension's
  * automix-overview.js startDraw, saveDrawing, undoDraw, pointAt, pointStart/Move, pointDelete and
- * repeat), kept out of the Compose editor (sharedUi ForkTransitionEditor) so they're testable: which
+ * repeat), kept apart from any screen so they're testable: which
  * beat a drawing counts in, a lane's shape turned into points, a point added, moved or deleted, Repeat,
  * the length a drawing edit pins and Undo.
  */

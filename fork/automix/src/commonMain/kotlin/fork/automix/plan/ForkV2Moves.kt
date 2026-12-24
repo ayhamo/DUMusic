@@ -69,9 +69,6 @@ object ForkV2Moves {
         heard(p)
     }
 
-    /** The same for a loop mix, which has no blend plan of its own. */
-    fun heardLoop() = heardMove("loop", emptyList())
-
     private fun heardMove(m: String?, tools: List<String>) {
         if (m == null) return
         val l = recent + Heard(m, tools.toList())

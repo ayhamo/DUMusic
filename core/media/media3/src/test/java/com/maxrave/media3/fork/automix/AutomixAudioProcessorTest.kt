@@ -240,6 +240,19 @@ class AutomixAudioProcessorTest {
         assertEquals(b(90_000, 48_000), sink.out[90_000], 2e-5f)
     }
 
+    /** The next song's player is muted and then sought: the seek must not let it be heard, an end of the mix must. */
+    @Test
+    fun mutedBeforeASeekTheNextPlayerStaysSilentUntilOpened() {
+        val sink = Sink(48_000, 2, false, 0, 96_000, ::b)
+        sink.processor.mute()
+        sink.processor.flush(StreamMetadata.DEFAULT)
+        sink.playTo(48_000)
+        assertTrue(sink.out.all { it == 0f })
+        sink.processor.open()
+        sink.playTo(Int.MAX_VALUE)
+        assertEquals(b(90_000, 48_000), sink.out[90_000], 2e-5f)
+    }
+
     @Test
     fun songTimeLeavesTheCodecsPrimingOut() {
         val clock = SongClock()

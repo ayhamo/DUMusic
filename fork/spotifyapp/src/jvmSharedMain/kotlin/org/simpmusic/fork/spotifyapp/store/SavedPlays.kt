@@ -29,10 +29,6 @@ class SavedPlays(private val database: SpotifyDatabase) : ImportedPlayStore {
         query("SELECT songKey, COUNT(*) FROM play WHERE state = ? GROUP BY songKey", Waiting) { it.getText(0) to it.getLong(1).toInt() }.toMap()
     }
 
-    override suspend fun count(state: ImportedPlay.State): Int = database.read {
-        query("SELECT COUNT(*) FROM play WHERE state = ?", state.name) { it.getLong(0).toInt() }.single()
-    }
-
     /** This store for the import [importId]: what it puts belongs to that import. */
     fun adding(importId: Long): ImportedPlayStore = object : ImportedPlayStore by this {
         override suspend fun put(plays: List<ImportedPlay>) = database.change {

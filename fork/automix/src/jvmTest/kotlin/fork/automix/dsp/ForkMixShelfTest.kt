@@ -57,19 +57,6 @@ class ForkMixShelfTest {
         assertEquals(-8.0, rmsDb(high, 24_000) - dry, 0.6)
     }
 
-    /** A torn-down sink comes back flat: the next song isn't shelved by the last mix. */
-    @Test
-    fun resetGoesFlatWithNoHistory() {
-        val shelf = ForkMixShelf().apply { snap(-12f, -8f) }
-        shelf.process(tone(40.0, 4_800), 9_600, 2, rate)
-        shelf.reset()
-        val x = tone(40.0, 4_800)
-        val copy = x.copyOf()
-        shelf.process(x, x.size, 2, rate)
-        assertContentEquals(copy, x)
-        assertFalse(shelf.isShaping)
-    }
-
     /** The cut's level change on a [hz] tone, settled, with the low-pass at [lowPassHz] and the high-pass at [highPassHz]. */
     private fun cutDb(hz: Double, lowPassHz: Float = ForkMixShelf.OPEN_HZ, highPassHz: Float = ForkMixShelf.OFF_HZ): Double {
         val x = tone(hz, 48_000)
@@ -103,29 +90,13 @@ class ForkMixShelfTest {
     fun anOpenedCutEndsUntouched() {
         val shelf = ForkMixShelf().apply { snap(0f, 0f, 500f, 300f) }
         shelf.process(tone(1_000.0, 4_800), 9_600, 2, rate)
-        shelf.open()
+        shelf.set(0f, 0f)
         shelf.process(tone(1_000.0, 48_000), 96_000, 2, rate) // a second at 64-frame steps of 5%: long settled
         assertFalse(shelf.isShaping)
         val x = tone(1_000.0, 4_800)
         val copy = x.copyOf()
         shelf.process(x, x.size, 2, rate)
         assertContentEquals(copy, x)
-    }
-
-    /**
-     * A playing deck that starts a mix whose curve opens on a cut (Advanced AutoDJ's filter mix: the outgoing
-     * low-pass at 7 kHz) glides in from open, even after the shelf cut deep for the last mix: no step, no dulling jump.
-     */
-    @Test
-    fun startOpenGlidesInFromOpenWhateverCameBefore() {
-        val shelf = ForkMixShelf().apply { snap(-12f, -8f, 300f, 20f) }
-        shelf.process(tone(1_000.0, 4_800), 9_600, 2, rate) // the last mix ended deep in its cut
-        shelf.startOpen(0f, 0f, 300f, 20f)
-        val x = tone(5_000.0, 64)
-        val copy = x.copyOf()
-        shelf.process(x, x.size, 2, rate)
-        // From open, one block's 5% glide toward 300 Hz is still ~16 kHz: a 5 kHz tone passes nearly whole.
-        assertEquals(0.0, rmsDb(x, 0) - rmsDb(copy, 0), 1.0)
     }
 
     /** A cutoff moves by a glide, never a jump: one block after a far aim the cut is still near where it was. */

@@ -1,4 +1,12 @@
 /*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
+ */
+
+/*
  * The rules here follow Metrolist's PlaybackRecoveryPolicy.kt and PlaybackFailureSkipBudget
  * (https://github.com/MetrolistGroup/Metrolist, GPL-3.0), reduced to what SimpMusic's players need.
  */

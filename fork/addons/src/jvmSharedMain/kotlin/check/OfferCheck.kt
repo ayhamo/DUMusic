@@ -13,6 +13,7 @@ import org.simpmusic.fork.addons.AudioFormat
 import org.simpmusic.fork.addons.Tier
 import org.simpmusic.fork.addons.Transport
 import org.simpmusic.fork.addons.net.AddonFailure
+import org.simpmusic.fork.addons.net.Links
 import org.simpmusic.fork.addons.net.Reply
 import org.simpmusic.fork.addons.net.SafeGet
 import org.simpmusic.fork.addons.pick.Quality
@@ -146,7 +147,7 @@ internal class OfferCheck(private val http: SafeGet) {
 
     private suspend fun page(addon: Addon, offer: StreamAnswer.Offer, url: String): Pair<String, String> {
         val reply = try {
-            http.get(url, headers(addon, offer), MANIFEST_BYTES, MANIFEST_MS)
+            http.get(url, headers(addon, offer, url), MANIFEST_BYTES, MANIFEST_MS)
         } catch (e: AddonFailure) {
             throw ManifestRefused(if (e.kind == AddonFailure.Kind.DOWN) ManifestRefused.UNREADABLE else e.message.orEmpty())
         }
@@ -173,13 +174,14 @@ internal class OfferCheck(private val http: SafeGet) {
     /** A range of the file, asked once more when the server stumbles. */
     private suspend fun part(addon: Addon, offer: StreamAnswer.Offer, url: String, from: Long, length: Long? = null): Reply {
         val bytes = minOf(length ?: PART_BYTES, PART_BYTES)
-        val headers = headers(addon, offer) + ("Range" to "bytes=$from-${from + bytes - 1}")
+        val headers = headers(addon, offer, url) + ("Range" to "bytes=$from-${from + bytes - 1}")
         val reply = http.get(url, headers, bytes.toInt(), PART_MS)
         return if (reply.status >= 500 || reply.status == 408) http.get(url, headers, bytes.toInt(), PART_MS) else reply
     }
 
-    private fun headers(addon: Addon, offer: StreamAnswer.Offer) =
-        offer.headers + mapOf("User-Agent" to addon.userAgent, "Accept-Encoding" to "identity")
+    /** A playlist may name addresses on other servers. */
+    private fun headers(addon: Addon, offer: StreamAnswer.Offer, url: String) =
+        Links.headersFor(offer.headers, offer.url, url) + mapOf("User-Agent" to addon.userAgent, "Accept-Encoding" to "identity")
 
     private companion object {
         const val PART_BYTES = 65_536L

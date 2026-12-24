@@ -302,16 +302,12 @@ class ForkV2EditorGeometryTest {
     }
 
     @Test
-    fun theReadoutAndClocks() {
+    fun theReadout() {
         val out = ForkV2MixOverride.Position(80, 0, 0, 192.4)
         val inn = ForkV2MixOverride.Position(16, 0, 0, 32.4)
         assertEquals("A mixes out at 3:12.4 (bar 81) · B enters at 0:32.4 (bar 17)", G.readout(out, inn))
         assertEquals("0:05.0", G.fmtSec(5.0))
         assertEquals("1:00.0", G.fmtSec(59.97))
-        assertEquals("Mix in 1:05", G.mixClock(-65.2, 16.0))
-        assertEquals("Mixing · 0:04 / 0:16", G.mixClock(4.0, 16.0))
-        assertEquals("", G.mixClock(17.0, 16.0))
-        assertEquals("", G.mixClock(Double.NaN, 16.0))
     }
 
     @Test

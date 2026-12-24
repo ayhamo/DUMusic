@@ -105,4 +105,8 @@ sealed class SubsonicException(message: String, val detail: String? = null) : IO
     /** The songs of a playlist aren't the ones the new order was made from, so nothing was changed. */
     class PlaylistChanged :
         SubsonicException("The playlist was changed somewhere else. Open it again and repeat the change")
+
+    /** The server counts more songs in a playlist than it gave, so nothing was changed. */
+    class PartialPlaylist :
+        SubsonicException("The server gave only a part of that playlist, so nothing was changed")
 }

@@ -103,11 +103,11 @@ class TwoWaySync(
             }
             if (settings.playlists.any) {
                 val user = account.connection()?.userId ?: throw SpotifyException.NotSignedIn()
-                done += playlists.run(settings.playlists, user, settings.carryRemovals, allowed, goOn)
+                playlists.run(settings.playlists, user, settings.carryRemovals, allowed, goOn) { done += it }
             }
             failure?.let { throw it }
             goOn() // a new choice has planned its own run
-            edit { it.copy(failures = 0, pausedUntilMs = 0, lastRunMs = time.now()) }
+            edit { it.copy(failures = 0, pausedUntilMs = 0) }
             schedule(time.now() + if (done.any { it.unfinished }) SOON_MS else USUALLY_MS)
             SyncRun(done)
         } catch (e: CancellationException) {

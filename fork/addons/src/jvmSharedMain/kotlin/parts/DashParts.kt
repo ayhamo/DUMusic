@@ -97,7 +97,7 @@ internal class DashParts(private val links: ManifestLinks) {
     }
 
     private fun fill(pattern: String, rep: Element, number: Long, time: Long): String = NAME.replace(pattern) { match ->
-        val width = match.groupValues[2].toIntOrNull() ?: 1
+        val width = match.groupValues[2].ifEmpty { "1" }.toIntOrNull()?.takeIf { it <= WIDEST } ?: unreadable()
         when (match.groupValues[1]) {
             "RepresentationID" -> rep.getAttribute("id")
             "Bandwidth" -> rep.getAttribute("bandwidth").padStart(width, '0')
@@ -112,6 +112,9 @@ internal class DashParts(private val links: ManifestLinks) {
     private companion object {
         /** More pieces than any song has. */
         const val MOST = 20_000
+
+        /** No number is longer, and a huge one would fill the memory with zeros. */
+        const val WIDEST = 20
         val NAME = Regex("\\$(?:(RepresentationID|Number|Time|Bandwidth)(?:%0(\\d+)d)?)?\\$")
     }
 }

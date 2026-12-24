@@ -191,7 +191,7 @@ internal class Automix(
     /** Where the incoming song's own player starts, or null outside a mix. */
     val incomingStartMs: Long? get() = mix?.takeIf { mixing }?.let { (it.transition.incomingCue * 1000).toLong() }
 
-    /** Keeps [player] silent: its song is heard from the mix. */
+    /** Keeps [player] silent from the next sound it makes ready on (a seek drops what it has): its song is heard from the mix. */
     fun mute(player: ExoPlayer) {
         next = voices[player]?.also { it.processor.mute() }
     }
@@ -201,10 +201,11 @@ internal class Automix(
      * or when the mix is gone (a seek, an error): then [player] is heard at once.
      */
     suspend fun handOver(player: ExoPlayer) {
-        val m = mix ?: return
-        val mixer = m.mixer ?: return
+        // (cancel: [player] may be muted already)
+        val m = mix ?: return cancel()
+        val mixer = m.mixer ?: return cancel()
         val from = m.voice
-        val to = next ?: return
+        val to = next ?: return cancel()
         fun alive() = from.processor.holdsMix
         try {
             while (alive() && heardFrame(from, mixer) < mixer.settledFrame + mixer.rate / 10) delay(POLL_MS)

@@ -8,8 +8,10 @@
 package org.simpmusic.fork.spotifyapp.lists
 
 import com.maxrave.domain.data.model.browse.album.Track
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import org.simpmusic.fork.spotify.match.Certainty
 import org.simpmusic.fork.spotify.match.MatchedPlaylist
@@ -41,7 +43,7 @@ class PlayableLists(
 
     override suspend fun mixes() = orTrouble { madeForYou.mixes().map(::info) }
 
-    override fun open(id: String): Flow<List<SpotifyRow>> = opened.open(id).map { it.map(::row) }.catch { throw trouble(it) }
+    override fun open(id: String): Flow<List<SpotifyRow>> = opened.open(id).map { it.map(::row) }.catch { throw trouble(it) }.flowOn(Dispatchers.Default)
 
     override suspend fun suggestions(key: String): List<Track> {
         val match = matcher.get(listOf(key))[key] ?: return emptyList()

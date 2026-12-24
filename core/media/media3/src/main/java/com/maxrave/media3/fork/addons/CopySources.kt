@@ -38,6 +38,7 @@ import org.simpmusic.fork.addonplay.files.CopyLink
 import org.simpmusic.fork.addonplay.play.ReadyCopy
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Transport
+import org.simpmusic.fork.addons.net.Links
 import java.io.InputStream
 import java.io.InterruptedIOException
 import kotlin.math.abs
@@ -152,10 +153,8 @@ private class CopyDataSource(http: OkHttpClient, private val files: CopyFiles?, 
 
     private fun real(spec: DataSpec, main: Boolean): DataSpec {
         val copy = link.copy
-        val home = Uri.parse(copy.url)
-        val uri = if (main) home else spec.uri
-        // A sign-in is for the host it was made for.
-        val headers = copy.requestHeaders.filterKeys { uri.host == home.host || !it.equals("Authorization", ignoreCase = true) }
+        val uri = if (main) Uri.parse(copy.url) else spec.uri
+        val headers = Links.headersFor(copy.requestHeaders, copy.url, uri.toString())
         return spec.buildUpon().setUri(uri).setHttpRequestHeaders(headers).build()
     }
 

@@ -113,4 +113,14 @@ class SmbTreeTest {
         assertEquals(Problem.NotFound, SmbjShare.refusal("STATUS_BAD_NETWORK_NAME")?.problem)
         assertEquals(Problem.Server, SmbjShare.refusal("STATUS_DISK_FULL")?.problem)
     }
+
+    @Test
+    fun `a closed source doesn't connect again`() {
+        val reader = tree.open("a.mp3")
+        tree.close()
+        server.cut()
+        assertProblem(Problem.Login) { reader.bytes() }
+        assertProblem(Problem.Login) { tree.list("") }
+        assertEquals(1, server.connections)
+    }
 }

@@ -118,7 +118,7 @@ internal class Lane(
             addonHost = addon.host,
             rowId = row.id,
             url = good.url,
-            headers = offer.headers,
+            headers = Links.headersFor(offer.headers, offer.url, good.url),
             userAgent = addon.userAgent,
             transport = offer.transport,
             format = good.format,

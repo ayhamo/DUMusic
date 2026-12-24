@@ -2154,18 +2154,20 @@ fun SettingScreen(
                                 switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
                                 isEnable = !castState.isRemote,
                             )
-                            // fork
-                            ForkSwitchItem(
-                                key = ForkPrefs.CROSSFADE_ON_SKIP,
-                                title = stringResource(Res.string.fork_crossfade_on_skip),
-                                subtitle =
-                                    if (castState.isRemote) {
-                                        stringResource(Res.string.not_available_while_casting)
-                                    } else {
-                                        stringResource(Res.string.fork_crossfade_on_skip_description)
-                                    },
-                                enabled = !castState.isRemote,
-                            )
+                            // fork: iOS has its own player, without this
+                            if (getPlatform() != Platform.iOS) {
+                                ForkSwitchItem(
+                                    key = ForkPrefs.CROSSFADE_ON_SKIP,
+                                    title = stringResource(Res.string.fork_crossfade_on_skip),
+                                    subtitle =
+                                        if (castState.isRemote) {
+                                            stringResource(Res.string.not_available_while_casting)
+                                        } else {
+                                            stringResource(Res.string.fork_crossfade_on_skip_description)
+                                        },
+                                    enabled = !castState.isRemote,
+                                )
+                            }
                             // end fork
     //                        }
                         }

@@ -15,8 +15,8 @@ import kotlin.math.pow
 import kotlin.math.round
 
 /**
- * The transition editor's arithmetic (spec/automix/editor.md §2, §6, §7), kept apart from the
- * Compose code so both apps' editor (sharedUi `ForkTransitionEditor`) and the tests read one copy.
+ * The transition editor's arithmetic (spec/automix/editor.md §2, §6, §7), kept apart from any
+ * screen so both apps and the tests read one copy.
  *
  * Ported from the extension (src/automix/automix.js `windowLimits` and `editorGrid`, ~:434-451;
  * src/automix-overview.js `positionOf`, `limitsOf`, `dragMove`, `windowWith`, `nudge`, `pick`,
@@ -206,22 +206,6 @@ object ForkV2EditorGeometry {
         return Nudge(p, null)
     }
 
-    /**
-     * The window with B's late entry set to [sec] (mix-file.md rule 2, the editor's "B in after N s"; 0 clears it;
-     * automix-overview.js setLate): the mix-in as saved, or where the plan has it, with its delay, 0 to 60 s to 1 ms;
-     * null when that is the delay already.
-     */
-    fun withLate(
-        ov: ForkV2MixOverride?, sec: Double, planOut: Double, planIn: Double, gridOut: EditorGrid?, gridIn: EditorGrid?,
-    ): Pair<ForkV2MixOverride.Position, ForkV2MixOverride.Position>? {
-        if (!sec.isFinite()) return null
-        val now = ov?.`in` ?: positionOf(planIn, gridIn, false, false)
-        val want = round(min(max(sec, 0.0), 60.0) * 1000) / 1000
-        if (want == now.delaySec) return null
-        val o = ov?.out ?: positionOf(planOut, gridOut, false, false)
-        return o to ForkV2MixOverride.Position(now.bar, now.beat, now.nudgeMs, now.sec, want)
-    }
-
     const val NUDGE_REFUSED = "Nudges reach 2 s at most: drag the song instead"
 
     // ---------------------------------------------------------------------------------------------
@@ -326,13 +310,6 @@ object ForkV2EditorGeometry {
         return if (tenths >= 600) "${m + 1}:00.0" else "$m:${if (tenths < 100) "0" else ""}${tenths / 10}.${tenths % 10}"
     }
 
-    /** "1:05": whole seconds (automix-overview.js fmt). */
-    fun clock(t: Double): String {
-        val s = max(0L, jround(t))
-        val r = s % 60
-        return "${s / 60}:${if (r < 10) "0" else ""}$r"
-    }
-
     /** "A mixes out at 3:12.4 (bar 81) · B enters at 0:32.4 (bar 17)": bars count from 1 on screen. */
     fun readout(out: ForkV2MixOverride.Position, `in`: ForkV2MixOverride.Position): String =
         "A mixes out at ${fmtSec(out.sec)}${barNo(out)} · B enters at ${fmtSec(`in`.sec)}${barNo(`in`)}" +
@@ -340,14 +317,6 @@ object ForkV2EditorGeometry {
 
     /** " (bar 81)"; nothing for a position in seconds only, until it is moved (editor.md §6 "Seconds only"). */
     private fun barNo(p: ForkV2MixOverride.Position): String = p.bar?.let { " (bar ${it + 1})" } ?: ""
-
-    /** The mixing clock under the overview: "Mix in 1:05", "Mixing · 0:04 / 0:15", or nothing once it's over. [at]: mix seconds. */
-    fun mixClock(at: Double, D: Double): String = when {
-        at.isNaN() -> ""
-        at < 0 -> "Mix in ${clock(-at)}"
-        at <= D -> "Mixing · ${clock(at)} / ${clock(D)}"
-        else -> ""
-    }
 
     // ---------------------------------------------------------------------------------------------
 

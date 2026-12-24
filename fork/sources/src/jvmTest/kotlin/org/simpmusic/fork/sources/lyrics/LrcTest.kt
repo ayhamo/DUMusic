@@ -65,4 +65,12 @@ class LrcTest {
             assertEquals("Größe", decodeText(bytes))
         }
     }
+
+    @Test
+    fun `words before the first word time stay`() {
+        val lines = parseLyrics("[00:01.00]Hello <00:01.50>world\n[00:03.00]Bye<00:04.00>")!!.lines
+        assertEquals(listOf("Hello world", "Bye"), lines.map { it.text })
+        assertEquals(listOf(LyricsWord(1_000, 1_500, "Hello "), LyricsWord(1_500, 3_000, "world")), lines.first().words)
+        assertEquals(listOf(LyricsWord(3_000, 4_000, "Bye")), lines.last().words)
+    }
 }

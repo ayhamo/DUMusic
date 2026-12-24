@@ -198,21 +198,7 @@ class LoopMaker(
         return Mp4Cutter.cut(head.copyOf(stream.headerEnd.toInt() + 1), youTube.part(stream, range.from, range.to), startSec, endSec)
     }
 
-    /** Things a loop can be made without. An interruption is a cancelled search, not a failure. */
-    private fun <T> optional(
-        what: String,
-        read: () -> T?,
-    ): T? =
-        try {
-            read()
-        } catch (e: Exception) {
-            if (e is InterruptedException || e is java.io.InterruptedIOException || Thread.currentThread().isInterrupted) throw e
-            Logger.w(TAG, "$what not read: ${e.message}")
-            null
-        }
-
     private companion object {
-        const val TAG = "VideoLoops"
         const val LOOP_HEIGHT = 720
         const val SMALL_HEIGHT = 240
         const val MIN_FRAMES = 8
@@ -223,3 +209,19 @@ class LoopMaker(
         const val FLASHES = -1.0
     }
 }
+
+private const val TAG = "VideoLoops"
+
+/** Things a loop can be made without. An interruption is a cancelled search, not a failure; a timeout is a failure. */
+internal fun <T> optional(
+    what: String,
+    read: () -> T?,
+): T? =
+    try {
+        read()
+    } catch (e: Exception) {
+        // OkHttp's timeouts are InterruptedIOExceptions too, so only the thread itself says that it was cancelled.
+        if (e is InterruptedException || Thread.currentThread().isInterrupted) throw e
+        Logger.w(TAG, "$what not read: ${e.message}")
+        null
+    }

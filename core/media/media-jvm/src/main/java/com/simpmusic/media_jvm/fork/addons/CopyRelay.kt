@@ -30,6 +30,7 @@ import okhttp3.Response
 import org.simpmusic.fork.addonplay.files.CopyFile
 import org.simpmusic.fork.addonplay.files.CopyFiles
 import org.simpmusic.fork.addonplay.files.CopyLink
+import org.simpmusic.fork.addonplay.play.NotReached
 import org.simpmusic.fork.addonplay.play.ReadyCopy
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Transport
@@ -51,7 +52,7 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
     private val copies = CopyFiles(client, KEPT_FILES)
 
     /** One copy as mpv knows it. */
-    private class Entry(val link: CopyLink) {
+    private class Entry(val link: CopyLink, val onNotReached: () -> Unit = {}) {
         /** Of [partsOf]; read again when the link was renewed. */
         var parts: CopyParts? = null
         var partsOf: AddonCopy? = null
@@ -75,8 +76,15 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
     /** What mpv opens for [ready]. */
     fun link(ready: ReadyCopy): String = add(entries, ready.copy, Entry(CopyLink({ ready.copy }, { renew(ready) })))
 
-    /** For the comparison, before a copy is anyone's. */
-    fun link(copy: AddonCopy): String = add(compared, copy, Entry(CopyLink({ copy }, { false })))
+    /**
+     * For the comparison, before a copy is anyone's.
+     *
+     * @param onNotReached told when there is no connection to the copy's server; mpv only learns that it failed.
+     */
+    fun link(
+        copy: AddonCopy,
+        onNotReached: () -> Unit = {},
+    ): String = add(compared, copy, Entry(CopyLink({ copy }, { false }), onNotReached))
 
     private fun add(
         to: Latest,
@@ -117,6 +125,7 @@ internal class CopyRelay(client: OkHttpClient, private val renew: suspend (Ready
         } catch (e: IOException) {
             // The player left, as it does at every seek, or it asks for the rest again.
             if (call.response.isCommitted) return
+            if (NotReached.isBehind(e)) entry.onNotReached()
             // The class alone: the message can hold the address.
             Logger.w(TAG, "a copy couldn't be read: ${e.javaClass.simpleName}")
             call.respond(HttpStatusCode.BadGateway)

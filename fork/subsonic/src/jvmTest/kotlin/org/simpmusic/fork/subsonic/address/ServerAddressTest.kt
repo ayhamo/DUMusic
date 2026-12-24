@@ -50,6 +50,7 @@ class ServerAddressTest {
         assertNull(normal("  "))
         assertNull(normal("not a url"))
         assertNull(normal("192.168.1.5:99999"))
+        assertNull(normal("192.168.1.5:0"))
         assertFailsWith<SubsonicException.InvalidAddress> { ServerAddress.of("not a url") }
     }
 

@@ -37,15 +37,21 @@ private fun timedLines(row: String, shift: Long): List<LyricsLine> {
     val content = match.groupValues.last().replace(VOICE, "")
     return LINE_TIME.findAll(match.groupValues[1]).map { time ->
         val start = (time.millis() + shift).coerceAtLeast(0)
-        val words = words(content, shift)
+        val words = words(content, start, shift)
         LyricsLine(start, if (words.isEmpty()) content.trim() else words.joinToString("") { it.text }.trim(), words = words)
     }.toList()
 }
 
-/** Each word lasts until the next time. A time with nothing after it only ends the word before. */
-private fun words(content: String, shift: Long): List<LyricsWord> {
+/**
+ * Each word lasts until the next time. A time with nothing after it only ends the word before. What comes
+ * before the first time is sung from the line's [start].
+ */
+private fun words(content: String, start: Long, shift: Long): List<LyricsWord> {
     val times = WORD_TIME.findAll(content).toList()
-    return times.mapIndexedNotNull { i, time ->
+    val first = times.firstOrNull() ?: return emptyList()
+    val before = content.substring(0, first.range.first)
+    val lead = if (before.isBlank()) null else LyricsWord(start, (first.millis() + shift).coerceAtLeast(start), before)
+    return listOfNotNull(lead) + times.mapIndexedNotNull { i, time ->
         val next = times.getOrNull(i + 1)
         val text = content.substring(time.range.last + 1, next?.range?.first ?: content.length)
         if (text.isBlank()) null else LyricsWord((time.millis() + shift).coerceAtLeast(0), next?.let { it.millis() + shift }, text)

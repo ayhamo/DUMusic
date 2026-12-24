@@ -19,7 +19,6 @@ data class SyncSettings(
     /** The two accounts the memory belongs to. */
     val spotifyUser: String? = null,
     val youtubeChannel: String? = null,
-    val lastRunMs: Long = 0,
     val failures: Int = 0,
     /** Nothing runs before this. */
     val pausedUntilMs: Long = 0,

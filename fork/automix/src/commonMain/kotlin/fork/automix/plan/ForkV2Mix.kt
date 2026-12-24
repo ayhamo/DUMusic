@@ -43,8 +43,7 @@ class ForkV2Mix {
     var t0 = 0.0
     var D = 0.0
 
-    /** The player moves to the next song; its player takes over from the incoming deck no earlier than [elementAt]. */
-    var askAt = 0.0
+    /** The next song's player takes over from the incoming deck no earlier than this. */
     var elementAt = 0.0
     val out = Deck()
     val `in` = Deck()
@@ -59,11 +58,8 @@ class ForkV2Mix {
     val effects: Boolean
         get() = listOf(out, `in`).any { d -> listOf(d.echoSend, d.reverbSend, d.delaySend, d.noise).any { it.moves() } }
 
-    /** The mix's beats on the mix clock (the seek bar pulses on them); null: no beat (a crossfade). */
+    /** The mix's beats on the mix clock; null: no beat (a crossfade). */
     var beats: DoubleArray? = null
-
-    /** Where the mix's pulse ends (the decks hand over to the player). */
-    fun pulseEnd(): Double = if ("loop" == style) elementAt else t0 + D
 
     /** One automation lane, like a Web Audio AudioParam's events: set / linear ramp / exponential ramp. */
     class Lane internal constructor(internal val rest: Double) {
@@ -172,10 +168,6 @@ class ForkV2Mix {
          */
         var bassBand = false
 
-        /** Song seconds of decoded audio the deck needs. */
-        var needFrom = 0.0
-        var needTo = 0.0
-
         /** The unwrapped song second at mix second [t]. */
         fun unwrappedAt(t: Double): Double {
             val n = knotT.size
@@ -237,43 +229,7 @@ class ForkV2Mix {
         internal const val GLIDE_STEP = 0.0025
         internal const val GLIDE_STEP_SEC = 0.25
 
-        /** The player is asked for the next song this long before the deck needs its player. */
-        const val NEXT_LEAD = 2.5
         const val H = 0.025
-
-        internal const val PULSE_REST = 0.1
-        internal const val BREATH_SEC = 1.8
-
-        /**
-         * The seek bar's brightness at mix second t (crossfade.js stepPulse): full on each beat,
-         * (0.5 + 0.5 cos 2πφ)² between, never under PULSE_REST; a slow 1.8 s breath without beats.
-         */
-        fun pulse(beats: DoubleArray?, t: Double): Double {
-            val phase: Double
-            if (beats != null && beats.size > 1 && t >= beats[0] && t < beats[beats.size - 1]) {
-                var k = binarySearch(beats, t)
-                if (k < 0) k = -k - 2
-                phase = (t - beats[k]) / (beats[k + 1] - beats[k])
-            } else {
-                val b = if (beats != null && beats.size > 1) beats[beats.size - 1] - beats[beats.size - 2] else BREATH_SEC
-                val from = if (beats != null && beats.isNotEmpty()) beats[beats.size - 1] else 0.0
-                phase = (((t - from) % b) + b) % b / b
-            }
-            val shape = 0.5 + 0.5 * cos(2 * PI * phase)
-            return PULSE_REST + (1 - PULSE_REST) * shape * shape
-        }
-
-        /** java.util.Arrays.binarySearch(double[], key): the index, or -(insertion point) - 1. */
-        private fun binarySearch(a: DoubleArray, key: Double): Int {
-            var lo = 0
-            var hi = a.size - 1
-            while (lo <= hi) {
-                val mid = (lo + hi) ushr 1
-                val c = a[mid].compareTo(key)
-                if (c < 0) lo = mid + 1 else if (c > 0) hi = mid - 1 else return mid
-            }
-            return -(lo + 1)
-        }
 
         // ---- the blend's shapes ----
 
@@ -478,8 +434,6 @@ class ForkV2Mix {
                 ok.add(doubleArrayOf(m.t0 + G.total + 1, mixOut + B * gb + last))
                 m.out.knots(ok)
                 m.out.stopAt = m.t0 + m.D + 0.2
-                m.out.needFrom = m.takeoverSong - 1
-                m.out.needTo = mixOut + B * gb + last + 1
                 m.outEnd = m.t0 + G.total + max(0.0, outDuration - (mixOut + B * gb)) / last
                 // the next song (deckGlideIn): one rate per beat, ending at x1.0 with the blend
                 val ik = ArrayList<DoubleArray>()
@@ -490,9 +444,6 @@ class ForkV2Mix {
                 m.`in`.knots(ik)
                 m.`in`.runOn = true
                 m.elementAt = m.t0 + G.total + 1
-                m.`in`.needFrom = mixIn - 1
-                m.`in`.needTo = m.`in`.trackAt(m.elementAt) + 30
-                m.askAt = min(min(m.t0 + m.D / 2, m.t0 + m.D - 1.5 - NEXT_LEAD), m.outEnd - 1.5)
                 shape(m, p, rate)
                 return m
             }
@@ -510,8 +461,6 @@ class ForkV2Mix {
             ok.add(doubleArrayOf(m.t0 + m.D + 1, mixOut + (m.D + 1) * R))
             m.out.knots(ok)
             m.out.stopAt = m.t0 + m.D + 0.2
-            m.out.needFrom = m.takeoverSong - 1
-            m.out.needTo = mixOut + (m.D + 1) * R + 1
             m.outEnd = m.t0 + (outDuration - mixOut) / R
 
             // incoming: [rate] through the blend, then back to its own tempo on our deck, 0.25% every
@@ -554,9 +503,6 @@ class ForkV2Mix {
             m.`in`.runOn = true
             m.`in`.runRate = to
             m.elementAt = it + 0.5
-            m.`in`.needFrom = mixIn - 1
-            m.`in`.needTo = m.`in`.trackAt(m.elementAt) + 30
-            m.askAt = min(min(m.t0 + m.D / 2, m.t0 + m.D - 1.5 - NEXT_LEAD), m.outEnd - 1.5)
             shape(m, p, rate)
             return m
         }
@@ -758,19 +704,14 @@ class ForkV2Mix {
             m.out.loopA = lo.loopStart
             m.out.loopB = lo.loopEnd
             m.out.stopAt = x.releaseAt + 0.05
-            m.out.needFrom = lo.loopStart - 1
-            m.out.needTo = lo.loopEnd + 1
             m.`in`.knots(ik)
             m.beats = x.beatTimes.copyOf() // the ramp and the settle bars, up to the handover
             m.`in`.loopA = li.loopStart
             m.`in`.loopB = li.loopEnd
             m.`in`.release = ik[beats][1]
             m.`in`.runOn = true
-            m.`in`.needFrom = li.loopStart - 1
-            m.`in`.needTo = x.elementTrackTime + 30
             m.elementAt = x.elementAt
             m.outEnd = outDuration - m.takeoverSong
-            m.askAt = min(min(x.handoffAt, x.elementAt - 1.5 - NEXT_LEAD), m.outEnd - 1.5)
 
             val cut = ForkV2Planner.BASS_CUT_DB
             m.out.gain.set(0.0, -H).lin(1.0, 0.0).set(1.0, x.enterEnd).lin(0.6, x.rampEnd).lin(0.0, x.releaseAt)

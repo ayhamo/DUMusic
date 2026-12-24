@@ -319,18 +319,6 @@ class ForkV2EditorCasesTest {
     }
 
     @Test
-    fun theStoreMovesTheForksOldLinesInAsTheTableSays() {
-        val moved = ForkV2OverrideStore.migrateLegacyPicks("a->b\tloop\t16\nc->d\tblend\t8\ne->f\tfilter\t32\ng->h\tcrossfade\t8\ni->j\t\t4")
-        assertEquals(5, moved)
-        fun key(k: String) = ForkV2Json.write(ForkV2OverrideStore.overrides.value[k]!!.toJson().filterKeys { it != "savedAt" })
-        assertEquals("""{"v":1,"preset":"loop","engine":3}""", key("a>b"))
-        assertEquals("""{"v":1,"bars":8,"family":"blend","engine":3}""", key("c>d"))
-        assertEquals("""{"v":1,"bars":32,"family":"filter","engine":3}""", key("e>f")) // a picked filter length is kept (editor.md §6, 2026-11-26)
-        assertEquals("""{"v":1,"beatMatch":"off","engine":3}""", key("g>h"))
-        assertEquals("""{"v":1,"bars":4,"engine":3}""", key("i>j"))
-    }
-
-    @Test
     fun nothingButAutoIsNoOverride() {
         assertNull(ForkV2MixOverride.fromJson(json("""{"v":1,"preset":"auto","beatMatch":"auto"}""")))
         // a lock alone keeps nothing: Auto is the reset

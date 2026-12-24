@@ -30,6 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.simpmusic.fork.addonplay.play.NotReached
 import org.simpmusic.fork.addonplay.play.Sound
 import org.simpmusic.fork.addonplay.play.SoundReader
 import org.simpmusic.fork.addons.AddonCopy
@@ -51,7 +52,12 @@ internal class SilentReader(
         videoId: String,
         fromSec: Double,
         seconds: Double,
-    ): Sound? = read(fromSec, seconds) { youtube(videoId) }
+    ): Sound? =
+        try {
+            read(fromSec, seconds) { youtube(videoId) }
+        } catch (_: NotReached) {
+            null
+        }
 
     override suspend fun copy(
         copy: AddonCopy,
@@ -83,7 +89,7 @@ internal class SilentReader(
                 player.addAnalyticsListener(format)
                 player.addListener(
                     object : Player.Listener {
-                        override fun onPlayerError(error: PlaybackException) = taken.fail(error.errorCodeName)
+                        override fun onPlayerError(error: PlaybackException) = taken.fail(error.errorCodeName, NotReached.isBehind(error))
 
                         // A song without a sound this device can decode would otherwise play on in silence.
                         override fun onTracksChanged(tracks: Tracks) {
@@ -103,6 +109,7 @@ internal class SilentReader(
                 val done = withTimeoutOrNull(TIMEOUT_MS) { taken.done.await() } ?: false
                 if (!done) {
                     Logger.w("Addons", "couldn't read a part of a song: ${taken.failed ?: "too slow"}")
+                    if (taken.notReached) throw NotReached()
                     return@withContext null
                 }
                 val duration = player.duration.takeIf { it != C.TIME_UNSET }?.let { it / 1000.0 }
@@ -147,8 +154,16 @@ private class Taken(private val fromSec: Double, private val seconds: Double) {
     private var mono = FloatArray(0)
     private var count = 0
 
-    fun fail(why: String) {
+    @Volatile
+    var notReached = false
+        private set
+
+    fun fail(
+        why: String,
+        notReached: Boolean = false,
+    ) {
         failed = why
+        this.notReached = notReached
         done.complete(false)
     }
 

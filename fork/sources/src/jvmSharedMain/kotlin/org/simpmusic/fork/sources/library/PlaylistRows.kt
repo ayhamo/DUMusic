@@ -13,7 +13,10 @@ import org.simpmusic.fork.sources.model.Listing
 import org.simpmusic.fork.sources.model.Page
 import org.simpmusic.fork.sources.model.everything
 
-/** One place in a server's playlist. [id] names the place, so a song that is there twice has two. [song] is null for a film. */
+/**
+ * One place in a server's playlist. [id] names the place, so a song that is there twice should have two; a
+ * server that gives both the same one can't be told which is meant. [song] is null for a film.
+ */
 internal class PlaylistRow(val id: String, val song: String?)
 
 /** Puts the row [id] at [index]; [after] is the row that then comes before it, null at the top. */
@@ -31,12 +34,15 @@ internal suspend fun allRows(load: suspend (Page) -> Listing<PlaylistRow>): List
 internal fun List<PlaylistRow>.at(positions: Set<Int>): List<String> {
     val songs = filter { it.song != null }
     if (positions.any { it !in songs.indices }) throw playlistChanged()
-    return positions.sorted().map { songs[it].id }
+    val chosen = positions.sorted().map { songs[it].id }
+    if (chosen.any { id -> count { it.id == id } > 1 }) throw sameRows()
+    return chosen
 }
 
 /** The moves, one after the other, that bring the songs in the order [wanted]. What isn't a song keeps its place. */
 internal fun List<PlaylistRow>.movesTo(wanted: List<String>): List<RowMove> {
     if (mapNotNull { it.song }.sorted() != wanted.sorted()) throw playlistChanged()
+    if (distinctBy { it.id }.size != size) throw sameRows()
     val rowsOf = filter { it.song != null }.groupBy { it.song }.mapValues { (_, rows) -> ArrayDeque(rows) }
     val songs = wanted.map { rowsOf.getValue(it).removeFirst().id }.iterator()
     val target = map { if (it.song == null) it.id else songs.next() }
@@ -56,5 +62,8 @@ internal fun List<PlaylistRow>.movesTo(wanted: List<String>): List<RowMove> {
     }
     return moves
 }
+
+private fun sameRows() =
+    SourceException(Problem.NotSupported, "The server can't tell the copies of a song in that playlist apart, so nothing was changed")
 
 internal fun playlistChanged() = SourceException(Problem.Changed, "That playlist was changed somewhere else meanwhile. Open it again and retry")

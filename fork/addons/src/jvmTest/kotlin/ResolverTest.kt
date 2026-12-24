@@ -21,6 +21,7 @@ import org.simpmusic.fork.addons.limits.LimitStore
 import org.simpmusic.fork.addons.net.AddonFailure
 import org.simpmusic.fork.addons.pick.RefusedRow
 import org.simpmusic.fork.addons.pick.RowPicker
+import org.simpmusic.fork.addons.protocol.AddonAddress
 import org.simpmusic.fork.addons.protocol.SearchRow
 import org.simpmusic.fork.addons.resolve.AddonOptions
 import org.simpmusic.fork.addons.resolve.AddonOutcome
@@ -87,6 +88,23 @@ class ResolverTest {
         net.file("cdn.example/two/a", TestFiles.flac(200))
         val copy = assertNotNull(open(two).copy).toString()
         assertTrue("SECRETKEY" !in copy && "SIGNED" !in copy, copy)
+    }
+
+    @Test
+    fun anAddonsOwnErrorTextIsNotRepeated() {
+        addon("one", row("a"), stream = "\"error\":\"key SECRETKEY has run out\"")
+        val notes = open(one).notes()
+        assertTrue("has no file for it" in notes && "SECRETKEY" !in notes, notes)
+    }
+
+    @Test
+    fun aCopyOnAnotherServerComesWithoutTheSignIn() {
+        addon("one", row("a"), stream = "\"manifest\":\"hls\",\"format\":\"flac\",\"headers\":{\"Authorization\":\"secret\",\"Referer\":\"x\"}")
+        net.json("cdn.example/one/a", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS=\"fLaC\"\nhttps://else.example/best")
+        net.json("else.example/best", "#EXTM3U\n#EXTINF:200,\na\n#EXT-X-ENDLIST")
+        val outcome = open(one)
+        assertEquals("https://else.example/best", outcome.copy?.url, outcome.notes())
+        assertEquals(mapOf("Referer" to "x"), outcome.copy?.headers)
     }
 
     @Test
@@ -273,6 +291,19 @@ class ResolverTest {
     fun downloadsAreLeftToAddonsThatAllowThem() {
         addon("one", row("a"), manifest = ""","allowDownloads":false""")
         assertTrue("allows no downloads" in open(one, options = AddonOptions(forDownload = true)).notes())
+    }
+
+    @Test
+    fun aKeyInTheQueryGoesWithEveryRequest() = runBlocking {
+        net.json("query.example/a/manifest.json?key=K/", """{"id":"x","name":"Query"}""")
+        for (pasted in listOf("https://query.example/a/manifest.json?key=K/", "https://query.example/a/?key=K/")) {
+            val found = resolver.discover(pasted)
+            assertEquals("Query" to "https://query.example/a?key=K/", found.manifest.name to found.address)
+        }
+        val search = AddonAddress.endpoint("https://query.example/a?key=K", listOf("search"), listOf("q" to "x"))
+        assertEquals("https://query.example/a/search?key=K&q=x", search)
+        assertTrue(AddonAddress.same("https://query.example/a/manifest.json?key=K", "https://QUERY.example/a?key=K"))
+        assertFalse(AddonAddress.same("https://query.example/a?key=K", "https://query.example/a?key=L"))
     }
 
     @Test

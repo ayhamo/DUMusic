@@ -94,7 +94,7 @@ class MpvAutomixTest {
         }
         runBlocking {
             val analyses =
-                OnnxModels(File(folder, "model_beat_this_final0_q8.onnx"), File(folder, "model_vocals_umxhq_int8.onnx")).use { m ->
+                OnnxModels(File(folder, "model_beat_this_final0_q8.onnx"), File(folder, "fireredvad_aed.onnx")).use { m ->
                     songs.keys.associateWith { id ->
                         checkNotNull(MpvSongDecoder.decode(file(id), File(folder, "$id.pcm"))).use { SongAnalyzer(m.beats, m.vocals).analyse(id, it) }
                     }

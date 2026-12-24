@@ -67,18 +67,6 @@ class ForkV2UnanalysedSavedMixTest {
         assertNull(plan(null, null, 150.0, 10.0, null).warnings)
     }
 
-    @Test
-    fun plannedAgainOnceBothAreAnalysedWithTimeToSpare() {
-        val p = plan(null, null, 243.0, 20.0, saved)
-        // up to the hand-over's lead and 6 s before the mix-out (203.972 - 4 - 6)
-        assertTrue(ForkV2Planner.replanUnanalysed(p, true, 193.9))
-        assertFalse(ForkV2Planner.replanUnanalysed(p, true, 194.0))
-        assertFalse(ForkV2Planner.replanUnanalysed(p, false, 100.0))
-        val both = plan(song("a", 113.07, 243.0), song("b", 113.07, 362.0), 243.0, 20.0, saved)
-        assertFalse(ForkV2Planner.replanUnanalysed(both, true, 100.0))
-        assertFalse(ForkV2Planner.replanUnanalysed(null, true, 100.0))
-    }
-
     /**
      * A saved mix played without beat match lasts its file's seconds, its bars on gridBpm (editor.md §6, ruled 2026-12-08
      * [all]: Just Can't Get Enough -> One Kiss, 16 bars at 128 BPM read here at 90, played 42.5 s for Spotify's 30.0 s).

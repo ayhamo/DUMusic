@@ -17,22 +17,26 @@ import kotlinx.coroutines.async
  * an addon runs out and is kept, even when the race that asked is over. Failures are not kept.
  */
 internal class SharedCalls<K : Any, T>(private val scope: CoroutineScope, private val keepMs: Long, private val now: () -> Long) {
-    private class Entry<T>(val work: Deferred<Result<T>>, val at: Long)
+    private class Entry<T>(val at: Long) {
+        lateinit var work: Deferred<Result<T>>
+
+        /** Set before [work] ends, also when nobody waits for it any more. */
+        @Volatile var failed = false
+    }
 
     private val entries = LinkedHashMap<K, Entry<T>>()
 
     suspend fun get(key: K, ask: suspend () -> T): T {
         val entry = synchronized(entries) {
-            entries[key]?.takeIf { it.work.isActive || now() - it.at < keepMs }
-                ?: Entry(scope.async { runCatching { ask() } }, now()).also {
+            entries[key]?.takeIf { it.work.isActive || !it.failed && now() - it.at < keepMs }
+                ?: Entry<T>(now()).also { new ->
+                    new.work = scope.async { runCatching { ask() }.onFailure { new.failed = true } }
                     entries.remove(key)
-                    entries[key] = it
+                    entries[key] = new
                     trim()
                 }
         }
-        val result = entry.work.await()
-        if (result.isFailure) synchronized(entries) { if (entries[key] === entry) entries.remove(key) }
-        return result.getOrThrow()
+        return entry.work.await().getOrThrow()
     }
 
     /** Drops the finished answers [match] picks; a running request is left to finish. */

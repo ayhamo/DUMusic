@@ -76,6 +76,19 @@ class ManifestCheckTest {
         assertEquals("said lossless, is aac", why("hls", master, ",\"format\":\"flac\""))
     }
 
+    @Test
+    fun aSignInGoesOnlyToTheServerItWasMadeFor() {
+        net.json("else.example/best", media("#EXT-X-MAP:URI=\"init.mp4\""))
+        net.file("else.example/init.mp4", TestFiles.mp4("fLaC", 200, size = 0))
+        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS=\"fLaC\"\nhttps://else.example/best"
+        assertIs<Checked.Good>(check("hls", master, ",\"headers\":{\"Authorization\":\"secret\",\"Referer\":\"x\"}"))
+        assertEquals(
+            listOf<Any?>("https://cdn.example/list" to "secret", "https://else.example/best" to null, "https://else.example/init.mp4" to null),
+            net.asked.map { it.url to it.headers["Authorization"] },
+        )
+        assertEquals(setOf<String?>("x"), net.asked.map { it.headers["Referer"] }.toSet())
+    }
+
     private fun mpd(
         sets: String = "<AdaptationSet mimeType=\"audio/mp4\"><Representation id=\"r1\" codecs=\"mp4a.40.2\" bandwidth=\"320000\"><BaseURL>a.mp4</BaseURL></Representation></AdaptationSet>",
         root: String = "",

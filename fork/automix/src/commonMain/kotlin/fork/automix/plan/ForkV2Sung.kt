@@ -121,9 +121,6 @@ object ForkV2Sung {
         return shapes
     }
 
-    /** [fromLines] then [sungSpansFromLines]; null when nothing is sung (the vocal mask decides). */
-    fun spansOf(lines: List<Line>): Array<DoubleArray>? = sungSpansFromLines(fromLines(lines)).takeIf { it.isNotEmpty() }
-
     /**
      * [spans] with the gaps the vocal mask hears cut out (automix.js `carveSung`). Inside a sung
      * span, a run of one beat or more ([a]'s beat; 0.5 s without a grid) with the mask under
@@ -156,7 +153,7 @@ object ForkV2Sung {
      * the same beat.
      * The extension's PC keyed its cache on the analysis object, which the planner copies
      * on every plan, so it never hit and the mask walk took 77 % of its main thread; here each pair's
-     * re-plan (once a second, `ForkV2Automix.planTransition`'s memo) carved both songs again.
+     * re-plan (once a second) carved both songs again.
      */
     private class Carved(
         val spans: Array<DoubleArray>,
@@ -249,8 +246,7 @@ object ForkV2Sung {
     private val known = MutableStateFlow<Map<String, Known>>(emptyMap())
 
     /**
-     * A song's sung spans from its synced lines, recorded where each app asks for the lyrics the loop
-     * mix reads (the phone's `CrossfadeController.askLyrics`, the PC's `ForkDesktopLoopMix.askLyrics`):
+     * A song's sung spans from its synced lines, recorded where its lyrics are read (`SungLyrics`):
      * null when it has none, which the planner reads as "the vocal mask decides". [loop]: the same for the loop mix
      * ([loopSpansFromLines]).
      */
@@ -263,9 +259,6 @@ object ForkV2Sung {
             m
         }
     }
-
-    /** Whether [id]'s lyrics were asked and answered. */
-    fun known(id: String?): Boolean = id != null && known.value.containsKey(id)
 
     /** [id]'s spans under this rule, or null: none, or not asked yet. */
     fun spansFor(id: String?): Array<DoubleArray>? = id?.let { known.value[it]?.spans }

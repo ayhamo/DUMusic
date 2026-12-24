@@ -558,7 +558,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The mix that plays inside one player; it stands in for the crossfade where both songs are analysed. */ // fork
-    private val songAnalyses = SongAnalyses(context, coroutineScope, copies.youtubeOnly, dataStoreManager) { it.toMedia3MediaItem() } // fork
+    private val songAnalyses = SongAnalyses(context, coroutineScope, copies.youtubeOnly, dataStoreManager, ::inQueue) { it.toMedia3MediaItem() } // fork
     private val automix = Automix(context, coroutineScope, copies.youtubeOnly, songAnalyses::get, { songAnalyses.on }) { songAnalyses.count } // fork
 
     /**
@@ -634,6 +634,8 @@ internal class CrossfadeExoPlayerAdapter(
                 }
             }
     }
+
+    private fun inQueue(id: String): GenericMediaItem? = playlist.toList().firstOrNull { it.mediaId == id } // fork
 
     /** The song playing and the next ones, while crossfade is on Auto and something plays on this phone. */ // fork
     private fun songsToAnalyse(): List<GenericMediaItem> { // fork
@@ -966,7 +968,8 @@ internal class CrossfadeExoPlayerAdapter(
                 // Direction 1: pausing during a crossfade stays on A+1 (the track the UI already
                 // shows) and freezes it in place via the when(internalState) block below — it does
                 // NOT jump back to A.
-                if (isCrossfading && !automix.mixing) { // fork
+                val committed = isCrossfading && !automix.mixing // fork
+                if (committed) { // fork
                     Logger.d(TAG, "Pause: committing incoming (A+1) and pausing in place")
                     commitIncomingAsCurrentInternal()
                 }
@@ -989,6 +992,7 @@ internal class CrossfadeExoPlayerAdapter(
                         Logger.w(TAG, "Pause: Called in invalid state: $internalState")
                     }
                 }
+                if (committed) reportFailedIncoming() // fork: after the pause, so that it loads again paused
             } finally {
                 // Playback has stopped, so a sleep-timer attenuation has served its purpose.
                 // Cleared here rather than by the caller, which cannot tell when this actually
@@ -1041,6 +1045,7 @@ internal class CrossfadeExoPlayerAdapter(
             if (isCrossfading) {
                 Logger.d(TAG, "seekTo: committing incoming (A+1) before seeking")
                 commitIncomingAsCurrentInternal()
+                if (reportFailedIncoming(positionMs)) return@launch // fork
             }
             currentPlayer?.let { player ->
                 try {
@@ -1109,6 +1114,7 @@ internal class CrossfadeExoPlayerAdapter(
             } else if (wasCrossfading) {
                 // A+1 was the last track — stay on it (already promoted), just refresh metadata.
                 forwardingPlayer.notifyMediaItemChanged()
+                reportFailedIncoming() // fork
             }
         }
     }
@@ -1131,6 +1137,7 @@ internal class CrossfadeExoPlayerAdapter(
             // A live broadcast has no start to go back to, so Previous always means the previous track.
             if (position > positionThresholdMs && !isCurrentTrackLive()) {
                 Logger.d(TAG, "seekToPrevious: pos=${position}ms > ${positionThresholdMs}ms — seeking to start")
+                if (wasCrossfading && reportFailedIncoming(0L)) return@launch // fork
                 seekTo(0)
             } else if (hasPreviousMediaItem()) {
                 Logger.d(TAG, "seekToPrevious: pos=${position}ms <= ${positionThresholdMs}ms — going to previous track")
@@ -1138,6 +1145,7 @@ internal class CrossfadeExoPlayerAdapter(
                 skipTo(prevIndex, wasCrossfading) // fork: was seekTo(prevIndex, 0)
             } else if (!isCurrentTrackLive()) {
                 Logger.d(TAG, "seekToPrevious: No previous item, seeking to start")
+                if (wasCrossfading && reportFailedIncoming(0L)) return@launch // fork
                 seekTo(0)
             }
         }
@@ -1160,6 +1168,7 @@ internal class CrossfadeExoPlayerAdapter(
                 skipTo(prevIndex, wasCrossfading) // fork: was seekTo(prevIndex, 0)
             } else {
                 Logger.d(TAG, "seekToPreviousMediaItem: No previous item — no-op")
+                if (wasCrossfading) reportFailedIncoming() // fork
             }
         }
     }
@@ -2405,6 +2414,22 @@ internal class CrossfadeExoPlayerAdapter(
         crossfadeFromIndex = -1
     }
 
+    // fork
+    /**
+     * The listener ignores a song that fails while it fades in. Called once that song is the current one and stays it:
+     * its failure then goes the usual way, a new try from [positionMs] or the next song. False when nothing is wrong.
+     */
+    private fun reportFailedIncoming(positionMs: Long? = null): Boolean {
+        val player = currentPlayer ?: return false
+        val error = player.playerError
+        if (error == null && !soundCannotBeDecoded(player.currentMediaItem?.mediaId, player.currentTracks)) return false
+        Logger.w(TAG, "The song failed while it faded in: ${error?.errorCodeName ?: "no decoder"}")
+        cachedPosition = positionMs ?: player.currentPosition
+        if (error != null) activePlayerListener?.onPlayerError(error) else propagatePlayerError(undecodable())
+        return true
+    }
+    // end fork
+
     // ========== Internal: Track End ==========
 
     /**
@@ -2566,7 +2591,10 @@ internal class CrossfadeExoPlayerAdapter(
                     nextPlayer = cachedPlayerEntry.player
                     nextFilter = cachedPlayerEntry.filter
                     // A precached player sits at 0 with the intro buffered, so this seek stays inside it.
-                    if (incomingStartMs > 0) nextPlayer.seekTo(incomingStartMs)
+                    if (automix.mixing) { // fork: muted first, then a seek drops the intro it has ready to be heard
+                        automix.mute(nextPlayer) // fork
+                        nextPlayer.seekTo(maxOf(1L, incomingStartMs)) // fork: ExoPlayer ignores a seek to 0, where it already is
+                    } else if (incomingStartMs > 0) nextPlayer.seekTo(incomingStartMs) // fork: else
                 } else {
                     val pwf = createExoPlayerInstance(nextMediaItem.mediaId)
                     nextPlayer = pwf.player
@@ -2857,6 +2885,12 @@ internal class CrossfadeExoPlayerAdapter(
                     finalizeCrossfade(nextIndex, nextPlayer)
                 } catch (e: CancellationException) {
                     Logger.d(TAG, "Crossfade cancelled")
+                    // fork: Pause, a seek or Next has made it the current song, or a newer blend has begun
+                    if (nextPlayer === currentPlayer) return@launch // fork
+                    if (secondaryPlayer != null && secondaryPlayer !== nextPlayer) { // fork
+                        nextPlayer.release()
+                        return@launch
+                    }
                     // Cleanup DJ filters
                     currentPlayerFilter?.enabled = false
                     secondaryPlayerFilter?.enabled = false
@@ -3427,6 +3461,7 @@ internal class CrossfadeExoPlayerAdapter(
         // Reset state
         setCrossfading(false)
         crossfadeFromIndex = -1
+        if (reportFailedIncoming()) return // fork
         transitionToState(InternalState.PLAYING)
 
         // Ensure MediaSession notification has correct metadata after crossfade completes.

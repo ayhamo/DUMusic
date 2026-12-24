@@ -116,7 +116,7 @@ class SyncKeeper(
     override suspend fun playlists(): PlaylistsToSync = orTrouble {
         val user = account.connection()?.userId
         PlaylistsToSync(
-            onSpotify = spotify.playlists().whole().filter { it.ownerId == user || it.collaborative }.map { NamedPlaylist(it.id, it.name) },
+            onSpotify = spotify.playlists().whole().filter { it.ownerId == user || it.collaborative }.map { NamedPlaylist(it.id, it.name, own = it.ownerId == user) },
             onYouTube = youtube.playlists().whole().map { NamedPlaylist(it.id, it.name) },
         )
     }

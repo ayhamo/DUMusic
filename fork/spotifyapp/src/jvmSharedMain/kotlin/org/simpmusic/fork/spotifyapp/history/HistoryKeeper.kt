@@ -10,6 +10,7 @@ package org.simpmusic.fork.spotifyapp.history
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.simpmusic.fork.spotify.JobScheduler
 import org.simpmusic.fork.spotify.SpotifyJob
 import org.simpmusic.fork.spotify.history.HistoryImport
@@ -141,8 +143,10 @@ class HistoryKeeper(
     /** The user's choice for a song, for playlists and the history alike. */
     suspend fun choose(songKey: String, song: YouTubeSong?) = editing.withLock { placer.moveTo(songKey, song) }
 
-    override suspend fun unmatched(): List<UnmatchedSong> = placer.unplaced().map {
-        UnmatchedSong(it.match.key, it.match.title, it.match.artists.joinToString(", "), it.plays, it.match.song?.toTrack())
+    override suspend fun unmatched(): List<UnmatchedSong> = withContext(Dispatchers.Default) {
+        placer.unplaced().map {
+            UnmatchedSong(it.match.key, it.match.title, it.match.artists.joinToString(", "), it.plays, it.match.song?.toTrack())
+        }
     }
 
     private fun ImportReport.shown() = HistoryReport(read, added, alreadyThere, ignored, damagedFiles)

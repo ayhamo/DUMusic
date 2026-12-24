@@ -45,7 +45,7 @@ class HistoryTest {
         override suspend fun waitingSongs() =
             rows.values.filter { it.state == ImportedPlay.State.Waiting }.groupingBy { it.songKey }.eachCount()
 
-        override suspend fun count(state: ImportedPlay.State) = rows.values.count { it.state == state }
+        fun count(state: ImportedPlay.State) = rows.values.count { it.state == state }
     }
 
     private class Statistics : PlaybackHistory {
@@ -98,7 +98,7 @@ class HistoryTest {
         assertEquals(200, alpha.listenedSecond)
         assertEquals(50, beta.listenedSecond)
         assertEquals(200, beta.durationSecond)
-        assertEquals(HistoryStatus(counted = 2, tooShort = 0, waiting = 0, songsToFind = 0), placer.status())
+        assertEquals(listOf(2, 0, 0), listOf(ImportedPlay.State.Counted, ImportedPlay.State.TooShort, ImportedPlay.State.Waiting).map(plays::count))
     }
 
     @Test
@@ -188,7 +188,7 @@ class HistoryTest {
         import(file("StreamingHistory0.json", account("2024-08-01 09:00", "Beta", 39_000), account("2024-08-01 09:10", "Beta", 40_000), account("2024-08-01 09:20", "Beta", 160_000)))
         placer.run()
         assertEquals(listOf(40L, 200L), statistics.events.values.sortedBy { it.timestamp }.map { it.listenedSecond })
-        assertEquals(1, placer.status().tooShort)
+        assertEquals(1, plays.count(ImportedPlay.State.TooShort))
     }
 
     @Test
@@ -199,7 +199,7 @@ class HistoryTest {
         val unplaced = placer.unplaced().single()
         assertEquals("Zeta", unplaced.match.title)
         assertEquals(2, unplaced.plays)
-        assertEquals(2, placer.status().waiting)
+        assertEquals(2, plays.count(ImportedPlay.State.Waiting))
 
         placer.moveTo(unplaced.match.key, youtubeSong("vz", "Zeta?"))
         assertEquals(listOf("vz", "vz"), statistics.events.values.map { it.song.videoId })
@@ -218,7 +218,7 @@ class HistoryTest {
         placer.moveTo(key, null)
         placer.run()
         assertEquals(listOf("vb"), statistics.events.values.map { it.song.videoId })
-        assertEquals(1, placer.status().waiting)
+        assertEquals(1, plays.count(ImportedPlay.State.Waiting))
     }
 
     @Test

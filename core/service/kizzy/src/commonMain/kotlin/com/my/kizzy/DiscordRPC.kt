@@ -31,14 +31,12 @@ class DiscordRPC(
             details = song.title,
             state = song.artistName?.joinToString(", "),
             largeImage = song.thumbnails?.takeUnless(::holdsOwnKey)?.let { RpcImage.ExternalImage(it) }, // fork
-            smallImage = RpcImage.ExternalImage(APP_ICON),
+            smallImage = null, // fork: it was SimpMusic's logo
             largeText = song.albumName,
-            smallText = song.artistName?.firstOrNull(),
             buttons =
                 listOfNotNull(
-                    ("Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}").takeUnless { isOwnSong(song.videoId) }, // fork
-                    "Visit SimpMusic" to "https://github.com/maxrave-dev/SimpMusic",
-                ),
+                    ("Listen on YouTube Music" to "https://music.youtube.com/watch?v=${song.videoId}").takeUnless { isOwnSong(song.videoId) }, // fork
+                ).ifEmpty { null }, // fork: an own song has no page to open
             type = Type.LISTENING,
             since = currentTime,
             startTime = calculatedStartTime,
@@ -50,7 +48,5 @@ class DiscordRPC(
     companion object {
         private const val APPLICATION_ID = "1271273225120125040"
         private const val APP_NAME: String = "MusicFork" // fork
-        private const val APP_ICON: String =
-            "https://api.simpmusic.org/storage/v1/object/public/images/logo.png"
     }
 }

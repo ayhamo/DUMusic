@@ -44,6 +44,7 @@ internal fun problemOf(e: SubsonicException): Problem = when (e) {
     is SubsonicException.ServerTooOld,
     is SubsonicException.AppTooOld,
     is SubsonicException.Refused,
+    is SubsonicException.PartialPlaylist,
     -> Problem.Server
     is SubsonicException.PlaylistChanged -> Problem.Changed
 }

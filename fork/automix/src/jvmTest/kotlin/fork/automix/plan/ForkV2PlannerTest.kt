@@ -165,32 +165,6 @@ class ForkV2PlannerTest {
     }
 
     @Test
-    fun keyClashRule() {
-        val a = ForkV2Analysis()
-        val b = ForkV2Analysis()
-        a.camelotNum = 8
-        a.camelotLetter = 'A'
-        a.keyConfidence = 0.8
-        b.camelotNum = 9
-        b.camelotLetter = 'A'
-        b.keyConfidence = 0.8
-        assertNull(ForkV2Planner.keysClash(a, b)) // neighbours
-        b.camelotNum = 7
-        assertNull(ForkV2Planner.keysClash(a, b))
-        b.camelotNum = 8
-        b.camelotLetter = 'B'
-        assertNull(ForkV2Planner.keysClash(a, b)) // relative major
-        a.camelotNum = 12
-        a.camelotLetter = 'B'
-        b.camelotNum = 1
-        assertNull(ForkV2Planner.keysClash(a, b)) // 12 and 1 are neighbours on the wheel
-        b.camelotNum = 3
-        assertNotNull(ForkV2Planner.keysClash(a, b))
-        b.keyConfidence = 0.4
-        assertNull(ForkV2Planner.keysClash(a, b)) // a weak key never clashes
-    }
-
-    @Test
     fun vocalOverlapFromLyricSpans() {
         val a = song("a", 120.0, 200.0, 0.9)
         val b = song("b", 120.0, 180.0, 0.9)

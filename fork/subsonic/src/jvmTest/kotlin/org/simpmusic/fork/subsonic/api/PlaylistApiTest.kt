@@ -99,4 +99,14 @@ class PlaylistApiTest : SubsonicServerTest() {
         server.fail(50, "User is not authorized for the given operation")
         failure<SubsonicException.NotAllowed> { client.playlists.delete("p2") }
     }
+
+    @Test
+    fun `a playlist with songs left out isn't overwritten`() {
+        server.reply(
+            """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","openSubsonic":true,
+                "playlist":{"id":"p1","name":"Evening","songCount":3,"entry":[{"id":"s1","title":"a"},{"id":"s2","title":"b"}]}}}""",
+        )
+        failure<SubsonicException.PartialPlaylist> { client.playlists.reorder("p1", listOf("s2", "s1")) }
+        assertEquals(listOf("getPlaylist"), server.requests.map { it.endpoint })
+    }
 }

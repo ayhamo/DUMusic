@@ -20,7 +20,7 @@ import java.util.Collections
 
 /** Spotify's Web API and sign-in on this machine: a small account, with the calls the sync makes. No real Spotify and no Premium. */
 class TestSpotify : Closeable {
-    class Playlist(val name: String, val owner: String = "me", val ids: MutableList<String> = ArrayList())
+    class Playlist(val name: String, val owner: String = "me", val ids: MutableList<String> = ArrayList(), val collaborative: Boolean = false)
 
     /** Track id to title. */
     val titles = LinkedHashMap<String, String>()
@@ -61,7 +61,7 @@ class TestSpotify : Closeable {
                 """{"id":"$id"}"""
             }
             path == "/me/playlists" ->
-                page(path, from, playlists.map { (id, it) -> """{"id":"$id","name":"${it.name}","owner":{"id":"${it.owner}"},"collaborative":false}""" })
+                page(path, from, playlists.map { (id, it) -> """{"id":"$id","name":"${it.name}","owner":{"id":"${it.owner}"},"collaborative":${it.collaborative}}""" })
             path == "/search" -> """{"tracks":{"items":[]}}"""
             list != null && method == "POST" -> {
                 list.ids += Json.parseToJsonElement(body).jsonObject.getValue("uris").jsonArray.map { it.jsonPrimitive.content.removePrefix("spotify:track:") }

@@ -232,4 +232,10 @@ class FileSourceTest {
         assertEquals(1, source.scan.run().songs)
         assertEquals(1, source.songs().items.size)
     }
+
+    @Test
+    fun `an older index is kept, but for lengths that were made up`() = inTemporaryFolder { folder ->
+        val file = folder.put("index.json", """{"version":1,"files":[{"path":"a.mp3","tags":{"title":"A"}},{"path":"b.wma","tags":{"title":"B"}}]}""".encodeToByteArray())
+        assertEquals(listOf("a.mp3" to "A", "b.wma" to null), FileIndex(file).load().map { it.path to it.tags?.title })
+    }
 }

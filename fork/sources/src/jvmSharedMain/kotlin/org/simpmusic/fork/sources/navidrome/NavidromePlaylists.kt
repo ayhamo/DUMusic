@@ -41,7 +41,10 @@ internal class NavidromePlaylists(
 
         override suspend fun add(playlist: SourceKey, songs: List<SourceKey>) = translated { api.add(playlist.id(), songs.ids()) }
 
-        override suspend fun remove(playlist: SourceKey, positions: Set<Int>) = translated { api.remove(playlist.id(), positions) }
+        override suspend fun remove(playlist: SourceKey, positions: Set<Int>) = translated {
+            api.whole(playlist.id())
+            api.remove(playlist.id(), positions)
+        }
 
         override suspend fun reorder(playlist: SourceKey, songs: List<SourceKey>) =
             translated { api.reorder(playlist.id(), songs.ids()) }

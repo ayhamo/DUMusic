@@ -9,9 +9,7 @@ package fork.automix.plan
 /**
  * One song's analysis, field for field the extension's (with
  * contentEndSec and musicVideo), with the same JSON names so a saved analysis reads the same
- * on both. A missing value is NaN ("null" in the JSON). A port of the phone's Analysis.java;
- * the fork's own [fork.automix.plan.TrackAnalysis] is a different shape (see
- * [ForkV2FromTrackAnalysis]).
+ * on both. A missing value is NaN ("null" in the JSON). A port of the phone's Analysis.java.
  */
 class ForkV2Analysis {
     var fileKey: String? = null
@@ -55,7 +53,7 @@ class ForkV2Analysis {
     var bassCurve: Curve? = null
     var loudnessCurve: Curve? = null
 
-    /** The song's mean square every [ForkV2Sections.BIN_SEC] (evidence ev3), for its intro and outro the PC's way. */
+    /** The song's mean square at every [Curve.step] (evidence ev3), for its intro and outro the PC's way. */
     var powerCurve: Curve? = null
     var chroma: DoubleArray? = null
     var chromaCurve: ChromaCurve? = null

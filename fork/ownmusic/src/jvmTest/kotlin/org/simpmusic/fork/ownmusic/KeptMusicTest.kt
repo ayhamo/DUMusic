@@ -119,6 +119,23 @@ class KeptMusicTest {
         assertNotNull(kept.song(key(ItemKind.Song, "1")))
     }
 
+    /** What KeptMusicWorker does in an app that is already running. */
+    @Test
+    fun askingAgainAfterAFailedRoundFetchesTheRest(): Unit = runBlocking {
+        server.albums["A"] = listOf(song("1"))
+        server.off = true
+        val kept = kept()
+        kept.keep(album)
+        kept.settled()
+        server.off = false
+        kept.start()
+        kept.settled()
+        assertEquals(0, onDisk())
+        kept.sync()
+        kept.settled()
+        assertEquals(1, onDisk())
+    }
+
     @Test
     fun aReplacedFileIsFetchedAgain(): Unit = runBlocking {
         server.albums["A"] = listOf(song("1"))

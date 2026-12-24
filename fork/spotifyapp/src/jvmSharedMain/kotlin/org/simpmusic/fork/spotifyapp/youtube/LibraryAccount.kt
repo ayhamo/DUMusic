@@ -61,7 +61,10 @@ class LibraryAccount(
 
     override suspend fun removeFromPlaylist(id: String, videoIds: List<String>, before: suspend () -> Unit) {
         val wanted = videoIds.toSet()
-        val rows = rows(pageOf(id) ?: return).items.filter { it.song.videoId in wanted }
+        val listed = rows(pageOf(id) ?: return)
+        // A song on a page that didn't come would stay and still be noted as taken away.
+        if (!listed.complete) throw IOException("not the whole playlist")
+        val rows = listed.items.filter { it.song.videoId in wanted }
         each(rows, before) { row -> calls.remove(id, row.song.videoId, row.setVideoId ?: throw IOException("a song without its place in the playlist")) }
     }
 

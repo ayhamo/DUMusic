@@ -37,6 +37,17 @@ object Links {
         }
     }
 
+    /** Whether [a] and [b] have the same scheme, host and port. */
+    private fun sameOrigin(a: String, b: String): Boolean {
+        val x = a.trim().toHttpUrlOrNull() ?: return false
+        val y = b.trim().toHttpUrlOrNull() ?: return false
+        return x.scheme == y.scheme && x.host == y.host && x.port == y.port
+    }
+
+    /** What of [headers], given for the link [home], may go to [link]: a sign-in is only for the server it was made for. */
+    fun headersFor(headers: Map<String, String>, home: String, link: String): Map<String, String> =
+        if (sameOrigin(home, link)) headers else headers.filterKeys { !it.equals("Authorization", ignoreCase = true) }
+
     /** The host alone, the only part of a link that may be shown: the rest can hold the user's key. */
     fun shownHost(link: String): String = link.trim().toHttpUrlOrNull()?.host ?: "a link with no host"
 

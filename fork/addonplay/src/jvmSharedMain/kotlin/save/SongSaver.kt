@@ -162,8 +162,6 @@ internal class SongSaver(
         }
     }
 
-    private class DiskTrouble(cause: Throwable) : Exception(cause)
-
     private inline fun <T> disk(block: () -> T): T = try {
         block()
     } catch (e: BrokenFile) {

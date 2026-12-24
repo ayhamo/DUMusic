@@ -18,7 +18,7 @@ import kotlin.math.sqrt
 
 /**
  * Fork: the effect returns and the noise of an Automix mix's Effects lane (the extension's spec/automix/editor.md §12,
- * crossfade.js fxBus, fxSends, hallImpulse, noiseBuffer), shared by the PC's mixer and the phone's sinks.
+ * crossfade.js fxBus, fxSends, hallImpulse, noiseBuffer), one set for both decks.
  *
  * - The decks' sends (each deck's sound after its fader, EQ and filters, times its send curve) feed three returns that
  *   play into the mix next to the decks and ring on after it: a tail is never cut at the window's end.
@@ -31,83 +31,22 @@ import kotlin.math.sqrt
  * - The noise: white noise through a 1.5 kHz high-pass at its level × 0.25 (−12 dB at 1), not under any fader. Two
  *   sources ([render]'s two levels: the outgoing and the incoming deck's), independent as the extension's two nodes are.
  *
- * Two ways in: the phone's sink runs one deck ([process]: the sends from [aim], taken from the block it is given), the
- * PC's mixer runs both into one set of returns ([begin], [send], [render]). Audio thread only, except the aims.
+ * Per block: [begin], [send] for each sample of each deck, [render].
  */
 class ForkMixFx {
 
-    @Volatile private var aimSends = FloatArray(3)
-    @Volatile private var aimNoise = 0f
     @Volatile private var echoSec = 0.375 // (DelayNode's delayTime as the extension creates it)
     @Volatile private var delaySec = 0.25
-    @Volatile private var clearPending = false
 
     /** Whether a return still rings or noise plays: the deck's block isn't passed through untouched. */
     @Volatile var ringing = false
         private set
-
-    /** The phone's one deck: its sends (echo, reverb, delay, 0..1) and its noise (0..1), any thread. */
-    fun aim(echo: Float, reverb: Float, delay: Float, noise: Float) {
-        aimSends = floatArrayOf(clean(echo), clean(reverb), clean(delay))
-        aimNoise = clean(noise)
-    }
 
     /** The echo's and the delay's seconds (editor.md §12 rule 3: set at the window's start; up to 3 s, as the extension's). */
     fun times(echoSec: Double, delaySec: Double) {
         if (echoSec > 0 && echoSec.isFinite()) this.echoSec = min(MAX_DELAY_SEC, echoSec)
         if (delaySec > 0 && delaySec.isFinite()) this.delaySec = min(MAX_DELAY_SEC, delaySec)
     }
-
-    /** The mix is over: nothing sent, no noise; the returns ring on by themselves. */
-    fun rest() = aim(0f, 0f, 0f, 0f)
-
-    /** A seek or a torn-down sink: silent at once, with no history. */
-    fun clear() {
-        rest()
-        clearPending = true
-    }
-
-    /** Whether [process] would touch a block: something is aimed, or a return rings. */
-    val busy: Boolean get() = ringing || aimNoise > 0f || aimSends.any { it > 0f }
-
-    private fun clean(v: Float) = if (v.isNaN()) 0f else v.coerceIn(0f, 1f)
-
-    // ───────── the one-deck path (the phone's sink) ─────────
-
-    private val lastSends = FloatArray(3)
-    private var lastNoise = 0f
-
-    /**
-     * The phone's deck: [samples] (interleaved, after the deck's fader) sent to the returns as aimed, ramped from the last
-     * block's sends; the returns and the noise added to them in place. Not busy: untouched.
-     */
-    fun process(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
-        if (channelCount < 1 || sampleRate <= 0 || sampleCount <= 0) return
-        val sends = aimSends
-        val noise = aimNoise
-        if (!ringing && !clearPending && noise == 0f && lastNoise == 0f && sends.all { it == 0f } && lastSends.all { it == 0f }) return
-        val frames = sampleCount / channelCount
-        begin(frames, channelCount, sampleRate)
-        if (sends.any { it > 0f } || lastSends.any { it > 0f }) {
-            for (k in 0..2) {
-                val a = lastSends[k]
-                val b = sends[k]
-                if (a == 0f && b == 0f) continue
-                val into = inputs[k]
-                fed[k] = true
-                for (f in 0 until frames) {
-                    val g = a + (b - a) * (f + 1) / frames
-                    val base = f * channelCount
-                    for (c in 0 until channelCount) into[base + c] += samples[base + c] * g
-                }
-            }
-        }
-        sends.copyInto(lastSends)
-        render(samples, frames, lastNoise, noise, 0f, 0f)
-        lastNoise = noise
-    }
-
-    // ───────── the two-deck path (the PC's mixer) ─────────
 
     private var inputs = arrayOf(FloatArray(0), FloatArray(0), FloatArray(0))
     private val fed = BooleanArray(3)
@@ -121,14 +60,7 @@ class ForkMixFx {
         for (k in 0..2) inputs[k].fill(0f, 0, n)
         fed.fill(false)
         if (channelCount != channels || sampleRate != rate) {
-            clearPending = false
             setUp(channelCount, sampleRate)
-        } else if (clearPending) {
-            // A seek, flush or reset on the same format: silence what is there. It ran [setUp] before, which made a new
-            // hall (its impulse and ~226 FFTs) and ~2.4 MB of delay lines on the audio thread at every flush (audit
-            // 2026-11-26 part 1b #1).
-            clearPending = false
-            silence()
         }
     }
 
@@ -203,8 +135,6 @@ class ForkMixFx {
         reverb?.reset()
         quiet.fill(Int.MAX_VALUE / 2)
         ringing = false
-        lastSends.fill(0f)
-        lastNoise = 0f
     }
 
     /** A feedback delay on return [k]: its line read [the time] back, fed the send plus [fb] of what it played. */

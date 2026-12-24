@@ -66,13 +66,10 @@ class CopyParts(
             }
         }
 
-        /** [url] belongs to [copy]; its sign-in goes only to the host it was made for. */
+        /** [url] belongs to [copy]; its sign-in goes only to the server it was made for. */
         fun request(copy: AddonCopy, url: String, from: Long = 0, length: Long? = null): Request.Builder {
             val request = Request.Builder().url(url)
-            val home = Request.Builder().url(copy.url).build().url
-            copy.requestHeaders.forEach { (name, value) ->
-                if (request.build().url.host == home.host || !name.equals("Authorization", ignoreCase = true)) request.header(name, value)
-            }
+            Links.headersFor(copy.requestHeaders, copy.url, url).forEach { (name, value) -> request.header(name, value) }
             if (from > 0 || length != null) request.header("Range", "bytes=$from-${length?.let { from + it - 1 } ?: ""}")
             return request
         }

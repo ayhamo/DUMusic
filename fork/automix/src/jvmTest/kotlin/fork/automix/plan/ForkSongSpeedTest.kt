@@ -93,6 +93,47 @@ class ForkSongSpeedTest {
         assertNull(d.`in`["rate"])
     }
 
+    /** A saved mix without beat match, A (90 BPM, 220 s) at x0.95. */
+    private fun savedAtSpeed(json: String): ForkV2Planner.Plan {
+        val s = ForkV2Planner.Settings()
+        s.speedOut = 0.95
+        return ForkV2Planner.plan(
+            s, "a", "b", song("a", 90.0, 220.0, 0.9), song("b", 124.0, 200.0, 0.9), 220.0, 20.0, 24.5, null,
+            ForkV2MixOverride.fromJson(ForkV2Json.parse(json)),
+        )
+    }
+
+    /** A length is A's song seconds: at x0.95 it lasts that over 0.95 (automix.js overlap, pinnedSec). */
+    @Test
+    fun aLengthWithoutBeatMatchLastsLongerAtASlowerSpeed() {
+        // 16 bars at the file's 128 BPM: 30 s of A
+        val placed = savedAtSpeed("""{"v":1,"beatMatch":"off","bars":16,"gridBpm":128,"window":{"out":{"sec":180.0},"in":{"sec":4.0}}}""")
+        assertEquals("crossfade", placed.style)
+        assertEquals(30 / 0.95, placed.durationSec, 1e-9)
+        assertEquals(180.0, placed.mixOutTrackTime, 1e-9)
+        // not placed: the same 30 s of A before its end
+        val last = savedAtSpeed("""{"v":1,"beatMatch":"off","bars":16,"gridBpm":128}""")
+        assertEquals(30 / 0.95, last.durationSec, 1e-9)
+        assertEquals(220 - 0.3 - 30, last.mixOutTrackTime, 1e-9)
+        // a hand-over's or a plain fade's: 8 bars of 2 s
+        val s = ForkV2Planner.Settings()
+        s.pinned = 8
+        assertEquals(16.0, ForkV2Planner.pinnedSec(s, song("a", 120.0, 200.0, 0.9)), 1e-9)
+        s.speedOut = 0.95
+        assertEquals(16 / 0.95, ForkV2Planner.pinnedSec(s, song("a", 120.0, 200.0, 0.9)), 1e-9)
+    }
+
+    /** Drawn beats without beat match pass at A's speed; the Looping lane stays in A's song seconds (automix.js plan). */
+    @Test
+    fun drawnBeatsPassAtTheSongsSpeedAndTheLoopStaysInSongSeconds() {
+        val lanes = """{"volume":{"unit":"beat","out":[[0,1],[32,1],[32,0]],"in":[[0,1],[32,1]]},"eq":"none","effect":"none","looping":"loop4"}"""
+        val p = savedAtSpeed("""{"v":1,"preset":"custom","lanes":$lanes,"beatMatch":"off","bars":8,"gridBpm":120,"window":{"out":{"sec":180.0}}}""")
+        assertEquals("custom", p.preset, p.warnings.toString())
+        assertEquals(16 / 0.95, p.durationSec, 1e-9)
+        assertEquals(32 * 0.5 / 0.95, p.curves!!.out["gain"]!!.last()[0], 1e-3) // beat 32 is the mix's end
+        assertEquals(4 * 0.5, p.loopSec, 1e-9)
+    }
+
     @Test
     fun withoutSpeedsThePlanIsAsBefore() {
         val p = plan(ForkV2Planner.Settings(), song("a", 120.0, 200.0, 0.9), song("b", 120.0, 180.0, 0.9), 60.0)

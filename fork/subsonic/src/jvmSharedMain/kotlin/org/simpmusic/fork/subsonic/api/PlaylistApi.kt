@@ -22,6 +22,14 @@ class PlaylistApi internal constructor(private val transport: Transport) {
             it.playlist ?: throw SubsonicException.NotFound("The server doesn't have that playlist")
         }
 
+    /**
+     * A playlist that is about to be changed, or [SubsonicException.PartialPlaylist] when the server left songs
+     * out: places in a part of a list are the wrong ones, and putting it back would lose the rest.
+     */
+    suspend fun whole(id: String): PlaylistWithSongs = playlist(id).also {
+        if ((it.songCount ?: 0) > it.songs.size) throw SubsonicException.PartialPlaylist()
+    }
+
     /** The new playlist's id. */
     suspend fun create(name: String, songIds: List<String> = emptyList()): String {
         val id = transport.call("createPlaylist", params("name" to name, "songId" to songIds)) { it.playlist?.id }
@@ -40,7 +48,7 @@ class PlaylistApi internal constructor(private val transport: Transport) {
     suspend fun add(id: String, songIds: List<String>) =
         songIds.chunked(SONGS_PER_REQUEST).forEach { update(id, "songIdToAdd" to it) }
 
-    /** Removes the songs at [positions], counted from 0. */
+    /** Removes the songs at [positions], counted from 0 in the [whole] list. */
     suspend fun remove(id: String, positions: Collection<Int>) {
         if (positions.isNotEmpty()) update(id, "songIndexToRemove" to positions.distinct())
     }
@@ -48,10 +56,10 @@ class PlaylistApi internal constructor(private val transport: Transport) {
     /**
      * Puts the same songs in a new order. Subsonic can only replace the whole list, which would undo a
      * change made on another device meanwhile, so the list is read again first and has to hold exactly
-     * these songs; else [SubsonicException.PlaylistChanged].
+     * these songs; else [SubsonicException.PlaylistChanged], or what [whole] throws.
      */
     suspend fun reorder(id: String, songIds: List<String>) {
-        val now = playlist(id).songs.map { it.id }
+        val now = whole(id).songs.map { it.id }
         if (now == songIds) return
         if (now.sorted() != songIds.sorted()) throw SubsonicException.PlaylistChanged()
         transport.call("createPlaylist", params("playlistId" to id, "songId" to songIds)) {}

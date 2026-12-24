@@ -35,13 +35,22 @@ internal class SpotifyFinder(private val api: DeveloperApi, private val time: Ti
         }
         val found = HashMap<String, String>()
         val missing = notOnSpotify.toMutableMap()
+        val refused = ArrayList<String>()
         for ((index, song) in due.withIndex()) {
             if (index == limit) return Result(found, missing, unfinished = true)
             val results = try {
                 api.search("${SongKey.name(song.title)} artist:${ArtistNames.main(song.artists.first().name)}")
             } catch (_: SpotifyException.Unavailable) {
                 return Result(found, missing, unfinished = true) // not an answer, so nothing is noted as missing
+            } catch (e: SpotifyException) {
+                if (e !is SpotifyException.UnknownAnswer && e !is SpotifyException.NotFound) throw e
+                // One such answer is about the song. Several in a row are about Spotify, and say nothing of the songs.
+                refused += song.videoId
+                if (refused.size == MOST_REFUSED) return Result(found, missing - refused.toSet(), unfinished = true)
+                missing[song.videoId] = time.now()
+                continue
             }
+            refused.clear()
             val verdict = MatchJudge.judge(song.recording(), results.map { it.recording() })
             val best = verdict.best
             if (verdict.certainty == Certainty.Sure && best != null && best.durationMs > 0) {
@@ -52,5 +61,9 @@ internal class SpotifyFinder(private val api: DeveloperApi, private val time: Ti
             }
         }
         return Result(found, missing, unfinished = false)
+    }
+
+    private companion object {
+        const val MOST_REFUSED = 5
     }
 }

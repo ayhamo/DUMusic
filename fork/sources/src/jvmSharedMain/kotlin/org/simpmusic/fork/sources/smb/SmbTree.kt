@@ -22,9 +22,11 @@ import java.io.IOException
  *
  * Servers close idle connections, so when one turns out to be gone, the call is made once more on a new
  * one. A "no" from the server is never retried: a wrong password sent again and again locks accounts.
+ * After [close] there is no new connection: a song still playing would open one that nobody ends.
  */
 internal class SmbTree(private val folder: String, private val connect: () -> SmbShare) : FileTree {
     private var share: SmbShare? = null
+    private var closed = false
 
     override fun list(folder: String): List<TreeEntry> = withShare { share ->
         share.list(full(folder)).filterNot { it.name == "." || it.name == ".." }
@@ -37,6 +39,11 @@ internal class SmbTree(private val folder: String, private val connect: () -> Sm
 
     @Synchronized
     override fun close() {
+        closed = true
+        hangUp()
+    }
+
+    private fun hangUp() {
         try {
             share?.close()
         } catch (_: IOException) {
@@ -68,12 +75,15 @@ internal class SmbTree(private val folder: String, private val connect: () -> Sm
     }
 
     @Synchronized
-    private fun current(): SmbShare = share ?: connect().also { share = it }
+    private fun current(): SmbShare {
+        if (closed) throw SourceException(Problem.Login, "This source was removed, or needs you to sign in again")
+        return share ?: connect().also { share = it }
+    }
 
     /** Unless another thread has already replaced it. */
     @Synchronized
     private fun drop(broken: SmbShare) {
-        if (share === broken) close()
+        if (share === broken) hangUp()
     }
 
     /** Has a handle of its own, so that a song playing and a cover loading don't disturb each other. */

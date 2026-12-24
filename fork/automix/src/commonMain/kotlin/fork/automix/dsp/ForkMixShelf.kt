@@ -38,17 +38,15 @@ import kotlin.math.tan
  * extension feeds the beat before the catch into a one-beat delay line with feedback 0.53. With the
  * send open for exactly one beat and a delay of one beat, what comes out from the catch on is that
  * beat again and again, each pass 0.53 of the last: so the shelf keeps the last beat it passed
- * ([echoRecord], [listen]) and, on [echoCatch], cuts the dry sound in 10 ms and plays that beat back
+ * ([echoRecord]) and, on [echoCatch], cuts the dry sound in 10 ms and plays that beat back
  * under the decay for the echo's 8 beats, its last 50 ms faded. The deck's fader stays up meanwhile
  * (the dry cut is here), so the repeats are heard over the next song.
  *
  * An editor mix's Effects lane, mid band and Looping lane (editor.md §12, §13) ride here too:
  * - the mid band: a 1 kHz peaking filter, Q 0.7, between the shelves ([aimMid]); 0 dB at rest, passed through;
- * - the Looping lane ([loopStart]): from the block it is asked on, the next [loopStart]'s seconds of the deck repeat
- *   until [loopStop], before the filters, so they still move over it;
- * - on the phone, the deck's fader ([aimFader]; its player's volume held at 1), and after it [fx]: the deck's sends to
- *   the effect returns and its noise ([ForkMixFx]), which ring on after the fader is down. The PC fades in its mixer
- *   and runs one [ForkMixFx] for both decks there.
+ * - the Looping lane ([loopStart]): from the block it is asked on, the next [loopStart]'s seconds of the deck repeat,
+ *   before the filters, so they still move over it.
+ * The mixer fades the decks and runs one [ForkMixFx] for both.
  */
 @OptIn(ExperimentalAtomicApi::class)
 class ForkMixShelf {
@@ -76,33 +74,9 @@ class ForkMixShelf {
     private var midState = FloatArray(0)
     private val midCoef = FloatArray(5)
 
-    /** The phone's effect returns and noise for this deck (after [aimFader]'s fader). */
-    val fx = ForkMixFx()
-
-    /**
-     * The fader's aim, the main thread's only write to it: 0..1 aimed, NaN released (glide back to 1, then let go). The
-     * audio thread alone owns [faderOn] and [fader]. Both threads wrote faderOn and a release flag before, so an aim
-     * landing as the audio thread finished a release (it saw faderOn still set, skipped its snap, then the audio thread
-     * cleared faderOn) left the new mix's fader off and its deck at full level (audit 2026-11-26 part 1b #3).
-     */
-    @Volatile private var targetFader = Float.NaN
-
-    /** [reset]'s ask: off at once, at 1, no glide (consumed by the audio thread before it reads [targetFader]). */
-    @Volatile private var faderDropPending = false
-    private var faderOn = false
-    private var fader = 1f
-
     /** The mid band's aim in dB (editor.md §12; 0: flat), any thread. */
     fun aimMid(db: Float) {
         targetMidDb = if (db.isNaN()) 0f else db.coerceIn(-24f, 0f)
-    }
-
-    /**
-     * The phone's in-sink fader (editor.md §12: the sends are taken after it, the noise and the returns after that): its
-     * first aim starts there with no glide (the incoming deck is silent then), later ones glide 5 ms per full swing.
-     */
-    fun aimFader(g: Float) {
-        targetFader = if (g.isNaN()) 1f else g.coerceIn(0f, 1f)
     }
 
     // ───────── B's late entry (mix-file.md rule 2) ─────────
@@ -122,11 +96,6 @@ class ForkMixShelf {
         if (lateGate != 1) return
         lateRiseFrom = true
         lateGate = 2
-    }
-
-    /** No late entry: the gate is out of the way. */
-    fun lateOff() {
-        lateGate = 0
     }
 
     /** [lateHold]'s silence, then [lateOpen]'s rise, frame by frame. */
@@ -153,18 +122,9 @@ class ForkMixShelf {
         }
     }
 
-    /** The mix is over: the fader back up, the mid band flat, nothing sent and no loop; the returns ring on. */
-    fun fxRest() {
-        targetFader = Float.NaN
-        targetMidDb = 0f
-        fx.rest()
-        loopStop()
-    }
-
     // ───────── the Looping lane ─────────
 
     @Volatile private var loopAsk = 0.0
-    @Volatile private var loopStopPending = false
     private var loopBuf = FloatArray(0)
     private var loopLen = 0
     private var loopFilled = 0
@@ -172,34 +132,16 @@ class ForkMixShelf {
     private var loopChannels = 0
     private var loopRate = 0
 
-    /** Written by the audio thread only ([loop]), read by [loopStart] on the main thread. */
+    /** Written by the audio thread only ([loop]), read by [loopStart]. */
     @Volatile private var loopOn = false
 
-    /**
-     * From the next block, the next [sec] seconds of this deck repeat (once until [loopStop]). A stop the audio thread
-     * hasn't reached yet doesn't hold a new start back: [loop] takes the stop first, then this. It did before, and a
-     * sink whose player was retired before another block ran kept loopOn for good, so a later mix's Looping lane on it
-     * never engaged (audit 2026-11-26 part 1b #2).
-     */
+    /** From the next block, the next [sec] seconds of this deck repeat, until the format changes. */
     fun loopStart(sec: Double) {
-        // (the stop read before the loop: [loop] clears loopOn before it clears the stop, so no order of the two threads
-        // reads a loop on with its stop already gone)
-        if (!(sec > 0) || !sec.isFinite() || loopAsk > 0 || (!loopStopPending && loopOn)) return
+        if (!(sec > 0) || !sec.isFinite() || loopAsk > 0 || loopOn) return
         loopAsk = sec
     }
 
-    fun loopStop() {
-        loopAsk = 0.0
-        loopStopPending = true
-    }
-
     private fun loop(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
-        if (loopStopPending) {
-            // (loopOn first: [loopStart] reading between the two writes sees the stop pending or the loop off, never
-            // a loop on with no stop to come)
-            loopOn = false
-            loopStopPending = false
-        }
         // what it kept is in another format now: played on, it would come out at the wrong speed or channel layout
         if (loopOn && (channelCount != loopChannels || sampleRate != loopRate)) loopOn = false
         val ask = loopAsk
@@ -260,45 +202,10 @@ class ForkMixShelf {
         targetHighPassHz = if (highPassHz.isNaN()) OFF_HZ else highPassHz.coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
     }
 
-    /** All flat and open. */
-    fun open() = set(0f, 0f)
-
     /** Jumps to these settings with no glide and no history (a new mix on a deck that held another's). */
     fun snap(lowDb: Float, highDb: Float, lowPassHz: Float = OPEN_HZ, highPassHz: Float = OFF_HZ, bassBand: Boolean = false) {
         set(lowDb, highDb, lowPassHz, highPassHz, bassBand)
         snapPending = true
-    }
-
-    /**
-     * Starts flat and open with no history, then glides to these settings: a deck that is already
-     * playing when a mix begins. A [snap] there would jump an audible song straight into the curve's
-     * first cut (Advanced AutoDJ's filter mix starts the outgoing low-pass at 7 kHz): a click and a
-     * sudden dulling, where the transition filters this replaced glided in from open.
-     */
-    fun startOpen(lowDb: Float, highDb: Float, lowPassHz: Float = OPEN_HZ, highPassHz: Float = OFF_HZ, bassBand: Boolean = false) {
-        set(lowDb, highDb, lowPassHz, highPassHz, bassBand)
-        openPending = true
-    }
-
-    @Volatile private var openPending = false
-
-    /** A seek: the filters' history is from before it, so the next block starts clean at the aimed gains. */
-    fun flush() {
-        snapPending = true
-        echoPark() // what it kept is from before the seek
-        fx.clear()
-        loopStop()
-    }
-
-    /** The sink is torn down: flat, with no history. */
-    fun reset() {
-        snap(0f, 0f)
-        echoPark()
-        targetMidDb = 0f
-        targetFader = Float.NaN
-        faderDropPending = true
-        fx.clear()
-        loopStop()
     }
 
     val isShaping: Boolean
@@ -306,59 +213,18 @@ class ForkMixShelf {
             !flat(targetMidDb) || !flat(midDb) || cutting(targetLowPassHz, targetHighPassHz) || cutting(lowPassHz, highPassHz)
 
 
-    /** Whether [fade] has anything to do: the fader is on, aimed, or a reset waits (audio thread). */
-    private val faderBusy: Boolean get() = faderOn || faderDropPending || !targetFader.isNaN()
-
     /** Interleaved [samples], [sampleCount] of them, in place. */
     fun process(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
         if (channelCount < 1 || sampleRate <= 0 || sampleCount <= 0) return
-        if (loopOn || loopAsk > 0 || loopStopPending) loop(samples, sampleCount, channelCount, sampleRate)
+        if (loopOn || loopAsk > 0) loop(samples, sampleCount, channelCount, sampleRate)
         shape(samples, sampleCount, channelCount, sampleRate)
-        if (faderBusy) fade(samples, sampleCount, channelCount, sampleRate)
-        fx.process(samples, sampleCount, channelCount, sampleRate)
         if (lateGate != 0) gate(samples, sampleCount, channelCount, sampleRate)
-    }
-
-    /** The in-sink fader, ramped per frame at most [FADER_SEC] for a full swing; back at 1 with nothing aimed, it lets go. */
-    private fun fade(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
-        if (faderDropPending) {
-            faderDropPending = false
-            faderOn = false
-            fader = 1f
-        }
-        val aimed = targetFader
-        if (!faderOn) {
-            if (aimed.isNaN()) return
-            // the first aim starts there with no glide (the incoming deck is silent then)
-            faderOn = true
-            fader = aimed
-        }
-        val target = if (aimed.isNaN()) 1f else aimed
-        val step = 1f / (FADER_SEC * sampleRate)
-        val frames = sampleCount / channelCount
-        for (f in 0 until frames) {
-            val d = target - fader
-            fader = if (kotlin.math.abs(d) <= step) target else fader + if (d > 0) step else -step
-            if (fader == 1f) continue
-            val base = f * channelCount
-            for (c in 0 until channelCount) samples[base + c] *= fader
-        }
-        if (aimed.isNaN() && fader == 1f) faderOn = false
     }
 
     private fun shape(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
         seenRate = sampleRate
         seenChannels = channelCount
         val echoOn = echoBusy()
-        if (openPending) {
-            openPending = false
-            lowDb = 0f
-            midDb = 0f
-            highDb = 0f
-            lowPassHz = OPEN_HZ
-            highPassHz = OFF_HZ
-            clearHistory()
-        }
         if (snapPending) {
             snapPending = false
             lowDb = targetLowDb
@@ -455,7 +321,6 @@ class ForkMixShelf {
     @Volatile private var echoCaught = false
     /** The catch to start, taken by the audio thread with a compare-and-clear, so a newer catch is never wiped. */
     private val echoCommand = AtomicReference<DoubleArray?>(null)
-    @Volatile private var echoParkPending = false
     @Volatile private var pendingTail: FloatArray? = null
 
     /** The last [tailFrames] frames passed (interleaved, [tailChannels] wide), [tailWrite] the next slot. */
@@ -484,7 +349,7 @@ class ForkMixShelf {
      */
     private val echoLimiter = ForkMixLimiter()
 
-    private fun echoBusy() = echoRecording || ringing || echoCommand.load() != null || echoParkPending
+    private fun echoBusy() = echoRecording || ringing || echoCommand.load() != null
 
     /**
      * Starts keeping the last [ECHO_KEEP_SEC] passed, for an echo out to come (any thread; the buffer
@@ -496,56 +361,18 @@ class ForkMixShelf {
         val channels = maxOf(seenChannels, 2)
         val need = (ECHO_KEEP_SEC * rate).toInt() * channels
         if (tail.size < need && (pendingTail?.size ?: 0) < need) pendingTail = FloatArray(need)
-        // A park still pending is left for the audio thread to take (it clears the ring and the old tail, then keeps
-        // recording). Cleared here, as it was, the PC's every-block record wiped a park before `listen` could see it.
         echoRecording = true
     }
 
     /**
      * The catch: from the next block the dry sound is cut over [cutSec] and the last [beatSec] passed
-     * plays [beats] beats long, each pass [feedback] of the last. Once per echo ([echoPark] clears it).
+     * plays [beats] beats long, each pass [feedback] of the last. Once.
      */
     fun echoCatch(beatSec: Double, beats: Int, feedback: Double, cutSec: Double) {
         // non-finite: a NaN feedback made every repeat NaN, an infinite beat rang Int.MAX_VALUE frames
         if (echoCaught || !(beatSec > 0) || !beatSec.isFinite() || beats <= 0 || !feedback.isFinite() || !cutSec.isFinite()) return
         echoCaught = true
         echoCommand.store(doubleArrayOf(beatSec, beats.toDouble(), feedback, cutSec))
-    }
-
-    /**
-     * A new blend starts on this deck: a ring left from the last one (no single-deck block came between them, a skip
-     * right after a hand-over) is over, and its tail is that blend's, not this deck's. The next catch starts afresh.
-     */
-    fun echoEndRing() {
-        if (ringing || echoCommand.load() != null) echoParkPending = true
-        echoCaught = false
-        echoCommand.store(null)
-    }
-
-    /** The echo is over or never came: the dry sound back, nothing kept. */
-    fun echoPark() {
-        echoRecording = false
-        echoCaught = false
-        echoCommand.store(null)
-        echoParkPending = true
-    }
-
-    /** Keeps [samples] for an echo out without touching them (the PC's playing deck before a blend). */
-    fun listen(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
-        if (channelCount < 1 || sampleRate <= 0 || sampleCount <= 0) return
-        seenRate = sampleRate
-        seenChannels = channelCount
-        if (echoParkPending || ringing) {
-            // parked, or the last blend's echo is over: this deck plays on its own and keeps afresh
-            echoParkPending = false
-            ringing = false
-            echoCaught = false
-            echoCommand.store(null)
-            tailFilled = 0
-        }
-        if (!echoRecording) return
-        adoptTail(channelCount)
-        keep(samples, sampleCount / channelCount, channelCount)
     }
 
     private fun adoptTail(channelCount: Int) {
@@ -572,11 +399,6 @@ class ForkMixShelf {
     }
 
     private fun echo(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
-        if (echoParkPending) {
-            echoParkPending = false
-            ringing = false
-            tailFilled = 0
-        }
         val frames = sampleCount / channelCount
         val command = echoCommand.load()
         // compare-and-clear: a newer catch set since the read is left for the next block, never wiped by this one
@@ -622,13 +444,6 @@ class ForkMixShelf {
             echoN = n + 1
         }
         if (echoWet) echoLimiter.process(samples, sampleCount, channelCount, sampleRate, active = (echoCut - caughtAt).coerceIn(0, frames))
-    }
-
-    /** The echo's level (dry plus repeats) [sec] after the catch, for a headroom trim: 1, then 0.53 a beat. */
-    fun echoLevel(sec: Double, beatSec: Double, beats: Int, feedback: Double): Float {
-        if (sec < 0) return 1f
-        if (!(beatSec > 0) || sec >= beats * beatSec) return 0f
-        return feedback.pow(kotlin.math.floor(sec / beatSec)).toFloat()
     }
 
     private fun clearHistory() {
@@ -757,9 +572,6 @@ class ForkMixShelf {
         const val BASS_DIP_HZ = 1_475.0
         private const val BASS_DIP_Q = 0.85
         private const val BAND_DEEP_STEP_DB = 3f
-
-        /** The in-sink fader's fastest full swing (a drawn gate is an 8 ms ramp). */
-        private const val FADER_SEC = 0.005f
 
         /** B's rise to the curve once its late entry starts (mix-file.md rule 2: within 10 ms). */
         const val LATE_RISE_SEC = 0.01

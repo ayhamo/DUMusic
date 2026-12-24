@@ -203,6 +203,11 @@ object ForkV2MixFile {
                 (if (it.nudgeMs != 0) " ${if (it.nudgeMs > 0) "+" else ""}${it.nudgeMs} ms" else "") +
                 (if (it.delaySec > 0) ", ${forkV2Js(it.delaySec)} s into the mix" else "") // B's late entry (mix-file.md rule 2)
         }
+        // (the same bar at another second: the seconds, or the row would say nothing changed)
+        fun place(p: ForkV2MixOverride.Position?, q: ForkV2MixOverride.Position?): String {
+            val at = pos(p) ?: return "auto"
+            return if (at == pos(q) && kotlin.math.abs(p!!.sec - q!!.sec) > 1e-6) "$at (${forkV2Js(p.sec)} s)" else at
+        }
         val rows = ArrayList<Triple<String, String, String>>()
         rows += Triple("preset", a.preset ?: "auto", b.preset ?: "auto")
         for (k in ForkV2MixOverride.LANES) {
@@ -213,8 +218,8 @@ object ForkV2MixFile {
         rows += Triple("length", if (a.bars > 0) "${a.bars} bars" else "auto", if (b.bars > 0) "${b.bars} bars" else "auto")
         rows += Triple("beat match", a.beatMatchOf(), b.beatMatchOf()) // as it plays (rule 5, 2026-11-27); a loop: auto
         rows += Triple("speed", speed(a), speed(b))
-        rows += Triple("mix-out", pos(a.out) ?: "auto", pos(b.out) ?: "auto")
-        rows += Triple("mix-in", pos(a.`in`) ?: "auto", pos(b.`in`) ?: "auto")
+        rows += Triple("mix-out", place(a.out, b.out), place(b.out, a.out))
+        rows += Triple("mix-in", place(a.`in`, b.`in`), place(b.`in`, a.`in`))
         rows += Triple("lock", if (a.lock) "on" else "off", if (b.lock) "on" else "off")
         val out = ArrayList<String>()
         for ((k, x, y) in rows) {

@@ -17,9 +17,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -28,6 +32,7 @@ import org.simpmusic.fork.addons.net.JsonGet
 import org.simpmusic.fork.addons.net.Links
 import org.simpmusic.fork.addons.net.OkHttpWire
 import org.simpmusic.fork.addons.net.SafeGet
+import org.simpmusic.fork.addons.net.SharedCalls
 import org.simpmusic.fork.addons.net.ThisMachine
 
 class NetTest {
@@ -63,6 +68,28 @@ class NetTest {
         } finally {
             Links.localTestServer = false
         }
+    }
+
+    @Test
+    fun aFailureNobodyWaitedForIsNotKept() = runBlocking {
+        val work = SupervisorJob()
+        val calls = SharedCalls<String, Int>(CoroutineScope(work + Dispatchers.Default), 60_000) { 0 }
+        val begun = CompletableDeferred<Unit>()
+        val fail = CompletableDeferred<Unit>()
+        val waiting = launch(Dispatchers.Default) {
+            calls.get("a") {
+                begun.complete(Unit)
+                fail.await()
+                throw AddonFailure.down("no connection")
+            }
+        }
+        begun.await()
+        waiting.cancelAndJoin()
+        val running = work.children.toList()
+        fail.complete(Unit)
+        running.joinAll()
+        assertEquals(1, calls.get("a") { 1 })
+        assertEquals(1, calls.get("a") { 2 })
     }
 
     private fun get(net: FakeNet, url: String, headers: Map<String, String> = emptyMap()) = runBlocking { SafeGet(net).get(url, headers, 1000, 5000) }

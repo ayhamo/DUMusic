@@ -192,15 +192,15 @@ internal object ForkV2SpotifyMix {
         fun points(segs: Any?, f: F): List<List<Double>> {
             val pts = ArrayList<DoubleArray>()
             for (s in (segs as? List<Any?>).orEmpty()) {
-                val seg = s as? Map<String, Any?>
-                val P = (seg?.get("points") as? List<Any?>).orEmpty().map { p -> (p as? List<Any?>).orEmpty().map { num(it) } }
+                val seg = s as? Map<String, Any?> ?: continue
+                val P = (seg["points"] as? List<Any?>).orEmpty().map { p -> (p as? List<Any?>).orEmpty().map { num(it) } }
                 // a point is [x, y]: one short of that (a hand-edited or damaged file) skips its segment, as one of under two
                 // points does. It was indexed as it stood, and the IndexOutOfBoundsException failed the whole import
                 // (audit 2026-11-26 part 1a #5). Dropping just that point would turn a Bézier's four into a line's three.
                 // A coordinate or a segment start/end that isn't a number (null, a string) reads as NaN, which r3's jround
                 // turned into 0: the bad point was drawn at 0 instead of its segment being passed over. As the extension's
                 // spotifyOverride, a segment with any of them not finite is skipped whole (audit 2026-11-26).
-                val start = num(seg!!["start"])
+                val start = num(seg["start"])
                 val end = num(seg["end"])
                 if (P.size < 2 || P.any { it.size < 2 || !it[0].isFinite() || !it[1].isFinite() } || !start.isFinite() || !end.isFinite()) continue
                 fun at(px: Double) = (start + px * (end - start)) * N

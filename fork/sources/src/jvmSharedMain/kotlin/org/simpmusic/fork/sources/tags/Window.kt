@@ -21,16 +21,16 @@ internal class Window(private val reader: RangeReader, private val start: Long, 
     constructor(bytes: ByteArray) : this(MemoryReader(bytes))
 
     init {
-        if (start < 0 || size < 0 || start + size > reader.length) throw BadTag()
+        if (start < 0 || size < 0 || size > reader.length - start) throw BadTag()
     }
 
     fun part(at: Long, size: Long = this.size - at): Window {
-        if (at < 0 || size < 0 || at + size > this.size) throw BadTag()
+        if (at < 0 || size < 0 || size > this.size - at) throw BadTag()
         return Window(reader, start + at, size)
     }
 
     fun bytes(at: Long = 0, count: Long = size - at): ByteArray {
-        if (at < 0 || count < 0 || at + count > size || count > MAX_BYTES) throw BadTag()
+        if (at < 0 || count < 0 || count > size - at || count > MAX_BYTES) throw BadTag()
         val out = ByteArray(count.toInt())
         if (reader.readFully(start + at, out, 0, out.size) != out.size) throw BadTag()
         return out

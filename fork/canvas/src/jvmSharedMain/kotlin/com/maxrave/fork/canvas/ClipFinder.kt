@@ -27,7 +27,7 @@ internal data class Found<T>(
  *  4. none better: the first match after all, unless it can't make a loop;
  *  5. no match at all: a lyric video by the artist.
  *
- * [gate] gets `own = true` where a video's type and title no longer count. Follows Prism's ClipFinder (GPL-3.0).
+ * [gate] gets `own = true` where a video's type and title no longer count. Follows Prism's ClipFinder (GPL-3.0), changed for MusicFork, 2026.
  */
 internal fun <T> findClip(
     songTitle: String,

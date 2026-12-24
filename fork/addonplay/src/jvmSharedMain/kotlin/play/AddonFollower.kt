@@ -106,7 +106,7 @@ internal class AddonFollower(
     }
 
     /** The copy a player may start [videoId] with right now. */
-    fun readyFor(videoId: String): ReadyCopy? = known(videoId)?.ready?.takeIf { it.fresh(now()) && isWanted(it) }
+    fun readyFor(videoId: String): ReadyCopy? = known(videoId)?.ready?.takeIf { it.fresh(now()) && isAllowed(it) }
 
     /** A copy stopped working while it played. The player goes on with YouTube by itself. */
     fun failed(ready: ReadyCopy, notDecoded: Boolean) {
@@ -178,7 +178,7 @@ internal class AddonFollower(
             return
         }
         val work = work(song.id)
-        val ready = work.ready?.takeIf(::isWanted)
+        val ready = work.ready?.takeIf(::isAllowed)
         val asked = asked(addons, choice)
         // The lyrics came after the search and told the ISRC: the kept answers are matched once more.
         if (work.missedWithoutIsrc && !work.busy && song.withIsrc().isrc != null) {
@@ -205,6 +205,9 @@ internal class AddonFollower(
     private fun AddonCopy.isSameFile(other: AddonCopy) = addonId == other.addonId && rowId == other.rowId && format.atmos == other.format.atmos
 
     private fun isWanted(copy: ReadyCopy) = !copy.format.atmos || book.atmos.value
+
+    /** Nothing new begins from an addon that was removed or switched off; what plays may play on. */
+    private fun isAllowed(copy: ReadyCopy) = isWanted(copy) && book.active.value.any { it.addon.id == copy.copy.addonId }
 
     /** A copy that waits this long for data gives way to YouTube. */
     private fun isStuck(now: Now): Boolean {

@@ -107,22 +107,6 @@ object ForkV2KickLock {
         }
     }
 
-    /**
-     * A side from decoded channels: downmixed, low-passed under 400 Hz twice and kept every few
-     * samples (about 3 kHz), so the next song's opening is cheap to hold until its blend.
-     */
-    fun kickSource(channels: Array<FloatArray>, rate: Double, origin: Double, from: Double, to: Double): Side {
-        val a = max(0.0, floor(from * rate)).toInt()
-        val b = min(channels[0].size.toDouble(), ceil(to * rate)).toInt()
-        val n = max(0, b - a)
-        val mono = FloatArray(n)
-        for (c in channels) for (i in 0 until n) mono[i] = (mono[i] + c[a + i].toDouble() / channels.size).toFloat()
-        val low = biquad(biquad(mono, true, 400.0, rate), true, 400.0, rate)
-        val step = max(1.0, floor(rate / 3000)).toInt()
-        val data = FloatArray(n / step) { low[it * step] }
-        return Side(data, rate / step, origin + a / rate)
-    }
-
     /** The two songs' second at output second t of a blend plan (before it: its first speed; after: its last). */
     internal class Clocks {
         var D = 0.0

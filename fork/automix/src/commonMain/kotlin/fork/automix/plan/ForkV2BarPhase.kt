@@ -23,13 +23,11 @@ import kotlin.math.sin
  * first downbeat, when it is within a quarter beat of that grid beat; the most votes win, a tie keeps the first
  * downbeat's place, and `firstDownbeatSec` moves 0-3 beats later on the same grid.
  *
- * Applying it again changes nothing, so it runs on every analysis as it is loaded ([ForkV2FromTrackAnalysis.map]
- * for the apps' own analyses, [ForkV2Analysis.fromJson] for saved v2 JSON): one saved before it is phased too.
+ * Applying it again changes nothing, so it runs on every analysis as it is loaded ([ForkV2Analysis.fromJson]): one saved before it is phased too.
  *
  * Before the vote, [refitWeakGrid] (the extension's `refitWeakGrid`, analysis-cases.md "A weak grid at the other
  * end's tempo"), so a saved analysis is refitted too. Both are on load (the extension: both sides of the
- * analysis cases go through `withBarPhase`); the phone and the PC save [fork.automix.plan.TrackAnalysis]
- * before either, so the same analysis gives the same grids on every load.
+ * analysis cases go through `withBarPhase`), so the same analysis gives the same grids on every load.
  */
 object ForkV2BarPhase {
 

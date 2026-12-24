@@ -142,21 +142,13 @@ class ForkV2LateEntryTest {
         assertEquals(m.t0 + 3.0, m.`in`.knotT[0])
         assertEquals(p.mixInTrackTime, m.`in`.knotP[0])
         assertEquals(p.mixInTrackTime + (m.D - 3.0) * rate, m.`in`.unwrappedAt(m.t0 + m.D), 1e-9)
-        // held from the blend's start: B cued at its mix-in, its seconds counted from the mix's start
-        assertEquals(3.0, t.incomingHoldSeconds, 1e-12)
+        // B enters after its delay, cued at its mix-in
+        assertEquals(m.t0 + 3.0, t.enterAt, 1e-12)
         assertEquals(p.mixInTrackTime, t.incomingCue, 1e-12)
-        assertEquals(transition(plan(late(null))).incomingSongSeconds, t.incomingSongSeconds, 1e-9)
-        // a blend opened late (the PC's decoder lead, a seek): still held until B's start, then B from where it is
-        val early = t.startingAt(1.0)
-        assertEquals(2.0, early.incomingHoldSeconds, 1e-12)
-        assertEquals(p.mixInTrackTime, early.incomingCue, 1e-12)
-        val after = t.startingAt(5.0)
-        assertEquals(0.0, after.incomingHoldSeconds)
-        assertEquals(p.mixInTrackTime + 2.0 * rate, after.incomingCue, 1e-9)
-        // without a delay: never held, as before
+        // without a delay: with the mix
         val none = transition(plan(late(null)))
         assertEquals(Double.NEGATIVE_INFINITY, none.mix.`in`.startAt)
-        assertEquals(0.0, none.incomingHoldSeconds)
+        assertEquals(none.mix.t0, none.enterAt)
     }
 
     @Test
@@ -172,10 +164,7 @@ class ForkV2LateEntryTest {
         assertEquals(30.0, m.`in`.knotP[0])
         assertTrue(m.`in`.knotP.all { it >= 30.0 }, m.`in`.knotP.toList().toString())
         assertEquals(30.0 - 3.0 * p.rate, m.`in`.unwrappedAt(m.t0), 1e-9) // (the virtual clock only, never played)
-        // the player is cued at the mix-in, and a blend opened, paused or skipped into during the hold finds B there
+        // the player is cued at the mix-in
         assertEquals(30.0, t.incomingCue, 1e-12)
-        for (offset in listOf(0.5, 1.0, 2.9)) assertEquals(30.0, t.startingAt(offset).incomingCue, 1e-12)
-        assertEquals(30.0 + 1.0 * p.rate, t.startingAt(4.0).incomingCue, 1e-9)
-        assertTrue(m.`in`.needFrom <= 30.0)
     }
 }

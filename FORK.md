@@ -28,6 +28,8 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/content/NowPlayingExpressiveCards.kt` | `LyricsOffsetsBar`; names of the new sources |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/content/applemusic/AppleMusicLyricsView.kt` | Offset value and setter no longer passed; names of the new sources |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/viewModel/SettingsViewModel.kt` | Duet sides |
+| `viewModel/base/BaseViewModel.kt` | Every view model can offer "Undo" for a queue change (`queueUndo`) |
+| `composeApp/src/jvmTest/.../utils/ListenTogetherLinkTest.kt` | Our name in the test message |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/viewModel/SharedViewModel.kt` | New sources; `getLyricsOffsetMs` is all offsets together, `setLyricsOffsetMs` removed |
 | `composeApp/src/iosMain/kotlin/com/maxrave/simpmusic/expect/ui/MediaPlayerView.ios.kt` | All lyrics offsets together |
 | `composeApp/src/jvmMain/kotlin/com/maxrave/simpmusic/ui/mini_player/MiniPlayerLayout.kt` | All lyrics offsets together |
@@ -47,6 +49,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `core/service/kotlinYtmusicScraper/.../YouTube.kt` | `player()` takes a `ForkAsk`, asks our resolver before `newPipePlayer`, and once more if everything failed |
 | `core/service/kotlinYtmusicScraper/.../Extractor.android.kt`, `Extractor.jvm.kt` | Set our resolver; leave out an extractor whose link just failed for the song |
 | `core/data/.../StreamRepositoryImpl.kt` | `getStream` passes the `ForkAsk` for audio |
+| `core/data/.../StreamRepositoryImpl.kt` (`getFullMetadata`), `LyricsCanvasRepositoryImpl.kt`, `viewModel/SharedViewModel.kt` (`loadSharedMediaItem`) | A song opened by link gets YouTube Music's square cover, album and artist name instead of the wide picture that made it a video; one saved before is asked for again |
 | `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | A song nothing can play is skipped (three in a row at most) instead of pausing; without a connection it still pauses |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Retries go through `ForkRecovery` and ask another way; lost connections are retried too |
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same, and it keeps the position, no longer reuses a link marked expired, and retries a song that was cut off |
@@ -91,12 +94,12 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 | core/domain/.../DataStoreManager.kt, core/data/.../DataStoreManagerImpl.kt | `automixV2`, `automixAppleBeats` |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | `swap` is one move |
 | `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-analysis` and ONNX Runtime |
-| `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture |
+| `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture; `inQueue` finds a song further down the queue for a preview; the next song's player is muted and always sought before a mix |
 | `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused` |
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB; `openRendered` opens a mix or a preview |
 
 - `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table.
-- Models, 32 MB, inside the app (`fork/analysis/src/jvmMain/resources/models`, their SHA-256 is in `ModelFilesTest`), laid out as files on first use: Beat This! final0, 8 bit (CPJKU, MIT) and Open-Unmix umxhq vocals, 8 bit (Inria / SigSep, MIT).
+- Models, 26 MB, inside the app (`fork/analysis/src/jvmMain/resources/models`, their SHA-256 is in `ModelFilesTest`), laid out as files on first use: Beat This! final0, 8 bit (CPJKU, MIT) and FireRedVAD audio events (FireRedTeam, Apache-2.0).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
 - `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions.
 - Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing and it scores over the blend, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
@@ -139,8 +142,8 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/media/media-jvm/.../mpv/MpvLibrary.kt` | mpv's hook calls |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
 | `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
-| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt`, `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Crossfade on Next and Previous: `skipTo` starts SimpMusic's own crossfade, a plain one when it is set to Auto (`core/domain/.../fork/SkipFade.kt`) |
-| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough. Under Crossfade: Crossfade on Next and Previous |
+| `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt`, `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Crossfade on Next and Previous: `skipTo` starts SimpMusic's own crossfade, a plain one when it is set to Auto (`core/domain/.../fork/SkipFade.kt`); on the PC only when the next song is loaded. On the phone a song that fails while it fades in is reported once it is the current one (`reportFailedIncoming`), and a cancelled blend leaves a player alone that is in use by then |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough. Under Crossfade: Crossfade on Next and Previous (not on iOS, which has no such player) |
 | `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
 | `core/data/.../db/MusicDatabase.kt`, `core/data/.../di/RepositoryModule.kt` | Database 37: one table, `saved_queue` (`SavedQueueEntity`, `SavedQueueDao`, `SavedQueuesImpl`) |
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |
@@ -218,6 +221,10 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/src/jvmMain/.../WindowsProtocolRegistrar.kt`, `DesktopApp.kt`, `expect/OpenUrl.jvm.kt` | The portable launcher gets the links; a scheme another app holds is taken only for a login (`LoginLinks.kt`) |
 | `composeApp/src/jvmMain/.../expect/ui/FilePicker.jvm.kt` | The saver never overwrites a file (`FreeFile.kt`) |
 | `desktopApp/build.gradle.kts`, `desktopApp/.../Main.kt`, `conveyor.conf`, `scripts/wrap-mac-dmg.sh` | Our name and id in every package; no `vcs-url` until there is a public repository |
+| `composeApp/.../composeResources/files/legal_disclaimer.md`, `ui/screen/other/CreditScreen.kt` (comment) | The disclaimer is ours: our name, music from own sources, and no address of SimpMusic's developer. After a merge keep ours |
+| `core/` `service/discord/.../DiscordRpc.kt`, `service/kizzy/.../DiscordRPC.kt` | No SimpMusic logo and no link to it; the button opens the song on YouTube Music |
+| `fastlane/metadata/android/{en-US,vi-VN}/{title,short_description,full_description}.txt` | Our own texts. After a merge keep ours |
+| `androidApp/build.gradle.kts` | `LICENSE`, `NOTICES.md` and `licenses/` go into the APK as `assets/notices` (tasks `…LicenceTexts`) |
 | `scripts/windows/install.bat` | The package name is read from the .msix, so an installed SimpMusic is never removed |
 | `README.md` | Ours. After a merge keep ours |
 | `.github/simpmusic/` | SimpMusic's workflows, issue forms, funding links and `CONTRIBUTING.md`, moved here so that GitHub uses none of them |

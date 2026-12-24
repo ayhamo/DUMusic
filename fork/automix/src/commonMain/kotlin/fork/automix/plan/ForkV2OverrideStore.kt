@@ -13,15 +13,12 @@ import kotlinx.coroutines.flow.update
 
 /**
  * The transition editor's overrides, one per pair of songs (spec/automix/editor.md §1,
- * override.schema.json), shared by the phone and the PC: the planner reads them
- * ([ForkV2Automix.overrideFor]) and the editor writes them.
+ * override.schema.json), shared by the phone and the PC: the players hand them to the planner
+ * ([ForkV2Automix.planPlayed]) and the Transitions screen writes them.
  *
- * - **Key:** "fromId>toId" ([pairKey]), the extension's and the phone patches' key. The fork's
- *   older picks were keyed "fromId->toId"; they are moved here once ([migrateLegacyPicks]).
+ * - **Key:** "fromId>toId" ([pairKey]), the extension's and the phone patches' key.
  * - **Stored as** one JSON object for the whole map, `{"a>b": override, …}`, each value as
- *   [ForkV2MixOverride.toJson] writes it. Each app hands in where that string lives ([install]):
- *   the phone's `ForkSettings` (a backed-up pref), the PC's `ForkDesktopAutomixStyle`
- *   (DesktopPersistence).
+ *   [ForkV2MixOverride.toJson] writes it. Where that string lives is handed in ([install]).
  * - **No cap** (editor.md §1, ruled 2026-12-11 [all]): every
  *   override is kept, locked or not. Until then 500 unlocked, the oldest `savedAt` going first, and 500
  *   locked, a lock past that refused ("500 pairs are locked already: unlock one first"); the mix file's
@@ -39,8 +36,7 @@ object ForkV2OverrideStore {
     fun pairKey(fromId: String, toId: String): String = "$fromId>$toId"
 
     /**
-     * The two ids of a pair key, either this store's "a>b" or the older picks' "a->b" (the loop mix's
-     * and [fork.automix.plan.ForkMixPicks.Planned.pair]'s key, still in use there).
+     * The two ids of a pair key, either this store's "a>b" or "a->b".
      * Split on the first separator: YouTube ids carry '-' but never '>'.
      */
     fun idsOf(key: String): Pair<String, String>? {
@@ -97,7 +93,7 @@ object ForkV2OverrideStore {
      * Returns, per item, null when saved or [put]'s refusal sentence.
      *
      * Why: an import of a 388-mix file called [put] per mix, and each [put] encodes and saves the whole
-     * map and tells [changes] and ForkMixPicks, which rebuilds its view of every pair: quadratic work on
+     * map and tells [changes]: quadratic work on
      * the UI thread, a freeze on the PC and an ANR risk on the phone (audit 2026-11-28 area 3 #3). Here
      * the map changes once, is saved once and [changes] bumps once.
      */
@@ -141,42 +137,6 @@ object ForkV2OverrideStore {
         this.save = save
         map.value = decode(runCatching { load() }.getOrNull())
         bump()
-    }
-
-    /**
-     * Moves the fork's older overview picks into the store, once: [saved] is the old pref's text
-     * (`ForkMixPicks`' lines, "a->b\tstyle\tbars"), each line becoming the override editor.md §1's
-     * table makes of {style, bars} ([ForkV2MixOverride.fromJson]). A pair the store already has keeps
-     * its override. The caller clears the old pref afterwards; returns how many pairs moved.
-     *
-     * The old picks carried no time, so they get `savedAt`s a millisecond apart, just before the
-     * oldest edit already saved (or now), in their saved order: the old list was oldest first (the
-     * map stays oldest saved first, as the editor lists it).
-     */
-    fun migrateLegacyPicks(saved: String?): Int {
-        val picks = legacyPicks(saved)
-        if (picks.isEmpty()) return 0
-        var moved = 0
-        val now = clock()
-        map.update { old ->
-            moved = 0
-            // before every edit already saved (crossfade.js: picks from before the editor go first)
-            val base = minOf(now, old.values.minOfOrNull { it.savedAt } ?: now) - picks.size
-            val next = LinkedHashMap<String, ForkV2MixOverride>()
-            picks.forEachIndexed { i, (key, ov) ->
-                if (key in old) return@forEachIndexed
-                ov.engine = ENGINE
-                ov.savedAt = base + i
-                next[key] = ov
-                moved++
-            }
-            // older than anything saved in the editor: first in the map, as they are oldest
-            next.putAll(old)
-            next
-        }
-        if (moved > 0) persist()
-        bump()
-        return moved
     }
 
     /** Back to an empty, uninstalled store (tests). */
@@ -231,12 +191,8 @@ object ForkV2OverrideStore {
         } while (map.value !== snap)
     }
 
-    /** Told after every change: `ForkMixPicks` keeps its {style, bars} view of the store with it. */
-    internal var onChange: (() -> Unit)? = null
-
     private fun bump() {
         _changes.update { it + 1 }
-        onChange?.invoke()
     }
 
     internal fun encode(m: Map<String, ForkV2MixOverride>): String =
@@ -254,34 +210,6 @@ object ForkV2OverrideStore {
         }
         return out
     }
-
-    /**
-     * The old lines as overrides, keyed "a>b", read as ForkMixPicks.load read them: a bad line is
-     * skipped, a loop or fade pick had no length, lengths 4 to 32. A filter pick keeps its length: it was cut to 8 bars
-     * before 2026-11-26, when a picked filter mix's length became the user's (editor.md §6 [all], ForkV2Planner.filterMix).
-     */
-    internal fun legacyPicks(saved: String?): List<Pair<String, ForkV2MixOverride>> {
-        val out = LinkedHashMap<String, ForkV2MixOverride>()
-        saved?.lineSequence()?.forEach { line ->
-            val parts = line.split('\t')
-            if (parts.size != 3 || parts[0].isBlank()) return@forEach
-            val (from, to) = idsOf(parts[0]) ?: return@forEach
-            val style = parts[1].takeIf { it in LEGACY_STYLES }
-            var bars = parts[2].toIntOrNull()?.takeIf { it in LEGACY_BARS }
-            if (style == "loop" || style == "crossfade") bars = null
-            val pick = LinkedHashMap<String, Any?>()
-            pick["style"] = style
-            if (bars != null) pick["bars"] = bars
-            val ov = ForkV2MixOverride.fromJson(pick) ?: return@forEach
-            val key = pairKey(from, to)
-            out.remove(key) // a pair saved twice: the later line is the newer
-            out[key] = ov
-        }
-        return out.entries.map { it.key to it.value }
-    }
-
-    private val LEGACY_STYLES = setOf("loop", "blend", "filter", "crossfade")
-    private val LEGACY_BARS = listOf(4, 8, 16, 32)
 
     @OptIn(kotlin.time.ExperimentalTime::class)
     private fun nowMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()

@@ -37,6 +37,8 @@ class KeptMusicWorker(
 
     override suspend fun doWork(): Result {
         kept.start()
+        // In an app that is already running start() does nothing, and awaitIdle() alone would return at once.
+        kept.sync()
         coroutineScope {
             val showing = launch { kept.state.collect { if (it.working && !it.whole) show(it) } }
             kept.awaitIdle()

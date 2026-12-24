@@ -26,6 +26,7 @@ import org.junit.rules.TemporaryFolder
 import org.simpmusic.fork.addonplay.play.AddonFollower
 import org.simpmusic.fork.addonplay.play.AddonPlayer
 import org.simpmusic.fork.addonplay.play.CopyFinder
+import org.simpmusic.fork.addonplay.play.NotReached
 import org.simpmusic.fork.addonplay.play.Now
 import org.simpmusic.fork.addonplay.play.PlayingChoice
 import org.simpmusic.fork.addonplay.play.ReadyCopy
@@ -121,6 +122,9 @@ class FollowerTest {
         var copyIsAnother = false
         var broken = false
 
+        /** The addons whose server has no connection. */
+        var notReached = emptySet<String>()
+
         /** What reading a copy throws. */
         var trouble: Exception? = null
 
@@ -128,6 +132,7 @@ class FollowerTest {
 
         override suspend fun copy(copy: AddonCopy, fromSec: Double, seconds: Double): Sound? {
             trouble?.let { throw it }
+            if (copy.addonName in notReached) throw NotReached()
             return when {
                 broken -> null
                 copy.format.atmos -> Sound(noise(1, fromSec - shiftSec - 0.03, seconds, mix = 3, volume = 0.25f), "eac3-joc", 200.0, 48_000, 16, 2)
@@ -257,6 +262,37 @@ class FollowerTest {
         player.track = Track(first, usable = true)
         repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
         assertTrue(player.swaps.isEmpty())
+    }
+
+    @Test
+    fun `a copy without a connection makes way for another addon's and isn't refused for good`() = runBlocking<Unit> {
+        addon("one")
+        addon("two")
+        reader.notReached = setOf("one", "two")
+        player.track = Track(first, usable = true)
+        follow { net.count("one.example/stream/") > 0 && net.count("two.example/stream/") > 0 }
+        repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertTrue(player.swaps.isEmpty())
+
+        reader.notReached = setOf("one")
+        clock += 11 * 60_000
+        follow { player.source != null }
+        assertEquals("two", player.source?.copy?.addonName)
+    }
+
+    @Test
+    fun `no song begins from an addon that was switched off`() = runBlocking<Unit> {
+        addon("one")
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        assertNotNull(follower.readyFor("v1"))
+        val id = book.addons.value.single().id
+        book.setEnabled(id, false)
+        assertNull(follower.readyFor("v1"))
+        book.setEnabled(id, true)
+        assertNotNull(follower.readyFor("v1"))
+        book.remove(id)
+        assertNull(follower.readyFor("v1"))
     }
 
     @Test

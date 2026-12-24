@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assume.assumeNotNull
 import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
 import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.account.Secret
@@ -111,5 +112,28 @@ class RealJellyfinServerTest {
         assertEquals("Renamed", source.playlists.all().single { it.key == list }.name)
         editor.delete(list)
         assertTrue(source.playlists.all().none { it.key == list })
+    }
+
+    @Test
+    fun `removing a song that is twice in a playlist never takes both`() = test { source ->
+        val song = source.full().key
+        val other = source.songs().items.first { it.key != song }.key
+        val editor = checkNotNull(source.playlists.editor)
+        val list = editor.create("Twice", listOf(song, other, song))
+        editor.add(list, listOf(song))
+        val before = source.playlists.songs(list).items.map { it.key }
+        val place = before.indexOf(song)
+        val refused = try {
+            editor.remove(list, setOf(place))
+            false
+        } catch (e: SourceException) {
+            assertEquals(Problem.NotSupported, e.problem)
+            true
+        }
+        val after = source.playlists.songs(list).items.map { it.key }
+        // For whoever runs this: what a real server does with copies.
+        println("twice: put in 3 times, kept ${before.count { it == song }}, removing one was ${if (refused) "refused" else "done"}, left ${after.count { it == song }}")
+        assertEquals(if (refused) before else before.filterIndexed { i, _ -> i != place }, after)
+        editor.delete(list)
     }
 }

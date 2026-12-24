@@ -26,8 +26,10 @@ import fork.automix.plan.ForkV2Analysis
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.simpmusic.fork.addons.Song
 
@@ -37,6 +39,8 @@ internal class SongAnalyses(
     private val settings: DataStoreManager,
     private val audioUrl: suspend (GenericMediaItem) -> String?,
     private val preview: PreviewPlayer,
+    /** A song of the whole queue; asked on [scope]'s thread, which the queue belongs to. */
+    private val inQueue: (String) -> GenericMediaItem?,
 ) : MixSorter {
     @Volatile
     var on = false
@@ -101,7 +105,10 @@ internal class SongAnalyses(
 
     suspend fun decode(item: GenericMediaItem, into: File): PcmFile? = audioUrl(item)?.let { MpvSongDecoder.decode(it, into) }
 
-    private suspend fun decodeKnown(id: String, into: File): PcmFile? = items[id]?.let { decode(it, into) }
+    /** Transitions are shown for the whole queue, [items] has only its next songs. */
+    private suspend fun known(id: String): GenericMediaItem? = items[id] ?: withContext(scope.coroutineContext.minusKey(Job)) { inQueue(id) }
+
+    private suspend fun decodeKnown(id: String, into: File): PcmFile? = known(id)?.let { decode(it, into) }
 
     /** The songs playing now and next; called at every position update. */
     fun want(next: List<GenericMediaItem>) {
@@ -117,7 +124,7 @@ internal class SongAnalyses(
 
     /** A video's sound often isn't the song's own, whose times the lyrics have. */
     private suspend fun learnLyrics(id: String) {
-        val item = items[id]?.takeUnless { it.isVideo() } ?: return
+        val item = known(id)?.takeUnless { it.isVideo() } ?: return
         SungLyrics.learn(id, item.metadata.title.orEmpty(), item.metadata.artist.orEmpty())
     }
 

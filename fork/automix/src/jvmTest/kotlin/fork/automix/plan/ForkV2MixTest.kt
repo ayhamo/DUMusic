@@ -116,7 +116,7 @@ class ForkV2MixTest {
         assertEquals(2.0 / 0.97, t.loopOutputSec, 1e-9)
     }
 
-    /** A 0 s hand-over or fallback put the incoming deck's two knots on one time: 0/0 made its cue and seconds NaN. */
+    /** A 0 s hand-over or fallback put the incoming deck's two knots on one time: 0/0 made its cue NaN. */
     @Test
     fun aZeroLengthBlendHasNoNan() {
         val p = basePlan(120.0).apply { durationSec = 0.0 }
@@ -124,24 +124,9 @@ class ForkV2MixTest {
         assertEquals(p.mixInTrackTime, m.`in`.trackAt(m.t0), 1e-9)
         assertTrue(m.`in`.rateAt(m.t0 - 1).isFinite())
         val t = ForkV2Transition(p, m)
-        assertTrue(t.incomingSongSeconds.isFinite())
         assertEquals(p.mixInTrackTime, t.incomingCue, 1e-9)
         val f = t.frameAt(m.t0 - 1, ForkV2Transition.Frame())
         assertTrue(f.inRate.isFinite())
-    }
-
-    /** A gliding blend started late (the PC's [ForkV2Transition.startingAt]) counts the phone's clock from there too. */
-    @Test
-    fun aLateGlideCountsTheIncomingClockFromWhereItStarted() {
-        // version 3 (Automix v2) glides past 4% apart; the default settings are AutoDJ's, which speed up instead
-        val p = ForkV2Planner.plan(ForkV2Planner.Settings().apply { version = 3 }, "a", "b", song("a", 120.0, 200.0, 0.9), song("b", 127.2, 180.0, 0.9), 200.0, 60.0, 60 + EARLIEST_LEAD, null)
-        val m = ForkV2Mix.blend(p, "a", "b", 200.0)
-        val t = ForkV2Transition(p, m)
-        assertTrue(t.glides, "6% apart glides under v3")
-        val late = t.startingAt(2.0)
-        assertEquals(m.t0 + 2.0, late.mixTimeForIncoming(0.0), 1e-6)
-        assertEquals(m.t0 + m.D, late.mixTimeForIncoming(1.0), 1e-6)
-        assertEquals(m.t0, t.mixTimeForIncoming(0.0), 1e-6)
     }
 
     @Test
@@ -164,10 +149,6 @@ class ForkV2MixTest {
         assertEquals(sqrt(0.5), m.`in`.gain.at(m.t0 + m.D / 2), 1e-6)
         assertEquals(0.0, m.out.gain.at(m.t0 + m.D), 0.0)
         assertEquals(1.0, m.`in`.gain.at(m.t0 + m.D), 0.0)
-        // the player is asked for the next song before the deck needs it, and before the outgoing song ends
-        assertTrue(m.askAt <= m.elementAt - ForkV2Mix.NEXT_LEAD)
-        assertTrue(m.askAt < m.outEnd)
-        assertTrue(m.`in`.needFrom <= p.mixInTrackTime && m.`in`.needTo > m.`in`.trackAt(m.elementAt))
     }
 
     @Test
@@ -227,39 +208,6 @@ class ForkV2MixTest {
         assertEquals(1.0, m.out.gain.at(0.0), 1e-9)
         assertEquals(0.0, m.out.gain.at(16.0), 1e-9)
         assertEquals(1.0, m.`in`.gain.at(13.0), 1e-9)
-        assertTrue(m.askAt <= m.elementAt - ForkV2Mix.NEXT_LEAD)
-    }
-
-    // the seek bar's pulse during a mix (crossfade.js stepPulse)
-
-    @Test
-    fun pulseIsFullOnTheBeatAndRestsBetween() {
-        val beats = doubleArrayOf(0.0, 0.5, 1.0, 1.5)
-        assertEquals(1.0, ForkV2Mix.pulse(beats, 0.5), 1e-9)
-        assertEquals(1.0, ForkV2Mix.pulse(beats, 1.0), 1e-9)
-        // halfway between two beats: cos = -1, so only the rest level
-        assertEquals(ForkV2Mix.PULSE_REST, ForkV2Mix.pulse(beats, 0.75), 1e-9)
-        var t = 0.0
-        while (t < 1.5) {
-            val v = ForkV2Mix.pulse(beats, t)
-            assertTrue(v >= ForkV2Mix.PULSE_REST - 1e-9 && v <= 1 + 1e-9)
-            t += 0.01
-        }
-    }
-
-    @Test
-    fun pulseFollowsATempoRamp() {
-        // beats closing in (a tempo ramp): each one still lands at full brightness
-        val beats = doubleArrayOf(0.0, 0.64, 1.26, 1.86, 2.44)
-        for (b in doubleArrayOf(0.64, 1.26, 1.86)) assertEquals(1.0, ForkV2Mix.pulse(beats, b), 1e-9)
-        assertEquals(ForkV2Mix.PULSE_REST, ForkV2Mix.pulse(beats, (1.26 + 1.86) / 2), 1e-9)
-    }
-
-    @Test
-    fun pulseBreathesWithoutBeats() {
-        assertEquals(1.0, ForkV2Mix.pulse(null, 0.0), 1e-9)
-        assertEquals(ForkV2Mix.PULSE_REST, ForkV2Mix.pulse(null, ForkV2Mix.BREATH_SEC / 2), 1e-9)
-        assertEquals(1.0, ForkV2Mix.pulse(null, ForkV2Mix.BREATH_SEC), 1e-9)
     }
 
     @Test
@@ -271,7 +219,6 @@ class ForkV2MixTest {
         // 120 BPM at rate 1: half a second apart through the blend, ending at its end
         assertEquals(0.5, beats[beats.size - 1] - beats[beats.size - 2], 1e-6)
         assertEquals(m.t0 + m.D, beats[beats.size - 1], 0.5)
-        assertEquals(m.t0 + m.D, m.pulseEnd(), 1e-9)
     }
 
     @Test
@@ -280,7 +227,6 @@ class ForkV2MixTest {
         val beats = m.beats!!
         assertTrue(beats.size > 4)
         assertEquals(0.0, beats[0], 1e-9)
-        assertEquals(m.elementAt, m.pulseEnd(), 1e-9)
         assertEquals(m.elementAt, beats[beats.size - 1], 1e-6)
     }
 }

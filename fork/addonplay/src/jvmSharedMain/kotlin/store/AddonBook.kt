@@ -28,6 +28,7 @@ import org.simpmusic.fork.addons.AddonResolver
 import org.simpmusic.fork.addons.limits.LimitChoice
 import org.simpmusic.fork.addons.net.AddonFailure
 import org.simpmusic.fork.addons.net.UserAgents
+import org.simpmusic.fork.addons.protocol.AddonAddress
 import org.simpmusic.fork.addons.protocol.Manifest
 import java.io.IOException
 import java.util.UUID
@@ -65,7 +66,7 @@ internal class AddonBook(
             val found = resolver.discover(pasted)
             var twice = false
             change { old ->
-                twice = old.addons.any { file.unlock(it.secret) == found.address }
+                twice = old.addons.any { one -> file.unlock(one.secret)?.let { AddonAddress.same(it, found.address) } == true }
                 if (twice) old else old.copy(addons = old.addons + savedOf(UUID.randomUUID().toString(), found.address, found.manifest))
             }
             if (twice) "this addon is already in the list" else null
@@ -93,6 +94,8 @@ internal class AddonBook(
         val one = lock.withLock { load() }.addons.find { it.id == id } ?: return@told null
         val addon = addonOf(one) ?: return@told NOT_READABLE
         val manifest = resolver.manifest(addon)
+        // What is known stays. One that never had a manifest goes by its host, and nothing is wrong with it.
+        if (!manifest.published) return@told if (one.name == addon.host) null else NO_ANSWER
         changeOne(id) { old ->
             val fresh = savedOf(id, addon.base, manifest)
             old.copy(
@@ -204,6 +207,7 @@ internal class AddonBook(
     companion object {
         const val YOUTUBE = "youtube"
         private const val NOT_READABLE = "its address can't be read any more, so add it again"
+        private const val NO_ANSWER = "the addon doesn't say what it offers right now"
         private const val CHOICES_KEPT = 2000
     }
 }

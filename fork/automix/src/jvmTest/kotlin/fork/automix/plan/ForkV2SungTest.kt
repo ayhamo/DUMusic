@@ -140,12 +140,12 @@ class ForkV2SungTest {
         repeat(200) { round ->
             ForkV2Sung.clear()
             val go = java.util.concurrent.CountDownLatch(1)
-            val a = kotlin.concurrent.thread { go.await(); ForkV2Sung.remember("out$round", null) }
+            val a = kotlin.concurrent.thread { go.await(); ForkV2Sung.remember("out$round", arrayOf(doubleArrayOf(3.0, 4.0))) }
             val b = kotlin.concurrent.thread { go.await(); ForkV2Sung.remember("in$round", arrayOf(doubleArrayOf(1.0, 2.0))) }
             go.countDown()
             a.join()
             b.join()
-            assertTrue(ForkV2Sung.known("out$round") && ForkV2Sung.known("in$round"), "round $round lost a song")
+            assertTrue(ForkV2Sung.spansFor("out$round") != null && ForkV2Sung.spansFor("in$round") != null, "round $round lost a song")
         }
     }
 }

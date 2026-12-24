@@ -120,7 +120,8 @@ internal class AddonClient(
 
     private fun usable(answer: StreamAnswer): StreamAnswer.Offer = when (answer) {
         is StreamAnswer.Offer -> answer
-        is StreamAnswer.Miss -> throw AddonFailure.miss(answer.why, if (answer.nothing) NOTHING else null)
+        // Never the addon's own words: they can quote the user's key, and this ends in the log.
+        is StreamAnswer.Miss -> throw if (answer.nothing) AddonFailure.miss("has no file for it", NOTHING) else AddonFailure.miss(answer.why, null)
     }
 
     /** For "Upgrade quality": the song's searches and files are asked again. */

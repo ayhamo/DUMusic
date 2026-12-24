@@ -173,4 +173,18 @@ class TagReaderTest {
         return "ID3".encodeToByteArray() + byteArrayOf(version.toByte(), 0, flags.toByte(), 0, 0, (size shr 7).toByte(), (size and 0x7f).toByte()) +
             frames + ByteArray(10)
     }
+
+    @Test
+    fun `other formats aren't given an MP3's length`() {
+        val random = Random(2)
+        repeat(20) { assertEquals(AudioTags(), read(random.nextBytes(100_000).also { "DSD ".encodeToByteArray().copyInto(it) }).tags()) }
+    }
+
+    @Test
+    fun `sizes too large to add up are only damage`() {
+        fun box(type: String, size: Long) = byteArrayOf(0, 0, 0, 1) + type.encodeToByteArray() + ByteArray(8) { (size shr (56 - 8 * it)).toByte() }
+        val start = byteArrayOf(0, 0, 0, 16) + "ftypM4A ".encodeToByteArray() + ByteArray(4)
+        val file = start + box("moov", Long.MAX_VALUE) + box("free", Long.MAX_VALUE - 24) + ByteArray(64)
+        assertEquals(AudioTags(), read(file).tags())
+    }
 }

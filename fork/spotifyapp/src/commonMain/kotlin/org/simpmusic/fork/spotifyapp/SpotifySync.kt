@@ -76,7 +76,12 @@ data class SyncChoice(
     val any: Boolean get() = likes || allPlaylists || spotifyIds.isNotEmpty() || youtubeIds.isNotEmpty()
 }
 
-data class NamedPlaylist(val id: String, val name: String)
+data class NamedPlaylist(
+    val id: String,
+    val name: String,
+    /** False for one that somebody else shares with the user. "All playlists" leaves it out. */
+    val own: Boolean = true,
+)
 
 data class PlaylistsToSync(val onSpotify: List<NamedPlaylist>, val onYouTube: List<NamedPlaylist>)
 

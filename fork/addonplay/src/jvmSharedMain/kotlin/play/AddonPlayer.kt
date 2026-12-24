@@ -10,6 +10,10 @@ package org.simpmusic.fork.addonplay.play
 import com.maxrave.domain.fork.KnownIsrcs
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.Song
+import java.io.IOException
+import java.net.SocketException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 /** What the phone's and the PC's player do for [AddonFollower]. Each function moves to the player's own thread itself. */
 interface AddonPlayer {
@@ -68,7 +72,17 @@ enum class Swap {
 interface SoundReader {
     suspend fun youtube(videoId: String, fromSec: Double, seconds: Double): Sound?
 
+    /** @throws NotReached when the connection failed, which says nothing about the file. */
     suspend fun copy(copy: AddonCopy, fromSec: Double, seconds: Double): Sound?
+}
+
+/** There was no connection to a copy's server. */
+class NotReached : IOException("no connection") {
+    companion object {
+        /** Whether [e] came from the connection, and not from what the server said or the file holds. A server that is only slow doesn't count. */
+        fun isBehind(e: Throwable): Boolean =
+            generateSequence(e) { it.cause }.take(10).any { it is SocketException || it is UnknownHostException || it is SSLException }
+    }
 }
 
 /** @param mono at `WindowFit.RATE`. The rest is what the decoder said, null where it didn't. */

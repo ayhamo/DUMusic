@@ -42,7 +42,11 @@ data class PlaylistPair(
     val youtubeId: String?,
     /** When the sync started to make the missing one. */
     val madeAtMs: Long = 0,
+    /** Playlists that had this name there before that. They are the user's, not the one the sync made. */
+    val sameNameBefore: Set<String> = emptySet(),
     val renamedAtMs: Long = 0,
+    /** Since when Spotify's list lacks its playlist; 0 while it is listed. */
+    val unlistedSinceMs: Long = 0,
     /** The user deleted one of the two. The other one stays, and no new one is made. */
     val ended: Boolean = false,
 )

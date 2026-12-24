@@ -120,15 +120,6 @@ class SpotifyLibraryTest {
         assertEquals("va", MatchedPlaylist(library, matcher).open("road").toList().first().first().match?.song?.videoId)
     }
 
-    @Test
-    fun `playlist links`() {
-        val id = "37i9dQZF1DXcBWIGoYBM5M"
-        listOf("https://open.spotify.com/playlist/$id", " https://open.spotify.com/intl-de/playlist/$id?si=x ", "spotify:playlist:$id")
-            .forEach { assertEquals(id, PlaylistLink.idIn(it)) }
-        listOf("https://notspotify.com/playlist/$id", "https://open.spotify.com/album/$id", "https://open.spotify.com/playlist/short", "")
-            .forEach { assertNull(PlaylistLink.idIn(it)) }
-    }
-
     private companion object {
         val LIBRARY = """{"data":{"me":{"libraryV3":{"totalCount":3,"items":[
             {"item":{"__typename":"PlaylistResponseWrapper","_uri":"spotify:playlist:road","data":{"__typename":"Playlist","name":"Road",

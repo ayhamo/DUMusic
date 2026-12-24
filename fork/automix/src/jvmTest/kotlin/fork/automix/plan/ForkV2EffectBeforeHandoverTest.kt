@@ -112,6 +112,38 @@ class ForkV2EffectBeforeHandoverTest {
         assertEquals("x (10 bars earlier, off a sung beat)", e.reason)
     }
 
+    /** versions.md "The muffle's swap", the extension's cases. */
+    @Test
+    fun theMufflesSwapLeavesABarBothSingOn() {
+        fun voice(sung: (Double) -> Boolean) = ForkV2Analysis.VocalWindow().also { w ->
+            w.fps = 20.0
+            w.curve = FloatArray(4000) { if (sung(it / 20.0)) 0.9f else 0.02f }
+        }
+        val a = song("a", 120.0, 200.0, 0.9).also { it.vocals.add(voice { true }) }
+        fun next(sung: (Double) -> Boolean) = song("b", 120.0, 200.0, 0.9).also { it.introEndSec = 40.0; it.vocals.add(voice(sung)) }
+        fun plan(b: ForkV2Analysis) = ForkV2PlannerTest.plan(v2(), a, b, 100.0)
+        // both sing from end to end: no clear bar, no drop-in, no echo out
+        val last = plan(next { true })
+        assertEquals("muffle", last.shape, last.reason)
+        assertTrue("last resort" in last.reason!!, last.reason)
+        assertEquals(0.5, last.swapAt)
+        assertTrue(last.muffleLead > 0)
+        // the next song pauses around one or more of the blend's bars: the swap goes there, the earlier one first
+        val n = last.bars
+        for ((bars, want) in listOf(listOf(n / 2 - 1) to n / 2 - 1, listOf(n / 2 + 1) to n / 2 + 1, listOf(n / 2 - 1, n / 2 + 1) to n / 2 - 1)) {
+            val p = plan(next { t -> bars.all { Math.abs(t - (last.mixInTrackTime + it * last.barSec)) > 0.6 } })
+            assertEquals("muffle", p.shape, p.reason)
+            assertEquals(last.mixInTrackTime, p.mixInTrackTime)
+            assertEquals(last.mixOutTrackTime, p.mixOutTrackTime)
+            assertEquals(want / n.toDouble(), p.swapAt, "clear bars $bars")
+            assertTrue("both sing on" in p.swapMoved!!, p.swapMoved)
+            assertFalse("last resort" in p.reason!!, p.reason)
+        }
+        // heard twice running, it isn't the last resort either
+        repeat(2) { ForkV2Moves.heard(last) }
+        assertTrue(plan(next { true }).handoff)
+    }
+
     @Test
     fun aShorterFilterMixWhenBothWouldSingAndNoEchoFits() {
         // 25% apart; the playing song sung to its end (no echo out, 12 or 24 s back), the next from 4.5 s:
@@ -126,6 +158,35 @@ class ForkV2EffectBeforeHandoverTest {
         assertTrue(p.clash <= ForkV2Planner.V2_CLASH_MAX)
         assertTrue(p.reason!!.startsWith("tempos 25% apart (v2 stretches at most 12%): a filter mix (no beat match) ("), p.reason)
         assertTrue(p.reason!!.endsWith(" bars, off a sung line)") || p.reason!!.contains(" earlier, off a sung line)"), p.reason)
+    }
+
+    /** "Auto, 16 bars" on tempos too far apart: Auto's own move at that length (editor.md §6 "A length picked is kept"). */
+    @Test
+    fun aLengthAloneKeepsAutosOwnMove() {
+        val ov = ForkV2MixOverride.fromJson(ForkV2Json.parse("""{"v":1,"bars":16}"""))
+        val lead = ForkV2PlannerTest.EARLIEST_LEAD
+        val p = ForkV2Planner.plan(v2(), "a", "b", song("a", 120.0, 200.0, 0.9), song("b", 150.0, 180.0, 0.9), 200.0, 60.0, 60 + lead, null, ov)
+        assertEquals("filter", p.style, p.reason)
+        assertEquals("tempos 25% apart (v2 stretches at most 12%): a filter mix (no beat match)", p.reason)
+        assertEquals(16, p.bars)
+        assertEquals(32.0, p.durationSec, 1e-9) // 16 bars of 2 s, past Auto's own 8
+        assertNull(p.warnings)
+    }
+
+    /** A drop-in's playing song goes at least 1.5 dB down (automix.js DROP_IN_OUT_DB), measured or not. */
+    @Test
+    fun aDropInTurnsThePlayingSongDown() {
+        // the next song at full energy from its first beat: no intro to blend over
+        val p = plan(song("a", 120.0, 200.0, 0.9), song("b", 120.0, 180.0, 0.9).also { it.introEndSec = 0.0 })
+        assertEquals("dropin", p.shape, p.reason)
+        val t = assertNotNull(p.trim)
+        assertEquals(-1.5, t.outDb)
+        assertEquals(0.0, t.inDb)
+        assertTrue(t.diffDb.isNaN(), "nothing measured")
+        // measured: a deeper trim stays, a smaller one becomes 1.5 dB, the next song's is kept
+        assertEquals(-3.0, ForkV2Planner.dropInTrim(ForkV2Planner.Trim(3.0, -3.0, 0.0)).outDb)
+        val quiet = ForkV2Planner.dropInTrim(ForkV2Planner.Trim(-4.0, 0.0, -4.0))
+        assertEquals(listOf(-4.0, -1.5, -4.0), listOf(quiet.diffDb, quiet.outDb, quiet.inDb))
     }
 
     @Test

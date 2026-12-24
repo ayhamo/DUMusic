@@ -35,6 +35,7 @@ import org.simpmusic.fork.addonplay.files.CopyFile
 import org.simpmusic.fork.addonplay.files.CopyFiles
 import org.simpmusic.fork.addonplay.files.CopyLink
 import org.simpmusic.fork.addonplay.save.CopyFetch
+import org.simpmusic.fork.addonplay.save.DiskTrouble
 import org.simpmusic.fork.addons.AddonCopy
 import org.simpmusic.fork.addons.AudioFormat
 import org.simpmusic.fork.addons.Transport
@@ -145,6 +146,13 @@ class CopyFilesTest {
         withTimeout(5000) { loading.join() }
         // The connection it broke off is no failure of the network.
         assertFailsWith<CancellationException> { loading.await() }
+    }
+
+    @Test
+    fun `a disk that can't be written is not taken for the network`() = runBlocking<Unit> {
+        val http = client { answer(it.request(), 200, sound.toResponseBody()) }
+        // A folder is in the file's place.
+        assertFailsWith<DiskTrouble> { CopyFetch(http).load(link.copy(), folder.newFolder()) {} }
     }
 
     /** As a server that says nothing. Gives up after a while, so that a failing test ends too. */

@@ -19,15 +19,6 @@ import org.simpmusic.fork.spotify.match.SongMatch
 import org.simpmusic.fork.spotify.match.SongMatcher
 import org.simpmusic.fork.spotify.model.YouTubeSong
 
-data class HistoryStatus(
-    val counted: Int,
-    val tooShort: Int,
-    /** Plays whose song isn't found (yet). */
-    val waiting: Int,
-    /** Songs still to be looked up. */
-    val songsToFind: Int,
-)
-
 /** A song from the history that YouTube Music doesn't have, or has only something similar to. */
 data class UnplacedSong(val match: SongMatch, val plays: Int)
 
@@ -83,16 +74,6 @@ class HistoryPlacer(
             if (counted.isNotEmpty()) history.remove(counted.map { it.id })
             store.put(plays.map { it.copy(state = ImportedPlay.State.Waiting) })
         }
-    }
-
-    suspend fun status(): HistoryStatus {
-        val waiting = store.waitingSongs()
-        return HistoryStatus(
-            counted = store.count(ImportedPlay.State.Counted),
-            tooShort = store.count(ImportedPlay.State.TooShort),
-            waiting = waiting.values.sum(),
-            songsToFind = waiting.keys.chunked(CHUNK).sumOf { keys -> matcher.get(keys).values.count { it.certainty == Certainty.Pending } },
-        )
     }
 
     /** What stays out of the statistics until the user picks a song, the most played first. */

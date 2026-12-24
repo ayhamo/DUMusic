@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** B's late entry on the phone's sink (mix-file.md rule 2): 0 until the delay ends, then the curve within 10 ms. */
+/** B's late entry on the next song's filters (mix-file.md rule 2): 0 until the delay ends, then the curve within 10 ms. */
 class ForkLateGateTest {
 
     private fun ones(frames: Int) = FloatArray(frames * 2) { 1f }
@@ -43,10 +43,6 @@ class ForkLateGateTest {
         val s = ForkMixShelf()
         s.lateOpen() // (only a held gate opens)
         val x = ones(128)
-        s.process(x, x.size, 2, 48_000)
-        assertTrue(x.all { it == 1f })
-        s.lateHold()
-        s.lateOff()
         s.process(x, x.size, 2, 48_000)
         assertTrue(x.all { it == 1f })
     }

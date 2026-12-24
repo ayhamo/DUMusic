@@ -55,6 +55,13 @@ class FileHeadTest {
     }
 
     @Test
+    fun aFileFullOfTagsIsLeft() {
+        assertEquals("flac", info(TestFiles.id3(10, TestFiles.id3(10, TestFiles.flac(200)))).codec)
+        val tag = TestFiles.id3(0, ByteArray(0))
+        assertEquals(HeadRead.Unknown, FileHead.read(ByteArray(65_536) { tag[it % tag.size] }))
+    }
+
+    @Test
     fun junkNeverBreaksIt() {
         val random = Random(1)
         val starts = listOf("fLaC", "ID3", "RIFF1234WAVEfmt ", "OggS", "FORM1234AIFFCOMM", "\u0000\u0000\u0000\u0010ftyp", "\u0000\u0000\u0010\u0000moov")

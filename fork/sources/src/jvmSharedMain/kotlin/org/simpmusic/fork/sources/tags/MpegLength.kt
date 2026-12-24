@@ -13,12 +13,13 @@ private val KBPS_2 = intArrayOf(0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 1
 
 /**
  * An MP3's length from its first frame after [audio]: the frame count that encoders write there for a
- * changing bitrate, else the file's size at that frame's bitrate.
+ * changing bitrate, else the file's size at that frame's bitrate. Bytes of any other format look like a
+ * frame now and then, so without that count another frame has to follow where this one ends.
  */
 internal fun readMpegLength(file: Window, audio: Long, found: TagCollector) {
     if (audio >= file.size) return
     val head = file.bytesUpTo(audio, 64 * 1024)
-    val at = (0..head.size - 4).firstOrNull { Mp3Frame.at(head, it) != null } ?: return
+    val at = (0..head.size - 4).firstOrNull { Mp3Frame.at(head, it)?.isReal(head, it) == true } ?: return
     val frame = Mp3Frame.at(head, at) ?: return
     found.sampleRate = frame.rate
     val counted = frame.countedFrames(head, at)
@@ -29,7 +30,13 @@ internal fun readMpegLength(file: Window, audio: Long, found: TagCollector) {
     }
 }
 
-private class Mp3Frame(val rate: Int, val kbps: Int, val samples: Int, private val sideInfo: Int) {
+private class Mp3Frame(val rate: Int, val kbps: Int, val samples: Int, private val sideInfo: Int, private val padding: Int) {
+    fun isReal(bytes: ByteArray, at: Int): Boolean {
+        if (countedFrames(bytes, at) != null) return true
+        val next = at + samples / 8 * kbps * 1000 / rate + padding
+        return next + 4 <= bytes.size && Mp3Frame.at(bytes, next)?.let { it.rate == rate && it.samples == samples } == true
+    }
+
     fun countedFrames(bytes: ByteArray, at: Int): Long? {
         val info = at + 4 + sideInfo
         if (info + 12 > bytes.size) return null
@@ -56,6 +63,7 @@ private class Mp3Frame(val rate: Int, val kbps: Int, val samples: Int, private v
                 kbps = (if (first) KBPS_1 else KBPS_2)[bitRate],
                 samples = if (first) 1152 else 576,
                 sideInfo = if (first) (if (mono) 17 else 32) else (if (mono) 9 else 17),
+                padding = (b2 shr 1) and 1,
             )
         }
     }

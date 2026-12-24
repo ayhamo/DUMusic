@@ -74,6 +74,13 @@ class PartsTest {
     }
 
     @Test
+    fun `a number padded to millions of zeros is refused`() {
+        for (name in listOf("Number", "Time", "Bandwidth")) {
+            assertFailsWith<ManifestRefused>(name) { dash("<SegmentTemplate media=\"\$$name%0900000000d\$\" duration=\"5\"/>") }
+        }
+    }
+
+    @Test
     fun `nothing on this machine is ever named`() {
         assertFailsWith<ManifestRefused> { hls("#EXTINF:4,\nhttps://127.0.0.1/x") }
         assertFailsWith<ManifestRefused> { dash("<BaseURL>https://localhost/x</BaseURL>") }
@@ -103,6 +110,7 @@ class PartsTest {
             Transport.HLS, AudioFormat(), null, null, null, cached = false, verified = true, why = "",
         )
         assertEquals("secret", CopyParts.request(copy, "https://cdn.example/1").build().header("Authorization"))
+        assertNull(CopyParts.request(copy, "https://cdn.example:444/1").build().header("Authorization"))
         val other = CopyParts.request(copy, "https://else.example/1", 5, 10).build()
         assertNull(other.header("Authorization"))
         assertEquals(listOf<String?>("x", "UA", "bytes=5-14"), listOf("Referer", "User-Agent", "Range").map(other::header))

@@ -18,19 +18,17 @@ import kotlin.math.min
  * before it) is refused outright and the vocal mask is never asked, as in the extension's `firstClean`.
  * Blends keep "Where a song is sung" (`ForkV2Sung`).
  *
- * A line that isn't sung ([Shape.notSung]: a credit, the title or artist alone, symbols only, or a start before
- * 0; versions.md "The loop mix's baseline" rule 6) counts for nothing, and doesn't end the line before it.
+ * A line that isn't sung (a credit, the title or artist alone, symbols only, or a start before 0; versions.md
+ * "The loop mix's baseline" rule 6) counts for nothing, and doesn't end the line before it: the app's lyrics side
+ * leaves those out before it asks, only the start is checked here.
  */
 object ForkLoopSpans {
 
-    /**
-     * A line as the extension's `lineShapes` keeps it: gap lines (no text, no word times) left out.
-     * [notSung]: marked from its text by the app's lyrics side (`ForkLoopLyrics.notSung`), the text then dropped.
-     */
-    class Shape(val startSec: Double, val endSec: Double?, val wordEndsSec: List<Double>, val notSung: Boolean = false)
+    /** A line as the extension's `lineShapes` keeps it: gap lines (no text, no word times) left out. */
+    class Shape(val startSec: Double, val endSec: Double?, val wordEndsSec: List<Double>)
 
     fun spans(shapes: List<Shape>): List<LoopMix.Span> {
-        val sorted = shapes.filter { it.startSec.isFinite() && it.startSec >= 0 && !it.notSung }.sortedBy { it.startSec }
+        val sorted = shapes.filter { it.startSec.isFinite() && it.startSec >= 0 }.sortedBy { it.startSec }
         return sorted.mapIndexed { i, l ->
             val next = sorted.subList(i + 1, sorted.size).firstOrNull { it.startSec > l.startSec }?.startSec
             val open = l.startSec + LoopMix.LYRIC_OPEN_LINE_SEC

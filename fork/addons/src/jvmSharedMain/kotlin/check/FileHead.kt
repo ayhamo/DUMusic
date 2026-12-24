@@ -9,14 +9,18 @@ package org.simpmusic.fork.addons.check
 
 /** Reads an audio file's first bytes for what it really is. */
 internal object FileHead {
+    private const val MOST_TAGS = 2
+
     fun read(raw: ByteArray): HeadRead = try {
         sniff(Bytes(raw))
     } catch (e: IndexOutOfBoundsException) {
         HeadRead.Unknown
     }
 
-    private fun sniff(b: Bytes): HeadRead {
-        if (b.tag(0, 3) == "ID3") return afterId3(b)
+    /** @param tags how many ID3 tags stood before [b]. */
+    private fun sniff(b: Bytes, tags: Int = 0): HeadRead {
+        // Each is followed by a call of its own, so a file full of them would crash the app.
+        if (b.tag(0, 3) == "ID3") return if (tags < MOST_TAGS) afterId3(b, tags + 1) else HeadRead.Unknown
         if (b.tag(0) == "fLaC") return known(flac(b, 8))
         if (Mp4Head.isMp4(b)) return Mp4Head.read(b)
         if (b.tag(0) == "RIFF") {
@@ -40,11 +44,11 @@ internal object FileHead {
     private fun known(info: FileInfo) = HeadRead.Known(info)
 
     /** An ID3 tag can hold a cover of some MB, and stands before MP3, AAC and sometimes FLAC. */
-    private fun afterId3(b: Bytes): HeadRead {
+    private fun afterId3(b: Bytes, tags: Int): HeadRead {
         val length = (6..9).fold(0) { sum, i -> (sum shl 7) or (b.u8(i) and 0x7f) }
         val end = 10 + length + if (b.u8(5) and 0x10 != 0) 10 else 0
         if (end + 64 > b.size) return HeadRead.Further(end.toLong())
-        return when (val rest = sniff(Bytes(b.raw.copyOfRange(end, b.size)))) {
+        return when (val rest = sniff(Bytes(b.raw.copyOfRange(end, b.size)), tags)) {
             is HeadRead.Further -> HeadRead.Further(end + rest.offset)
             else -> rest
         }

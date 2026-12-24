@@ -69,6 +69,4 @@ interface ImportedPlayStore {
 
     /** The songs of [ImportedPlay.State.Waiting] plays, with how many plays each has. */
     suspend fun waitingSongs(): Map<String, Int>
-
-    suspend fun count(state: ImportedPlay.State): Int
 }

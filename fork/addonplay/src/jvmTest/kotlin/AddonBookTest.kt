@@ -85,7 +85,32 @@ class AddonBookTest {
         val book = book()
         assertNull(book.add("https://one.example/$KEY"))
         assertNotNull(book.add("https://one.example/$KEY/manifest.json"))
+        assertNotNull(book.add("https://ONE.example/$KEY"))
         assertEquals(1, book.addons.value.size)
+        // Another key.
+        assertNull(book.add("https://one.example/$KEY/manifest.json?user=2"))
+        assertEquals(2, book.addons.value.size)
+    }
+
+    @Test
+    fun `a manifest that is gone for now wipes nothing`() = runBlocking {
+        val book = book()
+        book.add("https://one.example/$KEY")
+        val id = book.addons.value.single().id
+        book.setQuality(id, "mp3")
+        val before = book.addons.value
+        net.on("one.example/$KEY/manifest.json") { null }
+        val said = assertNotNull(book.refresh(id))
+        assertFalse(KEY in said)
+        assertEquals(before, book.addons.value)
+    }
+
+    @Test
+    fun `an addon that never had a manifest is refreshed without a word`() = runBlocking {
+        net.json("bare.example/search", """{"tracks":[]}""")
+        val book = book()
+        assertNull(book.add("https://bare.example"))
+        assertNull(book.refresh(book.addons.value.single().id))
     }
 
     @Test

@@ -25,11 +25,13 @@ import okio.Timeout
 import okio.buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.simpmusic.fork.addonplay.play.NotReached
 import org.simpmusic.fork.addonplay.play.ReadyCopy
 import org.simpmusic.fork.addonplay.play.Swap
 import org.simpmusic.fork.addons.AddonCopy
@@ -37,6 +39,8 @@ import org.simpmusic.fork.addons.AudioFormat
 import org.simpmusic.fork.addons.Song
 import org.simpmusic.fork.addons.Transport
 import org.simpmusic.fork.addons.fit.WindowFit
+import java.io.File
+import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.ByteBuffer
@@ -61,8 +65,11 @@ class PcCopyTest {
     /** Every answer stops before its first byte. */
     private var dead = false
 
+    private var offline = false
+
     private val net =
         Interceptor { chain ->
+            if (offline) throw ConnectException()
             val request = chain.request()
             asked += request
             val body = files[request.url.encodedPath + (request.url.query?.let { "?$it" } ?: "")]
@@ -205,6 +212,29 @@ class PcCopyTest {
             assertEquals(0.7, match!!.offsetSec, 0.001)
             assertNull(reader.copy(copy("/none"), 40.0, WindowFit.WINDOW_SEC))
         }
+
+    @Test
+    fun `a copy whose server has no connection isn't called unreadable`() =
+        runBlocking<Unit> {
+            assumeTrue(MpvLibrary.INSTANCE != null)
+            offline = true
+            val reader = PcSoundReader(relay()) { null }
+            assertTrue(runCatching { reader.copy(copy("/a"), 40.0, WindowFit.WINDOW_SEC) }.exceptionOrNull() is NotReached)
+        }
+
+    @Test
+    fun `sounds a killed app left are deleted`() {
+        val old = File.createTempFile("simpmusic-fit", ".pcm").apply { setLastModified(System.currentTimeMillis() - 3_600_000) }
+        val new = File.createTempFile("simpmusic-fit", ".pcm")
+        try {
+            PcSoundReader(relay()) { null }
+            assertFalse(old.exists())
+            assertTrue(new.exists())
+        } finally {
+            old.delete()
+            new.delete()
+        }
+    }
 
     @Test
     fun `the copy takes over in step with the song`() =

@@ -25,13 +25,14 @@ class DiscoveredAddon(val address: String, val manifest: Manifest) {
 internal class Discovery(private val json: JsonGet, private val client: AddonClient) {
     /** @throws AddonFailure with a message to show when it is no addon that can be used. */
     suspend fun find(pasted: String, userAgent: String = UserAgents.FIREFOX): DiscoveredAddon {
-        val given = (ShareCode.decode(pasted) ?: pasted).trim().trimEnd('/')
+        // A `/` at the end of a query belongs to it.
+        val given = (ShareCode.decode(pasted) ?: pasted).trim().let { if ('?' in it) it else it.trimEnd('/') }
         val addon = Addon("", given, userAgent = userAgent)
         Links.refusal(addon.base)?.let { throw AddonFailure.error(it) }
 
         var failure: AddonFailure? = null
         val beside = AddonAddress.endpoint(addon.base, listOf("manifest.json"), emptyList())
-        for (url in if (given.endsWith(".json", ignoreCase = true)) listOf(given, beside) else listOf(beside, given)) {
+        for (url in if (given.substringBefore('?').endsWith(".json", ignoreCase = true)) listOf(given, beside) else listOf(beside, given)) {
             val answer = try {
                 json.get(addon, url)
             } catch (e: AddonFailure) {

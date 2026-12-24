@@ -40,7 +40,7 @@ internal class ListSync(
         val youtube = list.onYouTube() ?: return ListReport(list.id, untouched = Untouched.PartialListing)
         problem(before, spotify, youtube)?.let { return ListReport(list.id, untouched = it) }
 
-        val lookup = lookUp(before, spotify.items, youtube.items)
+        val lookup = lookUp(before, spotify.items, youtube.items, list.newestFirst)
         val uncounted = setOfNotNull(Side.Spotify.takeUnless { spotify.counted }, Side.YouTube.takeUnless { youtube.counted })
         val plan = ListMerge(
             SideList.spotify(spotify.items, lookup.onYouTube),
@@ -103,8 +103,9 @@ internal class ListSync(
         val unfinished: Boolean,
     )
 
-    /** Searches for songs that only one list has. */
-    private suspend fun lookUp(record: ListRecord, spotify: List<SpotifySong>, youtube: List<YouTubeSong>): Lookup {
+    /** Searches for songs that only one list has, in the order they are added: what one run finds is added before what the next finds. */
+    private suspend fun lookUp(record: ListRecord, spotify: List<SpotifySong>, youtube: List<YouTubeSong>, newestFirst: Boolean): Lookup {
+        fun <T> List<T>.inOrder() = if (newestFirst) asReversed() else this
         val uris = record.links.mapTo(HashSet()) { it.uri }
         val videoIds = record.links.mapTo(HashSet()) { it.videoId }
         val linkedKeys = record.links.flatMapTo(HashSet()) { it.keys }
@@ -113,7 +114,7 @@ internal class ListSync(
 
         matcher.remember(spotify)
         val newOnSpotify = spotify.filter { it.uri !in uris && it.durationMs > 0 }.map { SideList.key(it) }.filter { it !in youtubeKeys && it !in linkedKeys }
-        val searched = matcher.findDue(newOnSpotify, limits.searches)
+        val searched = matcher.findDue(newOnSpotify.inOrder(), limits.searches)
         val sure = sureMatches(spotify)
 
         val matchedVideos = sure.values.toSet()
@@ -122,7 +123,7 @@ internal class ListSync(
             song.videoId !in videoIds && song.videoId !in matchedVideos && key !in spotifyKeys && key !in linkedKeys
         }
         val listed = youtube.mapTo(HashSet()) { it.videoId }
-        val found = finder.find(newOnYouTube, record.notOnSpotify.filterKeys { it in listed }, limits.searches)
+        val found = finder.find(newOnYouTube.inOrder(), record.notOnSpotify.filterKeys { it in listed }, limits.searches)
         return Lookup(sure, found.found, found.notOnSpotify, found.unfinished || searched == limits.searches)
     }
 

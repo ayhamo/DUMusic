@@ -386,7 +386,7 @@ class MpvPlayerAdapter(
     private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository) // fork
 
     // fork: "Mix on the beat", in place of the Auto crossfade where both songs are analysed
-    private val songAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered)) // fork
+    private val songAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered), ::inQueue) // fork
     private val automix = // fork
         MpvAutomix(
             scope = coroutineScope,
@@ -1675,6 +1675,8 @@ class MpvPlayerAdapter(
                 ?: streamRepository.getStream(dataStoreManager, mediaItem.mediaId, isDownloading = false, isVideo = false).lastOrNull()
         } // fork
 
+    private fun inQueue(id: String): GenericMediaItem? = playlist.toList().firstOrNull { it.mediaId == id } // fork
+
     /** The song playing and the next ones, while crossfade is on Auto. */ // fork
     private fun songsToAnalyse(): List<GenericMediaItem> { // fork
         if (!crossfadeEnabled || crossfadeDurationMs != DataStoreManager.CROSSFADE_DURATION_AUTO || crossfadeSuppressed) return emptyList()
@@ -2389,8 +2391,11 @@ class MpvPlayerAdapter(
         val sameAlbum = skipCrossfadeInAlbum && from.mediaId in internalAlbumTrackIds && to.mediaId in internalAlbumTrackIds
         val video = watchVideoEnabled && (from.isVideo() || to.isVideo())
         val live = LiveStreamRegistry.isLive(from.mediaId) || LiveStreamRegistry.isLive(to.mediaId)
-        val passthrough = currentPlayer?.isPassedThrough == true || precachedPlayers[to.mediaId]?.player?.isHeldBack == true
-        return crossfadeEnabled && internalPlayWhenReady && !crossfadeSuppressed && !crossfadeHeldBySleepTimer && remote == null &&
+        val next = precachedPlayers[to.mediaId]?.player
+        // Its length is known once mpv has opened it. A song still loading would leave the next press on the old one.
+        val ready = next != null && next.length > 0
+        val passthrough = currentPlayer?.isPassedThrough == true || next?.isHeldBack == true
+        return ready && crossfadeEnabled && internalPlayWhenReady && !crossfadeSuppressed && !crossfadeHeldBySleepTimer && remote == null &&
             from.mediaId != to.mediaId && !sameAlbum && !video && !live && !passthrough &&
             SkipFade.enoughLeft(currentPlayer?.time ?: 0L, currentPlayer?.length ?: 0L)
     }

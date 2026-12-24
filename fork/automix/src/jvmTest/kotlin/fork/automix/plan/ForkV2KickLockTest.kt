@@ -58,7 +58,14 @@ class ForkV2KickLockTest {
             }
             k++
         }
-        return ForkV2KickLock.kickSource(arrayOf(x), rate, from, 0.0, Double.POSITIVE_INFINITY)
+        return side(x, from)
+    }
+
+    /** Low-passed under 400 Hz twice and kept every few samples (about 3 kHz). */
+    private fun side(x: FloatArray, from: Double): ForkV2KickLock.Side {
+        val low = ForkV2KickLock.biquad(ForkV2KickLock.biquad(x, true, 400.0, rate), true, 400.0, rate)
+        val step = (rate / 3000).toInt()
+        return ForkV2KickLock.Side(FloatArray(x.size / step) { low[it * step] }, rate / step, from)
     }
 
     @Test

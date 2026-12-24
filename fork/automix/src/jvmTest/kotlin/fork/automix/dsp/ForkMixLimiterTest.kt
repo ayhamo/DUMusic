@@ -71,7 +71,7 @@ class ForkMixLimiterTest {
         assertTrue(limiter.idle)
     }
 
-    /** The PC resets it on a seek and a new song (DesktopAudioEngine): the new position starts at full level. */
+    /** Reset for a new sound, it starts at full level. */
     @Test
     fun aResetStartsTheNextAudioAtFullLevel() {
         val limiter = ForkMixLimiter()

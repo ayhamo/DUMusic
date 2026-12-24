@@ -89,9 +89,8 @@ class DiscordRpc(
         val endTime = now + ((durationMillis - currentPlaybackTimeMillis) / playbackSpeed).toLong()
         val buttons =
             listOfNotNull(
-                ("Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}").takeUnless { isOwnSong(song.videoId) }, // fork
-                "Visit SimpMusic" to "https://github.com/maxrave-dev/SimpMusic",
-            )
+                ("Listen on YouTube Music" to "https://music.youtube.com/watch?v=${song.videoId}").takeUnless { isOwnSong(song.videoId) }, // fork
+            ).ifEmpty { null } // fork: an own song has no page to open
         gateway.sendPresence(
             Presence(
                 activities =
@@ -105,12 +104,11 @@ class DiscordRpc(
                             assets =
                                 Assets(
                                     largeImage = song.thumbnails?.takeUnless(::holdsOwnKey)?.let { externalImage(it) }, // fork
-                                    smallImage = externalImage(APP_ICON),
                                     largeText = song.albumName,
-                                    smallText = song.artistName?.firstOrNull(),
+                                    // fork: no small image, it was SimpMusic's logo
                                 ),
-                            buttons = buttons.map { it.first },
-                            metadata = Metadata(buttonUrls = buttons.map { it.second }),
+                            buttons = buttons?.map { it.first }, // fork
+                            metadata = buttons?.let { all -> Metadata(buttonUrls = all.map { it.second }) }, // fork
                             applicationId = discordClientId(),
                         ),
                     ),
@@ -157,7 +155,5 @@ class DiscordRpc(
         const val APP_NAME = "MusicFork" // fork
         const val TYPE_LISTENING = 2
         const val USER_AGENT = "Discord-Android/314013;RNA"
-        const val APP_ICON =
-            "https://api.simpmusic.org/storage/v1/object/public/images/logo.png"
     }
 }

@@ -17,6 +17,7 @@ import com.sun.jna.Pointer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.simpmusic.fork.addonplay.play.NotReached
 import org.simpmusic.fork.addonplay.play.Sound
 import org.simpmusic.fork.addonplay.play.SoundReader
 import org.simpmusic.fork.addons.AddonCopy
@@ -25,10 +26,18 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 
 /** Decodes a few seconds through an mpv of its own that writes to a file instead of a sound device. */
 internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUrl: suspend (videoId: String) -> String?) : SoundReader {
+    init {
+        // What a killed app left. A new one may be another running app's.
+        File(System.getProperty("java.io.tmpdir").orEmpty())
+            .listFiles { file -> file.name.startsWith(NAME) && file.name.endsWith(ENDING) && System.currentTimeMillis() - file.lastModified() > OLD_MS }
+            ?.forEach { it.delete() }
+    }
+
     override suspend fun youtube(
         videoId: String,
         fromSec: Double,
@@ -39,7 +48,12 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
         copy: AddonCopy,
         fromSec: Double,
         seconds: Double,
-    ): Sound? = read(relay.link(copy), fromSec, seconds)
+    ): Sound? {
+        val notReached = AtomicBoolean()
+        val sound = read(relay.link(copy) { notReached.set(true) }, fromSec, seconds)
+        if (sound == null && notReached.get()) throw NotReached()
+        return sound
+    }
 
     internal suspend fun read(
         url: String,
@@ -47,7 +61,7 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
         seconds: Double,
     ): Sound? =
         withContext(Dispatchers.IO) {
-            val pcm = File.createTempFile("simpmusic-fit", ".pcm")
+            val pcm = File.createTempFile(NAME, ENDING)
             try {
                 decode(url, fromSec, seconds, pcm)?.takeIf { pcm.length() > 0 }?.let { seen ->
                     Sound(samples(pcm), codecOf(seen.codec), seen.seconds, seen.rate, bitsOf(seen.format), seen.channels)
@@ -155,6 +169,11 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
     private companion object {
         const val TAG = "Addons"
         const val TIMEOUT_MS = 30_000L
+        const val NAME = "simpmusic-fit"
+        const val ENDING = ".pcm"
+
+        /** Well over what reading one takes. */
+        const val OLD_MS = 10 * 60_000L
 
         fun codecOf(name: String?): String? =
             when {

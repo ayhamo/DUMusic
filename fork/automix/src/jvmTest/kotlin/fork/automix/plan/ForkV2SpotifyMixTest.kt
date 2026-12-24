@@ -150,6 +150,17 @@ class ForkV2SpotifyMixTest {
         assertEquals("[[8,0],[9,-1.74],[10,-3.748],[11,-6.124],[12,-9.031],[13,-12.779],[14,-18.062],[15,-27.093],[16,-54]]", ForkV2Json.write(eq.points("bassDb", true).map { listOf(it[0], it[1]) }))
     }
 
+    /** A segment that is no object is passed over; it ended the whole import before. */
+    @Test
+    fun aCurveSegmentThatIsNoObjectIsSkipped() {
+        val bad = """{"index":1,"from":$s1,"to":$s2,"fromStartMs":218142,"durationMs":9919,"bars":4,"fromBpm":98,"style":{"volume":7,"eq":4,"filter":0},""" +
+            """"curves":{"eq":{"from":{"low":[7,null,"x",{"start":0.5,"end":1,"points":[[0,0.5],[1,0]]}]}}}}"""
+        val r = ForkV2MixFile.read(export(3, bad))
+        assertNull(r.refused)
+        val eq = r.mixes[0].override.drawing("eq")!!
+        assertEquals("[[8,0],[9,-1.74],[10,-3.748],[11,-6.124],[12,-9.031],[13,-12.779],[14,-18.062],[15,-27.093],[16,-54]]", ForkV2Json.write(eq.points("bassDb", true).map { listOf(it[0], it[1]) }))
+    }
+
     /** No durationMs at all is no straight cut: skipped, "its timing is not valid" (rule 7). */
     @Test
     fun aMixWithNoDurationIsSkippedNotACut() {
@@ -173,6 +184,14 @@ class ForkV2SpotifyMixTest {
         assertTrue("not carried: jogwheel" in rc.notes, rc.notes.joinToString(" | "))
         val r2 = ForkV2MixFile.read(export(3, mix1()))
         assertFalse(r2.notes.any { "jogwheel" in it }, r2.notes.joinToString(" | "))
+    }
+
+    /** The same bar on another grid is another second: both are named, or the row would say nothing changed. */
+    @Test
+    fun theSameBarAtAnotherSecondNamesTheSeconds() {
+        fun at(sec: Double) = ForkV2MixOverride.fromJson(ForkV2Json.parse("""{"v":1,"bars":8,"window":{"out":{"bar":40,"beat":2,"sec":$sec}}}"""))
+        assertEquals(listOf("mix-out: bar 40.3 (200.5 s) → bar 40.3 (201.25 s)"), ForkV2MixFile.mixChanges(at(200.5), at(201.25)))
+        assertEquals(emptyList(), ForkV2MixFile.mixChanges(at(200.5), at(200.5)))
     }
 
     @Test

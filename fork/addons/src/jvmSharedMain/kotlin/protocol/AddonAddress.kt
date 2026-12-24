@@ -14,18 +14,22 @@ import org.simpmusic.fork.addons.net.AddonFailure
 object AddonAddress {
     private val JSON_FILE = Regex("""/[^/]*\.json$""", RegexOption.IGNORE_CASE)
 
-    /** Trimmed, without a closing `/` or a `*.json` file; key segments in the path stay. */
-    fun baseOf(pasted: String): String =
-        (ShareCode.decode(pasted) ?: pasted).trim().trimEnd('/').replace(JSON_FILE, "").trimEnd('/')
+    /** Trimmed, its path without a closing `/` or a `*.json` file; key segments and a query, which may hold the key, stay. */
+    fun baseOf(pasted: String): String {
+        val given = (ShareCode.decode(pasted) ?: pasted).trim()
+        val path = given.substringBefore('?')
+        return path.trimEnd('/').replace(JSON_FILE, "").trimEnd('/') + given.drop(path.length)
+    }
 
-    /** The same addon: scheme and host in any case, the path exactly (it may hold the key). */
+    /** The same addon: scheme and host in any case, the path and the query exactly (they may hold the key). */
     fun same(a: String, b: String): Boolean {
         val x = baseOf(a).toHttpUrlOrNull() ?: return false
         val y = baseOf(b).toHttpUrlOrNull() ?: return false
-        return x.scheme == y.scheme && x.host == y.host && x.port == y.port && x.encodedPath == y.encodedPath
+        return x.scheme == y.scheme && x.host == y.host && x.port == y.port && x.encodedPath == y.encodedPath &&
+            x.encodedQuery == y.encodedQuery
     }
 
-    /** `{base}/{segments}?{params}`. A row id is one segment, whatever characters it holds. */
+    /** `{base}/{segments}?{params}`, the base's own query first. A row id is one segment, whatever characters it holds. */
     internal fun endpoint(base: String, segments: List<String>, params: List<Pair<String, String>>): String {
         val url = base.toHttpUrlOrNull()?.newBuilder() ?: throw AddonFailure.error("not a usable address")
         segments.forEach { url.addPathSegment(it) }

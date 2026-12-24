@@ -16,11 +16,12 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class PlaylistSyncTest : SyncTestBase() {
-    private fun onSpotify(id: String, name: String, vararg tracks: String, owner: String = "me") {
-        spotify.playlists[id] = TestSpotifyAccount.Playlist(name, owner, tracks.toMutableList())
+    private fun onSpotify(id: String, name: String, vararg tracks: String, owner: String = "me", collaborative: Boolean = false) {
+        spotify.playlists[id] = TestSpotifyAccount.Playlist(name, owner, tracks.toMutableList(), collaborative)
     }
 
     private fun onYouTube(id: String, name: String, vararg songs: String) {
@@ -175,6 +176,35 @@ class PlaylistSyncTest : SyncTestBase() {
     }
 
     @Test
+    fun `a copy found again after a stop isn't copied back as a new playlist`() {
+        onSpotify("road", "Road", "alpha")
+        turnOn(playlists = true)
+        youtube.failAfter = CancellationException("stopped")
+        assertFailsWith<CancellationException> { run() }
+        runNow()
+        run()
+        assertEquals(1 to 1, spotify.playlists.size to youtube.playlists.size)
+        assertEquals(listOf("v-alpha"), youtubeSongs("Road"))
+        assertEquals(1, store.pairs.size)
+        assertQuiet()
+    }
+
+    @Test
+    fun `a playlist that had the name before isn't taken for the copy`(): Unit = runBlocking {
+        onSpotify("a", "Mix", "alpha")
+        onSpotify("b", "Mix", "beta")
+        onYouTube("mine", "Mix", "delta")
+        sync.choose(likes = false, PlaylistChoice(spotifyIds = setOf("a")), carryRemovals = false)
+        youtube.failBefore = IOException("offline")
+        assertEquals(Untouched.Failed, run().lists.single().untouched)
+        run()
+        assertEquals(listOf("v-delta"), youtube.playlists.getValue("mine").songs)
+        assertEquals(listOf("alpha"), spotify.playlists.getValue("a").tracks)
+        assertEquals(listOf("v-alpha"), (youtube.playlists - "mine").values.single().songs)
+        assertQuiet()
+    }
+
+    @Test
     fun `stopped before making a copy, it is made later`() {
         onSpotify("road", "Road", "alpha")
         turnOn(playlists = true)
@@ -257,5 +287,66 @@ class PlaylistSyncTest : SyncTestBase() {
         youtube.failBefore = IOException("offline")
         run()
         assertEquals(listOf("v-beta"), youtubeSongs("Home"))
+    }
+
+    @Test
+    fun `with all playlists chosen, one that others share is no twin`() {
+        onSpotify("theirs", "Mix", "alpha", owner = "someone", collaborative = true)
+        onYouTube("mine", "Mix", "delta")
+        turnOn(playlists = true)
+        run()
+        assertEquals(listOf("alpha"), spotify.playlists.getValue("theirs").tracks)
+        assertEquals(listOf("delta"), (spotify.playlists - "theirs").values.single().tracks)
+        assertEquals(listOf("v-delta"), youtubeSongs("Mix"))
+        assertQuiet()
+    }
+
+    @Test
+    fun `a run that stops halfway tells what it did until then`() {
+        onSpotify("road", "Road", "alpha")
+        onSpotify("home", "Home", "beta")
+        turnOn(playlists = true)
+        spotify.trouble = { if (it.path == "/v1/playlists/home/items") Reply(429, "{}", mapOf("Retry-After" to "7200")) else null }
+        val run = run()
+        assertIs<SyncProblem.Paused>(run.problem)
+        assertEquals(listOf(ListReport("road", name = "Road", addedToYouTube = 1)), run.lists)
+    }
+
+    @Test
+    fun `a playlist deleted on Spotify, which still answers for it, ends the pair on the second look`() {
+        onSpotify("road", "Road", "alpha")
+        onSpotify("home", "Home", "beta")
+        turnOn(playlists = true, removals = true)
+        run()
+        val withoutRoad = """{"total":1,"next":null,"items":[{"id":"home","name":"Home","owner":{"id":"me"},"collaborative":false}]}"""
+        fun list(road: Boolean) {
+            spotify.trouble = { if (!road && it.path == "/v1/me/playlists" && it.method == "GET") Reply(200, withoutRoad) else null }
+        }
+        fun SyncRun.road() = lists.single { it.name == "Road" }.untouched
+
+        list(road = false)
+        assertEquals(Untouched.PartialListing, run().road())
+        clock.nowMs += 5 * MINUTE_MS
+        assertEquals(Untouched.PartialListing, runNow().road())
+        list(road = true) // it was only missing for a while
+        assertEquals(null, run().road())
+
+        list(road = false)
+        assertEquals(Untouched.PartialListing, run().road())
+        assertTrue(store.pairs.none { it.ended })
+        assertEquals(Untouched.DeletedByUser, run().road())
+        assertQuiet()
+        assertEquals(listOf("v-alpha"), youtubeSongs("Road"))
+        assertEquals(listOf("alpha"), spotifySongs("Road"))
+    }
+
+    @Test
+    fun `a playlist that is listed but can't be changed any more isn't deleted`() {
+        onSpotify("road", "Road", "alpha")
+        turnOn(playlists = true)
+        run()
+        onSpotify("road", "Road", "alpha", owner = "someone")
+        repeat(3) { run() }
+        assertTrue(store.pairs.none { it.ended })
     }
 }

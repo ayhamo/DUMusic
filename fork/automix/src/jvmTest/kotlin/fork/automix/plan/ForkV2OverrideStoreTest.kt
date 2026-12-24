@@ -16,8 +16,7 @@ import kotlin.test.assertTrue
 
 /**
  * The editor's override store ([ForkV2OverrideStore], editor.md §1): what a save writes, Reset, the
- * 300-unlocked cap by `savedAt` with locks exempt and capped on their own, the persisted JSON, and
- * the one-time move of the fork's older picks. The spec's own cases are in ForkV2EditorCasesTest.
+ * 300-unlocked cap by `savedAt` with locks exempt and capped on their own, and the persisted JSON. The spec's own cases are in ForkV2EditorCasesTest.
  */
 class ForkV2OverrideStoreTest {
 
@@ -112,28 +111,6 @@ class ForkV2OverrideStoreTest {
         assertEquals("filter", m["e>f"]!!.family, "a {style, bars} value migrates as it is read")
         installed("not json")
         assertTrue(ForkV2OverrideStore.overrides.value.isEmpty())
-    }
-
-    @Test
-    fun theOldPicksMoveInOnceInTheirOrderAndKeepWhatTheStoreHas() {
-        val writes = installed()
-        ForkV2OverrideStore.put("a", "b", preset("melt"))
-        val old = "a->b\tloop\t\nc-1->d\tfilter\t32\nbad line\ne->f\tcrossfade\t16\ng->h\t\t7\ni->j\tloop\t8\nk->l\tblend\t4"
-        assertEquals(4, ForkV2OverrideStore.migrateLegacyPicks(old))
-        val m = ForkV2OverrideStore.overrides.value
-        assertEquals("melt", m["a>b"]!!.preset, "the store's own edit stays")
-        assertEquals("filter", m["c-1>d"]!!.family)
-        assertEquals(32, m["c-1>d"]!!.bars, "a picked filter length is kept (editor.md §6, 2026-11-26)")
-        assertEquals("off", m["e>f"]!!.beatMatch)
-        assertEquals(0, m["e>f"]!!.bars, "a fade had no length")
-        assertNull(m["g>h"], "7 bars was never a length: nothing but Auto")
-        assertEquals("loop", m["i>j"]!!.preset)
-        assertEquals("blend", m["k>l"]!!.family)
-        assertTrue(m["c-1>d"]!!.savedAt < m["e>f"]!!.savedAt && m["e>f"]!!.savedAt < m["k>l"]!!.savedAt, "oldest first, as saved")
-        assertTrue(m["k>l"]!!.savedAt < m["a>b"]!!.savedAt, "older than anything saved in the editor")
-        assertTrue(writes.last().contains("\"k>l\""))
-        assertEquals(0, ForkV2OverrideStore.migrateLegacyPicks(old), "a second run moves nothing")
-        assertEquals(0, ForkV2OverrideStore.migrateLegacyPicks(null))
     }
 
     @Test

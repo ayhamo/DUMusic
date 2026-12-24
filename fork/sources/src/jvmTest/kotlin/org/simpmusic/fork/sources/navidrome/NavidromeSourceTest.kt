@@ -184,4 +184,14 @@ class NavidromeSourceTest {
         assertEquals(1 to 3, songs.items.size to songs.total)
         assertNull(songs.next)
     }
+
+    @Test
+    fun `a playlist with songs missing in the answer isn't changed`() = withServer(
+        "getPlaylist" to "\"playlist\":{\"id\":\"2\",\"name\":\"b\",\"songCount\":3,\"entry\":[$song]}",
+    ) { source, server ->
+        val editor = source.playlists.editor!!
+        assertProblem(Problem.Server) { editor.remove(key(ItemKind.Playlist, "2"), setOf(0)) }
+        assertProblem(Problem.Server) { editor.reorder(key(ItemKind.Playlist, "2"), listOf(key(ItemKind.Song, "s1"))) }
+        assertTrue(server.requests.all { it.path.endsWith("getPlaylist") })
+    }
 }

@@ -40,7 +40,14 @@ internal class FileIndex(private val file: File) {
 
     /** Empty when there is none, or one that this version can't use: the next scan makes a new one. */
     fun load(): List<FileRecord> = try {
-        JSON.decodeFromString(Content.serializer(), file.readText()).takeIf { it.version == VERSION }?.files.orEmpty()
+        JSON.decodeFromString(Content.serializer(), file.readText()).let {
+            when (it.version) {
+                VERSION -> it.files
+                // Version 1 made up a length for these.
+                1 -> it.files.map { file -> if (file.path.extension() in setOf("aac", "dff", "dsf", "wma")) file.copy(tags = null) else file }
+                else -> emptyList()
+            }
+        }
     } catch (_: IOException) {
         emptyList()
     } catch (_: SerializationException) {
@@ -52,7 +59,7 @@ internal class FileIndex(private val file: File) {
 
     private companion object {
         /** Raise it when tags are read differently, so that old ones are read again. */
-        const val VERSION = 1
+        const val VERSION = 2
         val JSON = Json {
             ignoreUnknownKeys = true
             encodeDefaults = false
