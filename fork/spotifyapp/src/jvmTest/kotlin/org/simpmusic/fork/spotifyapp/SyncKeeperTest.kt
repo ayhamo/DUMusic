@@ -37,6 +37,7 @@ import org.simpmusic.fork.spotifyapp.youtube.LibraryAccount
 import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.URI
+import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,14 +76,17 @@ class SyncKeeperTest {
 
         /** The user agrees, or not, in the browser. */
         suspend fun connect(answer: String = "code=abc") = withTimeout(20_000) {
+            val seen = CountDownLatch(1) // an answer at once would end "connecting" before it is looked at
             keeper.connect("a".repeat(32), "done") { address ->
                 val state = Url(address).parameters["state"]
                 thread {
+                    seen.await()
                     val call = URI("http://127.0.0.1:$port/callback?$answer&state=$state").toURL().openConnection() as HttpURLConnection
                     call.inputStream.close()
                 }
             }
             keeper.state.first { it.connecting }
+            seen.countDown()
             keeper.state.first { !it.connecting && (it.account != null || it.connectTrouble != null) }
         }
 
