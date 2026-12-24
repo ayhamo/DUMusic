@@ -39,6 +39,20 @@ internal object InStep {
         return true
     }
 
+    /** Waits until [deck] plays: a song that still loads stands still. False when [timeLeft] seconds ran out first. */
+    suspend fun starts(deck: Deck, timeLeft: () -> Double): Boolean {
+        var last = deck.position
+        var moved = 0
+        while (moved < MOVES) {
+            if (timeLeft() <= 0) return false
+            delay(EVERY_MS)
+            val now = deck.position
+            if (now > last) moved++ else if (now < last) moved = 0
+            last = now
+        }
+        return true
+    }
+
     /**
      * Until [follower] is within [CLOSE_SEC] of [target] (its position as the leader has it). Returns how far off it is,
      * or null when [timeLeft] seconds ran out first.
@@ -54,6 +68,8 @@ internal object InStep {
         var expected: Double? = null
         var landing = 0.0
         while (timeLeft() > SETTLE_MS / 1000.0 + readings * EVERY_MS / 1000.0) {
+            // also after a seek: another one would only make a slow song load anew
+            if (!starts(follower, timeLeft)) return null
             val seen = offset(follower, target, readings)
             if (timeLeft() <= 0) return null // the leader went away during the readings
             log("%+.1f ms off, %.1f s left".format(seen * 1000, timeLeft()))
@@ -112,6 +128,7 @@ internal object InStep {
     private const val EVERY_MS = 20L
     private const val STILL_MS = 3000L
     private const val READINGS = 25
+    private const val MOVES = 5
     const val CLOSE_SEC = 0.002
     const val NEAR_SEC = 0.015
     private const val EXACT_TRIES = 3

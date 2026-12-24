@@ -239,8 +239,8 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
         const val START_SEC = 1.0
         const val PRE_ROLL_SEC = 0.5
 
-        /** Kept decoded past the plan's earliest hand-over, for the incoming song's player to get in step. */
-        const val HAND_OVER_ROOM_SEC = 12.0
+        /** Kept decoded past the plan's earliest hand-over: 20 s for the incoming song's player to load, the rest to get it in step. */
+        const val HAND_OVER_ROOM_SEC = 25.0
         const val FADE_SEC = 0.025
         private const val CONTROL = 64
     }

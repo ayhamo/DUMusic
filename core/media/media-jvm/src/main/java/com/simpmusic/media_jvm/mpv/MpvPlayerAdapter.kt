@@ -2573,7 +2573,11 @@ class MpvPlayerAdapter(
                             Logger.d(TAG, "Using precached player for crossfade")
                             cachedPrecache.player
                         } else {
-                            val nextSource = withContext(Dispatchers.IO) { extractPlayableUrl(nextMediaItem) }
+                            var nextSource = withContext(Dispatchers.IO) { extractPlayableUrl(nextMediaItem) } // fork: was val
+                            while (nextSource?.url.isNullOrEmpty() && automix.mixing && !automix.ended) { // fork: the mix plays on meanwhile
+                                delay(OPEN_AGAIN_MS) // fork
+                                nextSource = withContext(Dispatchers.IO) { extractPlayableUrl(nextMediaItem) } // fork
+                            } // fork
                             if (nextSource == null || nextSource.url.isEmpty()) {
                                 Logger.e(TAG, "Failed to extract URL for crossfade")
                                 null
@@ -2593,9 +2597,14 @@ class MpvPlayerAdapter(
                         secondaryPlayer = nextPlayer
                         nextPlayer.setEventListener(
                             object : EightDSyncListener() {
+                                override fun finished(player: MpvPlayer) { // fork: mpv calls a lost connection the song's end
+                                    coroutineScope.launch { if (automix.mixing && player === secondaryPlayer) openAgain(player, nextMediaItem) } // fork
+                                } // fork
+
                                 override fun error(player: MpvPlayer) {
                                     Logger.e(TAG, "Secondary player error during crossfade")
                                     coroutineScope.launch {
+                                        if (automix.mixing && player === secondaryPlayer) return@launch openAgain(player, nextMediaItem) // fork
                                         crossfadeJob?.cancel()
                                         secondaryPlayer?.release()
                                         secondaryPlayer = null
@@ -2616,8 +2625,10 @@ class MpvPlayerAdapter(
                     }
 
                     if (nextPlayer == null) {
+                        val heardMs = automix.incomingSec?.takeIf { automix.mixing }?.let { (it * 1000).toLong() } ?: 0L // fork
+                        automix.cancel() // fork
                         setCrossfading(false)
-                        seekTo(nextIndex, 0)
+                        seekTo(nextIndex, heardMs) // fork: was 0
                         return@launch
                     }
 
@@ -2711,6 +2722,27 @@ class MpvPlayerAdapter(
             }
     }
 
+    // fork
+    /** Opens [item] in [player] again after an error, as often as it takes while its mix plays on. */
+    private suspend fun openAgain(player: MpvPlayer, item: GenericMediaItem) {
+        while (automix.mixing && player === secondaryPlayer) {
+            delay(OPEN_AGAIN_MS)
+            val source =
+                withContext(Dispatchers.IO) {
+                    streamRepository.invalidateFormat(item.mediaId)
+                    extractPlayableUrl(item)
+                }
+            if (!automix.mixing || player !== secondaryPlayer) break
+            // an addon's copy has its own place in time, which the player keeps: only a new player can change it
+            if (source == null || source.url.isEmpty() || source.copy != player.copy) continue
+            Logger.i(TAG, "The next song is opened again while its mix plays")
+            return player.loadFile(buildPlaybackUrl(source), startPaused = false, startMs = ((automix.incomingSec ?: 0.0) * 1000).toLong())
+        }
+        // the mix is over: from here on it is a song that failed, and goes on where it was heard
+        if (player === currentPlayer) seekTo(localCurrentMediaItemIndex, player.opensAtMs)
+    }
+    // end fork
+
     /**
      * Cancel the ongoing crossfade, await its completion, and clean up state.
      * Uses [Job.cancelAndJoin] to ensure the crossfade coroutine's catch block
@@ -2724,6 +2756,7 @@ class MpvPlayerAdapter(
         crossfadeJob = null
         job?.cancel()
         job?.join()
+        automix.cancel() // fork: a mix whose next song had no player yet
         // secondaryPlayer may already be released by performCrossfade's catch block,
         // but with isReleased guard in MpvPlayer, this is safe.
         secondaryPlayer?.release()
@@ -3233,6 +3266,7 @@ class MpvPlayerAdapter(
         /** Floor for the shortest track worth crossfading, in ms. */
         private const val MIN_CROSSFADE_TRACK_MS = 20_000L
 
+        private const val OPEN_AGAIN_MS = 1500L // fork
         private const val AUTO_FALLBACK_DURATION_MS = 24000
         private const val STRUCTURE_RETRY_MS = 30_000L
         private const val STRUCTURE_MAX_ATTEMPTS = 3

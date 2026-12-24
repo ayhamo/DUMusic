@@ -83,6 +83,18 @@ internal class MpvAutomix(
 
     val incomingStartMs: Long? get() = transition?.takeIf { mixing }?.let { (it.incomingCue * 1000).toLong() }
 
+    /** The second of the incoming song that is heard, or was when its mix ended. Its own player may still load. */
+    var incomingSec: Double? = null
+        get() {
+            val mix = rendered?.takeIf { mixing } ?: return field
+            field = mix.incomingAt(if (ended) mix.end else player?.heardSecond?.takeIf { it > 0 } ?: return field)
+            return field
+        }
+        private set
+
+    /** The mix is over, and what is heard is silence unless the incoming song's own player plays. */
+    val ended: Boolean get() = mixing && player?.run { heardSecond == 0.0 && time == 0L } != false
+
     /**
      * Asked at every position update while a transition from [current]'s song would be allowed. True: a mix is planned or
      * playing, so SimpMusic's own transition waits. No new mix is planned without [mayPlan]: an addon's copy is taking
@@ -220,23 +232,37 @@ internal class MpvAutomix(
 
     /**
      * Gets [incoming], playing silently since [enter], in step with its song in the mix and passes the sound on.
-     * Cancelled by the user's next, pause or seek: [cancel] then leaves [incoming] alone.
+     * While [incoming] still loads, the mix plays on; [incoming] then goes on from where the mix is, or has ended.
+     * Cancelled by the user's next, pause or seek: that holds for [incoming] too, so nothing is heard twice.
      */
     suspend fun handOver(incoming: MpvPlayer) {
         val mix = rendered ?: return
         val from = player?.let(::HandleDeck) ?: return
         val to = HandleDeck(incoming)
+        var passed = false
         try {
-            val there = InStep.reach(from, mix.settled) { player?.run { !isReleased && isPaused } == true }
+            val there = !ended && InStep.reach(from, mix.settled) { player?.run { !isReleased && isPaused } == true }
             if (!there) Logger.w(TAG, "the mix stopped on the way")
             if (there) transition?.let { ForkV2Moves.ended(it, it.plan, reachedEnd = true) }
             // a mix that has ended is nowhere: no time is left then
             val timeLeft = { from.position.let { if (it < mix.settled) 0.0 else (mix.end - it) / mix.pace - 1 } }
+            if (!InStep.starts(to, timeLeft)) {
+                Logger.w(TAG, "the next song still loads at the mix's end")
+                to.seek(mix.incomingAt(mix.end))
+                passed = true
+                if (!ended && InStep.reach(from, mix.end - FADE_SEC) { false }) InStep.pass(from, to)
+                return
+            }
             val off = InStep.bring(to, { mix.incomingAt(from.position) }, timeLeft, stretched = mix.pace != 1.0 || incoming.songSpeed != 1f) { Logger.i(TAG, "next song: $it") }
-            if (off == null) Logger.w(TAG, "the next song's player didn't get in step")
+            if (off == null) {
+                Logger.w(TAG, "the next song's player didn't get in step")
+                incomingSec?.let { if (abs(to.position - it) > LOST_SEC) to.seek(it) }
+            }
+            passed = true
             InStep.pass(from, to)
             Logger.i(TAG, "handed over at ${to.position} s of the next song")
         } finally {
+            if (!passed && !incoming.isReleased) incomingSec?.let { if (abs(to.position - it) > LOST_SEC) to.seek(it) }
             leaving = null // stays silent: its player is on its way out
             cancel()
         }
@@ -293,6 +319,9 @@ internal class MpvAutomix(
         const val PREPARE_SEC = 75.0
         const val HEAD_START_SEC = 1.0
         const val JUMP_SEC = 1.5
+
+        /** Before the mix's file ends: the passing on takes 80 ms, and the last bit is never reported. */
+        const val FADE_SEC = 0.5
     }
 }
 

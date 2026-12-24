@@ -197,7 +197,8 @@ internal class Automix(
     }
 
     /**
-     * Gets [player] in step with the song as the mix plays it and hands over to it. Returns when only [player] is heard,
+     * Gets [player] in step with the song as the mix plays it and hands over to it. While [player] still loads, the mix
+     * plays on; [player] then goes on from where the mix is, or has ended. Returns when only [player] is heard,
      * or when the mix is gone (a seek, an error): then [player] is heard at once.
      */
     suspend fun handOver(player: ExoPlayer) {
@@ -216,12 +217,27 @@ internal class Automix(
                 val off = offSec(from, to, mixer, m.from, player) ?: break
                 Logger.i(TAG, "next song's player is %+.2f ms off the mix".format(off * 1000))
                 if (abs(off) < IN_STEP_SEC) break
+                if (abs(off) > SEEK_SEC) {
+                    player.seekTo((songSec(heardFrame(from, mixer), mixer) * 1000).toLong() + START_MS)
+                    tries++
+                    delay(SETTLE_MS)
+                    continue
+                }
                 to.processor.shift(-Math.round(off * to.processor.sampleRate))
                 tries++
                 delay(SETTLE_MS)
             }
             val rate = to.processor.sampleRate
-            if (!alive() || rate == 0) return
+            if (!alive()) return
+            val behind = to.heard?.let { it.songUs / 1e6 - songSec(heardFrame(from, mixer), mixer) }
+            if (rate == 0 || !player.isPlaying || behind == null || abs(behind) > SEEK_SEC) {
+                val end = maxOf(mixer.position, mixer.lastFrame - mixer.rate / 2)
+                Logger.w(TAG, "the next song still loads at the mix's end")
+                player.seekTo((songSec(end, mixer) * 1000).toLong())
+                mixer.handOver(end)
+                while (alive() && heardFrame(from, mixer) < end + mixer.fadeFrames) delay(POLL_MS)
+                return
+            }
             var at = mixer.position + mixer.rate / 4
             // its player has already passed that moment towards the speaker: a later one
             val ahead = to.processor.head.toDouble() / rate - songSec(at, mixer) + 0.1
@@ -246,9 +262,16 @@ internal class Automix(
         val seen = ArrayList<Double>()
         val speed = b.playbackParameters.speed
         var playing = 0
+        var openedAt = System.nanoTime()
         while (seen.size < READINGS) {
             if (!from.processor.holdsMix || lastCall(mixer) < 0) return null
             delay(POLL_MS)
+            // an error while it loads: once more, as long as the mix plays
+            if (b.playerError != null && System.nanoTime() - openedAt > OPEN_AGAIN_NANOS) {
+                openedAt = System.nanoTime()
+                Logger.i(TAG, "the next song is opened again: ${b.playerError?.errorCodeName}")
+                b.prepare()
+            }
             // a player that has just started reports by estimate: let its clock settle
             playing = if (a.isPlaying && b.isPlaying) playing + 1 else 0
             val x = from.heard
@@ -304,5 +327,12 @@ internal class Automix(
         const val SETTLE_MS = 1200L
         const val MAX_TRIES = 4
         const val IN_STEP_SEC = 0.0015
+
+        /** Further off than this, the player jumps instead of dropping what it has. */
+        const val SEEK_SEC = 0.5
+
+        /** A player's jump takes about this long. */
+        const val START_MS = 150L
+        const val OPEN_AGAIN_NANOS = 1_500_000_000L
     }
 }

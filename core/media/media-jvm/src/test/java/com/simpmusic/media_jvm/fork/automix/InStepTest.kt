@@ -117,6 +117,47 @@ class InStepTest {
         }
 
     @Test
+    fun aSongThatStillLoadsIsWaitedForAndNotSoughtAgainAndAgain() =
+        runBlocking {
+            val deck = Slow(readyAt = now + 2, at = 10.0)
+            val end = now + 25
+            val off = withTimeout(22_000) { InStep.bring(deck, { 30 + now }, { end - now }) {} }
+            // one to where the mix is, and one more for the second that took to load
+            assertTrue("${deck.seeks}", deck.seeks in 1..2)
+            assertTrue("$off", off != null && abs(off) < InStep.CLOSE_SEC)
+        }
+
+    /** Stands still until [readyAt], then plays on from [at]. The first seek loads for a second, later ones find the place loaded. */
+    private inner class Slow(var readyAt: Double, var at: Double) : Deck {
+        private var x = 1.0
+        var seeks = 0
+        override val position get() = at + maxOf(0.0, now - readyAt) * x
+
+        override fun speed(x: Double) {
+            at = position
+            readyAt = maxOf(readyAt, now)
+            this.x = x
+        }
+
+        override fun seek(second: Double) {
+            at = second
+            readyAt = now + if (seeks++ == 0) 1.0 else 0.05
+        }
+
+        override fun gain(x: Double) = Unit
+    }
+
+    @Test
+    fun aSongThatNeverLoadsIsGivenUpWhenTheMixEnds() =
+        runBlocking {
+            val until = now + 1.5
+            val deck = Made { 0.0 }
+            assertFalse(InStep.starts(deck) { until - now })
+            assertNull(InStep.bring(deck, { 30 + now }, { until + 1 - now }) {})
+            assertTrue("${deck.seeks}", deck.seeks.isEmpty())
+        }
+
+    @Test
     fun waitingEndsWhenTheDeckStopsButNotWhileItIsPaused() =
         runBlocking {
             val start = now

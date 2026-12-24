@@ -10,12 +10,14 @@ import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericMediaMetadata
 import com.simpmusic.media_jvm.fork.analysis.MpvSongDecoder
 import com.simpmusic.media_jvm.mpv.MpvPlayer
+import com.sun.net.httpserver.HttpServer
 import fork.analysis.OnnxModels
 import fork.analysis.SongAnalyzer
 import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
+import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -44,7 +47,8 @@ import org.simpmusic.fork.addons.Transport
  * (`fork.mix.test`) with a.wav and b.wav, 100 s or longer, and the two model files; skipped without them.
  * `fork.mix.style` picks a style, such as loop; `fork.mix.songs` names two others than a and b. `fork.mix.copy` plays the
  * first song from an addon's copy, the file a-copy.wav, which starts that many seconds later. `fork.mix.speeds` gives
- * both songs a playlist speed, such as "1.03 0.97".
+ * both songs a playlist speed, such as "1.03 0.97". `fork.mix.late` serves the next song's player nothing for that many
+ * seconds after it is first heard in the mix; `fork.mix.stop` presses pause that many seconds after the same moment.
  */
 class MpvAutomixTest {
     private val folder = System.getProperty("fork.mix.test")?.let(::File)
@@ -56,6 +60,27 @@ class MpvAutomixTest {
     private val copyLaterSec = System.getProperty("fork.mix.copy")?.toDouble()
 
     private val speeds = System.getProperty("fork.mix.speeds")?.split(" ")?.map { it.toDouble() } ?: listOf(1.0, 1.0)
+
+    private val lateSec = System.getProperty("fork.mix.late")?.toDouble()
+    private val stopSec = System.getProperty("fork.mix.stop")?.toDouble()
+
+    /** [file] over http, held back until [lateSec] after the first request. */
+    private fun late(file: File): Pair<HttpServer, String> {
+        var from = 0L
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+        server.createContext("/") { x ->
+            synchronized(this) { if (from == 0L) from = System.nanoTime() + (lateSec!! * 1e9).toLong() }
+            Thread.sleep(maxOf(0L, (from - System.nanoTime()) / 1_000_000))
+            val start = x.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.substringBefore('-')?.toLong() ?: 0L
+            x.responseHeaders.add("Accept-Ranges", "bytes")
+            x.responseHeaders.add("Content-Range", "bytes $start-${file.length() - 1}/${file.length()}")
+            x.sendResponseHeaders(206, file.length() - start)
+            runCatching { x.responseBody.use { out -> file.inputStream().use { it.skip(start); it.copyTo(out) } } }
+        }
+        server.start()
+        return server to "http://127.0.0.1:${server.address.port}/${file.name}"
+    }
 
     private fun file(id: String) = File(folder, "$id.wav").absolutePath
 
@@ -114,10 +139,32 @@ class MpvAutomixTest {
                         temporary = temporary,
                         enter = {
                             scope.launch {
-                                val next = open(file(toId), automix!!.incomingStartMs!! / 1000.0)
+                                val entered = System.nanoTime()
+                                var heard = ""
+                                val slow = lateSec?.let { late(File(file(toId))) }
+                                val next = open(slow?.second ?: file(toId), automix!!.incomingStartMs!! / 1000.0)
                                 next.songSpeed = speeds[1].toFloat()
                                 next.play()
-                                automix!!.handOver(next)
+                                val watch =
+                                    launch {
+                                        // what is heard: the mix, or the next song's own player once that is passed on
+                                        var quiet = 0
+                                        var last = 0.0
+                                        while (isActive) {
+                                            delay(50)
+                                            val at = automix!!.player?.heardSecond ?: 0.0
+                                            if (at == last || at == 0.0) quiet += 50
+                                            last = at
+                                            heard = "%.1f s without the mix, last at %.2f s".format(quiet / 1000.0, automix!!.incomingSec ?: 0.0)
+                                        }
+                                    }
+                                val hand = launch { automix!!.handOver(next) }
+                                stopSec?.let { delay((it * 1000).toLong()); hand.cancel() }
+                                hand.join()
+                                watch.cancel()
+                                println("PC handed over ${"%.1f".format((System.nanoTime() - entered) / 1e9)} s after the entry; $heard; the song goes on at ${"%.2f".format(next.opensAtMs / 1000.0)} / ${"%.2f".format(next.heardSecond)} s")
+                                assertNull("the mix still plays", automix!!.player)
+                                next.setFadeGain(1.0)
                                 over.complete(next)
                             }
                         },
@@ -144,6 +191,8 @@ class MpvAutomixTest {
                 }
                 val next = over.await()
                 ready(next)
+                withTimeout(60_000) { while (next.heardSecond == 0.0) delay(20) }
+                println("PC the next song itself is first heard at %.2f s".format(next.heardSecond))
                 val at = next.heardSecond
                 val started = System.nanoTime()
                 delay(2000)

@@ -1476,8 +1476,13 @@ class MpvPlayer private constructor(
         // The seek's reset rebuilds the 8D graph from its string with n = 0 (see [syncEightD]).
         // Writing the live phase first makes that rebuild start on it, before any audio refills.
         if (eightDInstalled && eightDOrbit != null && eightDFadeOutEffect == null) applyAudioFilters()
-        setPropertyDouble("time-pos", (timeMs / 1000.0 + copyOffsetSec).coerceAtLeast(0.0)) // fork: copyOffsetSec
+        val second = (timeMs / 1000.0 + copyOffsetSec).coerceAtLeast(0.0) // fork: copyOffsetSec
+        if (length == 0L) setPropertyString("start", second.toString()) // fork: still being opened, it then starts there
+        setPropertyDouble("time-pos", second) // fork
     }
+
+    /** Where a file that is not open yet will start. */ // fork
+    internal val opensAtMs: Long get() = secondsToMs((getPropertyString("start")?.toDoubleOrNull() ?: 0.0) - copyOffsetSec).coerceAtLeast(0L) // fork
 
     /** Current position in milliseconds, or 0. Mirrors `VlcPlayer.time`. */
     val time: Long

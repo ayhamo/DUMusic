@@ -56,8 +56,8 @@ class RenderedMix private constructor(
         /** The outgoing song alone at the start: room to get in step. */
         const val LEAD_SEC = 12.0
 
-        /** The incoming song alone at the end: room to get its own player in step. */
-        const val ROOM_SEC = 15.0
+        /** The incoming song alone at the end: 20 s for its own player to load, the rest to get it in step. */
+        const val ROOM_SEC = 25.0
 
         /** The file has the outgoing song's rate. Null when they don't hold what the plan needs. */
         fun render(from: SongAudio, to: SongAudio, plan: ForkV2Transition, file: File, wanted: StillWanted): RenderedMix? {

@@ -96,12 +96,13 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | `swap` is one move |
 | `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-analysis` and ONNX Runtime |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture; `inQueue` finds a song further down the queue for a preview; the next song's player is muted and always sought before a mix |
-| `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused` |
-| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB; `openRendered` opens a mix or a preview |
+| `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused`, `opensAtMs`; a seek while the file still opens counts |
+| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB; `openRendered` opens a mix or a preview; `openAgain` retries a next song that failed during its mix |
 
 - `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table.
 - Models, 26 MB, inside the app (`fork/analysis/src/jvmMain/resources/models`, their SHA-256 is in `ModelFilesTest`), laid out as files on first use: Beat This! final0, 8 bit (CPJKU, MIT) and FireRedVAD audio events (FireRedTeam, Apache-2.0).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
+- A next song that loads slowly: the mix holds 25 s of it after the blend, so it plays on for 20 s while the song's own player loads, then passes over where it is heard. On an error that player tries again every 1.5 s. If the mix ends first, the song goes on at that second, not at its start (`InStep.starts`, `MpvAutomix.handOver`, the phone's `Automix.kt`).
 - `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions.
 - Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
 - "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
