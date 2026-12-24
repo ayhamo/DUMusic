@@ -215,7 +215,9 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/src/jvmMain/.../expect/ui/FilePicker.jvm.kt` | The saver never overwrites a file (`FreeFile.kt`) |
 | `desktopApp/build.gradle.kts`, `desktopApp/.../Main.kt`, `conveyor.conf`, `scripts/wrap-mac-dmg.sh` | Our name and id in every package; no `vcs-url` until there is a public repository |
 | `scripts/windows/install.bat` | The package name is read from the .msix, so an installed SimpMusic is never removed |
-| `.github/workflows/android-release.yml`, `desktop-package.yml` | Our file names; Conveyor's files are found by their ending |
+| `README.md` | Ours. After a merge keep ours |
+| `.github/simpmusic/` | SimpMusic's workflows, issue forms, funding links and `CONTRIBUTING.md`, moved here so that GitHub uses none of them |
+| `.github/simpmusic/workflows/android-release.yml`, `desktop-package.yml` | Our file names; Conveyor's files are found by their ending |
 | `androidApp/src/main/AndroidManifest.xml` | WRITE_EXTERNAL_STORAGE up to Android 10: saving a lossless file needs it there |
 | `core/` `media-jvm/.../MpvPlayerAdapter.kt`, `media3/.../CrossfadeExoPlayerAdapter.kt` | `isAlone` for the addon players |
 | `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | An own song that ends the queue is reported to its server (`ownPlays.onPlayerEnded`); a downloaded song that fails is skipped without asking YouTube |
