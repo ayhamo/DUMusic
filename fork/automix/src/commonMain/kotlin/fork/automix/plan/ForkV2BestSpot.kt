@@ -39,6 +39,9 @@ internal object ForkV2BestSpot {
     private const val LONGEST_SEC = 34.0
     private const val MOST_LOST_SEC = 24.0
     private const val LAST_ENTRY_SEC = 60.0
+
+    /** A searched blend starts this far into the song or later (the user, 2026-12-24). */
+    private const val LAST_PART = 0.7
     private const val BASS = 0.3
 
     /** How long after the blend the next song's bass may still be missing. */
@@ -99,7 +102,10 @@ internal object ForkV2BestSpot {
             if (setBars == 0 && tooLong(bars, span, cur, next)) continue
             val entries = entries(tg, fullEnergy - span * inPerOut, lastEntry)
             var mixOut = ForkV2Planner.downbeatAtOrBefore(g, min(end + 0.25, dur - 0.3) - span)
-            while (mixOut >= dur / 2 && end - mixOut - span <= MOST_LOST_SEC) {
+            // in the last 30% of the song; a set length too long for that starts as late as it fits
+            val late = dur * LAST_PART
+            val firstOut = if (setBars > 0) max(dur / 2, min(late, mixOut)) else late
+            while (mixOut >= firstOut && end - mixOut - span <= MOST_LOST_SEC) {
                 val blendEnd = mixOut + span
                 val cut = ForkV2Planner.voiceRisk(cur, blendEnd - 1.5, blendEnd, sung.out)
                 val exit = lengths.of(bars) + 0.6 * sectionChange(cur, mixOut) + 0.4 * sectionChange(cur, blendEnd) -

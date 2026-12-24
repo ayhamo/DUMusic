@@ -221,6 +221,8 @@ object ForkV2MixFile {
         rows += Triple("mix-out", place(a.out, b.out), place(b.out, a.out))
         rows += Triple("mix-in", place(a.`in`, b.`in`), place(b.`in`, a.`in`))
         rows += Triple("lock", if (a.lock) "on" else "off", if (b.lock) "on" else "off")
+        rows += Triple("A cues", ForkV2Cues.text(a.cuesOut, "A"), ForkV2Cues.text(b.cuesOut, "A"))
+        rows += Triple("B cues", ForkV2Cues.text(a.cuesIn, "B"), ForkV2Cues.text(b.cuesIn, "B"))
         val out = ArrayList<String>()
         for ((k, x, y) in rows) {
             val lk = if (k == "effects") "fx" else k

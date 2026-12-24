@@ -533,7 +533,10 @@ class ForkV2Mix {
         /** The blend's gains, EQ and filters, and its names (scheduleDeckBlend, blendShape). */
         private fun shape(m: ForkV2Mix, p: ForkV2Planner.Plan, rate: Double) {
             fun jumps(cues: Array<DoubleArray>?) = cues.orEmpty().map { Deck.Jump(m.t0 + it[0], it[1], it.getOrElse(2) { 0.0 }) }
-            m.out.jumps = jumps(p.cuesOut)
+            val out = jumps(p.cuesOut)
+            // the Looping lane repeats only up to the first jump (editor.md §13)
+            val looping = p.loopSec > 0 && p.glide == null && out.isNotEmpty() && out[0].at > m.t0
+            m.out.jumps = if (looping) listOf(Deck.Jump(m.t0, p.mixOutTrackTime, p.loopSec)) + out else out
             m.`in`.jumps = jumps(p.cuesIn)
             if (p.preset != null && p.curves != null) {
                 preset(m, p)

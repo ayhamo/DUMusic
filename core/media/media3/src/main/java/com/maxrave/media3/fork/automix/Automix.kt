@@ -14,8 +14,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.logger.Logger
+import fork.automix.mix.DecodedPart
 import fork.automix.mix.IncomingSong
 import fork.automix.mix.OnePlayerMixer
+import fork.automix.mix.SongPart
+import fork.automix.mix.SongParts
 import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
@@ -64,6 +67,8 @@ internal class Automix(
     private class Mix(val key: String, val from: ExoPlayer, val voice: AutomixVoice, val transition: ForkV2Transition) {
         var mixer: OnePlayerMixer? = null
         var decoder: SilentDecoder? = null
+        var decoding: DecodedPart? = null
+        val waiting = ArrayDeque<DecodedPart>()
         var armed = false
     }
 
@@ -122,6 +127,7 @@ internal class Automix(
                     Logger.i(TAG, "armed: takes over at ${sec(mixer.startFrame, mixer)} s, next song heard at ${sec(mixer.entryFrame, mixer)} s")
                 }
                 at > sec(mixer.listenFrame, mixer) -> return giveUp("the next song wasn't decoded in time")
+                m.decoding?.ready == true && m.waiting.isNotEmpty() -> decodeNext(m, item)
             }
             return Turn.HOLD
         }
@@ -167,22 +173,36 @@ internal class Automix(
 
     private fun decode(m: Mix, item: MediaItem) {
         val rate = m.voice.processor.sampleRate
-        val seconds = m.transition.incomingLast - m.transition.incomingFirst + OnePlayerMixer.PRE_ROLL_SEC + OnePlayerMixer.HAND_OVER_ROOM_SEC + 2
+        val parts = SongParts(m.transition)
+        val seconds = parts.seconds
         val memory = Runtime.getRuntime()
         val free = memory.maxMemory() - (memory.totalMemory() - memory.freeMemory()) - SPARE_BYTES
         if (seconds * rate * 8 > minOf(MAX_BYTES, free)) {
             giveUp("the mix is too long to hold (${seconds.toInt()} s at $rate Hz)")
             return
         }
-        val (song, mixer) =
+        fun room(part: SongPart) = DecodedPart(part, IncomingSong(rate, part.seconds))
+        m.mixer =
             try {
-                IncomingSong(rate, seconds).let { it to OnePlayerMixer(m.transition, rate, it) }
+                val incoming = room(parts.incoming)
+                val others = parts.others.map(::room)
+                m.waiting += others + incoming
+                OnePlayerMixer(m.transition, rate, incoming.song, others)
             } catch (e: OutOfMemoryError) {
                 giveUp("too little memory for the mix")
                 return
             }
-        m.mixer = mixer
-        m.decoder = SilentDecoder(context, sources, item, IntoMix(song), mixer.incomingFrom)
+        decodeNext(m, item)
+    }
+
+    /** One part after the other: a phone has few decoders. */
+    private fun decodeNext(m: Mix, next: MediaItem) {
+        m.decoder?.release()
+        m.decoder = null
+        val part = m.waiting.removeFirstOrNull() ?: return
+        val item = if (part.part.outgoing) m.from.currentMediaItem ?: return else next
+        m.decoding = part
+        m.decoder = SilentDecoder(context, sources, item, IntoMix(part.song), part.part.from)
     }
 
     /** The moment of the playing song where the planned mix begins, 0 while that is still being worked out, or null without one. */

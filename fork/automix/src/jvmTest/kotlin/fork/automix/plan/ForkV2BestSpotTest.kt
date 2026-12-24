@@ -73,6 +73,18 @@ class ForkV2BestSpotTest {
     }
 
     @Test
+    fun `a searched blend starts in the last 30 percent of the song`() {
+        val a = song().apply { durationSec = 100.0; outroStartSec = 80.0 }
+        fun short(bars: Int) = ForkV2Planner.plan(ForkV2Automix.settings(bars), "a", "b", a, song(), 100.0, 0.0, 4.5, null, null)
+        for (p in listOf(plan(song(), song()), plan(song({ it < 165 }), song()))) assertTrue(!p.plain() || p.mixOutTrackTime >= 140, "$p")
+        val free = short(0)
+        assertTrue(free.plain() && free.mixOutTrackTime >= 70, "$free")
+        // 16 bars can't start that late: as late as they fit
+        val set = short(16)
+        assertTrue(set.plain() && set.bars == 16 && set.mixOutTrackTime in 64.0..70.0, "$set")
+    }
+
+    @Test
     fun `a length the user set is searched at that length and a placed mix is not moved`() {
         assertEquals(16, plan(song(), song(), bars = 16).bars)
         assertEquals(4, plan(song(), song(), """{"v":1,"bars":4}""").bars)

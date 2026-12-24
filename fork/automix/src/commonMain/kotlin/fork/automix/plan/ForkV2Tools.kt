@@ -115,11 +115,11 @@ object ForkV2Tools {
     /**
      * Rule 1, the pick side (automix.js plan's `own`): Automix v2, both songs analysed, nothing of the editor picked but a
      * length: no preset but Auto, no lanes, no `family` (a migrated overview pick), no window, beat match Auto (an imported
-     * mix plays as Sync, [ForkV2MixOverride.beatMatchOf]) and no late entry of B.
+     * mix plays as Sync, [ForkV2MixOverride.beatMatchOf]), no cue jumps and no late entry of B.
      */
     internal fun own(s: ForkV2Planner.Settings, from: ForkV2Analysis?, to: ForkV2Analysis?, ov: ForkV2MixOverride?, late: Double): Boolean =
         s.version == 3 && from != null && to != null && !(late > 0) &&
-            (ov == null || (!ov.forced() && ov.family == null && (ov.preset == null || ov.preset == "auto") && ov.beatMatchOf() == "auto"))
+            (ov == null || (!ov.forced() && ov.family == null && (ov.preset == null || ov.preset == "auto") && ov.beatMatchOf() == "auto" && ov.cuesOut == null && ov.cuesIn == null))
 
     /** Rule 1, the plan side: a plain blend, not a ladder shape (drop-in, muffle, echo out), fallback, hand-over or bridge. */
     internal fun plainBlend(p: ForkV2Planner.Plan): Boolean =

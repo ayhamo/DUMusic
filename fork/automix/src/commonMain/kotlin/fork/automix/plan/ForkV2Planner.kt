@@ -176,11 +176,12 @@ object ForkV2Planner {
 
         /**
          * B's cue jumps (mix-file.md rule 2 `cues`, plan.schema.json `cuesIn`): each [t, s], at mix second t B jumps to its
-         * song second s. Only Auto's own cue to B's hook sets it here ([ForkV2Tools], rule 6); null: none.
+         * song second s. From Auto's own cue to B's hook ([ForkV2Tools], rule 6) or a saved mix ([ForkV2Cues]),
+         * whose jumps may also be [t, s, loop]; null: none.
          */
         var cuesIn: Array<DoubleArray>? = null
 
-        /** A's cue jumps, each [t, s, loop]: from s on, that many of its seconds repeat until the next. Only the build-up sets them. */
+        /** A's cue jumps, each [t, s, loop]: from s on, that many of its seconds repeat until the next. From the build-up or a saved mix. */
         var cuesOut: Array<DoubleArray>? = null
 
         /** B's second at the mix start (crossfade.js inStartOf): its mix-in less the late entry, before 0 while B is silent. */
@@ -466,6 +467,13 @@ object ForkV2Planner {
         }
         val warnings = ArrayList<String>()
         val p = planFor(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov, warnings)
+        // A saved build-up whose window isn't the one played (its mix-out has passed, another tempo or speed) would miss
+        // the beat and the drop: Auto builds the pair again (editor.md §7)
+        if (ov != null && from != null && to != null && ForkV2Cues.isRoll(ov.cuesOut) && !ForkV2Cues.rollFits(ov, p)) {
+            val again = plan(s0, fromId, toId, from, to, durationSec, pos, earliest, sung, ForkV2Cues.withoutRoll(ov))
+            again.warnings = (again.warnings ?: emptyList()) + ForkV2Cues.NO_ROLL
+            return again
+        }
         // The songs' speeds go on the plan before its curves are built, so the curves' tempo shows them (extension L2;
         // automix.js plan sets them before blendCurves). They were only set further down, after the curves, which then
         // drew x1 for a filter mix or crossfade at a playlist speed and glided B back to x1. The block below sets the same.
@@ -491,6 +499,7 @@ object ForkV2Planner {
                 p.inDelaySec = jround(min(late, most) * 1e3) / 1e3
             }
         }
+        if (ov != null) ForkV2Cues.plan(ov, p, lateNotes)
         p.curves = ForkV2Curves.blend(p)
         // A length picked is kept whatever the move (editor.md §6, ruled 2026-11-26 [all]); only a song with no tempo
         // can't take it (automix.js plan). Before, a hand-over, a bridge, a crossfade or a drop-in's two bars said
@@ -602,7 +611,7 @@ object ForkV2Planner {
         }
         // (a next song not analysed yet has no length here: its mix-in as saved; inRoom's 0 for an
         // unknown length would have put every saved mix-in at 0:00)
-        val mixIn = if (inW != null) clampWindow(inW.sec, 0.0, if (next.stub) Double.POSITIVE_INFINITY else inRoom(next, D), "the mix-in", warnings, gridOf(next)) else base.mixInTrackTime
+        val mixIn = if (inW != null) clampWindow(inW.sec, 0.0, if (next.stub) Double.POSITIVE_INFINITY else inRoom(next, ForkV2Cues.firstRun(ov, D)), "the mix-in", warnings, gridOf(next)) else base.mixInTrackTime
         base.fallback = false
         base.mixOutTrackTime = mixOut
         base.durationSec = D
@@ -838,7 +847,7 @@ object ForkV2Planner {
 
         val wIn = if (pick != null) ForkV2MixOverride.resolveWindow(pick.`in`, toGrid) else null
         if (wIn != null) {
-            mixIn = clampWindow(wIn.sec, 0.0, inRoom(next, outSpan * inPerOut), "the mix-in", warnings, toGrid)
+            mixIn = clampWindow(wIn.sec, 0.0, inRoom(next, min(outSpan * inPerOut, ForkV2Cues.firstRun(pick, Double.POSITIVE_INFINITY) * rate)), "the mix-in", warnings, toGrid)
             if (wIn.moved) warnings.add("the mix-in moved with a new beat grid")
         }
         if (spot != null) mixIn = spot.mixIn else if (v2 && wIn == null && wOut == null) mixIn = capIncomingSkip(next, toGrid, mixIn)

@@ -6,6 +6,7 @@
  */
 package fork.automix.plan
 
+import fork.automix.mix.SongParts
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.test.AfterTest
@@ -209,7 +210,10 @@ class ForkV2ToolsTest {
         assertEquals(0.4 + 5.9, m.`in`.trackAt(m.t0 + 5.9), 1e-6)
         assertEquals(46.4, m.`in`.trackAt(m.t0 + 6), 1e-6)
         assertEquals(48.4, m.`in`.trackAt(m.t0 + 8), 1e-6)
-        assertEquals(0.4, t.incomingFirst, 1e-6)
+        // up to the jump, and from there on
+        val parts = SongParts(t)
+        assertEquals(0.0, parts.others.single().from, 1e-6)
+        assertEquals(45.9, parts.incoming.from, 1e-6)
         assertEquals(40.4, t.incomingCue, 1e-6)
         assertEquals(t.incomingCue + m.elementAt - t.enterAt, t.incomingLast, 1e-6)
     }

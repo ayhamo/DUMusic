@@ -13,6 +13,7 @@ import com.maxrave.domain.fork.TransitionPicture
 import com.maxrave.domain.fork.TransitionStudio
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2Cues
 import fork.automix.plan.ForkV2EditorGeometry
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
@@ -71,30 +72,45 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
             val unlocking = change is TransitionChange.Lock || change == TransitionChange.Reset
             if (saved?.lock == true && !unlocking) return@withContext
             when (change) {
-                is TransitionChange.Preset -> save(pair, saved, preset = true) { preset = change.name.takeIf { it != "auto" }; if (change.name == "custom") lanes(saved) }
-                is TransitionChange.Bars -> save(pair, saved) { bars = change.bars }
-                is TransitionChange.BeatMatch -> save(pair, saved) { beatMatch = change.name.takeIf { it != "auto" } }
-                is TransitionChange.Shape ->
-                    save(pair, saved, preset = true) {
+                is TransitionChange.Preset -> {
+                    val shown = if (change.name == "custom") built(pair, saved) else null
+                    save(pair, saved, ForkV2Cues.Edit(preset = true), shown) { preset = change.name.takeIf { it != "auto" }; if (change.name == "custom") lanes(saved, shown) }
+                }
+                is TransitionChange.Bars -> save(pair, saved, ForkV2Cues.Edit(bars = true)) { bars = change.bars }
+                is TransitionChange.BeatMatch -> save(pair, saved, ForkV2Cues.Edit(beatMatch = true)) { beatMatch = change.name.takeIf { it != "auto" } }
+                is TransitionChange.Shape -> {
+                    val shown = built(pair, saved)
+                    save(pair, saved, ForkV2Cues.Edit(preset = true), shown) {
                         preset = "custom"
-                        lanes(saved)
+                        lanes(saved, shown)
                         setLane(change.lane, change.name)
                     }
+                }
                 is TransitionChange.Lock -> ForkV2OverrideStore.setLocked(pair.from, pair.to, change.on)
                 TransitionChange.Reset -> ForkV2OverrideStore.reset(pair.from, pair.to)
             }
             Unit
         }
 
-    /** The curves [saved] has now, as the custom ones to start from; drawn ones stay as they are. */
-    private fun ForkV2MixOverride.lanes(saved: ForkV2MixOverride?) {
+    /** Auto's own build-up for [pair], when that is what an edit of [saved] starts from. */
+    private suspend fun built(pair: SongPair, saved: ForkV2MixOverride?): Look? =
+        if (saved?.presetOrAuto() ?: "auto" != "auto") null else plan(pair, 0.0)?.takeIf { ForkV2Cues.fresh(saved, it.planned.plan) }
+
+    /** The curves [saved] has now, or those of the build-up [shown], as the custom ones to start from; drawn ones stay as they are. */
+    private fun ForkV2MixOverride.lanes(saved: ForkV2MixOverride?, shown: Look?) {
         if (saved?.preset == "custom") return
+        if (shown != null) return ForkV2Cues.autoLanes(this, shown.planned.plan, ForkV2EditorGeometry.editorGrid(shown.from, true))
         val now = ForkV2EditorGeometry.lanesNow(saved)
         ForkV2MixOverride.LANES.forEachIndexed { k, lane -> setLane(lane, now[k]) }
     }
 
-    private fun save(pair: SongPair, saved: ForkV2MixOverride?, preset: Boolean = false, change: ForkV2MixOverride.() -> Unit) {
-        val edited = ForkV2EditorGeometry.edited(saved, preset, change)
+    private fun save(pair: SongPair, saved: ForkV2MixOverride?, edit: ForkV2Cues.Edit, shown: Look? = null, change: ForkV2MixOverride.() -> Unit) {
+        val edited =
+            ForkV2EditorGeometry.edited(saved, edit.preset) {
+                change()
+                val (outGrid, inGrid) = ForkV2EditorGeometry.editorGrid(shown?.from, true) to ForkV2EditorGeometry.editorGrid(shown?.to, false)
+                ForkV2Cues.edited(saved, this, edit, shown?.planned?.plan, outGrid, inGrid)
+            }
         if (edited == null) ForkV2OverrideStore.reset(pair.from, pair.to) else ForkV2OverrideStore.put(pair.from, pair.to, edited)
     }
 
@@ -116,7 +132,7 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
                 )
             val window = ForkV2EditorGeometry.windowWith(now.saved, outgoing, to.pos, plan.mixOutTrackTime, plan.mixInTrackTime, outGrid, inGrid)
             withContext(Dispatchers.IO) {
-                save(pair, now.saved) {
+                save(pair, now.saved, ForkV2Cues.Edit(window = true), now) {
                     out = window.first
                     `in` = window.second
                 }

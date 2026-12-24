@@ -7,8 +7,11 @@
  */
 package fork.analysis
 
+import fork.automix.mix.DecodedPart
 import fork.automix.mix.IncomingSong
 import fork.automix.mix.OnePlayerMixer
+import fork.automix.mix.SongPart
+import fork.automix.mix.SongParts
 import fork.automix.plan.ForkV2Transition
 import java.io.Closeable
 import java.io.File
@@ -57,16 +60,18 @@ class RenderedMix private constructor(
         const val LEAD_SEC = 12.0
 
         /** The incoming song alone at the end: 20 s for its own player to load, the rest to get it in step. */
-        const val ROOM_SEC = 25.0
+        const val ROOM_SEC = OnePlayerMixer.HAND_OVER_ROOM_SEC
 
         /** The file has the outgoing song's rate. Null when they don't hold what the plan needs. */
         fun render(from: SongAudio, to: SongAudio, plan: ForkV2Transition, file: File, wanted: StillWanted): RenderedMix? {
             val rate = from.rate
-            val first = max(0.0, plan.incomingFirst - OnePlayerMixer.PRE_ROLL_SEC)
-            val seconds = plan.incomingLast + ROOM_SEC + 2 - first
-            val incoming = IncomingSong(rate, seconds)
-            fill(incoming, to, (first * to.rate).roundToLong(), (seconds * to.rate).toLong(), wanted)
-            val mixer = OnePlayerMixer(plan, rate, incoming)
+            val parts = SongParts(plan)
+            fun decoded(part: SongPart) =
+                DecodedPart(part, IncomingSong(rate, part.seconds)).also {
+                    val song = if (part.outgoing) from else to
+                    fill(it.song, song, (part.from * song.rate).roundToLong(), (part.seconds * song.rate).toLong(), wanted)
+                }
+            val mixer = OnePlayerMixer(plan, rate, decoded(parts.incoming).song, parts.others.map(::decoded))
             if (!mixer.ready || mixer.startFrame > from.frames) return null
             val start = max(0L, mixer.startFrame - (LEAD_SEC * rate).toLong())
             fun sec(frame: Long) = (frame - start).toDouble() / rate

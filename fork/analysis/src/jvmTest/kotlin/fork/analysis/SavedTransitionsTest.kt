@@ -12,6 +12,7 @@ import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.fork.TransitionPicture
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2Cues
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Transition
@@ -103,8 +104,26 @@ class SavedTransitionsTest {
 
     private val steadyPair = SongPair("ccccccccccc", "ddddddddddd")
 
-    private fun withSteadySongs(block: suspend (SavedTransitions) -> Unit) {
-        val analyses = mapOf(steadyPair.from to steady(steadyPair.from, 200.0, 120.0), steadyPair.to to steady(steadyPair.to, 190.0, 122.0))
+    private val steadySongs get() = steady(steadyPair.from, 200.0, 120.0) to steady(steadyPair.to, 190.0, 122.0)
+
+    /** Steady songs without singing; the next one's bass and level come in at 32.4 s, so Automix builds up to it. */
+    private fun droppingSongs() =
+        listOf(steadyPair.from to 0.0, steadyPair.to to 32.4).map { (id, drop) ->
+            steady(id, 200.0, 120.0).apply {
+                introEndSec = drop
+                outroStartSec = 180.0
+                energyCurve = DoubleArray(25) { 1.0 }
+                energy = 1.0
+                keyName = "C major"
+                keyConfidence = 0.9
+                loudnessCurve = ForkV2Analysis.Curve().also { c -> c.start = 0.0; c.step = 0.1; c.values = DoubleArray(2000) { if (it / 10.0 < drop) -16.0 else -10.0 } }
+                bassCurve = ForkV2Analysis.Curve().also { c -> c.start = 0.0; c.step = 0.25; c.values = DoubleArray(800) { if (it / 4.0 < drop) 0.4 else 0.6 } }
+                vocals = mutableListOf(ForkV2Analysis.VocalWindow().also { w -> w.startSec = 0.0; w.fps = 20.0; w.curve = FloatArray(4000) { 0.02f } })
+            }
+        }.let { it[0] to it[1] }
+
+    private fun withSteadySongs(songs: Pair<ForkV2Analysis, ForkV2Analysis> = steadySongs, block: suspend (SavedTransitions) -> Unit) {
+        val analyses = mapOf(steadyPair.from to songs.first, steadyPair.to to songs.second)
         val job = Job()
         try {
             runBlocking { block(SavedTransitions(CoroutineScope(coroutineContext + job), MutableStateFlow(0), folder, App(analyses))) }
@@ -128,6 +147,37 @@ class SavedTransitionsTest {
                 assertEquals(auto.toSec + if (outgoing) 0.0 else 0.01, saved.`in`!!.sec, 0.0011)
                 ForkV2OverrideStore.reset(steadyPair.from, steadyPair.to)
             }
+        }
+
+    @Test
+    fun anEditedBuildUpStaysOne() =
+        withSteadySongs(droppingSongs()) { studio ->
+            fun saved() = ForkV2OverrideStore.get(steadyPair.from, steadyPair.to)
+            fun roll() = saved()?.cuesOut?.map { it.toList() }
+            suspend fun look() = assertNotNull(studio.look(steadyPair, 0.0))
+            studio.change(steadyPair, TransitionChange.Bars(8))
+            val auto = look()
+            studio.change(steadyPair, TransitionChange.Shape("eq", "none"))
+            val roll = assertNotNull(roll(), "${auto.kind}, ${auto.bars} bars, ${auto.fromSec} > ${auto.toSec} ${auto.notes}")
+            assertTrue(ForkV2Cues.isRoll(saved()!!.cuesOut))
+            val edited = look()
+            assertEquals(auto.fromSec, edited.fromSec, 0.0011)
+            assertEquals(auto.toSec, edited.toSec, 0.0011)
+            assertEquals(auto.bars, edited.bars)
+            assertTrue(edited.notes.none { "build-up" in it || "cue" in it }, "${edited.notes}")
+            for (i in auto.from.volume.indices) if (auto.from.volume[i] == 1f) assertTrue(edited.from.volume.slice((i - 1).coerceAtLeast(0)..(i + 1).coerceAtMost(edited.from.volume.lastIndex)).max() > 0.95f, "A's fader at point $i")
+            assertTrue(studio.move(steadyPair, 0.0, outgoing = true, bySec = -2.0, exact = true))
+            assertEquals(roll.map { it[1] - 2 }, roll()!!.map { it[1] })
+            studio.change(steadyPair, TransitionChange.Bars(4))
+            assertNull(roll())
+            assertNull(saved()!!.out)
+            studio.change(steadyPair, TransitionChange.Reset)
+            // moved first
+            studio.change(steadyPair, TransitionChange.Bars(8))
+            assertTrue(studio.move(steadyPair, 0.0, outgoing = false, bySec = 0.01, exact = true))
+            assertEquals(roll, roll())
+            studio.change(steadyPair, TransitionChange.Preset("blend"))
+            assertNull(roll())
         }
 
     @Test

@@ -14,11 +14,34 @@ import kotlin.math.min
 import kotlin.math.roundToLong
 import kotlin.math.sin
 
+/** One song's stereo samples by its own frame number at the mix's rate; what isn't there reads as silence. */
+interface SongPcm {
+    fun left(frame: Long): Float
+
+    fun right(frame: Long): Float
+
+    fun mono(frame: Long): Float
+}
+
+/** Several stretches of one song read as one. */
+class JoinedPcm(private val parts: List<PcmWindow>) : SongPcm {
+    private fun at(frame: Long): PcmWindow? {
+        for (i in parts.indices) if (parts[i].holds(frame)) return parts[i]
+        return null
+    }
+
+    override fun left(frame: Long) = at(frame)?.left(frame) ?: 0f
+
+    override fun right(frame: Long) = at(frame)?.right(frame) ?: 0f
+
+    override fun mono(frame: Long) = at(frame)?.mono(frame) ?: 0f
+}
+
 /**
  * Stereo samples of one song, addressed by the song's own frame number at the mix's rate. It holds the newest
  * [capacity] frames; what it doesn't hold reads as silence. One thread writes, another may read up to [end].
  */
-class PcmWindow(private val capacity: Int) {
+class PcmWindow(private val capacity: Int) : SongPcm {
     private val left = FloatArray(capacity)
     private val right = FloatArray(capacity)
     private var origin = 0L
@@ -46,13 +69,13 @@ class PcmWindow(private val capacity: Int) {
         end += frames
     }
 
-    fun left(frame: Long): Float = if (holds(frame)) left[slot(frame)] else 0f
+    override fun left(frame: Long): Float = if (holds(frame)) left[slot(frame)] else 0f
 
-    fun right(frame: Long): Float = if (holds(frame)) right[slot(frame)] else 0f
+    override fun right(frame: Long): Float = if (holds(frame)) right[slot(frame)] else 0f
 
-    fun mono(frame: Long): Float = if (holds(frame)) slot(frame).let { left[it] + right[it] } else 0f
+    override fun mono(frame: Long): Float = if (holds(frame)) slot(frame).let { left[it] + right[it] } else 0f
 
-    private fun holds(frame: Long) = frame < end && frame >= origin && frame >= end - capacity
+    fun holds(frame: Long) = frame < end && frame >= origin && frame >= end - capacity
 
     private fun slot(frame: Long) = ((frame - origin) % capacity).toInt()
 }

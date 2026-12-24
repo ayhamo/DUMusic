@@ -44,7 +44,16 @@ class OnePlayerMixerTest {
 
     /** The whole of A up to and through its mix into B, [sec] seconds past the earliest hand-over. */
     private fun run(a: ClickSong, b: ClickSong, ov: ForkV2MixOverride? = null, sec: Double = 3.0, plan: ForkV2Transition = ForkV2Automix.planBlend("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0, ov)): Run {
-        val (song, mixer) = decoded(b, a.rate) { OnePlayerMixer(plan, a.rate, it) }
+        val others = SongParts(plan).others.map { part ->
+            val from = if (part.outgoing) a else b
+            DecodedPart(part, IncomingSong(a.rate, part.seconds)).also {
+                val first = (part.from * from.rate).toInt()
+                val last = minOf(from.frames, first + ((part.seconds - 1) * from.rate).toInt())
+                it.song.begin(first.toDouble() / from.rate, from.rate)
+                it.song.push(from.stereo.copyOfRange(first * 2, last * 2), last - first)
+            }
+        }
+        val (song, mixer) = decoded(b, a.rate) { OnePlayerMixer(plan, a.rate, it, others) }
         val end = mixer.settledFrame + (sec * a.rate).toLong()
         val out = FloatArray((end.toInt() + mixer.blockFrames) * 2)
         a.stereo.copyInto(out, 0, 0, mixer.startFrame.toInt() * 2)
@@ -273,6 +282,30 @@ class OnePlayerMixerTest {
         }
         val settled = r.mixer.settledFrame + a.rate
         val planned = b.beatAt(56) + m.`in`.unwrappedAt(settled.toDouble() / a.rate - m.takeoverSong) - m.`in`.unwrappedAt(m.t0 + 6)
+        assertEquals(planned, r.mixer.incomingAt(settled)!! / a.rate, 0.0055)
+    }
+
+    /** Far back and on in both songs, as in a DJ's mix from a file: neither player has those places at hand. */
+    @Test
+    fun jumpsAnywhereInBothSongsPlayOnTheBeat() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        val p = blendOf(a, b, 100)
+        p.cuesOut = arrayOf(doubleArrayOf(2.0, a.beatAt(8), 1.0), doubleArrayOf(5.0, a.beatAt(60)))
+        p.cuesIn = arrayOf(doubleArrayOf(4.0, b.beatAt(12)))
+        val r = play(p, a, b)
+        val parts = SongParts(r.plan)
+        assertEquals(listOf(false, true, true), parts.others.map { it.outgoing })
+        val start = r.plan.mix.takeoverSong + r.plan.mix.t0
+        for (k in 1..14) {
+            val at = start + k * a.beat
+            for (side in 0..1) {
+                val y = clickAt(r.out, side, a.rate, at)
+                assertTrue(y != null && abs(y - at) < 0.0075, "beat $k of song $side: $y, not $at")
+            }
+        }
+        val settled = r.mixer.settledFrame + a.rate
+        val planned = b.beatAt(12) + r.plan.mix.`in`.unwrappedAt(settled.toDouble() / a.rate - r.plan.mix.takeoverSong) - r.plan.mix.`in`.unwrappedAt(r.plan.mix.t0 + 4)
         assertEquals(planned, r.mixer.incomingAt(settled)!! / a.rate, 0.0055)
     }
 

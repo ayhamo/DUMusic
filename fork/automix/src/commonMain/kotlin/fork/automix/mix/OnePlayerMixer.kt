@@ -29,9 +29,17 @@ import kotlin.math.sqrt
  * whole mix is therefore laid out in that song's own time: the song passes through untouched here too, and the incoming
  * one is rendered at its speed over the outgoing one's.
  *
+ * [incoming] holds [SongParts.incoming].
+ *
  * [listen], [wantsOutgoing], [endOutgoing] and [render] belong to the audio thread.
  */
-class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private val incoming: IncomingSong) {
+class OnePlayerMixer(
+    val transition: ForkV2Transition,
+    val rate: Int,
+    private val incoming: IncomingSong,
+    /** The other places its cue jumps go to ([SongParts.others]). */
+    private val others: List<DecodedPart> = emptyList(),
+) {
     private val mix = transition.mix
 
     /** The outgoing song's frame at mix second 0. */
@@ -43,6 +51,11 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
 
     /** Frames of the incoming song per frame of this counter once it has settled. */
     private val incomingStep = transition.incomingPace / pace
+
+    private fun with(pcm: PcmWindow, out: Boolean): SongPcm {
+        val more = others.filter { it.part.outgoing == out }.map { it.song.pcm }
+        return if (more.isEmpty()) pcm else JoinedPcm(listOf(pcm) + more)
+    }
 
     private fun clock(mixSec: Double) = origin + (mixSec * perSec).roundToLong()
 
@@ -62,11 +75,11 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
 
     val settledFrame = clock(mix.`in`.knotT.last() + 0.1)
 
-    private val outgoing = PcmWindow(((2 + mix.out.loopB - mix.out.loopA + (mix.out.jumps.maxOfOrNull { it.loop } ?: 0.0)) * rate).toInt())
+    private val outgoing = PcmWindow(((SongParts.KEPT_SEC + 0.5 + mix.out.loopB - mix.out.loopA + (mix.out.jumps.maxOfOrNull { it.loop } ?: 0.0)) * rate).toInt())
     private var listening = false
     private var outgoingOver = false
-    private val outDeck = TempoDeck(outgoing, mix.out, rate, pace)
-    private val inDeck = TempoDeck(incoming.pcm, mix.`in`, rate, pace)
+    private val outDeck = TempoDeck(with(outgoing, true), mix.out, rate, pace, jumpsHeld = others.any { it.part.outgoing })
+    private val inDeck = TempoDeck(with(incoming.pcm, false), mix.`in`, rate, pace)
     private val outShelf = ForkMixShelf()
     private val inShelf = ForkMixShelf()
     private val fx = ForkMixFx()
@@ -118,12 +131,14 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
         if (late) inShelf.lateHold()
     }
 
-    /** Song second [t] of the incoming song must be decoded before the mix may start. */
-    val incomingFrom: Double get() = max(0.0, transition.incomingFirst - PRE_ROLL_SEC)
-    val incomingUntil: Double get() = transition.incomingLast + HAND_OVER_ROOM_SEC
+    private val incomingPart = SongParts(transition).incoming
+
+    /** The incoming song must be decoded from here to there before the mix may start. */
+    val incomingFrom: Double get() = incomingPart.from
+    val incomingUntil: Double get() = incomingPart.to
 
     /** Whether the whole mix can be played from what is decoded. */
-    val ready: Boolean get() = incoming.decodedTo >= incomingUntil || (incoming.complete && incoming.decodedTo >= transition.incomingLast)
+    val ready: Boolean get() = (incoming.decodedTo >= incomingUntil || (incoming.complete && incoming.decodedTo >= transition.incomingLast)) && others.all { it.ready }
 
     /** The outgoing song's own [frames] stereo frames from its frame [at]; they must follow each other. */
     fun listen(at: Long, samples: FloatArray, from: Int, frames: Int) {

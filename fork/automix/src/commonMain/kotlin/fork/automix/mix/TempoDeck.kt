@@ -22,8 +22,15 @@ import kotlin.math.sqrt
  *
  * Frames are at [rate]; mix frame 0 is the plan's mix second 0. What is rendered is
  * played at [pace] afterwards, so a mix second has that many times more frames.
+ * [jumpsHeld]: where the deck's cue jumps go to is in memory already, so only the way to the first one is still needed.
  */
-class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, private val rate: Int, private val pace: Double = 1.0) {
+class TempoDeck(
+    private val pcm: SongPcm,
+    private val deck: ForkV2Mix.Deck,
+    private val rate: Int,
+    private val pace: Double = 1.0,
+    private val jumpsHeld: Boolean = false,
+) {
     /** Mix frames in a mix second. */
     private val perSec = rate * pace
     val hop = (rate / 48).coerceAtLeast(64)
@@ -41,6 +48,8 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
 
     /** The first song frame not needed to play up to mix frame [t]. */
     fun needs(t: Long): Long {
+        val jump = deck.jumps.firstOrNull()?.at
+        if (jumpsHeld && jump != null && jump <= (t + 2 * hop) / perSec) return (deck.unwrappedAt(jump) * rate).toLong() + 2 * hop + 2 * tolerance
         // (a grain may already belong to a jump one hop after its middle)
         val last = max(wanted((t + hop).toDouble()), placed((t + hop).toDouble()))
         val loopEnd = if (deck.loopB > deck.loopA && deck.release > last / rate) deck.loopB * rate else Double.MAX_VALUE

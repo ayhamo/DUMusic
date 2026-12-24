@@ -60,9 +60,9 @@ class ForkV2Transition internal constructor(
 
     /**
      * The Looping lane (editor.md §13): A's song seconds that repeat from the mix-out on (its first N beats), 0 for none. A
-     * glide plays no loop (its rate steps every beat), nor does the loop mix.
+     * glide plays no loop (its rate steps every beat), nor does the loop mix; with cue jumps the deck plays it ([ForkV2Mix.Deck.jumps]).
      */
-    val loopSongSec: Double = if (plan.loopSec > 0 && !glides && plan.style != "loop") plan.loopSec else 0.0
+    val loopSongSec: Double = if (plan.loopSec > 0 && !glides && plan.style != "loop" && mix.out.jumps.isEmpty()) plan.loopSec else 0.0
 
     /**
      * [loopSongSec] as the outgoing deck plays it out, at its rate in the mix: a song at its playlist speed plays at it in
@@ -83,8 +83,7 @@ class ForkV2Transition internal constructor(
     val pace: Double get() = if (plan.speedOut > 0 && ForkSongSpeed.off1(plan.speedOut)) plan.speedOut else 1.0
     val incomingPace: Double get() = if (plan.speedIn > 0 && ForkSongSpeed.off1(plan.speedIn)) plan.speedIn else 1.0
 
-    /** The first and the last song second of the incoming song that the mix itself plays. */
-    val incomingFirst: Double get() = min(mix.`in`.trackAt(max(mix.t0, mix.`in`.startAt)), mix.`in`.jumps.minOfOrNull { it.song } ?: Double.MAX_VALUE)
+    /** The last song second of the incoming song that the mix itself plays. */
     val incomingLast: Double get() = mix.`in`.trackAt(mix.elementAt)
 
     /**

@@ -106,7 +106,9 @@ object ForkV2EditorGeometry {
         // (ruled 2026-12-08 [all]: Spotify's Sorry → One Dance plays its mix-out 6 s of its 19.2 s past Sorry's end)
         val hi = dur - 0.3 - ForkV2Planner.lastBar(outSpan, if (blend) 4 * m!!.beatSec else m?.barSec ?: 0.0)
         val toDur = to?.durationSec?.takeIf { it > 0 } ?: 0.0
-        return Limits(lo, max(lo, hi), 0.0, max(0.0, toDur - 0.3 - inSpan)) // B's window ends 0.3 s before B does (§6, 2026-11-26; was 10 s)
+        // B plays on from its mix-in only up to its first cue jump
+        val cue = m?.cuesIn?.firstOrNull()?.let { it[0] * (if (m.rate > 0) m.rate else 1.0) } ?: Double.POSITIVE_INFINITY
+        return Limits(lo, max(lo, hi), 0.0, max(0.0, toDur - 0.3 - min(inSpan, cue))) // B's window ends 0.3 s before B does (§6, 2026-11-26; was 10 s)
     }
 
     /**
@@ -241,6 +243,8 @@ object ForkV2EditorGeometry {
             n.out = null
             n.`in` = null
             n.beatMatch = null
+            n.cuesOut = null
+            n.cuesIn = null
         }
         n.migrated = false
         return ForkV2MixOverride.normalize(n)

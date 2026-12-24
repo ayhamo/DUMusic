@@ -94,6 +94,10 @@ class ForkV2MixOverride {
     var beatMatch: String? = null
     var out: Position? = null
     var `in`: Position? = null
+
+    /** Cue jumps (mix-file.md rule 2 `cues`): A's and B's, each [t, s] or [t, s, l] ([ForkV2Cues]); null: none. Never changed in place. */
+    var cuesOut: Array<DoubleArray>? = null
+    var cuesIn: Array<DoubleArray>? = null
     var lock = false
 
     /** Only in picks migrated from {style, bars}: blend | filter, the planner's own mix forced. */
@@ -139,6 +143,8 @@ class ForkV2MixOverride {
         o.beatMatch = beatMatch
         o.out = out?.let { Position(it.bar, it.beat, it.nudgeMs, it.sec, it.delaySec) }
         o.`in` = `in`?.let { Position(it.bar, it.beat, it.nudgeMs, it.sec, it.delaySec) }
+        o.cuesOut = cuesOut
+        o.cuesIn = cuesIn
         o.lock = lock
         o.family = family
         o.gridBpm = gridBpm
@@ -201,6 +207,12 @@ class ForkV2MixOverride {
             m["window"] = w
         }
         if (beatMatch != null) m["beatMatch"] = beatMatch
+        if (cuesOut != null || cuesIn != null) {
+            val c = LinkedHashMap<String, Any?>()
+            cuesOut?.let { c["out"] = ForkV2Cues.toJson(it) }
+            cuesIn?.let { c["in"] = ForkV2Cues.toJson(it) }
+            m["cues"] = c
+        }
         if (hasSpeed()) {
             val s = LinkedHashMap<String, Any?>()
             if (speedOut != 1.0) s["out"] = speedOut
@@ -427,6 +439,10 @@ class ForkV2MixOverride {
                 o.out = position(w["out"])
                 o.`in` = position(w["in"])
             }
+            (m["cues"] as? Map<*, *>)?.let {
+                o.cuesOut = ForkV2Cues.normalize(ForkV2Cues.fromJson(it["out"]), out = true)
+                o.cuesIn = ForkV2Cues.normalize(ForkV2Cues.fromJson(it["in"]), out = false)
+            }
             (m["speed"] as? Map<*, *>)?.let {
                 o.speedOut = speedOf(it["out"])
                 o.speedIn = speedOf(it["in"])
@@ -488,6 +504,8 @@ class ForkV2MixOverride {
                 for (b in BARS) if (o.bars == b) n.bars = b
                 n.out = clean(o.out, late = false)
                 n.`in` = clean(o.`in`, late = true)
+                n.cuesOut = ForkV2Cues.normalize(o.cuesOut?.asList(), out = true)
+                n.cuesIn = ForkV2Cues.normalize(o.cuesIn?.asList(), out = false)
             }
             // a Loop stores no beat match either (editor.md §1, spec: "preset: loop stores no bars, window or beatMatch")
             if (!n.loop() && ("sync" == o.beatMatch || "glide" == o.beatMatch || "off" == o.beatMatch)) n.beatMatch = o.beatMatch
@@ -496,7 +514,7 @@ class ForkV2MixOverride {
             // each song's speed in the playlist it came from (editor.md §1, spotify-mixes.md rule 10)
             n.speedOut = speedOf(o.speedOut)
             n.speedIn = speedOf(o.speedIn)
-            if (n.preset == null && n.family == null && n.bars == 0 && n.out == null && n.`in` == null && n.beatMatch == null && !n.hasSpeed()) return null
+            if (n.preset == null && n.family == null && n.bars == 0 && n.out == null && n.`in` == null && n.beatMatch == null && !n.hasSpeed() && n.cuesOut == null && n.cuesIn == null) return null
             n.lock = o.lock
             // the tempo of A the beats count on (mix-file.md rule 4): not an edit on its own
             if (o.gridBpm in 20.0..400.0) n.gridBpm = jround(o.gridBpm * 100) / 100.0
