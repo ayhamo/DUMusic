@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- fork: covers of the user's own music for Android Auto. It checks who asks. -->
+        <provider
+            android:name="com.maxrave.media3.fork.own.OwnCoverProvider"
+            android:authorities="${applicationId}.owncover"
+            android:exported="true" />
+    </application>
+</manifest>
