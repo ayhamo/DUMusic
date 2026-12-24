@@ -36,7 +36,7 @@ class PlexSignIn(http: OkHttpClient, private val deviceId: String, private val p
         val page = "https://app.plex.tv/auth".toHttpUrl().newBuilder()
             .addQueryParameter("clientID", deviceId)
             .addQueryParameter("code", pin.code)
-            .addQueryParameter("context[device][product]", "SimpMusic")
+            .addQueryParameter("context[device][product]", "MusicFork")
             .build()
         // The page wants its parameters behind "#?", where a browser doesn't send them on.
         return Attempt(pin.id, pin.code, "https://app.plex.tv/auth#?${page.encodedQuery}")

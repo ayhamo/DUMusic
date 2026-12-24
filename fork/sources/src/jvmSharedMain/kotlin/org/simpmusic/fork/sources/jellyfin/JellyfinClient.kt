@@ -33,8 +33,8 @@ internal fun jellyfinClient(http: OkHttpClient, address: String, deviceId: Strin
     return factory.create(
         baseUrl = address,
         accessToken = token?.value,
-        clientInfo = ClientInfo("SimpMusic", "1"),
-        deviceInfo = DeviceInfo(deviceId, "SimpMusic"),
+        clientInfo = ClientInfo("MusicFork", "1"),
+        deviceInfo = DeviceInfo(deviceId, "MusicFork"),
         // The SDK would follow redirects by itself, with the login.
         httpClientOptions = HttpClientOptions(followRedirects = false),
         socketConnectionFactory = factory,

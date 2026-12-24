@@ -17,7 +17,7 @@ import org.simpmusic.fork.sources.http.Web
 /** What Plex wants to know about every app that asks something. */
 internal fun plexHeaders(deviceId: String): Map<String, String> = mapOf(
     "Accept" to "application/json",
-    "X-Plex-Product" to "SimpMusic",
+    "X-Plex-Product" to "MusicFork",
     "X-Plex-Version" to "1",
     "X-Plex-Client-Identifier" to deviceId,
 )

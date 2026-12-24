@@ -189,7 +189,7 @@ class JellyfinSourceTest {
         withServer({ request ->
             when {
                 request.method == "GET" -> Reply(list(row("x", 1), row("film", 5, "Movie"), row("y", 2), row("z", 1)))
-                request.path == "/Playlists" -> Reply("""{"Id":"${id(8)}"}""")
+                request.path == "/Playlists" -> Reply("""{"Id":"${id(8).replace("-", "")}"}""")
                 else -> Reply(204)
             }
         }) { source, server ->

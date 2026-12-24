@@ -34,7 +34,7 @@ internal class JellyfinPlaylistEditor(
     override suspend fun create(name: String, songs: List<SourceKey>): SourceKey {
         val new = CreatePlaylistDto(name = name, ids = songs.ids(), userId = user, mediaType = MediaType.AUDIO, users = emptyList(), isPublic = false)
         val id = translated { client.playlistApi.createPlaylist(new) }.content.id
-        return SourceKey(owner.info.id, ItemKind.Playlist, id.toString())
+        return SourceKey(owner.info.id, ItemKind.Playlist, owner.uuid(id).toString())
     }
 
     override suspend fun rename(playlist: SourceKey, name: String) {

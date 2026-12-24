@@ -40,7 +40,7 @@ import java.io.Closeable
 class SubsonicClient(
     val address: ServerAddress,
     credentials: Credentials,
-    clientName: String = "SimpMusic",
+    clientName: String = "MusicFork",
     timeouts: Timeouts = Timeouts(),
     engine: HttpClientEngine? = null,
 ) : Closeable {

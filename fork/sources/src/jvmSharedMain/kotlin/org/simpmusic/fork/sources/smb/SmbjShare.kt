@@ -60,7 +60,8 @@ internal class SmbjShare private constructor(private val client: SMBClient, priv
         private val GONE = setOf("STATUS_NETWORK_NAME_DELETED", "STATUS_USER_SESSION_DELETED", "STATUS_FILE_CLOSED", "STATUS_CONNECTION_RESET")
 
         fun connect(address: SmbAddress, username: String, password: String): SmbShare {
-            val client = SMBClient(SmbConfig.builder().withTimeout(20, TimeUnit.SECONDS).withSoTimeout(30, TimeUnit.SECONDS).build())
+            val config = SmbConfig.builder().withTimeout(20, TimeUnit.SECONDS).withSoTimeout(30, TimeUnit.SECONDS)
+            val client = SMBClient(config.withTransportLayerFactory(PromptTransport).build())
             return try {
                 translated {
                     val session = client.connect(address.host, address.port).authenticate(login(username, password))

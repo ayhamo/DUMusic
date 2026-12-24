@@ -287,9 +287,14 @@ internal class JellyfinSource(
     private fun GetItemsRequest.by(vararg order: ItemSortBy, down: Boolean = false) =
         copy(sortBy = order.toList(), sortOrder = listOf(if (down) SortOrder.DESCENDING else SortOrder.ASCENDING))
 
+    /** Jellyfin writes some ids without their dashes, such as a new playlist's. */
     internal fun uuid(id: String): UUID = try {
-        UUID.fromString(id)
+        UUID.fromString(if (id.length == 32) id.replace(DASHLESS, "$1-$2-$3-$4-$5") else id)
     } catch (_: IllegalArgumentException) {
         throw notFound("item")
+    }
+
+    private companion object {
+        val DASHLESS = Regex("(.{8})(.{4})(.{4})(.{4})(.{12})")
     }
 }

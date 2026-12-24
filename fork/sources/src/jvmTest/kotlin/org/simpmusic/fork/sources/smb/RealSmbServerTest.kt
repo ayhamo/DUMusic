@@ -29,6 +29,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Against a real server, and skipped without one. `SMB_TEST_SERVER` is its address; it has a share
@@ -84,11 +85,13 @@ class RealSmbServerTest {
                 val part = ByteArray(1_000)
                 assertEquals(1_000, file.readFully(0, part, 0, 1_000))
                 proxy.cut()
+                val cut = System.nanoTime()
                 assertEquals(1_000, file.readFully(2_000_000, part, 0, 1_000))
                 assertEquals((2_000_000 % 251).toByte(), part[0])
                 proxy.cut()
                 assertEquals(2, tree.list("").size)
                 assertEquals(3, proxy.connections)
+                assertTrue(System.nanoTime() - cut < 5_000_000_000, "waited for a dead connection")
             }
         }
     }

@@ -24,7 +24,7 @@ internal class EmbyClient(private val address: HttpUrl, val deviceId: String, pr
 
     /** For a player too: the token goes in a header, never in an address. */
     val headers: Map<String, String> = buildMap {
-        put("X-Emby-Authorization", """Emby Client="SimpMusic", Device="SimpMusic", DeviceId="$deviceId", Version="1"""")
+        put("X-Emby-Authorization", """Emby Client="MusicFork", Device="MusicFork", DeviceId="$deviceId", Version="1"""")
         token?.let { put("X-Emby-Token", it.value) }
     }
 
