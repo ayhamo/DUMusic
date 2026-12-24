@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.fork.SHOWS_SIMPMUSIC_MESSAGES // fork
 import com.maxrave.simpmusic.fork.own.OwnMusicSettings // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
@@ -3279,7 +3280,7 @@ fun SettingScreen(
                             uriHandler.openUri("https://www.simpmusic.org/blogs")
                         },
                     )
-                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
+                    if (SHOWS_SIMPMUSIC_MESSAGES && (getPlatform() == Platform.Android || getPlatform() == Platform.iOS)) { // fork
                         SettingItem(
                             title = stringResource(Res.string.blog_notification_title),
                             subtitle = stringResource(Res.string.blog_notification_description),

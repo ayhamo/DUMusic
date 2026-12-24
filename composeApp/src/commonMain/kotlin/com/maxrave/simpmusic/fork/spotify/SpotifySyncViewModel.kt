@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.simpmusic.fork.spotifyapp.ListOutcome
 import org.simpmusic.fork.spotifyapp.PlaylistsToSync
 import org.simpmusic.fork.spotifyapp.SpotifySync
 import org.simpmusic.fork.spotifyapp.SyncChoice
@@ -93,7 +94,7 @@ class SpotifySyncViewModel(
 
     fun syncNow() = sync.syncNow()
 
-    fun allowRemovals(listId: String) = sync.allowRemovals(listId)
+    fun allowRemovals(list: ListOutcome) = sync.allowRemovals(list)
 
     fun startOver() = sync.startOver()
 }

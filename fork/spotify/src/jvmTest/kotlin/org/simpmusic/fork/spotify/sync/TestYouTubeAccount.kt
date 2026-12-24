@@ -32,6 +32,9 @@ class TestYouTubeAccount : YouTubeAccount {
     /** Songs it never takes. */
     var refused = emptySet<String>()
 
+    /** Its lists can be read, but it takes no likes. */
+    var away = false
+
     /** Called after each change. */
     var afterChange: () -> Unit = {}
 
@@ -59,12 +62,21 @@ class TestYouTubeAccount : YouTubeAccount {
 
     override suspend fun likedSongs() = Listing((likedShown ?: liked).map(catalogue::getValue), complete, counted)
 
-    override suspend fun like(videoIds: List<String>) = change("like $videoIds") {
-        if (videoIds.any { it in refused }) throw IOException("refused")
-        videoIds.forEach { liked.add(0, it) }
+    /** One by one, as the real one: [before] each, and what was liked before one fails stays liked. */
+    override suspend fun like(videoIds: List<String>, before: suspend () -> Unit) {
+        failBefore?.let { failBefore = null; throw it }
+        videoIds.forEach {
+            before()
+            if (it in refused) throw SongRefused()
+            if (away) throw IOException("offline")
+            liked.add(0, it)
+            afterChange()
+        }
+        changes += "like $videoIds"
+        failAfter?.let { failAfter = null; throw it }
     }
 
-    override suspend fun unlike(videoIds: List<String>) = change("unlike $videoIds") { liked -= videoIds.toSet() }
+    override suspend fun unlike(videoIds: List<String>, before: suspend () -> Unit) = change("unlike $videoIds") { liked -= videoIds.toSet() }
 
     override suspend fun playlists() =
         Listing(playlists.filterKeys { playlistsShown?.contains(it) ?: true }.map { (id, it) -> YouTubePlaylist(id, it.name) }, complete)
@@ -79,9 +91,9 @@ class TestYouTubeAccount : YouTubeAccount {
 
     override suspend fun renamePlaylist(id: String, name: String) = change("rename $id $name") { playlists.getValue(id).name = name }
 
-    override suspend fun addToPlaylist(id: String, videoIds: List<String>) =
+    override suspend fun addToPlaylist(id: String, videoIds: List<String>, before: suspend () -> Unit) =
         change("add $id $videoIds") { playlists.getValue(id).songs += videoIds }
 
-    override suspend fun removeFromPlaylist(id: String, videoIds: List<String>) =
+    override suspend fun removeFromPlaylist(id: String, videoIds: List<String>, before: suspend () -> Unit) =
         change("remove $id $videoIds") { playlists.getValue(id).songs -= videoIds.toSet() }
 }

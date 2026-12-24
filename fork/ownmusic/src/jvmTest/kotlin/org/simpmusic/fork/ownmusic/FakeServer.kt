@@ -45,6 +45,13 @@ class FakeServer(private val hearts: Boolean = true) : MusicSource by TestSource
         problem?.let { throw SourceException(it, "$it") }
     }
 
+    /** Not running: whatever answers does so in its place. */
+    var off = false
+
+    override suspend fun check() {
+        if (off) throw SourceException(Problem.Unreachable, "off")
+    }
+
     override suspend fun song(key: SourceKey): SourceSong {
         answer()
         val now = liked[key.item] == true

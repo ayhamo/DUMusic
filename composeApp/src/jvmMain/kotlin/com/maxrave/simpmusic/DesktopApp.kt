@@ -602,7 +602,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .diskCache(
                                 DiskCache
                                     .Builder()
-                                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache")
+                                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "musicfork_image_cache") // fork: SimpMusic has its own
                                     .maxSizeBytes(512L * 1024 * 1024)
                                     .build(),
                             ).crossfade(true)

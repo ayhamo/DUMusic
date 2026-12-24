@@ -69,7 +69,7 @@ fun MiniPlayerWindow(
     sharedViewModel: SharedViewModel,
     onCloseRequest: () -> Unit,
 ) {
-    val prefs = remember { Preferences.userRoot().node("SimpMusic/MiniPlayer") }
+    val prefs = remember { Preferences.userRoot().node("MusicFork/MiniPlayer") } // fork
 
     // Minimum size constraints
     val minWidth = 200f

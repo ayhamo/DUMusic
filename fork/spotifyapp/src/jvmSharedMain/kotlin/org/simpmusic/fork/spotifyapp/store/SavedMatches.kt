@@ -19,12 +19,12 @@ class SavedMatches(private val database: SpotifyDatabase) : MatchStore {
         } else {
             database.read { query("SELECT json FROM song_match WHERE songKey IN (${marks(keys.size)})", *keys.toTypedArray()) { it.getText(0) } }
                 .map(::match)
-                .onEach(::learn)
+                .also(::learn)
         }
 
     override suspend fun put(matches: List<SongMatch>) = database.change {
+        learn(matches)
         matches.forEach {
-            learn(it)
             run(
                 "INSERT OR REPLACE INTO song_match (songKey, certainty, json) VALUES (?, ?, ?)",
                 it.key,
@@ -38,8 +38,8 @@ class SavedMatches(private val database: SpotifyDatabase) : MatchStore {
         database.read { query("SELECT json FROM song_match WHERE certainty = ? ORDER BY songKey", certainty.name) { it.getText(0) } }.map(::match)
 
     /** Spotify names the recording. The user's own choice may be another one, such as a live take. */
-    private fun learn(match: SongMatch) {
-        if (match.certainty == Certainty.Sure && !match.chosenByUser) KnownIsrcs.learn(match.song?.videoId, match.isrc)
+    private fun learn(matches: List<SongMatch>) {
+        KnownIsrcs.learn(matches.filter { it.certainty == Certainty.Sure && !it.chosenByUser }.map { it.song?.videoId to it.isrc })
     }
 
     private fun match(json: String) = StoreJson.decodeFromString(SongMatch.serializer(), json)

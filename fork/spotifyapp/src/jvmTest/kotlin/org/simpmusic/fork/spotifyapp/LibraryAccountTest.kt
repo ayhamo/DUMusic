@@ -118,6 +118,13 @@ class LibraryAccountTest {
     }
 
     @Test
+    fun `it stops between two songs when no more may be changed`() = runBlocking {
+        listOf("a", "b", "c").forEach { youtube.song(it, it) }
+        assertFailsWith<IllegalStateException> { account.like(listOf("a", "b", "c")) { check(youtube.liked.isEmpty()) { "another account" } } }
+        assertEquals(listOf("a"), youtube.liked)
+    }
+
+    @Test
     fun `every occurrence of a song is taken away`() = runBlocking {
         listOf("a", "b").forEach { youtube.song(it, it) }
         youtube.playlists["PL1"] = TestYouTube.Playlist("Mine", mutableListOf("a", "b", "a"))

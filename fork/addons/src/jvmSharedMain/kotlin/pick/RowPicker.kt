@@ -46,7 +46,10 @@ internal object RowPicker {
             why == null
         }
         val isrc = Isrc.of(song.isrc)
-        val (sameCode, others) = usable.partition { isrc != null && it.isrc == isrc }
+        // An Atmos mix is not refused for sounding different, so a wrong code would play: its title has to fit as well.
+        val (sameCode, others) = usable.partition {
+            isrc != null && it.isrc == isrc && (!atmos || TrackMatcher.ranked(listOf(it), song).isNotEmpty())
+        }
         val matched = TrackMatcher.ranked(others, song)
         others.filter { it !in matched }.forEach { refused += RefusedRow(it.id, "not this song") }
 

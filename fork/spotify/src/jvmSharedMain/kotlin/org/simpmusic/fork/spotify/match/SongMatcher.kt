@@ -32,8 +32,9 @@ class SongMatcher(
 
     internal suspend fun rememberAll(songs: List<SongMatch>) = editing.withLock {
         val fresh = songs.distinctBy { it.key }
-        val known = get(fresh.map { it.key })
-        // Keys said less in an earlier version. What was found or chosen for a song then goes on under its key of today.
+        val found = get(fresh.map { it.key })
+        val known = found.filterValues { it.keyToday() == it.key }
+        // Keys said less in an earlier version, so a song can sit where another belongs: it moves to its own key. What was found or chosen for a song then goes on under its key of today.
         val shorter = get(fresh.filter { it.key !in known }.map { SongKey.withoutNotes(it.key) })
         val changed = fresh.mapNotNull { song ->
             val saved = known[song.key]
@@ -41,7 +42,11 @@ class SongMatcher(
                 ?: return@mapNotNull song
             old.withDetailsOf(song).takeIf { it != saved }
         }
-        if (changed.isNotEmpty()) store.put(changed)
+        val freshKeys = fresh.mapTo(HashSet()) { it.key }
+        val strays = (found - known.keys).values.map { it.copy(key = it.keyToday()) }.filter { it.key !in freshKeys }
+        val home = get(strays.map { it.key }).keys
+        val all = changed + strays.filter { it.key !in home }
+        if (all.isNotEmpty()) store.put(all)
     }
 
     private fun SongMatch.withDetailsOf(song: SongMatch): SongMatch {

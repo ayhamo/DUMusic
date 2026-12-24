@@ -43,6 +43,7 @@ private fun ListReport.outcome() = ListOutcome(
     removedFromSpotify = removedFromSpotify,
     removedFromYouTube = removedFromYouTube,
     heldRemovals = heldRemovals,
+    held = held,
     notOnYouTube = notOnYouTube,
     notOnSpotify = notOnSpotify,
     unfinished = unfinished,

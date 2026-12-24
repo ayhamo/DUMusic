@@ -25,7 +25,7 @@ internal class PlaylistSync(
     private val songs: ListSync,
     private val time: Time,
 ) {
-    /** By id, the names. [uncounted]: the sides with a playlist that couldn't be read. */
+    /** By id, the names. [uncounted]: the sides with a playlist that couldn't be read, or whose name didn't come. */
     private class Lists(
         val spotify: Map<String, String>,
         val youtube: Map<String, String>,
@@ -36,24 +36,27 @@ internal class PlaylistSync(
     }
 
     /** How a run goes about each pair. [goOn] as in [ListSync.run]. */
-    private class Ways(val carryRemovals: Boolean, val allowManyRemovals: Boolean, val goOn: suspend () -> Unit)
+    private class Ways(val carryRemovals: Boolean, val allowed: Set<String>?, val goOn: suspend () -> Unit)
 
     suspend fun run(
         choice: PlaylistChoice,
         userId: String,
         carryRemovals: Boolean,
-        allowManyRemovals: Set<String>,
+        allowed: Map<String, Set<String>>,
         goOn: suspend () -> Unit = {},
     ): List<ListReport> {
         val onSpotify = spotify.playlists()
         val onYouTube = youtube.playlists()
         val pairs = store.pairs()
         fun lost(ids: Collection<String>, known: (PlaylistPair) -> String?) = ids.isEmpty() && pairs.any { !it.ended && known(it) != null }
+        val ownSpotify = onSpotify.items.filter { it.canChange(userId) }.associate { it.id to it.name }
+        val ownYouTube = onYouTube.items.associate { it.id to it.name }
+        fun inDoubt(counted: Boolean, names: Map<String, String>) = !counted || names.values.any { it.isBlank() }
         val lists = Lists(
-            onSpotify.items.filter { it.canChange(userId) }.associate { it.id to it.name },
-            onYouTube.items.associate { it.id to it.name },
+            ownSpotify,
+            ownYouTube,
             onSpotify.items.filter { it.ownerId == userId }.mapTo(HashSet()) { it.id },
-            setOfNotNull(Side.Spotify.takeUnless { onSpotify.counted }, Side.YouTube.takeUnless { onYouTube.counted }),
+            setOfNotNull(Side.Spotify.takeIf { inDoubt(onSpotify.counted, ownSpotify) }, Side.YouTube.takeIf { inDoubt(onYouTube.counted, ownYouTube) }),
         )
         if (!onSpotify.complete || !onYouTube.complete) return listOf(ListReport(ALL, untouched = Untouched.PartialListing))
         if (lost(onSpotify.items.map { it.id }) { it.spotifyId } || lost(lists.youtube.keys) { it.youtubeId }) {
@@ -62,7 +65,7 @@ internal class PlaylistSync(
         val chosen = (pairs + newPairs(pairs, lists, choice)).filter { !it.ended && it.isChosen(choice, lists) }
         return chosen.map { pair ->
             try {
-                sync(pair, lists, Ways(carryRemovals, pair.id in allowManyRemovals, goOn))
+                sync(pair, lists, Ways(carryRemovals, allowed[pair.id], goOn))
             } catch (e: Exception) {
                 if (e.stopsRun) throw e
                 ListReport(pair.id, untouched = Untouched.Failed)
@@ -170,7 +173,7 @@ internal class PlaylistSync(
     private suspend fun syncSongs(pair: PlaylistPair, justMade: Side?, ways: Ways) = songs.run(
         PairedPlaylists(pair.id, pair.spotifyId!!, pair.youtubeId!!, justMade, spotify, youtube),
         ways.carryRemovals,
-        ways.allowManyRemovals,
+        ways.allowed,
         ways.goOn,
     )
 

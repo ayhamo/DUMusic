@@ -94,9 +94,9 @@ class SyncKeeperTest {
             return forecast
         }
 
-        suspend fun run(vararg allowed: String): SyncReport {
+        suspend fun run(vararg allowed: ListOutcome): SyncReport {
             nowMs += HOUR_MS
-            keeper.run(allowed.toSet())
+            keeper.run(allowed.associate { it.id to it.held })
             return assertNotNull(keeper.state.value.report)
         }
 
@@ -216,7 +216,7 @@ class SyncKeeperTest {
         assertEquals(held, restarted.state.value.report?.lists?.single())
         assertEquals(likes, restarted.state.value.choice)
 
-        assertEquals(10, app.run(held.id).lists.single().removedFromSpotify)
+        assertEquals(10, app.run(held).lists.single().removedFromSpotify)
         assertEquals(10, app.spotify.liked.size)
     }
 

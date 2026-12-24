@@ -125,7 +125,7 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 | `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt` | The same three things as on the phone |
 | `composeApp/.../ui/screen/player/NowPlayingScreen.kt` | Addon rows in the menu, and the sheet for this song's source |
 | `composeApp/.../ui/screen/player/content/NowPlayingContentState.kt`, `NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `composeApp/.../ui/screen/MiniPlayer.kt` | The quality badge |
-| `core/` `service/lyricsService/.../LyricsSourceSearch.kt`, `LyricsSourceResponses.kt`, `am/AMModels.kt`, `data/.../LyricsCanvasRepositoryImpl.kt`, `domain/.../LyricsCanvasRepository.kt`, `viewModel/SharedViewModel.kt` | The ISRC that lyrics are filed under is kept for the addon search (`core/domain/.../fork/KnownIsrcs.kt`) |
+| `core/` `service/lyricsService/.../LyricsSourceSearch.kt`, `LyricsSourceResponses.kt`, `am/AMModels.kt`, `data/.../LyricsCanvasRepositoryImpl.kt`, `domain/.../LyricsCanvasRepository.kt`, `viewModel/SharedViewModel.kt` | The ISRC that lyrics are filed under is kept for the addon search (`core/domain/.../fork/KnownIsrcs.kt`), when title and length are surely this song's (`core/data/.../fork/LyricsIsrc.kt`) |
 
 ## Playback extras
 
@@ -146,7 +146,8 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `AlbumViewModel.kt`, `PlaylistViewModel.kt`, `AlbumScreen.kt`, `PlaylistScreen.kt` | Sort by title or reversed, kept per page, and the queue follows it (`core/domain/.../fork/PageSort.kt`, `fork/PageSortButton.kt`) |
 | `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is empty, so there is no updater yet |
 | `SettingScreen.kt`, `SharedViewModel.kt` | SimpMusic's own update check is off (`OFFERS_SIMPMUSIC_RELEASES`): it offers SimpMusic's releases |
-| `ui/screen/home/HomeScreen.kt` | The popups with SimpMusic's developer's own messages are off (`SHOWS_SIMPMUSIC_MESSAGES`) |
+| `ui/screen/home/HomeScreen.kt`, `SettingScreen.kt`, `SharedViewModel.kt`, `MainActivity.kt`, `IosBackgroundWork.kt` | SimpMusic's developer's own messages are off (`SHOWS_SIMPMUSIC_MESSAGES`): popups, banners, the line under the lyrics, blog notifications |
+| `DesktopApp.kt`, `MiniPlayerWindow.kt` | Cover cache and mini player position of our own, so SimpMusic can run beside it |
 | `composeApp/.../ui/component/CreateSheet.kt` | "Saved queues" in the + sheet, for when nothing plays |
 | `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Own music: keep smbj |
 | `androidApp/src/main/AndroidManifest.xml` | `READ_EXTERNAL_STORAGE` up to Android 12L, asked for when the user adds the phone's music |
@@ -206,7 +207,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | File | What changed |
 |---|---|
 | `core/` `data/.../librarysync/SyncApplier.kt`, `SyncEngine.kt`, `SyncWire.kt` | Own songs keep their place when an order syncs (`OwnSongsInSync.kt`); a playlist keeps its own cover (`PlaylistMeta.ownCover`) |
-| `core/` `data/.../db/MusicDatabase.kt`, `composeApp/.../SettingsViewModel.kt` and its `android`, `jvm`, `ios` parts | A backup is checked before anything is overwritten (`BackupDatabase.kt`, `RefuseBackup.kt`); devices are unpaired only after that. iOS has no check |
+| `core/` `data/.../db/MusicDatabase.kt`, `composeApp/.../SettingsViewModel.kt` and its `android`, `jvm`, `ios` parts | A backup is read to its end and checked before anything is overwritten (`BackupDatabase.kt`, `RefuseBackup.kt`); devices are unpaired only after that. iOS has no check |
 | `core/` `data/.../mediaservice/LongTrackResume.kt`, `domain/.../MediaPlayerHandler.kt` | A saved queue starts at its own second |
 | `core/` `media3/.../CrossfadeExoPlayerAdapter.kt` | A retry after a connection error doesn't start a paused song |
 | `composeApp/.../ui/screen/home/HomeScreen.kt` | Own shelves stay when YouTube's home is empty or offline (`HomeOffline.kt`) |

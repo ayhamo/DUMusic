@@ -213,6 +213,18 @@ class PlaylistSyncTest : SyncTestBase() {
     }
 
     @Test
+    fun `no twin is made while a playlist's name is missing`() {
+        onSpotify("gym", "", "alpha")
+        onYouTube("other", "Gym", "delta")
+        turnOn(playlists = true)
+        assertEquals(Untouched.PartialListing, run().lists.single().untouched)
+        assertEquals(1, spotify.playlists.size)
+        spotify.playlists.getValue("gym").name = "Gym"
+        run()
+        assertEquals(setOf("alpha", "delta"), spotifySongs("Gym").toSet())
+    }
+
+    @Test
     fun `nothing is added to a playlist that may have the song already`() {
         onSpotify("road", "Road", "alpha", "beta")
         onYouTube("other", "Road", "alpha")

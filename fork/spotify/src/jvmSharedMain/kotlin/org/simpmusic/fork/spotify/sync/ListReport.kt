@@ -18,6 +18,8 @@ data class ListReport(
     val removedFromYouTube: Int = 0,
     /** Removals waiting for the user's word, because there are suspiciously many. */
     val heldRemovals: Int = 0,
+    /** Names those removals, for [TwoWaySync.run]: the user's word is only about the ones shown. */
+    val held: Set<String> = emptySet(),
     /** On Spotify only, without a sure match on YouTube Music yet. */
     val notOnYouTube: Int = 0,
     val notOnSpotify: Int = 0,

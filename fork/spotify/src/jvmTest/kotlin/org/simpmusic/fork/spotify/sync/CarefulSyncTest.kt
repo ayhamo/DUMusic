@@ -13,6 +13,7 @@ import org.simpmusic.fork.spotify.MINUTE_MS
 import org.simpmusic.fork.spotify.SpotifyJob
 import org.simpmusic.fork.spotify.developer.TestSpotifyAccount
 import org.simpmusic.fork.spotify.match.Certainty
+import org.simpmusic.fork.spotify.match.SongKey
 import org.simpmusic.fork.spotify.match.SongMatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -156,6 +157,23 @@ class CarefulSyncTest : SyncTestBase() {
         assertTrue(plan(emptySet()).removals.isEmpty())
     }
 
+    @Test
+    fun `what a later run holds back isn't covered by the user's word`(): Unit = runBlocking {
+        songs(200).forEach { likeEverywhere(it) }
+        turnOn(likes = true, removals = true)
+        run()
+        repeat(26) { youtube.liked.removeAt(0) }
+        run()
+        val shown = run().lists.single().held
+        assertEquals(26, shown.size)
+        repeat(40) { youtube.liked.removeAt(0) } // the dialog is still open
+        run()
+        assertEquals(66, run().lists.single().heldRemovals)
+        val done = sync.run(mapOf("liked" to shown)).lists.single()
+        assertEquals(26 to 40, done.removedFromSpotify to done.heldRemovals)
+        assertEquals(174, spotify.liked.size)
+    }
+
     // Songs of nearly the same name
 
     @Test
@@ -202,8 +220,13 @@ class CarefulSyncTest : SyncTestBase() {
         )
         spotify.track("plain", "Saga")
         spotify.like("plain")
+        youtube.song("v-plain", "Saga")
         turnOn(likes = true)
-        assertQuiet()
+        run()
+        // It has moved to its own key, and the plain song is looked up by itself.
+        val moved = matches.rows.getValue(SongKey.of("Saga (Part 1)", "Artist"))
+        assertEquals(true to "v-part", moved.chosenByUser to moved.song?.videoId)
+        assertEquals(listOf("v-plain"), youtube.liked)
     }
 
     @Test
@@ -251,7 +274,7 @@ class CarefulSyncTest : SyncTestBase() {
         turnOn(likes = true)
         youtube.afterChange = { turnOn(likes = false) }
         assertEquals(SyncProblem.Off, run().problem)
-        assertEquals(25, youtube.liked.size)
+        assertEquals(1, youtube.liked.size)
         assertTrue(scheduler.planned.isEmpty())
     }
 
@@ -261,7 +284,7 @@ class CarefulSyncTest : SyncTestBase() {
         turnOn(likes = true)
         youtube.afterChange = { youtube.signedInAs = "other" }
         assertEquals(SyncProblem.OtherAccount(Side.YouTube), run().problem)
-        assertEquals(25, youtube.liked.size)
+        assertEquals(1, youtube.liked.size)
         assertEquals(clock.nowMs + DAY_MS, scheduler.planned[SpotifyJob.Sync])
     }
 
@@ -293,10 +316,25 @@ class CarefulSyncTest : SyncTestBase() {
         assertNull(second.problem)
         assertTrue(second.lists.first().unfinished)
         assertEquals(setOf("v-alpha", "v-gamma"), youtube.liked.toSet())
-        run()
+        repeat(2) { run() }
         assertTrue(!run().lists.first().unfinished)
         youtube.refused = emptySet()
         assertQuiet()
         assertTrue("beta" in spotifyLikes)
+    }
+
+    @Test
+    fun `a service that was away for days costs no song its copy`() {
+        listOf("alpha", "beta", "gamma").forEach(spotify::like)
+        turnOn(likes = true)
+        youtube.away = true
+        repeat(8) {
+            run()
+            clock.nowMs += 2 * DAY_MS
+        }
+        assertTrue(youtube.liked.isEmpty())
+        youtube.away = false
+        repeat(2) { run() }
+        assertEquals(setOf("v-alpha", "v-beta", "v-gamma"), youtube.liked.toSet())
     }
 }

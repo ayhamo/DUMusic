@@ -11,11 +11,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.simpmusic.fork.addons.check.Decoders
 import org.simpmusic.fork.addons.check.Refusal
 import org.simpmusic.fork.addons.limits.LimitMemory
 import org.simpmusic.fork.addons.limits.LimitStore
 import org.simpmusic.fork.addons.net.AddonFailure
+import org.simpmusic.fork.addons.pick.RefusedRow
+import org.simpmusic.fork.addons.pick.RowPicker
+import org.simpmusic.fork.addons.protocol.SearchRow
 import org.simpmusic.fork.addons.resolve.AddonOptions
 import org.simpmusic.fork.addons.resolve.AddonOutcome
 import org.simpmusic.fork.addons.resolve.Race
@@ -231,6 +237,16 @@ class ResolverTest {
         assertEquals("dolby" to true, copy?.rowId to copy?.format?.atmos)
         assertTrue(net.asked.any { "/stream/dolby" in it.url && "atmos=true" in it.url })
         assertEquals("plain", runBlocking { phone.open(listOf(one), song) }.copy?.rowId)
+    }
+
+    @Test
+    fun anAtmosRowOfAnotherSongIsNotOpenedForItsCode() {
+        val code = "USUG11904206"
+        val other = """{"id":"other","title":"Save Your Tears","artist":"The Weeknd","duration":200,"isrc":"$code","atmos":true}"""
+        val rows = Json.parseToJsonElement("[$other,${row("right", ",\"isrc\":\"$code\",\"atmos\":true")}]").jsonArray.map { SearchRow.read(it.jsonObject) }
+        val picked = RowPicker.pick(rows, song.copy(isrc = code), 5.0, atmos = true)
+        assertEquals(listOf("right"), picked.open.map { it.id })
+        assertEquals(listOf(RefusedRow("other", "not this song")), picked.refused)
     }
 
     @Test

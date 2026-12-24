@@ -43,8 +43,8 @@ interface SpotifySync {
 
     fun syncNow()
 
-    /** The user agrees to the many removals a sync held back for the list [listId]. */
-    fun allowRemovals(listId: String)
+    /** The user agrees to the many removals a sync held back, as [list] showed them, and to no others. */
+    fun allowRemovals(list: ListOutcome)
 
     /** Forgets what was synced, for other accounts. No song or playlist is touched. */
     fun startOver()
@@ -120,6 +120,8 @@ data class ListOutcome(
     val removedFromSpotify: Int = 0,
     val removedFromYouTube: Int = 0,
     val heldRemovals: Int = 0,
+    /** Which ones, as the sync names them. */
+    val held: Set<String> = emptySet(),
     val notOnYouTube: Int = 0,
     val notOnSpotify: Int = 0,
     val unfinished: Boolean = false,

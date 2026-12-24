@@ -89,13 +89,13 @@ abstract class SyncTestBase {
     protected fun turnOn(likes: Boolean = false, playlists: Boolean = false, removals: Boolean = false) =
         runBlocking { sync.choose(likes, PlaylistChoice(all = playlists), removals) }
 
-    /** A run, an hour after whatever was before. */
+    /** [allowed]: the lists whose waiting removals the user agrees to. A run, an hour after whatever was before. */
     protected fun run(vararg allowed: String): SyncRun {
         clock.nowMs += HOUR_MS
         return runNow(*allowed)
     }
 
-    protected fun runNow(vararg allowed: String): SyncRun = runBlocking { sync.run(allowed.toSet()) }
+    protected fun runNow(vararg allowed: String): SyncRun = runBlocking { sync.run(allowed.associateWith { store.list(it)!!.held }) }
 
     /** Fails the test when a run changes anything. */
     protected fun assertQuiet(runs: Int = 2) = repeat(runs) {

@@ -45,6 +45,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.eygraber.uri.toKmpUriOrNull
+import com.maxrave.simpmusic.fork.SHOWS_SIMPMUSIC_MESSAGES // fork
 import com.maxrave.common.FIRST_TIME_MIGRATION
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.STATUS_DONE
@@ -249,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         )
         lifecycleScope.launch {
             dataStoreManager.blogNotificationEnabled.collect { enabled ->
-                if (enabled == DataStoreManager.TRUE) {
+                if (SHOWS_SIMPMUSIC_MESSAGES && enabled == DataStoreManager.TRUE) { // fork
                     val rssRequest =
                         PeriodicWorkRequestBuilder<RssFeedNotifyWork>(
                             24L,

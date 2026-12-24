@@ -30,8 +30,11 @@ internal class ListSync(
     private val time: Time,
     private val limits: SyncLimits,
 ) {
-    /** [goOn] is called before anything is changed, and throws when the user's choice or an account is another one by now. */
-    suspend fun run(list: TwoSidedList, carryRemovals: Boolean, allowManyRemovals: Boolean = false, goOn: suspend () -> Unit = {}): ListReport {
+    /**
+     * [allowed] are the [ListReport.held] the user agreed to, null when none were shown.
+     * [goOn] is called before anything is changed, and throws when the user's choice or an account is another one by now.
+     */
+    suspend fun run(list: TwoSidedList, carryRemovals: Boolean, allowed: Set<String>? = null, goOn: suspend () -> Unit = {}): ListReport {
         val before = store.list(list.id) ?: ListRecord()
         val spotify = list.onSpotify() ?: return ListReport(list.id, untouched = Untouched.PartialListing)
         val youtube = list.onYouTube() ?: return ListReport(list.id, untouched = Untouched.PartialListing)
@@ -45,7 +48,7 @@ internal class ListSync(
             time.now(),
             carryRemovals,
             Doubts(uncounted, if (list.canRepeat) uncounted else emptySet()),
-            confirmed = before.held.takeIf { allowManyRemovals },
+            confirmed = allowed?.intersect(before.held),
         ).plan(before.links)
         goOn()
         val changes = Changes(list, before.copy(plan.links, lookup.notOnSpotify, plan.held), goOn)
@@ -63,6 +66,7 @@ internal class ListSync(
             removedFromSpotify = plan.removals.count { it.side == Side.Spotify },
             removedFromYouTube = plan.removals.count { it.side == Side.YouTube },
             heldRemovals = plan.held.size,
+            held = plan.held,
             notOnYouTube = plan.unmatched.getValue(Side.Spotify),
             notOnSpotify = plan.unmatched.getValue(Side.YouTube),
             unfinished = lookup.unfinished || additions.size > added.values.sum(),
@@ -148,7 +152,7 @@ internal class ListSync(
             fresh.chunked(AT_ONCE).forEach { addNow(side, it) }
             var added = fresh.size
             var failedInARow = 0
-            for (link in again) {
+            for (link in again.sortedBy { it.on(side).tries }) { // one that never works comes last
                 try {
                     addNow(side, listOf(link))
                     added++
@@ -162,9 +166,15 @@ internal class ListSync(
 
         private suspend fun addNow(side: Side, links: List<SongLink>) {
             goOn()
-            mark(links, side) { Known(Known.State.Adding, time.now(), tries = it.tries + 1) }
+            mark(links, side) { it.copy(state = Known.State.Adding, atMs = time.now(), missingSinceMs = 0, tries = it.tries + 1) }
             withContext(NonCancellable) {
-                list.add(side, links.map { it.id(side) })
+                try {
+                    list.add(side, links.map { it.id(side) }, goOn)
+                } catch (e: IOException) {
+                    // Of several, nobody knows which one it was: each is then sent alone.
+                    if (links.size == 1 && e.refusesSong) mark(links, side) { Known(Known.State.Adding, time.now(), tries = it.tries + 1, refusals = it.refusals + 1) }
+                    throw e
+                }
                 mark(links, side) { Known(Known.State.Added, time.now()) }
             }
         }
@@ -181,7 +191,7 @@ internal class ListSync(
         }
 
         private suspend fun removeNow(removal: Removal) {
-            list.remove(removal.side, removal.ids)
+            list.remove(removal.side, removal.ids, goOn)
             val removed = removal.link
                 .with(removal.side, Known(Known.State.Removed, time.now()))
                 .with(removal.side.other, Known(Known.State.Gone))
@@ -189,6 +199,10 @@ internal class ListSync(
             save()
         }
     }
+
+    /** The service answered, and it was about the song. */
+    private val IOException.refusesSong: Boolean
+        get() = this is SongRefused || this is SpotifyException.NotFound || this is SpotifyException.UnknownAnswer
 
     private companion object {
         const val AT_ONCE = 25

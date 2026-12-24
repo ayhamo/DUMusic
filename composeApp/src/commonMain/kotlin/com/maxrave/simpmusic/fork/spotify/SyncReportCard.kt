@@ -86,7 +86,7 @@ internal fun SyncReportCard(
             title = list.title(),
             text = stringResource(Res.string.spotify_sync_held_confirm, list.heldRemovals),
             confirm = stringResource(Res.string.spotify_sync_held_allow),
-            onConfirm = { viewModel.allowRemovals(list.id) },
+            onConfirm = { viewModel.allowRemovals(list) },
             onDismiss = { held = null },
         )
     }

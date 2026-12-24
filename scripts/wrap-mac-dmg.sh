@@ -88,7 +88,7 @@ echo "[wrap-mac-dmg] mount + apply volume icon"
 # or silently remounts as "/Volumes/MusicFork 1". Detach any stale volume first, attach
 # with a retry, and use the REAL mount point hdiutil reports instead of a hardcoded path.
 detach_stale_volumes() {
-  for v in /Volumes/SimpMusic\ Fork /Volumes/SimpMusic\ Fork\ *; do # fork
+  for v in /Volumes/MusicFork /Volumes/MusicFork\ *; do # fork
     [[ -e "$v" ]] && hdiutil detach -force "$v" >/dev/null 2>&1 || true
   done
 }

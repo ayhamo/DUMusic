@@ -66,8 +66,18 @@ internal class OwnHearts(private val sources: Sources, private val file: File) {
         if (source == null) onAway() // it waits for a new login
         source != null
     } catch (e: SourceException) {
-        if (e.problem == Problem.Unreachable || e.problem == Problem.Login) onAway()
-        e.problem == Problem.NotFound || e.problem == Problem.NotSupported || e.problem == Problem.NotAllowed
+        val never = e.problem == Problem.NotFound || e.problem == Problem.NotSupported || e.problem == Problem.NotAllowed
+        // Some proxies answer 404 for a server that is off, so its word counts only when it is there.
+        val there = never && answers(song)
+        if (!there && (never || e.problem == Problem.Unreachable || e.problem == Problem.Login)) onAway()
+        there
+    }
+
+    private suspend fun answers(song: SourceKey): Boolean = try {
+        sources.of(song)?.check()
+        true
+    } catch (_: SourceException) {
+        false
     }
 
     private suspend fun waiting(): Map<SourceKey, Boolean> = kept ?: withContext(Dispatchers.IO) {

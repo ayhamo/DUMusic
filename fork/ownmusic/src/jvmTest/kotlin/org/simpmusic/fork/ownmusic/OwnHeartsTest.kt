@@ -97,6 +97,20 @@ class OwnHeartsTest {
     }
 
     @Test
+    fun `a 404 in front of a server that is off loses no heart`(): Unit = runBlocking {
+        val server = FakeServer()
+        val hearts = OwnHearts(server.added(folder), file)
+        server.problem = Problem.NotFound
+        server.off = true
+        hearts.set(server.song("1"), true)
+        assertEquals(1, hearts.flush())
+        server.problem = null
+        server.off = false
+        assertEquals(0, hearts.flush())
+        assertEquals(true, server.liked["1"])
+    }
+
+    @Test
     fun `a heart that can't be written down is still known`(): Unit = runBlocking {
         val server = FakeServer()
         val sources = server.added(folder)

@@ -34,6 +34,7 @@ object ForkV2Loop {
             if (picked) refused("no loop mix: $why")
             return null
         }
+        ForkSongSpeed.loopRefusal(fromId, toId)?.let { return no(it) }
         if (!ForkV2Planner.gridOk(out) || !ForkV2Planner.gridOk(to)) return no("no steady beat")
         val loop = ForkV2Planner.planLoopMix(3, out, loudness(from), to, loudness(to), pos + ForkV2Planner.LOOP_SETUP_SEC, ForkV2Sung.liveLoopSung(fromId, toId)) ?: return no("no steady beat")
         loop.none?.let { return no(it) }

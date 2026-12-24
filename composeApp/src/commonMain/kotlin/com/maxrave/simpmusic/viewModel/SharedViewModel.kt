@@ -19,6 +19,7 @@
 
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.simpmusic.fork.SHOWS_SIMPMUSIC_MESSAGES // fork
 import com.maxrave.domain.mediaservice.player.CastFailure
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.mediaservice.player.RemoteOutputs
@@ -146,6 +147,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow // fork
+import kotlinx.coroutines.flow.flowOf // fork
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.map
@@ -1117,14 +1119,14 @@ class SharedViewModel(
      * to this block's own text gets through.
      */
     fun cachedPromos(): Flow<List<Promo>> =
-        dataStoreManager
+        if (!SHOWS_SIMPMUSIC_MESSAGES) flowOf(emptyList()) else dataStoreManager // fork
             .getString(Promo.cacheKey(appIdentity.isDevBuild))
             .distinctUntilChanged()
             .map(::decodePromos)
 
     /** The same block's entries placed under the lyrics, as it changes. */
     fun cachedLyricsPromos(): Flow<List<LyricsPromo>> =
-        dataStoreManager
+        if (!SHOWS_SIMPMUSIC_MESSAGES) flowOf(emptyList()) else dataStoreManager // fork
             .getString(Promo.cacheKey(appIdentity.isDevBuild))
             .distinctUntilChanged()
             .map(::decodeLyricsPromos)

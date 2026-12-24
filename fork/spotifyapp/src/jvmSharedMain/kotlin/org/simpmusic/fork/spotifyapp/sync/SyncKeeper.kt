@@ -25,6 +25,7 @@ import org.simpmusic.fork.spotify.sync.PlaylistChoice
 import org.simpmusic.fork.spotify.sync.SyncSettings
 import org.simpmusic.fork.spotify.sync.TwoWaySync
 import org.simpmusic.fork.spotify.sync.YouTubeAccount
+import org.simpmusic.fork.spotifyapp.ListOutcome
 import org.simpmusic.fork.spotifyapp.NamedPlaylist
 import org.simpmusic.fork.spotifyapp.PlaylistsToSync
 import org.simpmusic.fork.spotifyapp.SpotifySync
@@ -144,12 +145,12 @@ class SyncKeeper(
 
     override fun syncNow() = work { run() }
 
-    override fun allowRemovals(listId: String) = work { run(setOf(listId)) }
+    override fun allowRemovals(list: ListOutcome) = work { run(mapOf(list.id to list.held)) }
 
     override fun startOver() = work { sync.startOver() }
 
     /** One sync, also the scheduled ones. */
-    suspend fun run(allowed: Set<String> = emptySet()) {
+    suspend fun run(allowed: Map<String, Set<String>> = emptyMap()) {
         _state.update { it.copy(running = true) }
         try {
             sync.run(allowed).report(now())?.let { store.save(it) }

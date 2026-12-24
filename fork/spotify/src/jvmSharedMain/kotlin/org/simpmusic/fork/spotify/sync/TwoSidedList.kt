@@ -28,9 +28,10 @@ internal interface TwoSidedList {
 
     suspend fun onYouTube(): Listing<YouTubeSong>?
 
-    suspend fun add(side: Side, ids: List<String>)
+    /** [goOn] is called before each change sent, and throws when no more may be made. */
+    suspend fun add(side: Side, ids: List<String>, goOn: suspend () -> Unit)
 
-    suspend fun remove(side: Side, ids: List<String>)
+    suspend fun remove(side: Side, ids: List<String>, goOn: suspend () -> Unit)
 }
 
 internal class LikedSongs(private val spotify: DeveloperApi, private val youtube: YouTubeAccount) : TwoSidedList {
@@ -42,9 +43,11 @@ internal class LikedSongs(private val spotify: DeveloperApi, private val youtube
 
     override suspend fun onYouTube() = youtube.likedSongs()
 
-    override suspend fun add(side: Side, ids: List<String>) = if (side == Side.Spotify) spotify.like(ids) else youtube.like(ids)
+    override suspend fun add(side: Side, ids: List<String>, goOn: suspend () -> Unit) =
+        if (side == Side.Spotify) spotify.like(ids) else youtube.like(ids, goOn)
 
-    override suspend fun remove(side: Side, ids: List<String>) = if (side == Side.Spotify) spotify.unlike(ids) else youtube.unlike(ids)
+    override suspend fun remove(side: Side, ids: List<String>, goOn: suspend () -> Unit) =
+        if (side == Side.Spotify) spotify.unlike(ids) else youtube.unlike(ids, goOn)
 }
 
 internal class PairedPlaylists(
@@ -63,11 +66,11 @@ internal class PairedPlaylists(
 
     override suspend fun onYouTube() = if (justMade == Side.YouTube) Empty else youtube.playlistSongs(youtubeId)
 
-    override suspend fun add(side: Side, ids: List<String>) =
-        if (side == Side.Spotify) spotify.addToPlaylist(spotifyId, ids) else youtube.addToPlaylist(youtubeId, ids)
+    override suspend fun add(side: Side, ids: List<String>, goOn: suspend () -> Unit) =
+        if (side == Side.Spotify) spotify.addToPlaylist(spotifyId, ids) else youtube.addToPlaylist(youtubeId, ids, goOn)
 
-    override suspend fun remove(side: Side, ids: List<String>) =
-        if (side == Side.Spotify) spotify.removeFromPlaylist(spotifyId, ids) else youtube.removeFromPlaylist(youtubeId, ids)
+    override suspend fun remove(side: Side, ids: List<String>, goOn: suspend () -> Unit) =
+        if (side == Side.Spotify) spotify.removeFromPlaylist(spotifyId, ids) else youtube.removeFromPlaylist(youtubeId, ids, goOn)
 
     private companion object {
         val Empty = Listing<Nothing>(emptyList(), complete = true)

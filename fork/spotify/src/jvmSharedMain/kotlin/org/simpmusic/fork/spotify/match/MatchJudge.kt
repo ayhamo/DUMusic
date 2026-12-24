@@ -37,7 +37,7 @@ internal object MatchJudge {
 
         val exact = possible.filter { it.sameName && it.sameVersion && !it.recording.isVideo }
         val byLength = exact.filter { it.lengthOff != null }.minWithOrNull(
-            compareBy({ it.lengthOff }, { !it.sameMaster }, { it.recording.explicit != wanted.explicit }),
+            compareBy({ !it.lengthFits }, { !it.sameNumbers }, { it.lengthOff }, { !it.sameMaster }, { it.recording.explicit != wanted.explicit }),
         )
         if (byLength != null) return verdict(byLength, possible, sure = byLength.lengthFits)
         val plain = exact.firstOrNull { it.sameMaster && !it.hasOtherNotes }
@@ -73,6 +73,7 @@ internal object MatchJudge {
         val sameVersion = found.title.versions == wanted.title.versions &&
             (found.title.remasterYear == null || wanted.title.remasterYear == null || found.title.remasterYear == wanted.title.remasterYear) &&
             (found.title.numbers.isEmpty() || wanted.title.numbers.isEmpty() || found.title.numbers == wanted.title.numbers)
+        val sameNumbers = found.title.numbers == wanted.title.numbers
         val sameMaster = found.title.isRemaster == wanted.title.isRemaster
         val isKnockOff = (found.title.versions - wanted.title.versions).any { it in SongTitle.KnockOffs }
         val hasOtherNotes = (found.title.otherNotes - wanted.title.otherNotes - wanted.title.name.split(' ').toSet()).isNotEmpty()

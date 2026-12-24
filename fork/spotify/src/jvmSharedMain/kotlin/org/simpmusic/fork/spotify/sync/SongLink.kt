@@ -55,6 +55,8 @@ internal data class Known(
     val missingSinceMs: Long = 0,
     /** How often adding it was begun without success. */
     val tries: Int = 0,
+    /** How often the service answered that it won't take it. A service that was away says nothing about the song. */
+    val refusals: Int = 0,
 ) {
     enum class State {
         /** Seen in the service's list. */
@@ -90,7 +92,7 @@ internal data class Known(
         const val SETTLING_MS = 30 * MINUTE_MS
 
         /** A song the service refused this often isn't sent again. */
-        const val MOST_TRIES = 3
+        const val MOST_REFUSALS = 3
     }
 }
 

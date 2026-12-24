@@ -192,7 +192,7 @@ internal class ListMerge(
     ) {
         val missing = side.other
         val before = link.on(missing)
-        val refused = seen.getValue(missing) == Seen.NotAdded && before.tries >= Known.MOST_TRIES
+        val refused = seen.getValue(missing) == Seen.NotAdded && before.refusals >= Known.MOST_REFUSALS
         val addAgain = seen.getValue(side) == Seen.Back || seen.getValue(missing) == Seen.NotAdded || (missing == Side.YouTube && likedAgain)
         val takenAway = seen.getValue(missing) == Seen.TakenAway
         when {

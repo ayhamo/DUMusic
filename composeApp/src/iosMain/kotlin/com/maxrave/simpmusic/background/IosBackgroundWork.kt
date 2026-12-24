@@ -21,6 +21,7 @@
 
 package com.maxrave.simpmusic.background
 
+import com.maxrave.simpmusic.fork.SHOWS_SIMPMUSIC_MESSAGES // fork
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.ktorext.getEngine
@@ -176,7 +177,7 @@ object IosBackgroundWork {
                 .onFailure { Logger.e(TAG, "Release check failed: ${it.message}") }
         }
         val dataStore = getKoin().get<DataStoreManager>()
-        if (dataStore.blogNotificationEnabled.first() == DataStoreManager.TRUE &&
+        if (SHOWS_SIMPMUSIC_MESSAGES && dataStore.blogNotificationEnabled.first() == DataStoreManager.TRUE && // fork
             now - defaults.doubleForKey(BLOG_KEY).toLong() >= BLOG_EVERY_MS
         ) {
             runCatching { checkBlog() }

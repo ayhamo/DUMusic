@@ -56,6 +56,9 @@ object ForkSongSpeed {
         return if (off1(o) || off1(i)) doubleArrayOf(o, i) else null
     }
 
+    /** The [pair]'s speeds as text: a plan made at other ones is out of date (the song after B can change). */
+    fun key(fromId: String, toId: String): String = pair(fromId, toId)?.joinToString("/").orEmpty()
+
     fun off1(s: Double): Boolean = abs(s - 1) >= 1e-4
 
     /** Why the loop mix stays off for a pair whose songs play at a playlist speed, or null. */

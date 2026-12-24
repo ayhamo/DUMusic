@@ -9,6 +9,7 @@ package org.simpmusic.fork.spotifyapp.youtube
 
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.response.BrowseResponse
+import org.simpmusic.fork.spotify.sync.SongRefused
 
 /** What the sync asks of YouTube Music, one request each. Every function throws when it fails. */
 interface YouTubeCalls {
@@ -45,7 +46,7 @@ class SignedInYouTube(private val youtube: YouTube) : YouTubeCalls {
 
     override suspend fun add(playlistId: String, videoId: String) {
         val answer = youtube.addPlaylistItem(playlistId, videoId).getOrThrow()
-        check(answer.status == "STATUS_SUCCEEDED") { "not added" }
+        if (answer.status != "STATUS_SUCCEEDED") throw SongRefused()
     }
 
     override suspend fun remove(playlistId: String, videoId: String, setVideoId: String) =

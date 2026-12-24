@@ -11,7 +11,9 @@ import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2Planner
 import fork.automix.plan.ForkV2Sung
+import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Transition
+import fork.automix.plan.ForkSongSpeed
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
@@ -19,6 +21,7 @@ import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -42,6 +45,28 @@ class LoopMixTest {
     }
 
     private fun plan(a: ClickSong, b: ClickSong) = ForkV2Automix.planBlend("a", "b", measured(a, "a"), measured(b, "b"), a.seconds, 30.0, loop)
+
+    @Test
+    fun aSongAtItsPlaylistSpeedGetsABlendAtThatSpeed() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        assertEquals("loop", plan(a, b).plan.style)
+        try {
+            ForkV2OverrideStore.put("b", "c", ForkV2MixOverride().apply { speedOut = 1.05 })
+            ForkSongSpeed.on = true
+            ForkSongSpeed.playing(null, "a", "b", null)
+            val before = ForkSongSpeed.key("a", "b")
+            ForkSongSpeed.playing(null, "a", "b", "c")
+            assertNotEquals(before, ForkSongSpeed.key("a", "b"), "a plan made before c came is out of date")
+            val slow = plan(a, b)
+            assertNotEquals("loop", slow.plan.style)
+            assertEquals(1.0 to 1.05, slow.pace to slow.incomingPace)
+            assertTrue(slow.plan.warnings.orEmpty().any { "playlist speed" in it })
+        } finally {
+            ForkSongSpeed.on = false
+            ForkV2OverrideStore.clear()
+        }
+    }
 
     private class Run(val out: FloatArray, val mixer: OnePlayerMixer, val incoming: IncomingSong)
 

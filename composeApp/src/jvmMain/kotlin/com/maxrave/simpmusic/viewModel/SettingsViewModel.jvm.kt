@@ -52,21 +52,24 @@ actual suspend fun calculateDataFraction(cacheRepository: CacheRepository): Sett
 actual suspend fun readPickedFile(uri: Uri): ByteArray = File(uri.toString()).readBytes()
 
 // fork
-/** Reads up to the database only. A file that isn't a zip, or has no database, is left to the restore itself. */
-private fun holdsUnknownDatabase(backup: InputStream): Boolean {
-    ZipInputStream(backup).use { zip ->
-        var entry =
-            try {
-                zip.nextEntry
-            } catch (e: Exception) {
-                null
+/** Reads the whole file: a damaged one may only show at its end. One without our database is no backup of ours. */
+internal fun holdsUnknownDatabase(backup: InputStream): Boolean {
+    var known = false
+    try {
+        ZipInputStream(backup).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == DB_NAME) {
+                    if (!canOpenBackupDatabase { zip.read(it) }) return true
+                    known = true
+                }
+                zip.closeEntry() // reads what is left of it and compares its checksum
             }
-        while (entry != null) {
-            if (entry.name == DB_NAME) return !canOpenBackupDatabase { zip.read(it) }
-            entry = zip.nextEntry
         }
+    } catch (e: Exception) {
+        return true
     }
-    return false
+    return !known
 }
 // end fork
 

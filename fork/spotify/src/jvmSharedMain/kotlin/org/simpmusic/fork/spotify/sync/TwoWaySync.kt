@@ -84,8 +84,8 @@ class TwoWaySync(
     /** To call once Spotify is connected (again): what waited for that goes on. */
     suspend fun connected() = schedule(maxOf(time.now(), store.settings().pausedUntilMs))
 
-    /** One run. [allowManyRemovals]: the lists whose [ListReport.heldRemovals] the user confirmed. */
-    suspend fun run(allowManyRemovals: Set<String> = emptySet()): SyncRun = running.withLock {
+    /** One run. [allowed]: by list, the [ListReport.held] removals the user confirmed. */
+    suspend fun run(allowed: Map<String, Set<String>> = emptyMap()): SyncRun = running.withLock {
         val settings = store.settings()
         problemBefore(settings)?.let { return@withLock SyncRun(problem = it) }
         val accounts = store.settings() // with both accounts filled in
@@ -95,7 +95,7 @@ class TwoWaySync(
             var failure: Exception? = null
             if (settings.likes) {
                 try {
-                    done += songs.run(LikedSongs(spotify, youtube), settings.carryRemovals, SyncStore.LIKED_SONGS in allowManyRemovals, goOn)
+                    done += songs.run(LikedSongs(spotify, youtube), settings.carryRemovals, allowed[SyncStore.LIKED_SONGS], goOn)
                 } catch (e: Exception) {
                     if (e.stopsRun) throw e
                     failure = e // the playlists still get their turn
@@ -103,7 +103,7 @@ class TwoWaySync(
             }
             if (settings.playlists.any) {
                 val user = account.connection()?.userId ?: throw SpotifyException.NotSignedIn()
-                done += playlists.run(settings.playlists, user, settings.carryRemovals, allowManyRemovals, goOn)
+                done += playlists.run(settings.playlists, user, settings.carryRemovals, allowed, goOn)
             }
             failure?.let { throw it }
             goOn() // a new choice has planned its own run
