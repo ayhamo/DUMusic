@@ -548,6 +548,7 @@ class MpvPlayerAdapter(
             try {
                 // Pausing mid-crossfade stays on A+1 — the track the UI already shows — and freezes
                 // it in place via the when(internalState) block below. It does NOT jump back to A.
+                heardWithoutPlayerMs?.let { return@launch leaveMixFor(getNextMediaItemIndex(), it, play = false) } // fork
                 if (isCrossfading) {
                     Logger.d(TAG, "Pause: committing incoming (A+1) and pausing in place")
                     commitIncomingAsCurrent()
@@ -629,6 +630,11 @@ class MpvPlayerAdapter(
             // track the UI shows and the one position updates are read from during a crossfade.
             // Without this the seek lands on the *outgoing* track while the crossfade carries on,
             // so the old song keeps playing underneath and the seek appears to do nothing.
+            if (heardWithoutPlayerMs != null) { // fork: the bar still shows the outgoing song
+                leaveMixFor(localCurrentMediaItemIndex, positionMs) // fork
+                notifyListeners { onSeeked(positionMs) } // fork
+                return@launch // fork
+            } // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekTo: committing incoming (A+1) before seeking")
                 commitIncomingAsCurrent()
@@ -690,6 +696,7 @@ class MpvPlayerAdapter(
             // During crossfade A→A+1, "next" commits A+1 as current (the UI already shows A+1)
             // and then advances to A+2. Outside a crossfade it advances normally. hasNextMediaItem()
             // is evaluated AFTER the commit so it is relative to A+1, not A.
+            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(getNextMediaItemIndex(), 0) // fork
             val wasCrossfading = isCrossfading
             if (wasCrossfading) {
                 Logger.d(TAG, "seekToNext: committing incoming (A+1), then advancing to A+2")
@@ -708,6 +715,7 @@ class MpvPlayerAdapter(
         coroutineScope.launch {
             // Commit the incoming track (A+1) as current FIRST, so the 3-second rule below
             // evaluates against A+1's position and index rather than A's.
+            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(localCurrentMediaItemIndex, 0) // fork
             val wasCrossfading = isCrossfading // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekToPrevious: committing incoming (A+1) first")
@@ -2637,7 +2645,7 @@ class MpvPlayerAdapter(
                     crossfadeFromIndex = localCurrentMediaItemIndex
 
                     // AutoMix: load metadata and calculate parameters
-                    if (isAutoMode || djCrossfadeEnabled) {
+                    if ((isAutoMode || djCrossfadeEnabled) && !automix.mixing) { // fork: a mix needs none of it
                         loadAudioMetaIfNeeded(currentVideoId)
                         loadAudioMetaIfNeeded(nextVideoId)
                     }
@@ -2723,6 +2731,25 @@ class MpvPlayerAdapter(
     }
 
     // fork
+    /** The mix already plays the next song, which has no player yet for want of a link: where it is heard. Else null. */
+    private val heardWithoutPlayerMs: Long?
+        get() = if (isCrossfading && secondaryPlayer == null && automix.mixing) ((automix.incomingSec ?: 0.0) * 1000).toLong() else null
+
+    /** Ends that mix at once and loads [index]: the outgoing song's own player may have reached its end, where nothing moves it. */
+    private fun leaveMixFor(
+        index: Int,
+        positionMs: Long,
+        play: Boolean = internalPlayWhenReady,
+    ) {
+        crossfadeJob?.cancel()
+        currentPlayer?.pause()
+        automix.cancel()
+        internalPlayWhenReady = play
+        if (!play) transitionToState(InternalState.PAUSED)
+        cachedPosition = positionMs
+        seekTo(index, positionMs)
+    }
+
     /** Opens [item] in [player] again after an error, as often as it takes while its mix plays on. */
     private suspend fun openAgain(player: MpvPlayer, item: GenericMediaItem) {
         while (automix.mixing && player === secondaryPlayer) {

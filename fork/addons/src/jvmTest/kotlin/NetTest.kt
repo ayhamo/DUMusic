@@ -116,11 +116,32 @@ class NetTest {
     fun aBusyAddonIsAskedAgainTwice() {
         val net = FakeNet()
         val waits = mutableListOf<Long>()
-        val json = JsonGet(SafeGet(net), { 0L }) { waits += it }
+        var clock = 0L
+        val json = JsonGet(SafeGet(net), { clock }) { waits += it; clock += it }
         net.on("addon.example") { FakeNet.Answer(429, headers = if (net.asked.size == 1) mapOf("Retry-After" to "1.5") else emptyMap()) }
         assertEquals(429, assertFailsWith<AddonFailure> { runBlocking { json.get(Addon("1", far), "$far/search") } }.status)
         assertEquals(3, net.asked.size)
         assertEquals(listOf(1500L, 1000L), waits)
+    }
+
+    @Test
+    fun anAddonBusyForLongIsLeftAloneAtOnce() {
+        val start = 3_000_000_000_000L
+        for ((value, free) in listOf("30" to 30, "Sat, 24 Jan 2065 05:20:40 GMT" to 40, "3600" to 60)) {
+            var clock = start
+            val net = FakeNet()
+            val waits = mutableListOf<Long>()
+            val json = JsonGet(SafeGet(net), { clock }) { waits += it; clock += it }
+            net.on("addon.example") { FakeNet.Answer(if (net.asked.size == 1) 429 else 200, "{}".toByteArray(), if (net.asked.size == 1) mapOf("Retry-After" to value) else emptyMap()) }
+            fun ask() = runBlocking { json.get(Addon("1", far), "$far/search") }
+            assertEquals(429, assertFailsWith<AddonFailure> { ask() }.status, value)
+            val left = assertFailsWith<AddonFailure> { ask() }
+            assertEquals(AddonFailure.Kind.LIMIT to "asked too often, free in $free s", left.kind to left.message, value)
+            assertEquals(1 to 0, net.asked.size to waits.size, value)
+            clock += (free - 5) * 1000L
+            ask()
+            assertEquals(listOf(5000L), waits, "$value: the last seconds are waited out")
+        }
     }
 
     @Test

@@ -9,6 +9,7 @@ package org.simpmusic.fork.addons.net
 
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
+import okhttp3.Headers.Companion.headersOf
 import org.simpmusic.fork.addons.Addon
 import org.simpmusic.fork.addons.protocol.LenientJson
 import java.util.concurrent.ConcurrentHashMap
@@ -22,20 +23,35 @@ internal class JsonGet(
     /** After a 429 an addon is left alone, by every request, until this time. */
     private val quietUntil = ConcurrentHashMap<String, Long>()
 
-    /** @param retryBusy wait out a 429 and ask again, twice at most. Not for `/stream`: see `StreamLimiter`. */
+    /**
+     * A busy addon with more than [SIT_OUT_MS] to go fails at once, so that another source is tried.
+     *
+     * @param retryBusy wait out a 429 and ask again, twice at most. Not for `/stream`: see `StreamLimiter`.
+     */
     suspend fun get(addon: Addon, url: String, retryBusy: Boolean = true): JsonObject {
         var attempt = 0
         while (true) {
-            ((quietUntil[addon.base] ?: 0) - now()).takeIf { it > 0 }?.let { sleep(it) }
+            val left = (quietUntil[addon.base] ?: 0) - now()
+            if (left > SIT_OUT_MS) throw AddonFailure.limit("asked too often, free in ${(left + 999) / 1000} s")
+            if (left > 0) sleep(left)
             val headers = mapOf("Accept" to "application/json", "User-Agent" to addon.userAgent)
             val reply = http.get(url, headers, MAX_BYTES, TIMEOUT_MS)
             if (reply.status != 429) return read(reply)
 
-            val retryAfter = reply.header("Retry-After")?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+            val retryAfter = reply.header("Retry-After")?.let(::secondsOf)
             val wait = (retryAfter?.let { (it * 1000).toLong() } ?: (MIN_WAIT_MS shl attempt)).coerceIn(MIN_WAIT_MS, MAX_WAIT_MS)
-            quietUntil[addon.base] = now() + wait
-            if (!retryBusy || attempt++ >= RETRIES) throw AddonFailure.down("asked too often (429)", 429, retryAfter)
+            // a shorter wait, answered to a request sent earlier, never ends a longer one
+            quietUntil.merge(addon.base, now() + wait, ::maxOf)
+            if (!retryBusy || wait > SIT_OUT_MS || attempt++ >= RETRIES) throw AddonFailure.down("asked too often (429)", 429, retryAfter)
         }
+    }
+
+    /** `Retry-After`: seconds, or the date it ends. */
+    private fun secondsOf(retryAfter: String): Double? {
+        val text = retryAfter.trim()
+        text.toDoubleOrNull()?.let { seconds -> return seconds.takeIf { it.isFinite() && it >= 0 } }
+        val date = runCatching { headersOf("Date", text).getDate("Date") }.getOrNull() ?: return null
+        return ((date.time - now()) / 1000.0).coerceAtLeast(0.0)
     }
 
     private fun read(reply: Reply): JsonObject {
@@ -72,6 +88,7 @@ internal class JsonGet(
         const val MAX_BYTES = 4_000_000
         const val RETRIES = 2
         const val MIN_WAIT_MS = 500L
-        const val MAX_WAIT_MS = 8_000L
+        const val MAX_WAIT_MS = 60_000L
+        const val SIT_OUT_MS = 8_000L
     }
 }

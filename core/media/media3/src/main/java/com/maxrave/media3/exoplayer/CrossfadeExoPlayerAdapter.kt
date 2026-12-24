@@ -2637,7 +2637,7 @@ internal class CrossfadeExoPlayerAdapter(
                 val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: ""
 
                 // Lazily load AutoMix metadata from NewFormatEntity if not in cache
-                if (isAutoMode) {
+                if (isAutoMode && !automix.mixing) { // fork: a mix needs none of it, and a seek meanwhile would be lost
                     loadAudioMetaIfNeeded(currentVideoId)
                     loadAudioMetaIfNeeded(nextVideoId)
                 }

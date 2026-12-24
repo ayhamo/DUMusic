@@ -109,6 +109,7 @@ internal class AddonClient(
         val answer = try {
             json.get(addon, url, retryBusy = false)
         } catch (e: AddonFailure) {
+            if (e.kind == AddonFailure.Kind.LIMIT) limiter.notSent(addon.id)
             if (e.status != 429) throw e
             val perMinute = limiter.askedTooOften(addon.id, e.retryAfterSec)
             throw AddonFailure.limit("asked too often, $perMinute a minute from now on")

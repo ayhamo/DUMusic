@@ -41,6 +41,12 @@ internal class StreamLimiter(private val store: LimitStore, private val now: () 
         return wait.coerceAtLeast(0)
     }
 
+    /** The request [take] gave a slot for was never sent. */
+    @Synchronized
+    fun notSent(addonId: String) {
+        counts[addonId]?.sent?.removeLastOrNull()
+    }
+
     /** The addon gave a file its service had to fetch. */
     @Synchronized
     fun gaveUncached(addonId: String) {
