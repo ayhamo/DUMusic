@@ -202,7 +202,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `ui/component/lyrics/ShareLyricsCard.kt`, `ui/screen/home/wrapped/cards/WrappedShareCard.kt` | The app's own name on shared cards |
 | `core/` `common/.../AppIdentity.kt`, `data/.../ListenTogetherModule.kt` | Our own name in requests |
 | `core/` `data/.../BrowserLoginRepositoryImpl.kt` | Looks for browsers in the person's folder, not the app's |
-| `androidApp/src/main/AndroidManifest.xml` | Without the telemetry hook of ONNX Runtime |
+| `androidApp/src/main/AndroidManifest.xml` | Without the telemetry hook of ONNX Runtime; `OnnxReports` in `:fork-analysis` turns the rest off before its library loads |
 
 ## Fixes from the audit of 2026-12-23
 

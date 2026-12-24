@@ -56,14 +56,19 @@ class OnnxModels(beatFile: File, vocalFile: File) : Closeable {
         if (vocal.isInitialized()) vocal.value.close()
     }
 
-    private companion object {
-        val environment: OrtEnvironment by lazy {
-            // it would report to Microsoft otherwise
-            OrtEnvironment.getEnvironment().also { it.setTelemetry(false) }
+    internal companion object {
+        /** For the test. */
+        var reportsOff: () -> Unit = { OnnxReports.off() }
+
+        /** The only way to ONNX Runtime: whatever loads its library takes this first. */
+        private val environment: OrtEnvironment by lazy {
+            reportsOff()
+            OrtEnvironment.getEnvironment().also { it.setTelemetry(false) } // the second lock
         }
 
-        fun open(file: File): OrtSession =
-            OrtSession.SessionOptions().use { options ->
+        private fun open(file: File): OrtSession {
+            val environment = environment
+            return OrtSession.SessionOptions().use { options ->
                 options.setIntraOpNumThreads(THREADS)
                 options.setInterOpNumThreads(1)
                 // keep no memory between runs, and don't burn CPU while waiting for work
@@ -72,7 +77,8 @@ class OnnxModels(beatFile: File, vocalFile: File) : Closeable {
                 options.addConfigEntry("session.intra_op.allow_spinning", "0")
                 environment.createSession(file.path, options)
             }
+        }
 
-        const val THREADS = 2
+        private const val THREADS = 2
     }
 }

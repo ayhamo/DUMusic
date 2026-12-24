@@ -172,11 +172,16 @@ class FollowerTest {
         assertNull(book.add("https://$name.example"))
     }
 
-    /** Looks at the player, as every second, until [done] or for long enough. */
-    private suspend fun follow(done: () -> Boolean = { false }) {
-        repeat(if (done()) 0 else 300) {
+    /** Looks at the player, as every second, for long enough that something would have happened. */
+    private suspend fun follow() = repeat(300) {
+        follower.tick(book.active.value.map { it.addon })
+        delay(10)
+    }
+
+    /** The same until [done]. Placing an Atmos mix takes seconds on a busy PC. */
+    private suspend fun follow(done: () -> Boolean) = withTimeout(60_000) {
+        while (!done()) {
             follower.tick(book.active.value.map { it.addon })
-            if (done()) return
             delay(10)
         }
     }
