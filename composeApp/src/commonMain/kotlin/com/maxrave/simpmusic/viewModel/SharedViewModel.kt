@@ -101,6 +101,7 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
 import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.utils.MusicVideoType // fork
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.toLyrics
@@ -1412,8 +1413,15 @@ class SharedViewModel(
     fun loadSharedMediaItem(videoId: String) {
         viewModelScope.launch {
             val localSong = songRepository.getSongById(videoId).firstOrNull()
+            // fork: a song saved by an older link has YouTube's wide picture, so it is asked for again
+            val fresh = // fork
+                if (localSong?.thumbnails?.contains("ytimg.com") != true || MusicVideoType.isVideoSong(localSong.videoType)) { // fork
+                    null // fork
+                } else { // fork
+                    withTimeoutOrNull(3_000) { streamRepository.getFullMetadata(videoId).firstOrNull()?.data } // fork
+                } // fork
             if (localSong != null) {
-                val track = localSong.toTrack()
+                val track = fresh ?: localSong.toTrack() // fork: fresh
                 mediaPlayerHandler.setQueueData(
                     QueueData.Data(
                         listTracks = arrayListOf(track),

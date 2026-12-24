@@ -326,7 +326,7 @@ internal class LyricsCanvasRepositoryImpl(
                 return@flow
             }
 
-            val artist = song.artistName?.firstOrNull().orEmpty()
+            val artist = song.artistName?.firstOrNull().orEmpty().removeSuffix(" - Topic") // fork: the channel's name of a song opened by link
             // YouTube Music leaves the album name null on plenty of rows, and rows written by older
             // builds carry the literal placeholder "Album"; neither can be searched for.
             val albumName = song.albumName?.takeIf { it.isNotBlank() && it != PLACEHOLDER_ALBUM_NAME }

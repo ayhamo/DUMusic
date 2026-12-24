@@ -558,6 +558,13 @@ internal class StreamRepositoryImpl(
     override fun getFullMetadata(videoId: String): Flow<Resource<Track>> =
         flow {
             Logger.w("getFullMetadata", "videoId: $videoId")
+            // fork: YouTube Music's own entry has the square cover, the album and the artist's name. The watch page
+            // has a wide picture and "Artist - Topic", and with a wide picture a song counts as a video.
+            val music = youTube.queue(listOf(videoId)).getOrNull()?.firstOrNull { it.id == videoId } // fork
+            if (music?.duration != null && music.artists.isNotEmpty()) { // fork
+                emit(Resource.Success(music.toTrack())) // fork
+                return@flow // fork
+            } // fork
             youTube
                 .getFullMetadata(videoId)
                 .onSuccess {
