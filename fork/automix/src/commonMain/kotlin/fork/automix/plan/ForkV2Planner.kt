@@ -59,6 +59,10 @@ object ForkV2Planner {
          */
         internal var pinned = 0
 
+        /** Look for a spot without a hole in the bass, at most [mostBars] bars long (0: any length); [planAuto] asks ([ForkV2QuietGap]). */
+        internal var closeGap = false
+        internal var mostBars = 0
+
         internal val speeds: Boolean get() = ForkSongSpeed.off1(speedOut) || ForkSongSpeed.off1(speedIn)
 
         /** What A's song seconds are divided by for the seconds they last (automix.js `planSpeed?.out || 1`). */
@@ -70,6 +74,9 @@ object ForkV2Planner {
         var out: Array<DoubleArray>? = null
         var `in`: Array<DoubleArray>? = null
     }
+
+    /** The seconds with neither song's bass, before and after a plan moved for them. */
+    class QuietGap(val was: Double, val now: Double)
 
     class Plan {
         /** blend | filter | crossfade | loop */
@@ -130,6 +137,9 @@ object ForkV2Planner {
         var rerouted: String? = null
         var vocalsBy: String? = null
         var keyClash: String? = null
+
+        /** The hole in the bass this plan was moved for (plan.schema.json `quietGap`; [ForkV2QuietGap]), or null. */
+        var quietGap: QuietGap? = null
         var mixOutTrackTime = 0.0
         var durationSec = 0.0
         var mixInTrackTime = 0.0
@@ -223,6 +233,7 @@ object ForkV2Planner {
             p.rerouted = rerouted
             p.vocalsBy = vocalsBy
             p.keyClash = keyClash
+            p.quietGap = quietGap
             p.mixOutTrackTime = mixOutTrackTime
             p.durationSec = durationSec
             p.mixInTrackTime = mixInTrackTime
@@ -272,6 +283,7 @@ object ForkV2Planner {
                 if (vocalsBy != null) b.append(" (").append(vocalsBy).append(')')
                 if (rerouted != null) b.append("; ").append(rerouted)
                 if (keyClash != null) b.append("; keys clash (").append(keyClash).append("), short blend")
+                quietGap?.let { b.append(forkV2Format("; no bass for %.2f s, moved to %.2f s", it.was, it.now)) }
                 b.append(']')
             }
             return b.toString()
@@ -797,7 +809,7 @@ object ForkV2Planner {
         val curator = curatorAsk && v3 && !forced && !pinnedBars && s.bars == 0 && pick?.out == null && pick?.`in` == null &&
             keyClash == null && (harmonic?.confidence ?: 0.0) >= TRUSTED_KEY && musicEnd(cur).durationSec >= CURATOR_MIN_SONG_SEC
         fun usual(): Plan = planFor(s, fromId, toId, from, to, durationSec, pos, earliest, sungIn, pick, warnings, false)
-        val bars = if (curator) CURATOR_BARS else if (keyClash != null && !pinnedBars) keyClashBars(fromGrid) else requestedBars(s, cur, next, fromGrid, toGrid.downbeatSec, false)
+        val bars = if (curator) CURATOR_BARS else if (keyClash != null && !pinnedBars) keyClashBars(fromGrid) else requestedBars(s, cur, next, fromGrid, toGrid.downbeatSec, false).let { if (s.mostBars > 0) min(s.mostBars, it) else it }
         // a length picked on a grid too weak to beat-match that many bars (effectiveBlendBars would cut it): the length
         // kept, played without beat match, as for no grid (editor.md §6 "A length picked is kept", ruled 2026-11-26 [all];
         // extension). Automix's own lengths keep the cut.
@@ -874,6 +886,11 @@ object ForkV2Planner {
         } else if (v2 && wIn == null && wOut == null) {
             mixIn = capIncomingSkip(next, toGrid, mixIn)
             dj = rerouteForVocals(cur, next, fromGrid, toGrid, mixOut, mixIn, outSpan, inPerOut, max(first, pos + rampSongSec), sung, s.version)
+            mixOut = dj.mixOut
+            mixIn = dj.mixIn
+        }
+        if (s.closeGap && dj != null) {
+            dj = ForkV2QuietGap.close(cur, next, fromGrid, toGrid, dj, outSpan, inPerOut, effBars, max(first, pos + rampSongSec), sung)
             mixOut = dj.mixOut
             mixIn = dj.mixIn
         }
@@ -1097,20 +1114,31 @@ object ForkV2Planner {
      * The plan as the players ask for it (crossfade.js): the usual plan, then on Automix v2 a
      * plain beat-matched blend (no drop-in, muffle or echo; not a fallback) is asked again the curator's way and
      * kept when the planner gave it ([Plan.curator]). The loop-or-blend choice is upstream's and never reads this.
+     * A hole in the bass of what comes out is closed where that can be done ([ForkV2QuietGap]).
      */
     fun planAuto(
         s: Settings, fromId: String?, toId: String?, from: ForkV2Analysis?, to: ForkV2Analysis?, durationSec: Double,
         pos: Double, earliest: Double, sung: Sung?, ov: ForkV2MixOverride?,
     ): Plan {
-        s.curator = false
-        val p = plan(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov)
-        if (s.version != 3 || p.style != "blend" || p.shape != null || p.fallback) return p
-        s.curator = true
+        fun planned(curator: Boolean): Plan {
+            s.curator = curator
+            return plan(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov)
+        }
+        fun withCurator(): Plan {
+            val p = planned(false)
+            if (s.version != 3 || p.style != "blend" || p.shape != null || p.fallback) return p
+            return planned(true).takeIf { it.curator } ?: p
+        }
         try {
-            val k = plan(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov)
-            return if (k.curator) k else p
+            return ForkV2QuietGap.better(withCurator(), s, from, to, ov) { mostBars ->
+                s.closeGap = true
+                s.mostBars = mostBars
+                if (mostBars == 0) withCurator() else planned(false)
+            }
         } finally {
             s.curator = false
+            s.closeGap = false
+            s.mostBars = 0
         }
     }
 

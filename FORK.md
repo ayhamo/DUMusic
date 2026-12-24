@@ -105,6 +105,7 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 - Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing and it scores over the blend, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
 - "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
 - On the PC a rendered mix carries each song's "Normalize volume" level (`SongLoudness.gain`).
+- Quiet gap (`fork/automix/plan/ForkV2QuietGap.kt`): a blend with 4 s or more without bass from either song is planned again, leaving earlier or coming in elsewhere.
 - Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
 
 ## Canvas
