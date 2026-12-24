@@ -31,9 +31,13 @@ internal class JsonGet(
     suspend fun get(addon: Addon, url: String, retryBusy: Boolean = true): JsonObject {
         var attempt = 0
         while (true) {
-            val left = (quietUntil[addon.base] ?: 0) - now()
-            if (left > SIT_OUT_MS) throw AddonFailure.limit("asked too often, free in ${(left + 999) / 1000} s")
-            if (left > 0) sleep(left)
+            // looked at again after each sleep: another request's 429 can have made the wait longer meanwhile
+            while (true) {
+                val left = (quietUntil[addon.base] ?: 0) - now()
+                if (left > SIT_OUT_MS) throw AddonFailure.limit("asked too often, free in ${(left + 999) / 1000} s")
+                if (left <= 0) break
+                sleep(left)
+            }
             val headers = mapOf("Accept" to "application/json", "User-Agent" to addon.userAgent)
             val reply = http.get(url, headers, MAX_BYTES, TIMEOUT_MS)
             if (reply.status != 429) return read(reply)

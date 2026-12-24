@@ -125,6 +125,25 @@ class NetTest {
     }
 
     @Test
+    fun aWaitThatGrewWhileItWasSleptOutIsWaitedOutToo() {
+        val net = FakeNet()
+        var clock = 0L
+        val retryAfter = ArrayDeque(listOf("1", "3"))
+        net.on("addon.example") { retryAfter.removeFirstOrNull()?.let { FakeNet.Answer(429, headers = mapOf("Retry-After" to it)) } ?: FakeNet.Answer(body = "{}".toByteArray()) }
+        val waits = mutableListOf<Long>()
+        lateinit var json: JsonGet
+        json = JsonGet(SafeGet(net), { clock }) {
+            waits += it
+            clock += it
+            // as the sleep ends, another request is told to wait longer
+            if (waits.size == 1) runCatching { json.get(Addon("1", far), "$far/stream", retryBusy = false) }
+        }
+        runBlocking { json.get(Addon("1", far), "$far/search") }
+        assertEquals(listOf(1000L, 3000L), waits)
+        assertEquals(3, net.asked.size)
+    }
+
+    @Test
     fun anAddonBusyForLongIsLeftAloneAtOnce() {
         val start = 3_000_000_000_000L
         for ((value, free) in listOf("30" to 30, "Sat, 24 Jan 2065 05:20:40 GMT" to 40, "3600" to 60)) {
