@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -36,7 +36,7 @@ class PlexSignIn(http: OkHttpClient, private val deviceId: String, private val p
         val page = "https://app.plex.tv/auth".toHttpUrl().newBuilder()
             .addQueryParameter("clientID", deviceId)
             .addQueryParameter("code", pin.code)
-            .addQueryParameter("context[device][product]", "MusicFork")
+            .addQueryParameter("context[device][product]", "DUMusic")
             .build()
         // The page wants its parameters behind "#?", where a browser doesn't send them on.
         return Attempt(pin.id, pin.code, "https://app.plex.tv/auth#?${page.encodedQuery}")

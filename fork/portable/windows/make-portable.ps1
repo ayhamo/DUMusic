@@ -17,7 +17,7 @@ $versions = Get-Content "$repo\gradle\libs.versions.toml" -Raw
 $version = [regex]::Match($versions, '(?m)^version-name = "(.+?)"').Groups[1].Value
 $build = [int][regex]::Match($versions, '(?m)^version-code = "(\d+)"').Groups[1].Value
 
-$folder = Join-Path $Out 'MusicFork'
+$folder = Join-Path $Out 'DUMusic'
 if (Test-Path $folder) { throw "$folder is already there" }
 $app = New-Item -ItemType Directory -Force "$folder\app"
 Copy-Item $Lib "$app\lib" -Recurse
@@ -29,12 +29,12 @@ Copy-Item "$repo\LICENSE", "$repo\NOTICES.md" $app
 Copy-Item "$repo\licenses" "$app\licenses" -Recurse
 [IO.File]::WriteAllText("$app\build.txt", "$build")
 
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize "/win32icon:$repo\composeApp\icon\circle_app_icon.ico" "/out:$folder\MusicFork.exe" "$PSScriptRoot\Launcher.cs"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize "/win32icon:$repo\composeApp\icon\circle_app_icon.ico" "/out:$folder\DUMusic.exe" "$PSScriptRoot\Launcher.cs"
 if ($LASTEXITCODE -ne 0) { throw 'The launcher did not compile' }
 
 # Written entry by entry: Windows PowerShell's own zip commands put backslashes in the names.
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$name = "MusicFork-$version-portable.zip"
+$name = "DUMusic-$version-portable.zip"
 $path = Join-Path (Resolve-Path $Out).Path $name
 $zip = [IO.Compression.ZipFile]::Open($path, 'Create')
 try {

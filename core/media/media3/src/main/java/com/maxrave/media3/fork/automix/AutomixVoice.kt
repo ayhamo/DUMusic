@@ -16,7 +16,7 @@
  * Violations will be reported, including DMCA takedown notices to the
  * hosting service or app store.
  */
-// Written for MusicFork in 2026 with code from SimpMusic.
+// Written for DUMusic in 2026 with code from SimpMusic.
 package com.maxrave.media3.fork.automix
 
 import androidx.annotation.OptIn

@@ -69,7 +69,7 @@ fun MiniPlayerWindow(
     sharedViewModel: SharedViewModel,
     onCloseRequest: () -> Unit,
 ) {
-    val prefs = remember { Preferences.userRoot().node("MusicFork/MiniPlayer") } // fork
+    val prefs = remember { Preferences.userRoot().node("DUMusic/MiniPlayer") } // fork
 
     // Minimum size constraints
     val minWidth = 200f
@@ -110,7 +110,7 @@ fun MiniPlayerWindow(
 
     Window(
         onCloseRequest = onCloseRequest,
-        title = "MusicFork - Mini Player", // fork
+        title = "DUMusic - Mini Player", // fork
         icon = painterResource(Res.drawable.circle_app_icon),
         alwaysOnTop = true,
         undecorated = true,

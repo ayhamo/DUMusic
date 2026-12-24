@@ -8,10 +8,10 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `settings.gradle.kts` | Includes every module in `fork/`; a comment on `core` |
 | `desktopApp/MEMORY_TUNING.md`, `docs/ios-port.md` | `core` is no submodule |
 | `composeApp/.../extension/UIExt.kt` | One comment reworded, no code changed |
-| `composeApp/.../values*/strings.xml` | "SimpMusic" is "MusicFork" wherever a text means this app, in every language. `tools/rename.py` in the workspace does it; run it after every merge. SimpMusic's services, credits and import format keep their name |
+| `composeApp/.../values*/strings.xml` | "SimpMusic" is "DUMusic" wherever a text means this app, in every language. `tools/rename.py` in the workspace does it; run it after every merge. SimpMusic's services, credits and import format keep their name |
 | Every app icon, the logo vectors (`mono.xml`, `monochrome.xml`), the "no cover" pictures `holder*.png`, `preview_widget.png`, `dmg-background.png`, `fastlane/.../images/{icon,featureGraphic}.png`, `iosApp/.../AppIcon.appiconset` | Our own drawing, made by `tools/icon.py` in the workspace |
 | `AndroidManifest.xml`, `SettingScreen.kt`, `SharedViewModel.kt`, `expect/AppIcon*.kt` (removed), the `ic_launcher_{old_school,minimalism_*,pixel}` and `app_icon_option_*` files (removed) | No choice of app icons: the others were SimpMusic's |
-| `CrashDialog.kt`, `MiniPlayerWindow.kt`, `ListenTogetherScreen.kt`, `AppLogFiles.kt`, `ShareImage.android.kt`, `Share*Sheet.kt`, `ListeningReceipt.kt`, `WrappedScreen.kt`, `AutoBackupWorker.kt`, `WindowsProtocolRegistrar.kt`, `iosApp/.../Info.plist` | Our name in titles, shared files and the backup folder (`Download/MusicFork`) |
+| `CrashDialog.kt`, `MiniPlayerWindow.kt`, `ListenTogetherScreen.kt`, `AppLogFiles.kt`, `ShareImage.android.kt`, `Share*Sheet.kt`, `ListeningReceipt.kt`, `WrappedScreen.kt`, `AutoBackupWorker.kt`, `WindowsProtocolRegistrar.kt`, `iosApp/.../Info.plist` | Our name in titles, shared files and the backup folder (`Download/DUMusic`) |
 | core: `Config.kt`, `JvmMediaPlayerHandlerImpl.kt`, `MpvPlayer.kt`, `discord/DiscordRpc.kt`, `kizzy/DiscordRPC.kt`, `CreatePlaylistBody.kt`, `FcastRenderer.kt`, `ListenBrainz.kt`, `Teal.kt`, `LoginSyncServer.kt` | The name other programs and services see |
 | `composeApp/.../ui/screen/other/CreditScreen.kt` | The credit SimpMusic's licence asks for, and what this fork adds (`fork/about/ForkCredit.kt`, the same list as `NOTICES.md`) |
 | core/service/ktorExt/.../CurlLoggerPlugin.kt, core/service/spotify/.../SpotifyClient.kt, core/service/kotlinYtmusicScraper/.../Ytmusic.kt, core/media/media3/.../Media3ServiceModule.kt | Requests are logged without sign-ins and bodies |
@@ -200,7 +200,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt`, `MergingMediaSourceFactory.kt`, `media/media-jvm/.../MpvPlayerAdapter.kt` | Next own songs fetched early; a station plays as an endless file |
 | `core/` `media/media3/.../SimpleMediaSessionCallback.kt`, `AndroidManifest.xml` | "Your music" in Android Auto (`fork/own/OwnMusicInCar.kt`) and its covers (`OwnCoverProvider.kt`) |
 | `androidApp/build.gradle.kts` | Built without Sentry: our app reports to nobody |
-| `androidApp/build.gradle.kts`, `res/values/app_name.xml`, `res/xml/shortcuts.xml`, `desktopApp/build.gradle.kts`, `composeApp/.../values/app_name.xml`, `DesktopApp.kt` | Own name ("MusicFork") and id `app.musicfork`; the installed PC app keeps its files in `~/.simpmusic-fork`, so SimpMusic can be installed beside it |
+| `androidApp/build.gradle.kts`, `res/values/app_name.xml`, `res/xml/shortcuts.xml`, `desktopApp/build.gradle.kts`, `composeApp/.../values/app_name.xml`, `DesktopApp.kt` | Own name ("DUMusic") and id `app.dumusic`; the installed PC app keeps its files in `~/.dumusic`, so SimpMusic can be installed beside it |
 | `androidApp/.../MainActivity.kt` | The check for renamed SimpMusic releases is left out |
 | `ui/screen/other/CreditScreen.kt`, `ui/screen/home/SettingScreen.kt` | No links to SimpMusic's bug tracker (`OFFERS_SIMPMUSIC_RELEASES`): our bugs are not theirs |
 | `ui/screen/player/NowPlayingScreen.kt` | A cover left between two songs by an interrupted slide is put in place (`fork/SettledCover.kt`) |

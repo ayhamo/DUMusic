@@ -4,7 +4,7 @@ import kotlin.math.abs
 
 /**
  * Decides where a loop ends from its real frames: on a cut, so the jump back looks like one more cut, and never over
- * flashing pictures (WCAG 2.3.1: more than three flashes in a second). Follows Prism's ClipRefine (GPL-3.0), changed for MusicFork, 2026.
+ * flashing pictures (WCAG 2.3.1: more than three flashes in a second). Follows Prism's ClipRefine (GPL-3.0), changed for DUMusic, 2026.
  */
 internal object LoopEnd {
     private const val MIN_LOOP_MS = 5_000L

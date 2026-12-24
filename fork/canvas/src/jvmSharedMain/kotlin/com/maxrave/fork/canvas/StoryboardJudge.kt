@@ -10,7 +10,7 @@ internal const val WINDOW_MS = 8_000L
 /**
  * Picks the part of a video to loop from its storyboard (YouTube's preview pictures): never a still upload, some
  * movement but not frantic, not dark, away from the intro and the credits, and near the part people replay.
- * Follows Prism's FrameJudge (GPL-3.0), changed for MusicFork, 2026. The integer divisions are deliberate: the shared cases pin their edges.
+ * Follows Prism's FrameJudge (GPL-3.0), changed for DUMusic, 2026. The integer divisions are deliberate: the shared cases pin their edges.
  */
 internal object StoryboardJudge {
     private const val HEAD_MS = 12_000L

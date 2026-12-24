@@ -9,7 +9,7 @@ data class TimedLine(
     val text: String,
 )
 
-/** Where a song's best part is: the listener's own, else what people replay most, else the chorus. Follows Prism's BestPart (GPL-3.0), changed for MusicFork, 2026. */
+/** Where a song's best part is: the listener's own, else what people replay most, else the chorus. Follows Prism's BestPart (GPL-3.0), changed for DUMusic, 2026. */
 object BestPart {
     private const val SKIP_HEAD_MS = 5_000L
     private const val SKIP_TAIL_MS = 30_000L

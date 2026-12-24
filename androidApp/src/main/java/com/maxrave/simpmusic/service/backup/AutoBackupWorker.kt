@@ -177,7 +177,7 @@ class AutoBackupWorker(
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, "application/zip")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.Downloads.RELATIVE_PATH, "Download/MusicFork") // fork
+                    put(MediaStore.Downloads.RELATIVE_PATH, "Download/DUMusic") // fork
                 }
             }
 
@@ -216,7 +216,7 @@ class AutoBackupWorker(
             }
 
             val selectionArgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                arrayOf("Download/MusicFork/", "simpmusic_backup_%.zip") // fork
+                arrayOf("Download/DUMusic/", "simpmusic_backup_%.zip") // fork
             } else {
                 arrayOf("simpmusic_backup_%.zip")
             }

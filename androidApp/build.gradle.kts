@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.musicfork" // fork: an app of its own
+        applicationId = "app.dumusic" // fork: an app of its own
         minSdk = 26
         targetSdk = 36
         versionCode =

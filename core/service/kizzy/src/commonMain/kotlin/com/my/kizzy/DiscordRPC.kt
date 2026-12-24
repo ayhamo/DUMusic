@@ -47,6 +47,6 @@ class DiscordRPC(
 
     companion object {
         private const val APPLICATION_ID = "1271273225120125040"
-        private const val APP_NAME: String = "MusicFork" // fork
+        private const val APP_NAME: String = "DUMusic" // fork
     }
 }

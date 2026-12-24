@@ -1,4 +1,4 @@
-MusicFork plays YouTube Music and your own music, and can mix songs on the beat. It is a changed version of SimpMusic by maxrave-dev, whose developer does not make or support it. It has its own app ID, so you can install it next to SimpMusic.
+DUMusic plays YouTube Music and your own music, and can mix songs on the beat. It is a changed version of SimpMusic by maxrave-dev, whose developer does not make or support it. It has its own app ID, so you can install it next to SimpMusic.
 
 <br><b>Mixing</b>
 

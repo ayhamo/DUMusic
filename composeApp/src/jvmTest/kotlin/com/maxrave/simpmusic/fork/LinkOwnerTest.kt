@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -20,7 +20,7 @@ class LinkOwnerTest {
     @Test
     fun `an unregistered scheme and one whose app is gone are free`() {
         assertTrue(WindowsProtocolRegistrar.isFree(null) { true })
-        assertTrue(WindowsProtocolRegistrar.isFree(registered("""D:\old place\MusicFork.exe""")) { false })
+        assertTrue(WindowsProtocolRegistrar.isFree(registered("""D:\old place\DUMusic.exe""")) { false })
         assertTrue(WindowsProtocolRegistrar.isFree(registered("""C:\jdk\bin\javaw.exe""")) { true })
     }
 

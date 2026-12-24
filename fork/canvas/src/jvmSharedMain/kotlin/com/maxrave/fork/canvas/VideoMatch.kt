@@ -7,7 +7,7 @@ import kotlin.math.abs
  * Which search result is the song's own music video. A wrong video is worse than none, so the title must be the
  * song's once credits and video words are taken out, and the artist or their label must have posted it. Someone
  * else's upload counts only for a song that names a session or show, and then only that recording.
- * Follows Prism's MusicVideoMatch (GPL-3.0), changed for MusicFork, 2026.
+ * Follows Prism's MusicVideoMatch (GPL-3.0), changed for DUMusic, 2026.
  */
 internal object VideoMatch {
     /** Lyric videos' words, let through by [candidates] `lyricsOk` (a song with no other video). */

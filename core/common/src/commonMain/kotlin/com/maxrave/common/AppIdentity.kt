@@ -29,5 +29,5 @@ data class AppIdentity(
 ) {
     val userAgent: String
         // fork: our own name
-        get() = "MusicFork/$versionName ($applicationId; $platform)"
+        get() = "DUMusic/$versionName ($applicationId; $platform)"
 }

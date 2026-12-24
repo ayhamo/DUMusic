@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -33,8 +33,8 @@ internal fun jellyfinClient(http: OkHttpClient, address: String, deviceId: Strin
     return factory.create(
         baseUrl = address,
         accessToken = token?.value,
-        clientInfo = ClientInfo("MusicFork", "1"),
-        deviceInfo = DeviceInfo(deviceId, "MusicFork"),
+        clientInfo = ClientInfo("DUMusic", "1"),
+        deviceInfo = DeviceInfo(deviceId, "DUMusic"),
         // The SDK would follow redirects by itself, with the login.
         httpClientOptions = HttpClientOptions(followRedirects = false),
         socketConnectionFactory = factory,

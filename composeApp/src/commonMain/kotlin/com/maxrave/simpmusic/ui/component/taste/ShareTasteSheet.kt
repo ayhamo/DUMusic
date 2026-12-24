@@ -86,7 +86,7 @@ fun ShareTasteSheet(
     ShareImageSheet(
         title = stringResource(Res.string.taste_share_title),
         seedColor = seedColor,
-        fileNamePrefix = "MusicFork_taste", // fork
+        fileNamePrefix = "DUMusic_taste", // fork
         onDismiss = onDismiss,
         belowImage = { content ->
             ShareLyricsPalette(

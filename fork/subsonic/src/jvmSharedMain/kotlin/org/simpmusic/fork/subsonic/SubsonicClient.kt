@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -40,7 +40,7 @@ import java.io.Closeable
 class SubsonicClient(
     val address: ServerAddress,
     credentials: Credentials,
-    clientName: String = "MusicFork",
+    clientName: String = "DUMusic",
     timeouts: Timeouts = Timeouts(),
     engine: HttpClientEngine? = null,
 ) : Closeable {

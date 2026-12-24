@@ -83,13 +83,13 @@ object CrashDialog {
 
         val stackTrace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
         val versionInfo = try {
-            "MusicFork v${VersionManager.getVersionName()}" // fork
+            "DUMusic v${VersionManager.getVersionName()}" // fork
         } catch (_: Exception) {
-            "MusicFork" // fork
+            "DUMusic" // fork
         }
 
         val dialog = JDialog().apply {
-            title = "MusicFork - Unexpected Error" // fork
+            title = "DUMusic - Unexpected Error" // fork
             isModal = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             preferredSize = Dimension(700, 500)
@@ -102,7 +102,7 @@ object CrashDialog {
 
         // Header
         val headerPanel = JPanel(BorderLayout(8, 4)).apply {
-            val titleLabel = JLabel("MusicFork has crashed").apply { // fork
+            val titleLabel = JLabel("DUMusic has crashed").apply { // fork
                 font = font.deriveFont(Font.BOLD, 16f)
             }
             val subtitleLabel = JLabel(

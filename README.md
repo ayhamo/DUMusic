@@ -1,14 +1,14 @@
 <div align="center">
-<img src="fastlane/metadata/android/en-US/images/icon.png" width="112" alt="MusicFork icon">
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="112" alt="DUMusic icon">
 
-# MusicFork
+# DUMusic
 
 A YouTube Music player for Android and Windows that also plays your own music and mixes songs on the beat.
 
 **Based on [SimpMusic by maxrave-dev](https://github.com/maxrave-dev/SimpMusic)**
 </div>
 
-MusicFork is a changed version of SimpMusic. It keeps SimpMusic's player and look, and adds the features below. SimpMusic's developer does not make or support it, so please report problems here and not there.
+DUMusic is a changed version of SimpMusic. It keeps SimpMusic's player and look, and adds the features below. SimpMusic's developer does not make or support it, so please report problems here and not there.
 
 It has its own app ID, so you can install it next to SimpMusic.
 
@@ -28,7 +28,7 @@ It has its own app ID, so you can install it next to SimpMusic.
 - With Navidrome: hearts, play reports, lyrics, internet radio, offline copies, and continuing a queue on your other device.
 
 **Sound**
-- Addons can supply lossless or hi-res copies of a song. A song may start on YouTube and move to the better copy while it plays. MusicFork ships without any addon.
+- Addons can supply lossless or hi-res copies of a song. A song may start on YouTube and move to the better copy while it plays. DUMusic ships without any addon.
 - Lossless downloads with tags, cover and lyrics.
 - Dolby Atmos on phones that can decode it, and surround or Dolby passthrough on Windows. Both are off until you turn them on.
 
@@ -49,8 +49,8 @@ Get the files from [Releases](../../releases).
 
 | Device | File |
 |---|---|
-| Android 8 or newer | `MusicFork-arm64-v8a.apk` for nearly every phone, `MusicFork-x86_64.apk` for emulators |
-| Windows, 64-bit | `MusicFork-…-portable.zip`: unzip it anywhere and start `MusicFork.exe` |
+| Android 8 or newer | `DUMusic-arm64-v8a.apk` for nearly every phone, `DUMusic-x86_64.apk` for emulators |
+| Windows, 64-bit | `DUMusic-…-portable.zip`: unzip it anywhere and start `DUMusic.exe` |
 
 The Windows app keeps its data in its own folder. Move the folder and your settings move with it.
 
@@ -58,7 +58,7 @@ There are no iOS, macOS or Linux builds.
 
 ## Good to know
 
-- MusicFork reads YouTube Music through the same private interface as its website. When YouTube changes something, playback can stop until the app is updated.
+- DUMusic reads YouTube Music through the same private interface as its website. When YouTube changes something, playback can stop until the app is updated.
 - The two-way Spotify sync does not carry removals over unless you turn that on.
 - Jellyfin, Emby, Plex and Spotify sync are new. Keep a backup of playlists you care about.
 
@@ -90,4 +90,4 @@ The full list with licences is in [NOTICES.md](NOTICES.md).
 
 GPL-3.0 with SimpMusic's additional terms, see [LICENSE](LICENSE). The parts that come from AutoMix are under AGPL-3.0, see [licenses/AGPL-3.0.txt](licenses/AGPL-3.0.txt).
 
-MusicFork is not affiliated with YouTube, Google, Spotify or Apple.
+DUMusic is not affiliated with YouTube, Google, Spotify or Apple.

@@ -228,7 +228,7 @@ internal suspend fun exportLog(chooserTitle: String): Boolean {
         withContext(Dispatchers.IO) {
             runCatching {
                 buildString {
-                    appendLine("MusicFork ${VersionManager.getVersionName()} · ${getPlatform().osName()}") // fork
+                    appendLine("DUMusic ${VersionManager.getVersionName()} · ${getPlatform().osName()}") // fork
                     for (name in listOf(Logger.APP_LOG, Logger.ERROR_LOG)) {
                         appendLine()
                         appendLine("===== $name.log =====")

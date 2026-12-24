@@ -235,8 +235,8 @@ class FcastRenderer(
             send(
                 OP_INITIAL,
                 buildJsonObject {
-                    put("displayName", "MusicFork") // fork
-                    put("appName", "MusicFork") // fork
+                    put("displayName", "DUMusic") // fork
+                    put("appName", "DUMusic") // fork
                 }.toString(),
             )
             send(OP_SUBSCRIBE_EVENT, buildJsonObject { put("event", buildJsonObject { put("type", EVENT_MEDIA_ITEM_END) }) }.toString())

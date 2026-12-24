@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * What a video has to pass before it is cut: YouTube Music calls it the official video, its title doesn't say it is
- * something else (a lyric video, a live take, a fancam), and it plays. Follows Prism's ClipGate (GPL-3.0), changed for MusicFork, 2026.
+ * something else (a lyric video, a live take, a fancam), and it plays. Follows Prism's ClipGate (GPL-3.0), changed for DUMusic, 2026.
  */
 internal object VideoGate {
     private const val OMV = "MUSIC_VIDEO_TYPE_OMV"

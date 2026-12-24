@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -15,7 +15,7 @@ import kotlin.test.assertNull
 class PortableFolderTest {
     @Test
     fun `an installed app keeps its files beside SimpMusic's, not in them`() =
-        assertEquals(File("person", ".simpmusic-fork"), PortableFolder.homeFor(null, "person", "person"))
+        assertEquals(File("person", ".dumusic"), PortableFolder.homeFor(null, "person", "person"))
 
     @Test
     fun `the portable app keeps them in its own folder`() {

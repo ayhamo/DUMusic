@@ -276,7 +276,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     startKoin {
         loadAllModules(
             AppIdentity(
-                applicationId = "app.musicfork", // fork
+                applicationId = "app.dumusic", // fork
                 versionName = BuildKonfig.versionName,
                 platform = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
                 // Set by desktopApp's JavaExec tasks (run, hotRunJvm); a packaged install never has it.
@@ -602,7 +602,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .diskCache(
                                 DiskCache
                                     .Builder()
-                                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "musicfork_image_cache") // fork: SimpMusic has its own
+                                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dumusic_image_cache") // fork: SimpMusic has its own
                                     .maxSizeBytes(512L * 1024 * 1024)
                                     .build(),
                             ).crossfade(true)

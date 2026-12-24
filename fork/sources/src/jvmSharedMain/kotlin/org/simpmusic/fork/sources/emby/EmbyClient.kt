@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -24,7 +24,7 @@ internal class EmbyClient(private val address: HttpUrl, val deviceId: String, pr
 
     /** For a player too: the token goes in a header, never in an address. */
     val headers: Map<String, String> = buildMap {
-        put("X-Emby-Authorization", """Emby Client="MusicFork", Device="MusicFork", DeviceId="$deviceId", Version="1"""")
+        put("X-Emby-Authorization", """Emby Client="DUMusic", Device="DUMusic", DeviceId="$deviceId", Version="1"""")
         token?.let { put("X-Emby-Token", it.value) }
     }
 

@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -25,7 +25,7 @@ class PortableFolder(
     val new = File(update, "new")
 
     /** What the user starts, and what a link opens. make-portable.ps1 gives it this name. */
-    val launcher = File(root, "MusicFork.exe")
+    val launcher = File(root, "DUMusic.exe")
 
     /** The build that was tried and did not start. It is not offered again. */
     val failedBuild: Int?
@@ -62,6 +62,6 @@ class PortableFolder(
 
         /** Null when someone gave the app another home on purpose. */
         internal fun homeFor(portable: PortableFolder?, home: String, person: String): File? =
-            portable?.data ?: File(person, ".simpmusic-fork").takeIf { File(home) == File(person) }
+            portable?.data ?: File(person, ".dumusic").takeIf { File(home) == File(person) }
     }
 }

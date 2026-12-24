@@ -286,7 +286,7 @@ jobs:
           signing_key: ${{ secrets.CONVEYOR_SIGNING_KEY }}
 
       - name: Stage AppImage into output/ for upload
-        run: cp desktopApp/build/appimage/conveyor/MusicFork-*.AppImage output/ # fork
+        run: cp desktopApp/build/appimage/conveyor/DUMusic-*.AppImage output/ # fork
 
       - name: Show built artifacts
         run: ls -lh output/
@@ -295,7 +295,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-appimage
-          path: output/MusicFork-*.AppImage # fork
+          path: output/DUMusic-*.AppImage # fork
 
       - name: Upload macOS zips to run artifacts
         uses: actions/upload-artifact@v4
@@ -304,7 +304,7 @@ jobs:
           path: output/*-mac-*.zip
           if-no-files-found: error
 
-      # Bundle Windows installer = install.bat + musicfork.crt + msix.
+      # Bundle Windows installer = install.bat + dumusic.crt + msix.
       # Conveyor's default .exe wrapper + .appinstaller fetch URLs from
       # `site.base-url` (GitHub Releases /latest/download/) which 404 for
       # unreleased builds, so we ship our own scripts/windows/install.bat
@@ -332,11 +332,11 @@ jobs:
           mkdir -p installers/
           stage="$(mktemp -d)"
           cp scripts/windows/install.bat "$stage/"
-          cp "$crt"  "$stage/musicfork.crt"
-          cp "$msix" "$stage/musicfork-x64.msix"
+          cp "$crt"  "$stage/dumusic.crt"
+          cp "$msix" "$stage/dumusic-x64.msix"
           ( cd "$stage" && zip -q -j \
-            "${GITHUB_WORKSPACE}/installers/MusicFork-Windows-installer.zip" \
-            install.bat musicfork.crt musicfork-x64.msix )
+            "${GITHUB_WORKSPACE}/installers/DUMusic-Windows-installer.zip" \
+            install.bat dumusic.crt dumusic-x64.msix )
           rm -rf "$stage"
           ls -lh installers/
 
@@ -344,7 +344,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-windows
-          path: installers/MusicFork-Windows-installer.zip # fork
+          path: installers/DUMusic-Windows-installer.zip # fork
 
   wrap-mac-dmg:
     name: Wrap macOS .zip → .dmg (installer UX)
@@ -396,7 +396,7 @@ jobs:
             unzip -q "$zip" -d "$workdir"
             app="$(find "$workdir" -maxdepth 2 -type d -name '*.app' | head -1)"
             [[ -d "$app" ]] || { echo "No .app inside $zip" >&2; exit 1; }
-            out="dist/MusicFork-${VERSION}-mac-${arch}.dmg" # fork
+            out="dist/DUMusic-${VERSION}-mac-${arch}.dmg" # fork
             scripts/wrap-mac-dmg.sh \
               "$app" \
               build/dmg/dmg-bg-1400x800.png \
@@ -508,7 +508,7 @@ jobs:
           set -euo pipefail
           app=$(find build/ios/SimpMusic.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -type d | head -n 1)
           test -n "$app" || { echo "No .app in the archive" >&2; exit 1; }
-          name="MusicFork-${{ steps.versions.outputs.app }}-${GITHUB_SHA::7}-unsigned.ipa"
+          name="DUMusic-${{ steps.versions.outputs.app }}-${GITHUB_SHA::7}-unsigned.ipa"
           rm -rf build/ios/Payload && mkdir -p build/ios/Payload dist
           cp -R "$app" build/ios/Payload/
           # Ad-hoc sign with an empty entitlements blob: still no team or certificate, but Feather's

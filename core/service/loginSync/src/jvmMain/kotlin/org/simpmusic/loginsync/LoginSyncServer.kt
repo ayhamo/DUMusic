@@ -227,6 +227,6 @@ internal fun localDeviceName(): DeviceName {
             }
         }?.takeIf { it.isNotBlank() }
             ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()
-            ?: "MusicFork" // fork
+            ?: "DUMusic" // fork
     return DeviceName(name = name, os = if (isMac) "macOS" else osName)
 }

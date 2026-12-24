@@ -1,4 +1,4 @@
-MusicFork phát YouTube Music và nhạc của riêng bạn, và có thể trộn các bài hát theo nhịp. Đây là phiên bản sửa đổi của SimpMusic do maxrave-dev phát triển; nhà phát triển SimpMusic không tạo ra hay hỗ trợ ứng dụng này. Ứng dụng có ID riêng nên có thể cài song song với SimpMusic.
+DUMusic phát YouTube Music và nhạc của riêng bạn, và có thể trộn các bài hát theo nhịp. Đây là phiên bản sửa đổi của SimpMusic do maxrave-dev phát triển; nhà phát triển SimpMusic không tạo ra hay hỗ trợ ứng dụng này. Ứng dụng có ID riêng nên có thể cài song song với SimpMusic.
 
 <br><b>Trộn nhạc</b>
 

@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -41,7 +41,7 @@ class RealJellyfinServerTest {
     @BeforeTest
     fun skipWithoutServer() = assumeNotNull(server)
 
-    private fun client(token: Secret? = null) = jellyfinClient(http, server!!, "musicfork-test", token)
+    private fun client(token: Secret? = null) = jellyfinClient(http, server!!, "dumusic-test", token)
 
     private fun test(run: suspend (JellyfinSource) -> Unit) = inTemporaryFolder { folder ->
         val login = client().signIn("tester", Secret("test-only"))

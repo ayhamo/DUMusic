@@ -1,6 +1,6 @@
 /*
- * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
- * Copyright (C) 2026 the MusicFork authors
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
  *
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
@@ -17,7 +17,7 @@ import org.simpmusic.fork.sources.http.Web
 /** What Plex wants to know about every app that asks something. */
 internal fun plexHeaders(deviceId: String): Map<String, String> = mapOf(
     "Accept" to "application/json",
-    "X-Plex-Product" to "MusicFork",
+    "X-Plex-Product" to "DUMusic",
     "X-Plex-Version" to "1",
     "X-Plex-Client-Identifier" to deviceId,
 )

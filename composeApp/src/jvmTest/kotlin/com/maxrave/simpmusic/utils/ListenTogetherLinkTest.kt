@@ -49,7 +49,7 @@ class ListenTogetherLinkTest {
 
     @Test
     fun findsTheLinkInsideTheShareMessage() {
-        val message = "Join my MusicFork room with code ABCD1234\n${listenTogetherLink("ABCD1234")}" // fork
+        val message = "Join my DUMusic room with code ABCD1234\n${listenTogetherLink("ABCD1234")}" // fork
         assertEquals("ABCD1234", roomCodeFromText(message))
     }
 

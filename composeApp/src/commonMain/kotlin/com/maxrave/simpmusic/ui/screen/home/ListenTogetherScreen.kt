@@ -565,7 +565,7 @@ private fun CreditFooter() {
 }
 
 /** Prefix for the share button; the code alone means nothing to the recipient. */
-private const val SHARE_PREFIX = "Join my MusicFork room with code " // fork
+private const val SHARE_PREFIX = "Join my DUMusic room with code " // fork
 
 // ───────────────────────────────── structure ─────────────────────────────────
 

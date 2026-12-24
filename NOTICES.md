@@ -1,6 +1,6 @@
 # Notices
 
-MusicFork is a changed version of SimpMusic. It is not made or supported by SimpMusic's developer.
+DUMusic is a changed version of SimpMusic. It is not made or supported by SimpMusic's developer.
 
 Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic
 

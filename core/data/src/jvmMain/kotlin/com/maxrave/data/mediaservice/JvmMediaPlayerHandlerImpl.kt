@@ -265,10 +265,10 @@ class JvmMediaPlayerHandlerImpl(
             Platform.MacOs
         } else {
             Platform.Linux(
-                "MusicFork", // fork
+                "DUMusic", // fork
                 // MPRIS DesktopEntry: GNOME takes the media widget's icon from "<this>.desktop",
                 // so it must name the file the AppImage's AppRun installs (desktopApp/build.gradle.kts).
-                "musicfork", // fork: AppRun installs musicfork.desktop
+                "dumusic", // fork: AppRun installs dumusic.desktop
             )
         }
     }
