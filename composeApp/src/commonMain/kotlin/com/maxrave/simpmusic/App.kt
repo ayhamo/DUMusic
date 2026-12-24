@@ -524,6 +524,7 @@ fun App(
                             data.host == "youtu.be" -> path
                             else -> null
                         }?.let { videoId ->
+                            viewModel.setIntent(null) // fork: the same link works again
                             viewModel.loadSharedMediaItem(videoId)
                         }
                     }

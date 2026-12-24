@@ -1287,7 +1287,8 @@ class JvmMediaPlayerHandlerImpl(
 
             is PlayerEvent.UpdateProgress -> {
                 resetPositionSmoothing()
-                player.seekTo((player.duration * playerEvent.newProgress / 100).toLong())
+                val length = player.duration // fork: unknown while the song still loads, and a share of that is no place to go to
+                if (length > 0) player.seekTo((length * playerEvent.newProgress / 100).toLong()) // fork
                 if (player.isPlaying) {
                     nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
                 }
