@@ -2672,7 +2672,7 @@ class MpvPlayerAdapter(
                         currentPlayer?.let { player ->
                             val dur = player.length
                             val pos = player.time
-                            if (dur > 0 && pos >= 0) (dur - pos) else resolvedConfigDurationMs.toLong()
+                            if (dur > 0 && pos >= 0) ((dur - pos) / (internalPlaybackSpeed * player.songSpeed)).toLong() else resolvedConfigDurationMs.toLong() // fork: speeds
                         } ?: resolvedConfigDurationMs.toLong()
 
                     val effectiveCrossfadeDurationMs =
@@ -3489,7 +3489,7 @@ class MpvPlayerAdapter(
                                     val dur = player.length
                                     val pos = player.time
                                     if (dur > 0 && pos > 0) {
-                                        val timeRemaining = dur - pos
+                                        val timeRemaining = ((dur - pos) / (internalPlaybackSpeed * player.songSpeed)).toLong() // fork: speeds
                                         val nextVideoId = playlist.getOrNull(getNextMediaItemIndex())?.mediaId
                                         val isPrecached = nextVideoId != null && precachedPlayers.containsKey(nextVideoId)
                                         val preparationBufferMs = if (isPrecached) 0L else 3000L

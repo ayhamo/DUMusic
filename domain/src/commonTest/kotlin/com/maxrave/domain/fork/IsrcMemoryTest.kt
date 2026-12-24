@@ -29,6 +29,13 @@ class IsrcMemoryTest {
     }
 
     @Test
+    fun manyAreLearnedAtOnce() {
+        memory.learn("one", "USUG11904201")
+        memory.learn(listOf("two" to "USUG11904202", null to "USUG11904203", "one" to "8412", "three" to "USUG11904204"))
+        assertEquals(listOf(null, "USUG11904202", "USUG11904204"), listOf("one", "two", "three").map(memory::of))
+    }
+
+    @Test
     fun theSongLearnedLongestAgoGoesFirst() {
         memory.learn("one", "USUG11904201")
         memory.learn("two", "USUG11904202")

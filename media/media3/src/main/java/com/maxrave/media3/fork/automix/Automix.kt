@@ -16,6 +16,7 @@ import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.logger.Logger
 import fork.automix.mix.IncomingSong
 import fork.automix.mix.OnePlayerMixer
+import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2Moves
@@ -90,7 +91,7 @@ internal class Automix(
     fun tick(player: ExoPlayer, fromId: String, item: MediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Turn {
         val voice = voices[player]
         if (voice == null || item == null || !plainSpeed || voice.processor.sampleRate == 0) return drop()
-        val key = "$fromId>${item.mediaId}#${voice.processor.flushes}#${ForkV2OverrideStore.changes.value}"
+        val key = "$fromId>${item.mediaId}#${voice.processor.flushes}#${ForkV2OverrideStore.changes.value}#${ForkSongSpeed.key(fromId, item.mediaId)}"
         if (key != asked || outOfDate()) {
             drop()
             if (!mayPlan) {

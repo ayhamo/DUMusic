@@ -13,6 +13,7 @@ import com.simpmusic.media_jvm.mpv.MpvPlayer
 import fork.analysis.PcmFile
 import fork.analysis.RenderedMix
 import fork.analysis.at
+import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2Moves
@@ -89,7 +90,7 @@ internal class MpvAutomix(
      */
     fun tick(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Boolean {
         if (to == null || !plainSpeed) return drop()
-        val key = "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}#${current.songSpeed}"
+        val key = "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}#${current.songSpeed}#${ForkSongSpeed.key(from.mediaId, to.mediaId)}"
         val pos = current.time / 1000.0
         val duration = current.length / 1000.0
         if (duration <= 0) return drop()

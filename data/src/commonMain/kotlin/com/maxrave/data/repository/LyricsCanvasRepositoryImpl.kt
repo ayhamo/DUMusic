@@ -39,6 +39,7 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.metadata.SimpMusicLyrics
 import com.maxrave.domain.data.model.metadata.lyricsContentId
 import com.maxrave.domain.fork.CanvasMatch // fork
+import com.maxrave.data.fork.isrcOf // fork
 import com.maxrave.domain.fork.KnownIsrcs // fork
 import com.maxrave.domain.fork.NO_CANVAS // fork
 import com.maxrave.domain.extension.now
@@ -104,10 +105,7 @@ internal class LyricsCanvasRepositoryImpl(
     private val amArtworkLock = Mutex()
 
     override fun getSavedLyrics(videoId: String): Flow<LyricsEntity?> = flow {
-        val saved = localDataSource.getSavedLyrics(videoId)
-        // fork: lrc.red's id is the ISRC, and for a copy the user picked it is not asked again
-        if (saved?.pickedFrom == LyricsSource.LRC_RED.id) KnownIsrcs.learn(videoId, saved.pickedId)
-        emit(saved)
+        emit(localDataSource.getSavedLyrics(videoId))
     }.flowOn(Dispatchers.IO)
 
     /** A pick and an automatic save of the same song can run at once; whole, one after the other, the pick always stays. */
@@ -625,7 +623,9 @@ internal class LyricsCanvasRepositoryImpl(
             searchByName(source, LyricsSearch(title, artist, duration, exact = true))
                 .onSuccess { found ->
                     val lyrics = found.firstOrNull()?.lyrics?.toLyrics()
-                    if (lyrics != null) KnownIsrcs.learn(videoId, found.first().isrc) // fork
+                    // fork: the user deleted these as the wrong ones, so they say nothing about the song
+                    val deleted = videoId != null && lyrics?.id?.let { isLyricsDeleted(videoId, source.name, it) } == true
+                    if (lyrics != null && !deleted) KnownIsrcs.learn(videoId, found.first().isrcOf(title, duration)) // fork
                     if (lyrics != null) emit(Resource.Success<Lyrics>(lyrics)) else emit(Resource.Error<Lyrics>("Not found"))
                 }.onFailure {
                     emit(Resource.Error<Lyrics>(it.message ?: "Not found"))

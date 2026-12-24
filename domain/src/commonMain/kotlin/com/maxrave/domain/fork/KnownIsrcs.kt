@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
  * just to learn one, and they are gone when the app closes.
  */
 class IsrcMemory(
-    private val maxSongs: Int = 1000,
+    private val maxSongs: Int = 5000,
 ) {
     private val known = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -26,11 +26,25 @@ class IsrcMemory(
         videoId: String?,
         isrc: String?,
     ) {
-        val id = videoId?.plain()?.ifBlank { null } ?: return
-        val code = isrc?.uppercase()?.filter { it in 'A'..'Z' || it in '0'..'9' }?.takeIf(SHAPE::matches) ?: return
+        learn(listOf(videoId to isrc))
+    }
+
+    /** Video ids with their codes, in one go: a long playlist would otherwise copy the memory for each of its songs. */
+    fun learn(songs: List<Pair<String?, String?>>) {
+        val codes = songs.mapNotNull { (videoId, isrc) -> pair(videoId, isrc) }
         known.update { before ->
-            if (before[id] == code) before else ((before - id) + (id to code)).entries.toList().takeLast(maxSongs).associate { it.key to it.value }
+            val new = codes.filter { (id, code) -> before[id] != code }.toMap()
+            if (new.isEmpty()) before else ((before - new.keys) + new).entries.toList().takeLast(maxSongs).associate { it.key to it.value }
         }
+    }
+
+    private fun pair(
+        videoId: String?,
+        isrc: String?,
+    ): Pair<String, String>? {
+        val id = videoId?.plain()?.ifBlank { null } ?: return null
+        val code = isrc?.uppercase()?.filter { it in 'A'..'Z' || it in '0'..'9' }?.takeIf(SHAPE::matches) ?: return null
+        return id to code
     }
 
     fun of(videoId: String): String? = known.value[videoId.plain()]
