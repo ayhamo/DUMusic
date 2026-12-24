@@ -850,7 +850,6 @@ object ForkV2Planner {
         var muffleLead = Double.NaN
         if (forced && v3) {
             if (clash > V2_CLASH_MAX) warnings.add("both sing over " + jround(clash * 100) + "% of the window")
-            if (introShort && wIn == null && spot == null) warnings.add("no intro in the next song to blend over")
         }
         if (auto && spot == null && (searched || clash > V2_CLASH_MAX)) {
             val why = if (introShort) "no intro in the next song to blend over" else if (clash > V2_CLASH_MAX) "both would sing " + jround(clash * 100) + "% of a blend" else "no good spot for a blend"
@@ -950,7 +949,6 @@ object ForkV2Planner {
         p.v3 = v3
         p.clash = clash
         p.keyClash = keyClash
-        p.anchor = anchor
         // every blend carries its glide: Classic's too, when the editor's Glide asks for one
         p.glide = if (glide != null) Glide(glideQ, effBars * 4, fromGrid.beatSec) else null
         if (v3) {

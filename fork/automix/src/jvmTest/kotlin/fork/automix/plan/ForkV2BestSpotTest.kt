@@ -108,7 +108,7 @@ class ForkV2BestSpotTest {
     @Test
     @Suppress("UNCHECKED_CAST")
     fun `the shared cases`() {
-        val file = File(rulebookDir(), "automix/search-cases.json")
+        val file = File(rulebookDir(), "automix/blend-cases.json")
         Assume.assumeTrue("an older rulebook", file.isFile)
         val all = ForkV2Json.parse(file.readText()) as Map<String, Any?>
         val songs = (all["analyses"] as Map<String, Any?>).mapValues { ForkV2Analysis.fromJson(it.value as Map<String, Any?>) }
@@ -120,7 +120,7 @@ class ForkV2BestSpotTest {
                 val to = c["to"] as String
                 val a = songs.getValue(from)
                 val p = ForkV2Planner.plan(ForkV2Automix.settings(), from, to, a, songs.getValue(to), a.durationSec, (all["pos"] as Number).toDouble(), (all["earliest"] as Number).toDouble(), null, null)
-                val want = c["after"] as Map<String, Any?>
+                val want = c["plan"] as Map<String, Any?>
                 fun off(key: String, got: Double) = abs((want[key] as Number).toDouble() - got)
                 val right = ForkV2Moves.moveOf(p) == want["kind"] && off("bars", p.bars.toDouble()) == 0.0 && off("mixOut", p.mixOutTrackTime) <= 0.05 &&
                     off("mixIn", p.mixInTrackTime) <= 0.05 && off("durationSec", p.durationSec) <= 0.05 && (p.tools?.moves ?: emptyList<String>()) == want["tools"]

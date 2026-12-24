@@ -336,7 +336,6 @@ class ForkV2SpecFixturesTest {
             m["reason"] = p.reason
             m["v2"] = p.v2
             m["clash"] = p.clash
-            m["rerouted"] = null
             p.anchor?.let { m["anchor"] = anchorJson(it) }
             m["mixOutTrackTime"] = p.mixOutTrackTime
             m["durationSec"] = p.durationSec
@@ -389,8 +388,6 @@ class ForkV2SpecFixturesTest {
         }
         m["v2"] = p.v2
         m["clash"] = p.clash
-        m["rerouted"] = null
-        m["vocalsBy"] = null
         m["keyClash"] = p.keyClash
         m["mixOutTrackTime"] = p.mixOutTrackTime
         m["durationSec"] = p.durationSec
@@ -461,7 +458,7 @@ class ForkV2SpecFixturesTest {
         } else if (want is Map<*, *> && got is Map<*, *>) {
             val w = want as Map<String, Any?>
             val g = got as Map<String, Any?>
-            for (k in w.keys) compare("$path.$k", w[k], g[k], diffs)
+            for (k in w.keys) if (k !in NOT_KEPT) compare("$path.$k", w[k], g[k], diffs)
             for (k in g.keys) if (!w.containsKey(k)) diffs.add("$path.$k: not in the golden plan")
         } else if (want is List<*> && got is List<*>) {
             if (want.size != got.size) diffs.add("$path: want $want, got $got")
@@ -489,6 +486,8 @@ class ForkV2SpecFixturesTest {
             "v3mixed" to ("lines" to true),
             "v3mixedLrc" to ("lrc" to true),
         )
+        /** Labels of the extension's overview that our plans don't carry: where the voices were read from. */
+        val NOT_KEPT = setOf("vocalsBy")
         const val TOLERANCE = 1e-3
     }
 }
