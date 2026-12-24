@@ -244,12 +244,16 @@ internal class MpvAutomix(
             val there = !ended && InStep.reach(from, mix.settled) { player?.run { !isReleased && isPaused } == true }
             if (!there) Logger.w(TAG, "the mix stopped on the way")
             if (there) transition?.let { ForkV2Moves.ended(it, it.plan, reachedEnd = true) }
-            // a mix that has ended is nowhere: no time is left then
-            val timeLeft = { from.position.let { if (it < mix.settled) 0.0 else (mix.end - it) / mix.pace - 1 } }
+            val time = TimeLeft(mix.settled, mix.end, mix.pace) { from.position }
+            val timeLeft = time::left
             if (!InStep.starts(to, timeLeft)) {
                 Logger.w(TAG, "the next song still loads at the mix's end")
-                to.seek(mix.incomingAt(mix.end))
                 passed = true
+                if (!ended && !time.atEnd) { // it stands still: on from where it was heard
+                    to.seek(incomingSec ?: mix.incomingAt(mix.end))
+                    return InStep.pass(from, to)
+                }
+                to.seek(mix.incomingAt(mix.end))
                 if (!ended && InStep.reach(from, mix.end - FADE_SEC) { false }) InStep.pass(from, to)
                 return
             }

@@ -19,6 +19,8 @@
 
 package com.simpmusic.media_jvm.mpv
 
+import com.simpmusic.media_jvm.fork.automix.orNull // fork
+import com.simpmusic.media_jvm.fork.automix.placeOf // fork
 import com.simpmusic.media_jvm.fork.own.ownSongAddress // fork
 import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.domain.data.player.GenericCastState
@@ -553,7 +555,7 @@ class MpvPlayerAdapter(
             try {
                 // Pausing mid-crossfade stays on A+1 — the track the UI already shows — and freezes
                 // it in place via the when(internalState) block below. It does NOT jump back to A.
-                heardWithoutPlayerMs?.let { return@launch leaveMixFor(getNextMediaItemIndex(), it, play = false) } // fork
+                heardWithoutPlayerMs?.let { return@launch leaveMixFor(mixedIndex(), it, play = false) } // fork
                 if (isCrossfading) {
                     Logger.d(TAG, "Pause: committing incoming (A+1) and pausing in place")
                     commitIncomingAsCurrent()
@@ -703,7 +705,7 @@ class MpvPlayerAdapter(
             // During crossfade A→A+1, "next" commits A+1 as current (the UI already shows A+1)
             // and then advances to A+2. Outside a crossfade it advances normally. hasNextMediaItem()
             // is evaluated AFTER the commit so it is relative to A+1, not A.
-            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(getNextMediaItemIndex(), 0) // fork
+            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(mixedIndex(), 0) // fork
             val wasCrossfading = isCrossfading
             if (wasCrossfading) {
                 Logger.d(TAG, "seekToNext: committing incoming (A+1), then advancing to A+2")
@@ -762,6 +764,7 @@ class MpvPlayerAdapter(
         coroutineScope.launch {
             // Mirror seekToPrevious(): commit the incoming track (A+1) as current first, so
             // "previous" means the track before A+1 (i.e. A), not the one before A.
+            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(localCurrentMediaItemIndex, 0) // fork
             val wasCrossfading = isCrossfading // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekToPreviousMediaItem: committing incoming (A+1) first")
@@ -1887,7 +1890,13 @@ class MpvPlayerAdapter(
     // ========== LAN cast ==========
 
     private suspend fun enterRemote(renderer: RemoteRenderer) {
-        val position = cachedPosition
+        val heardMs = heardWithoutPlayerMs // fork
+        val position = heardMs ?: cachedPosition // fork: heardMs
+        if (heardMs != null) { // fork: the receiver plays the song that is heard
+            val index = mixedIndex() // fork
+            cancelCrossfadeAndCleanup(revertIndex = false) // fork
+            localCurrentMediaItemIndex = index // fork
+        } // fork
         if (isCrossfading) commitIncomingAsCurrent()
         currentLoadJob?.cancel()
         stopPositionUpdates()
@@ -2058,6 +2067,7 @@ class MpvPlayerAdapter(
 
                     if (player == null) {
                         Logger.e(TAG, "Failed to create mpv player for $videoId")
+                        cachedPosition = startPositionMs // fork: was still the last song's
                         transitionToState(InternalState.ERROR)
                         return@launch
                     }
@@ -2567,6 +2577,7 @@ class MpvPlayerAdapter(
                     if (skip) automix.cancel() // fork: a mix waiting for the song's end
                     setCrossfading(true)
                     val nextMediaItem = playlist[nextIndex]
+                    mixedItem = nextMediaItem to nextIndex // fork
                     val nextVideoId = nextMediaItem.mediaId
 
                     Logger.d(TAG, "Starting crossfade to track $nextIndex ($nextVideoId)")
@@ -2590,10 +2601,10 @@ class MpvPlayerAdapter(
                             Logger.d(TAG, "Using precached player for crossfade")
                             cachedPrecache.player
                         } else {
-                            var nextSource = withContext(Dispatchers.IO) { extractPlayableUrl(nextMediaItem) } // fork: was val
+                            var nextSource = withContext(Dispatchers.IO) { orNull { extractPlayableUrl(nextMediaItem) } } // fork: was val, without orNull
                             while (nextSource?.url.isNullOrEmpty() && automix.mixing && !automix.ended) { // fork: the mix plays on meanwhile
                                 delay(OPEN_AGAIN_MS) // fork
-                                nextSource = withContext(Dispatchers.IO) { extractPlayableUrl(nextMediaItem) } // fork
+                                nextSource = withContext(Dispatchers.IO) { orNull { extractPlayableUrl(nextMediaItem) } } // fork
                             } // fork
                             if (nextSource == null || nextSource.url.isEmpty()) {
                                 Logger.e(TAG, "Failed to extract URL for crossfade")
@@ -2604,6 +2615,12 @@ class MpvPlayerAdapter(
                                 }
                             }
                         }
+                    @Suppress("NAME_SHADOWING") // fork
+                    val nextIndex = placeInQueue(nextMediaItem, nextIndex) // fork: the queue may have been edited meanwhile
+                    if (nextIndex < 0) { // fork: taken out of it
+                        nextPlayer?.release() // fork
+                        return@launch if (hasNextMediaItem()) leaveMixFor(getNextMediaItemIndex(), 0) else leaveMixFor(localCurrentMediaItemIndex, 0, play = false) // fork
+                    } // fork
                     // A precached handle sits paused at 0; its cache already holds the intro.
                     if (cachedPrecache?.player != null && incomingStartMs > 0) nextPlayer?.seekTo(incomingStartMs)
 
@@ -2642,10 +2659,10 @@ class MpvPlayerAdapter(
                     }
 
                     if (nextPlayer == null) {
-                        val heardMs = automix.incomingSec?.takeIf { automix.mixing }?.let { (it * 1000).toLong() } ?: 0L // fork
+                        heardWithoutPlayerMs?.let { return@launch leaveMixFor(nextIndex, it) } // fork
                         automix.cancel() // fork
                         setCrossfading(false)
-                        seekTo(nextIndex, heardMs) // fork: was 0
+                        seekTo(nextIndex, 0)
                         return@launch
                     }
 
@@ -2744,6 +2761,14 @@ class MpvPlayerAdapter(
     private val heardWithoutPlayerMs: Long?
         get() = if (isCrossfading && secondaryPlayer == null && automix.mixing) ((automix.incomingSec ?: 0.0) * 1000).toLong() else null
 
+    /** The song a transition goes to, and where it was in the queue when that began. */
+    private var mixedItem: Pair<GenericMediaItem, Int>? = null
+
+    private fun placeInQueue(item: GenericMediaItem, index: Int) = playlist.placeOf(item, index) { a, b -> a.mediaId == b.mediaId }
+
+    /** Where the song heard in the mix is now, or the next one when it was taken out of the queue. */
+    private fun mixedIndex(): Int = mixedItem?.let { placeInQueue(it.first, it.second) }?.takeIf { it >= 0 } ?: getNextMediaItemIndex()
+
     /** Ends that mix at once and loads [index]: the outgoing song's own player may have reached its end, where nothing moves it. */
     private fun leaveMixFor(
         index: Int,
@@ -2765,8 +2790,10 @@ class MpvPlayerAdapter(
             delay(OPEN_AGAIN_MS)
             val source =
                 withContext(Dispatchers.IO) {
-                    streamRepository.invalidateFormat(item.mediaId)
-                    extractPlayableUrl(item)
+                    orNull {
+                        streamRepository.invalidateFormat(item.mediaId)
+                        extractPlayableUrl(item)
+                    }
                 }
             if (!automix.mixing || player !== secondaryPlayer) break
             // an addon's copy has its own place in time, which the player keeps: only a new player can change it

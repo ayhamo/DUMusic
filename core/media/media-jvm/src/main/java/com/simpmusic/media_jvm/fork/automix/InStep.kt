@@ -23,6 +23,21 @@ internal interface Deck {
     fun gain(x: Double)
 }
 
+/** How much of the mix is left for the hand-over, on the mix's clock: from [settled] to [end] at [pace]. */
+internal class TimeLeft(private val settled: Double, private val end: Double, private val pace: Double, private val position: () -> Double) {
+    private var last = 0.0
+
+    /** Seconds until the last one. 0 also while the mix is nowhere: it has ended, or stands still. */
+    fun left(): Double {
+        val at = position()
+        if (at > 0) last = at
+        return if (at < settled) 0.0 else (end - at) / pace - 1
+    }
+
+    /** It was heard up to its last second, rather than stopped on the way. */
+    val atEnd: Boolean get() = last >= end - pace
+}
+
 /** Brings a silent player in step with another, and passes the sound from one to the other where both play the same. */
 internal object InStep {
     /** Waits until [deck] is at [second]. False when it stands still on the way, unless that is because it is [paused]. */

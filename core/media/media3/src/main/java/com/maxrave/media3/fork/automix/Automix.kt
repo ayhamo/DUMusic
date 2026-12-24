@@ -255,7 +255,14 @@ internal class Automix(
                 Logger.w(TAG, "the next song still loads at the mix's end")
                 player.seekTo((songSec(end, mixer) * 1000).toLong())
                 mixer.handOver(end)
-                while (alive() && heardFrame(from, mixer) < end + mixer.fadeFrames) delay(POLL_MS)
+                var heard = heardFrame(from, mixer)
+                while (alive() && heard < end + mixer.fadeFrames) {
+                    delay(POLL_MS)
+                    heard = maxOf(heard, heardFrame(from, mixer))
+                }
+                // it may have loaded meanwhile and played on, muted
+                val upTo = if (heard > 0) minOf(heard, end) else end
+                backTo(songSec(upTo, mixer), player.currentPosition / 1000.0)?.let { player.seekTo((it * 1000).toLong()) }
                 return
             }
             var at = mixer.position + mixer.rate / 4
@@ -287,7 +294,7 @@ internal class Automix(
             if (!from.processor.holdsMix || lastCall(mixer) < 0) return null
             delay(POLL_MS)
             // an error while it loads: once more, as long as the mix plays
-            if (b.playerError != null && System.nanoTime() - openedAt > OPEN_AGAIN_NANOS) {
+            if (opensAgain(b.playerError != null, a.playWhenReady, System.nanoTime() - openedAt)) {
                 openedAt = System.nanoTime()
                 Logger.i(TAG, "the next song is opened again: ${b.playerError?.errorCodeName}")
                 b.prepare()
@@ -353,6 +360,5 @@ internal class Automix(
 
         /** A player's jump takes about this long. */
         const val START_MS = 150L
-        const val OPEN_AGAIN_NANOS = 1_500_000_000L
     }
 }

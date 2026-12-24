@@ -23,6 +23,7 @@ import com.maxrave.domain.data.player.AudioEffects
 import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.automix.songLengthMs // fork
 import com.simpmusic.media_jvm.fork.PassthroughState // fork
 import com.simpmusic.media_jvm.fork.SurroundOutput // fork
 import com.simpmusic.media_jvm.fork.mpvVolumeFactor // fork
@@ -621,7 +622,7 @@ class MpvPlayer private constructor(
 
                     "duration" ->
                         if (prop.format == MpvFormat.DOUBLE) {
-                            listener?.lengthChanged(this, secondsToMs(valuePtr.getDouble(0) - copyOffsetSec)) // fork: copyOffsetSec
+                            listener?.lengthChanged(this, songLengthMs(valuePtr.getDouble(0), copyOffsetSec)) // fork: was secondsToMs(valuePtr.getDouble(0))
                         }
 
                     "pause" ->
@@ -1490,7 +1491,7 @@ class MpvPlayer private constructor(
 
     /** Duration in milliseconds, or 0. Mirrors `VlcPlayer.length`. */
     val length: Long
-        get() = if (isReleased) 0L else secondsToMs(getPropertyDouble("duration") - copyOffsetSec) // fork: copyOffsetSec
+        get() = if (isReleased) 0L else songLengthMs(getPropertyDouble("duration"), copyOffsetSec) // fork: was secondsToMs(getPropertyDouble("duration"))
 
     // ================= teardown =================
 

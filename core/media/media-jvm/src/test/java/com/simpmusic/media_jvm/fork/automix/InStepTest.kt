@@ -42,6 +42,22 @@ class InStepTest {
     }
 
     @Test
+    fun aMixThatStandsStillIsNotAtItsEnd() {
+        var at = 40.0
+        val time = TimeLeft(settled = 30.0, end = 55.0, pace = 1.0) { at }
+        assertEquals(14.0, time.left(), 1e-9)
+        at = 0.0 // no sound reaches the device
+        assertEquals(0.0, time.left(), 0.0)
+        assertFalse(time.atEnd)
+        at = 54.5
+        assertTrue(time.left() <= 0)
+        assertTrue(time.atEnd)
+        at = 0.0 // the file is over
+        time.left()
+        assertTrue(time.atEnd)
+    }
+
+    @Test
     fun cancelledInTheMiddleOfACorrectionTheSpeedIsRightAgain() =
         runBlocking {
             val late = Made { 10 + now - 0.4 }
