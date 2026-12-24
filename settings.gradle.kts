@@ -25,8 +25,8 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-// Core modules live in the `core` git submodule INSIDE this repo.
-// We intentionally resolve ONLY the in-repo submodule and no longer probe a
+// Core modules live in the `core` folder of this repo (fork: a git submodule in SimpMusic).
+// We intentionally resolve ONLY the in-repo folder and no longer probe a
 // sibling `../core` outside SimpMusic: another project (FPT Play `core`) shares
 // the same folder name one level up, and the old co-development lookup bound to
 // it by mistake, breaking configuration with ":common ... does not exist".

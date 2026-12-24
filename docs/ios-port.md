@@ -7,7 +7,7 @@ uses AVFoundation with the shared queue and playback handler.
 ## Build and run
 
 Requirements: macOS, Xcode with an iOS simulator runtime, Python 3, and JDK 21.
-Initialize `core` with `git submodule update --init --recursive` on a fresh clone.
+`core` is part of this repository; a fresh clone needs nothing more.
 
 ```sh
 python3 scripts/build-ios-framework.py

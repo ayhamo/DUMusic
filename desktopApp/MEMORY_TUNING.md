@@ -71,7 +71,7 @@ Four changes across two repositories, each scoped to the platforms listed below.
 | 3 | Disable Apple's nano malloc zone | `conveyor.conf` (`mac` block) | macOS |
 | 4 | Cap glibc arenas | `desktopApp/build.gradle.kts` (`AppRun`) | Linux |
 
-Files 1 live in the **`core/` submodule**; the rest are in the parent repository.
+Files 1 live in `core/`, a repository of its own in SimpMusic.
 
 ### 1. `MemoryTrimmer`
 
@@ -183,7 +183,7 @@ Each change is independent. Undo only the one whose symptom you see.
 ### A. Disable `MemoryTrimmer`
 
 Least invasive first — comment out the two call sites in `MpvPlayerAdapter.transitionToState`
-(submodule `core/`); the class can stay:
+(`core/`); the class can stay:
 
 ```kotlin
 InternalState.PAUSED -> {

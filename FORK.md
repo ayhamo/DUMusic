@@ -4,7 +4,9 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 
 | File | Change |
 |---|---|
-| `settings.gradle.kts` | Includes every module in `fork/` |
+| `core/`, `.gitmodules` (removed) | SimpMusic keeps `core` in a repository of its own; here it is a folder, with its history. `scripts/merge-simpmusic.sh` merges the newest of both |
+| `settings.gradle.kts` | Includes every module in `fork/`; a comment on `core` |
+| `desktopApp/MEMORY_TUNING.md`, `docs/ios-port.md` | `core` is no submodule |
 | `composeApp/.../extension/UIExt.kt` | One comment reworded, no code changed |
 | `composeApp/.../values*/strings.xml` | "SimpMusic" is "MusicFork" wherever a text means this app, in every language. `tools/rename.py` in the workspace does it; run it after every merge. SimpMusic's services, credits and import format keep their name |
 | Every app icon, the logo vectors (`mono.xml`, `monochrome.xml`), the "no cover" pictures `holder*.png`, `preview_widget.png`, `dmg-background.png`, `fastlane/.../images/{icon,featureGraphic}.png`, `iosApp/.../AppIcon.appiconset` | Our own drawing, made by `tools/icon.py` in the workspace |
