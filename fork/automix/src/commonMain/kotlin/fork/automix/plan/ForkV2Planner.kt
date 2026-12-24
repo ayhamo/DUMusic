@@ -850,7 +850,7 @@ object ForkV2Planner {
             mixIn = clampWindow(wIn.sec, 0.0, inRoom(next, min(outSpan * inPerOut, ForkV2Cues.firstRun(pick, Double.POSITIVE_INFINITY) * rate)), "the mix-in", warnings, toGrid)
             if (wIn.moved) warnings.add("the mix-in moved with a new beat grid")
         }
-        if (spot != null) mixIn = spot.mixIn else if (v2 && wIn == null && wOut == null) mixIn = capIncomingSkip(next, toGrid, mixIn)
+        if (spot != null) mixIn = spot.mixIn else if (v2 && wIn == null) mixIn = capIncomingSkip(next, toGrid, mixIn)
         val clash = spot?.clash ?: if (v2) vocalOverlap(cur, next, mixOut, outSpan, mixIn, inPerOut, sung).let { if (it.isNaN()) 0.0 else it } else 0.0
         // v2: the bass changes hands on a bar where the playing song isn't mid-line
         val swap = if (v3 && effBars >= 2) vocalSafeSwap(cur, mixOut, outSpan, effBars, sung.out) else null

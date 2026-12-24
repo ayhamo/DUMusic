@@ -109,6 +109,40 @@ class ForkV2BestSpotTest {
         assertEquals(170.4, plan(song({ it < 165 }), song(), """{"v":1,"bars":8,"window":{"out":{"sec":170.4}}}""").mixOutTrackTime, 0.01)
     }
 
+    /** automix.js: the pair's length, then the setting's, and only then the short one for clashing keys. */
+    @Test
+    fun `a length asked for beats clashing keys`() {
+        val b = song(key = "F# major")
+        assertEquals(4, plan(song(), b).bars)
+        assertEquals(16, plan(song(), b, """{"v":1,"preset":"blend"}""", bars = 16).bars)
+        assertEquals(16, plan(song(), b, """{"v":1,"preset":"blend","bars":16}""", bars = 8).bars)
+        assertEquals(16, plan(song(null), b, """{"v":1,"preset":"blend","bars":16}""").bars, "without a search")
+    }
+
+    /** Only a saved mix-in goes further than a quarter into the next song. */
+    @Test
+    fun `a saved mix-out alone keeps the mix-in in the first quarter`() {
+        val late = song().apply { introEndSec = 120.0 }
+        val capped = plan(song(), late, """{"v":1,"bars":8,"window":{"out":{"sec":170.4}}}""")
+        assertEquals(170.4, capped.mixOutTrackTime, 0.01)
+        assertTrue(capped.mixInTrackTime in 46.0..50.0, "$capped")
+        assertEquals(104.4, plan(song(), late, """{"v":1,"bars":8,"window":{"out":{"sec":170.4},"in":{"sec":104.4}}}""").mixInTrackTime, 0.01)
+    }
+
+    /** The lyrics have the song's times, not the video's. */
+    @Test
+    fun `a music video's lyrics don't count in a blend`() {
+        fun plan(video: Boolean, lyrics: Boolean): String {
+            ForkV2Moves.clear()
+            val a = song().apply { fileKey = "a"; musicVideo = video; vocals.clear() } // only the lyrics tell where it is sung
+            val sung = ForkV2Planner.Sung().also { if (lyrics) it.out = arrayOf(doubleArrayOf(150.0, 199.0)) else it.out = null }
+            val b = song(sung = { true }).apply { fileKey = "b" }
+            return ForkV2Planner.plan(ForkV2Automix.settings(0), "a", "b", a, b, 200.0, 20.0, 24.5, sung, null).toString()
+        }
+        assertEquals(plan(video = true, lyrics = false), plan(video = true, lyrics = true))
+        assertNotEquals(plan(video = false, lyrics = false), plan(video = false, lyrics = true))
+    }
+
     /** A preset picked without a window goes where the search puts it; a mix the user drew stays at the natural end. */
     @Test
     fun `a picked preset is searched and a drawn mix is not`() {
