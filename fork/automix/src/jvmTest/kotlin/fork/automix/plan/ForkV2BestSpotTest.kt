@@ -168,6 +168,38 @@ class ForkV2BestSpotTest {
         assertTrue(late.mixOutTrackTime >= first.mixOutTrackTime + 4.5, "$late")
     }
 
+    /** A window placed without a length plays at the fallback's: here 4 bars instead of 8 (editor.md §6). */
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `a nudge of a blend on Auto keeps its length`() {
+        val file = File(rulebookDir(), "automix/blend-cases.json")
+        Assume.assumeTrue("an older rulebook", file.isFile)
+        val all = ForkV2Json.parse(file.readText()) as Map<String, Any?>
+        fun songOf(id: String) = ForkV2Analysis.fromJson((all["analyses"] as Map<String, Any?>).getValue(id) as Map<String, Any?>)
+        val (from, to) = "qPRNIHxLhmc" to "r7zTKRonHXM"
+        val (a, b) = songOf(from) to songOf(to)
+        fun planOf(ov: ForkV2MixOverride?): ForkV2Planner.Plan {
+            ForkV2Moves.clear()
+            return ForkV2Planner.plan(ForkV2Automix.settings(), from, to, a, b, a.durationSec, (all["pos"] as Number).toDouble(), (all["earliest"] as Number).toDouble(), null, ov)
+        }
+        val auto = planOf(null)
+        fun edit(was: ForkV2MixOverride?, e: ForkV2Cues.Edit, p: ForkV2Planner.Plan = auto, change: ForkV2MixOverride.() -> Unit) =
+            ForkV2EditorGeometry.edited(was, e.preset) { change(); ForkV2Cues.edited(was, this, e, p, ForkV2EditorGeometry.editorGrid(a, true), ForkV2EditorGeometry.editorGrid(b, false)) }
+        fun ForkV2MixOverride.nudge() {
+            out = ForkV2EditorGeometry.positionOf(auto.mixOutTrackTime + 0.01, ForkV2EditorGeometry.editorGrid(a, true), false, false)
+            `in` = ForkV2EditorGeometry.positionOf(auto.mixInTrackTime, ForkV2EditorGeometry.editorGrid(b, false), false, false)
+        }
+        val window = ForkV2Cues.Edit(window = true)
+        assertEquals(8 to 4, auto.bars to planOf(ForkV2MixOverride().also { it.nudge() }).bars)
+        val kept = planOf(edit(null, window) { nudge() })
+        assertEquals(8, kept.bars)
+        assertEquals(0.01, kept.mixOutTrackTime - auto.mixOutTrackTime, 0.002)
+        val four = ForkV2MixOverride.fromJson(ForkV2Json.parse("""{"v":1,"bars":4}"""))
+        assertEquals(4, edit(four, window) { nudge() }!!.bars, "a length picked stays")
+        assertEquals(0, edit(null, window, auto.copy().also { it.shape = "dropin" }) { nudge() }!!.bars, "only a plain blend")
+        assertEquals(0, edit(null, ForkV2Cues.Edit(beatMatch = true)) { beatMatch = "off" }!!.bars, "another edit")
+    }
+
     /** The rulebook's cases, planned from real songs. */
     @Test
     @Suppress("UNCHECKED_CAST")

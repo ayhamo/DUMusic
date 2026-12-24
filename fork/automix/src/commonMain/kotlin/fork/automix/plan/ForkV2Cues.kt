@@ -23,6 +23,7 @@ object ForkV2Cues {
     private const val LAST_AT_SEC = 120.0
     private const val LAST_SONG_SEC = 3600.0
     private val LOOP_SEC = 0.05..16.0
+    private val LENGTHS = setOf(2, 4, 8, 16, 32)
 
     /** As saved: valid, in time order and apart; null for none. Only the playing song's last one ([out]) may loop. */
     fun normalize(list: List<DoubleArray>?, out: Boolean): Array<DoubleArray>? {
@@ -129,6 +130,12 @@ object ForkV2Cues {
                 next.`in` = ForkV2EditorGeometry.positionOf(p.mixInTrackTime, gridIn, false, false)
             }
             next.cuesOut = p!!.cuesOut
+        }
+        // a plain blend placed on Auto keeps the length shown: Auto picks it together with the place (editor.md §6)
+        if (e.window && next.bars == 0 && (next.out != null || next.`in` != null) && next.cuesOut == null && next.cuesIn == null &&
+            p?.style == "blend" && p.shape == null && p.bars in LENGTHS
+        ) {
+            next.bars = p.bars
         }
         val roll = next.cuesOut ?: return
         if (!isRoll(roll)) return
