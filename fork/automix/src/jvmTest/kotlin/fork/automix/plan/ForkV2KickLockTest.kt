@@ -13,6 +13,7 @@ import kotlin.math.sin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -75,7 +76,14 @@ class ForkV2KickLockTest {
         val r = assertNotNull(ForkV2KickLock.kickLock(p, out, inn))
         assertNull(r.none, r.toString())
         assertTrue(abs(r.shift - 0.025) < 0.003, r.toString())
-        assertTrue(r.score >= ForkV2KickLock.MIN_MATCH && r.gain >= ForkV2KickLock.MIN_GAIN, r.toString())
+        assertTrue(ForkV2KickLock.moves(r.score, r.gain), r.toString())
+    }
+
+    /** What moved at 0.5 and 0.2 still does; a weaker match has to gain more. */
+    @Test
+    fun `a weak match moves the song only for a clear gain`() {
+        for ((match, gain) in listOf(0.5 to 0.2, 0.669 to 0.359, 0.771 to 0.25, 0.488 to 0.48, 0.35 to 0.35)) assertTrue(ForkV2KickLock.moves(match, gain), "$match, $gain")
+        for ((match, gain) in listOf(0.918 to 0.1, 0.808 to 0.0, 0.475 to 0.039, 0.616 to 0.161, 0.45 to 0.2, 0.34 to 0.5)) assertFalse(ForkV2KickLock.moves(match, gain), "$match, $gain")
     }
 
     /** A step of the onsets is whole samples: 0.952 ms at 44.1 kHz's 3150 Hz. Counted as 1 ms the kicks drifted 5%. */

@@ -22,18 +22,18 @@ import kotlinx.coroutines.flow.update
 internal object ForkV2BestSpot {
     class Spot(val bars: Int, val mixOut: Double, val mixIn: Double, val clash: Double, val score: Double)
 
-    /** What a blend of 16, 8 and 4 bars is worth. */
-    private class Lengths(val of16: Double, val of8: Double, val of4: Double) {
-        fun of(bars: Int) = if (bars == 16) of16 else if (bars == 8) of8 else of4
+    /** What a blend of 8 and 4 bars is worth. Never 16: two songs play over each other for too long (the user, 2026-12-24). */
+    private class Lengths(val of8: Double, val of4: Double) {
+        fun of(bars: Int) = if (bars == 8) of8 else of4
     }
 
-    private val USUAL = Lengths(0.6, 1.2, 0.7)
+    private val USUAL = Lengths(1.2, 0.7)
 
     /** Both songs calm where they meet, or a long intro to blend over. */
-    private val CALM = Lengths(1.2, 1.2, 0.6)
+    private val CALM = Lengths(1.2, 0.6)
 
     /** Keys or sub-bass styles that clash. */
-    private val CLASHING = Lengths(0.0, 0.6, 0.8)
+    private val CLASHING = Lengths(0.6, 0.8)
 
     private const val STEP_SEC = 0.1
     private const val LONGEST_SEC = 34.0
@@ -43,6 +43,9 @@ internal object ForkV2BestSpot {
     /** A searched blend starts this far into the song or later (the user, 2026-12-24). */
     private const val LAST_PART = 0.7
     private const val BASS = 0.3
+
+    /** A song at full strength: over this share of its usual level. */
+    private const val FULL = 0.6
 
     /** How long after the blend the next song's bass may still be missing. */
     private const val AFTER_SEC = 8.0
@@ -63,24 +66,24 @@ internal object ForkV2BestSpot {
 
     /**
      * The best spot leaving at [earliestOut] or later; null when there is none (or not [canSearch]). [inPerOut]: the next
-     * song's seconds in one of the playing song's; [clashing]: the keys or the sub-bass styles clash; [long]: 16 bars may be
-     * tried, never two keys that clash nor two songs changing speed for that long (rule 11); [bars]: the only
-     * length to try, 0 for the best. Planning asks about once a second, so a pair is scored once and kept.
+     * song's seconds in one of the playing song's; [clashing]: the keys or the sub-bass styles clash; [apart]: the keys are
+     * ([ForkV2Planner.keysApart]), and the time both songs are at full strength costs; [bars]: the only length to try,
+     * 0 for the best. Planning asks about once a second, so a pair is scored once and kept.
      */
     fun find(
         cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, inPerOut: Double,
-        earliestOut: Double, clashing: Boolean, long: Boolean, bars: Int, sung: ForkV2Planner.Sung,
+        earliestOut: Double, clashing: Boolean, apart: Boolean, bars: Int, sung: ForkV2Planner.Sung,
     ): Spot? {
         if (!canSearch(cur, next)) return null
         val curves = listOf(cur.loudnessCurve!!.values, next.loudnessCurve!!.values)
-        val on = listOf(g.downbeatSec, g.barSec, tg.downbeatSec, tg.barSec, inPerOut, clashing, long, bars, cur.durationSec, sung.out?.map { it.toList() }, sung.`in`?.map { it.toList() })
+        val on = listOf(g.downbeatSec, g.barSec, tg.downbeatSec, tg.barSec, inPerOut, clashing, apart, bars, cur.durationSec, sung.out?.map { it.toList() }, sung.`in`?.map { it.toList() })
         val known = kept.value.firstOrNull { k -> k.curves.indices.all { k.curves[it] === curves[it] } && k.on == on }
-        val scored = known ?: Scored(on, curves, score(cur, next, g, tg, inPerOut, clashing, long, bars, sung)).also { s -> kept.update { (listOf(s) + it).take(PAIRS_KEPT) } }
+        val scored = known ?: Scored(on, curves, score(cur, next, g, tg, inPerOut, clashing, apart, bars, sung)).also { s -> kept.update { (listOf(s) + it).take(PAIRS_KEPT) } }
         return scored.spots.firstOrNull { it.mixOut >= earliestOut }
     }
 
     private fun score(
-        cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, inPerOut: Double, clashing: Boolean, long: Boolean, setBars: Int,
+        cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, inPerOut: Double, clashing: Boolean, apart: Boolean, setBars: Int,
         sung: ForkV2Planner.Sung,
     ): List<Spot> {
         searches++
@@ -97,7 +100,7 @@ internal object ForkV2BestSpot {
             else -> USUAL
         }
         val spots = ArrayList<Spot>()
-        for (bars in if (setBars > 0) intArrayOf(setBars) else if (long) intArrayOf(16, 8, 4) else intArrayOf(8, 4)) {
+        for (bars in if (setBars > 0) intArrayOf(setBars) else intArrayOf(8, 4)) {
             val span = bars * g.barSec
             if (setBars == 0 && tooLong(bars, span, cur, next)) continue
             val entries = entries(tg, fullEnergy - span * inPerOut, lastEntry)
@@ -114,7 +117,8 @@ internal object ForkV2BestSpot {
                     val clash = bothSing(out, into, mixOut, mixIn, span, inPerOut)
                     if (clash > ForkV2Planner.V2_CLASH_MAX) continue
                     val entry = natural - 0.03 * max(0.0, mixIn - tg.downbeatSec - 16) - 0.1 * max(0.0, mixIn - 30)
-                    val score = exit + entry - 5 * clash - 0.2 * max(0.0, noBass(out, into, mixOut, mixIn, span, inPerOut) - 2)
+                    val score = exit + entry - 5 * clash - 0.2 * max(0.0, noBass(out, into, mixOut, mixIn, span, inPerOut) - 2) -
+                        (if (apart) 0.2 * bothFull(out, into, mixOut, mixIn, span, inPerOut) else 0.0)
                     spots += Spot(bars, mixOut, mixIn, clash, score)
                 }
                 mixOut -= g.barSec
@@ -128,12 +132,10 @@ internal object ForkV2BestSpot {
         ForkV2Planner.effectiveBlendBars(bars, cur.gridConfidence, next.gridConfidence) < bars || span > LONGEST_SEC || span > next.durationSec * ForkV2Planner.MAX_NEXT_SHARE
 
     /** Where the next song can come in, with what a natural entry is worth: [landing] on its full energy, or its first downbeat. */
-    private fun entries(tg: ForkV2Planner.Grid, landing: Double, last: Double): Map<Double, Double> {
-        val worth = LinkedHashMap<Double, Double>()
+    private fun entries(tg: ForkV2Planner.Grid, landing: Double, last: Double): List<Pair<Double, Double>> {
+        val worth = ArrayList<Pair<Double, Double>>()
         fun add(t: Double, value: Double) {
-            if (t < tg.downbeatSec - 1e-6 || t > last + 1e-6) return
-            val key = jround(t * 1000) / 1000.0
-            worth[key] = max(value, worth[key] ?: 0.0)
+            if (t >= tg.downbeatSec - 1e-6 && t <= last + 1e-6) worth += t to value
         }
         add(landing, 0.4)
         add(tg.downbeatSec, 0.3)
@@ -182,11 +184,23 @@ internal object ForkV2BestSpot {
         return longest * STEP_SEC
     }
 
+    /** The seconds of the blend in which both songs are at full strength. */
+    private fun bothFull(out: Heard, into: Heard, mixOut: Double, mixIn: Double, span: Double, inPerOut: Double): Double =
+        (0 until ceil(span / STEP_SEC - 1e-6).toInt()).count { k ->
+            out.full.getOrElse(floor(mixOut / STEP_SEC + k).toInt()) { false } && into.full.getOrElse(floor(mixIn / STEP_SEC + k * inPerOut).toInt()) { false }
+        } * STEP_SEC
+
     /** What a song sounds like every [STEP_SEC] of its first [sec] seconds. */
     private class Heard(a: ForkV2Analysis, sec: Double, spans: Array<DoubleArray>?) {
         private val steps = ceil(sec / STEP_SEC).toInt() + 2
         private val sung = Array(steps) { i -> ForkV2Planner.vocalAt(a, i * STEP_SEC, spans).let { if (it.isNaN()) null else it >= ForkV2Planner.VOCAL_SUNG } }
         private val bass = BooleanArray(steps) { i -> ForkV2Planner.bassMean(a, i * STEP_SEC, i * STEP_SEC + STEP_SEC) >= BASS }
+
+        /** Where it is at full strength. */
+        val full by lazy {
+            val usual = ForkV2Planner.usualLevel(a)
+            BooleanArray(steps) { i -> ForkV2Planner.ampMean(a, i * STEP_SEC, i * STEP_SEC + STEP_SEC) > FULL * usual }
+        }
 
         /** Null: not known. */
         fun sung(t: Double): Boolean? = sung.getOrNull(floor(t / STEP_SEC).toInt())

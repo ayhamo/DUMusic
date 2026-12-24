@@ -10,6 +10,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import org.junit.Assume
@@ -70,6 +71,23 @@ class ForkV2BestSpotTest {
     fun `clashing keys get a shorter blend`() {
         assertEquals(8, plan(song(), song()).bars)
         assertEquals(4, plan(song(), song(key = "F# major")).bars)
+    }
+
+    @Test
+    fun `keys two steps apart on the circle of fifths are apart when both are trusted`() {
+        fun apart(a: String, b: String, trust: Double = 0.9) = ForkV2Planner.keysApart(song(key = a), song(key = b).apply { keyConfidence = trust })
+        for ((a, b) in listOf("D minor" to "A major", "C major" to "D major", "C major" to "F# major")) assertTrue(apart(a, b) && apart(b, a), "$a, $b")
+        for ((a, b) in listOf("F major" to "A minor", "C major" to "C major", "A minor" to "C major", "C major" to "")) assertFalse(apart(a, b), "$a, $b")
+        assertFalse(apart("C major", "F# major", trust = 0.2))
+    }
+
+    /** Both songs at full strength all through: 8 bars cost more than they are worth, though these keys don't clash. */
+    @Test
+    fun `keys apart make the blend shorter and Auto never takes 16 bars`() {
+        assertEquals(8, plan(song(), song()).bars)
+        val p = plan(song(), song(key = "D major"))
+        assertFalse(ForkV2Planner.harmonicEvidence(song(), song(key = "D major")).shortBlend)
+        assertEquals(4, p.bars, "$p")
     }
 
     @Test

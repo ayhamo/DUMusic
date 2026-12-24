@@ -803,7 +803,7 @@ object ForkV2Planner {
         val first = earliest + rampSongSec
         val lo = max(first, pos + rampSongSec)
         val gridBars = if (s.pinned > 0) bars else effectiveBlendBars(bars, cur.gridConfidence, next.gridConfidence)
-        val spot = if (searched) ForkV2BestSpot.find(cur, next, fromGrid, toGrid, inPerOut, lo, keyClash != null || bassClash, keyClash == null && !gliding, if (forced || s.bars > 0) gridBars else 0, sung) else null
+        val spot = if (searched) ForkV2BestSpot.find(cur, next, fromGrid, toGrid, inPerOut, lo, keyClash != null || bassClash, keysApart(cur, next), if (forced || s.bars > 0) gridBars else 0, sung) else null
         val effBars = spot?.bars ?: gridBars
         val outSpan = effBars * fromGrid.barSec
         val glide = if (gliding) glideSteps(glideQ, effBars * 4, fromGrid.beatSec) else null
@@ -1259,6 +1259,16 @@ object ForkV2Planner {
         h.severeClash = confidence >= TRUSTED_KEY && score < 0.2
         h.shortBlend = confidence >= TRUSTED_KEY && score < 0.55
         return h
+    }
+
+    /** Both keys trusted and 2 or more steps apart on the circle of fifths, a minor key counted as its relative major. */
+    internal fun keysApart(a: ForkV2Analysis, b: ForkV2Analysis): Boolean {
+        val ka = parsedKey(a.keyName) ?: return false
+        val kb = parsedKey(b.keyName) ?: return false
+        if (harmonicEvidence(a, b).confidence < TRUSTED_KEY) return false
+        fun fifths(k: IntArray) = (k[0] + 3 * k[1]) * 7
+        val d = (fifths(ka) - fifths(kb)).mod(12)
+        return min(d, 12 - d) >= 2
     }
 
     /** {profile[12], mean weight} over [from, to], or null. */

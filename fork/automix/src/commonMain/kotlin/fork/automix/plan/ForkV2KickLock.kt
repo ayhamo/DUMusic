@@ -32,8 +32,9 @@ object ForkV2KickLock {
     internal const val BINS = 256
     internal const val CONTEXT_BEATS = 8
     internal const val LIMIT = BINS / 8
-    internal const val MIN_MATCH = 0.5
-    internal const val MIN_GAIN = 0.2
+
+    /** [match] at the shift, and its [gain] over the match as planned: the weaker the match, the more it has to gain. */
+    internal fun moves(match: Double, gain: Double) = gain >= 0.2 && match >= 0.35 && match + gain >= 0.7
 
     /** Mono samples, their rate, the song second of data[0]. */
     class Side(val data: FloatArray, val rate: Double, val origin: Double)
@@ -251,7 +252,7 @@ object ForkV2KickLock {
         for (sh in -LIMIT..LIMIT) if (score(L, R, sh, norm) > score(L, R, best, norm)) best = sh
         r.score = jround(score(L, R, best, norm) * 1000) / 1000.0
         r.gain = jround((score(L, R, best, norm) - score(L, R, 0, norm)) * 1000) / 1000.0
-        if (abs(best) >= LIMIT || r.score < MIN_MATCH || r.gain < MIN_GAIN) {
+        if (abs(best) >= LIMIT || !moves(r.score, r.gain)) {
             r.none = "the kicks already line up, or match too loosely"
             return r
         }
