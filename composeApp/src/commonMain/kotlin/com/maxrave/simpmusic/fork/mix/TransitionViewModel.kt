@@ -72,6 +72,12 @@ class TransitionViewModel : BaseViewModel() {
         ahead.value = (ahead.value + by).coerceAtLeast(0)
     }
 
+    /** The sheet starts at the next transition again when it is opened the next time. */
+    fun closed() {
+        stopPreview()
+        ahead.value = 0
+    }
+
     fun change(change: TransitionChange) {
         val pair = shown.value?.pair ?: return
         stopPreview()

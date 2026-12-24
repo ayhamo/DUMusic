@@ -89,7 +89,7 @@ fun TransitionSheet(
 ) {
     val shown by viewModel.shown.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
-    DisposableEffect(viewModel) { onDispose { viewModel.stopPreview() } }
+    DisposableEffect(viewModel) { onDispose { viewModel.closed() } }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
