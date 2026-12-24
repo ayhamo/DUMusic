@@ -73,6 +73,7 @@ import com.maxrave.domain.extension.toSongEntity
 import com.maxrave.data.network.canReachYouTube // fork
 import com.maxrave.data.fork.own.OwnPlays // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
+import com.maxrave.domain.fork.waitForConnection // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -3143,11 +3144,13 @@ class JvmMediaPlayerHandlerImpl(
 
     // fork
     private val skipLimit = ForkSkipLimit()
+    private var skipJob: Job? = null
 
-    /** Every way to play this song failed: goes on to the next one, or pauses after a few in a row. */
+    /** Every way to play this song failed: goes on to the next one, or pauses after a few in a row. Offline it waits for the connection. */
     private fun skipFailedSong(evenOffline: Boolean = false) {
         val failed = player.currentMediaItem?.mediaId to player.currentMediaItemIndex
-        coroutineScope.launch {
+        skipJob?.cancel()
+        skipJob = coroutineScope.launch {
             // The player reports the error first and settles in its error state after; skip after both.
             delay(200)
             // Offline, skipping would only lose the place in the queue. A downloaded song never needed the network.
@@ -3157,11 +3160,18 @@ class JvmMediaPlayerHandlerImpl(
             if (wanted && online && player.hasNextMediaItem() && skipLimit.trySkip()) {
                 Logger.w(TAG, "Nothing plays ${failed.first}, skipping it")
                 player.seekToNext()
-            } else {
+            } else if (!online && player.playWhenReady && waitForConnection({ waitsStill(failed) }) { canReachYouTube() }) {
+                Logger.w(TAG, "The connection is back, playing ${failed.first} on")
+                player.play()
+            } else if (online || waitsStill(failed)) {
                 player.pause()
             }
         }
     }
+
+    /** Whether [failed] still stands in its error state with the listener wanting to hear it. */
+    private fun waitsStill(failed: Pair<String?, Int>): Boolean =
+        player.currentMediaItem?.mediaId to player.currentMediaItemIndex == failed && player.playWhenReady && player.playbackState == PlayerConstants.STATE_IDLE
 
     private suspend fun isDownloaded(mediaId: String?): Boolean {
         val videoId = mediaId?.removePrefix(MERGING_DATA_TYPE.VIDEO) ?: return false

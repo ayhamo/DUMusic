@@ -525,6 +525,11 @@ class MpvPlayerAdapter(
                     cachedIsLoading = false
                 }
 
+                InternalState.ERROR -> { // fork: was ignored, and only another song got out of it
+                    internalPlayWhenReady = true // fork
+                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, cachedPosition, shouldPlay = true) // fork
+                } // fork
+
                 else -> {
                     Logger.w(TAG, "Play: Called in invalid state: $internalState")
                 }
@@ -568,6 +573,8 @@ class MpvPlayerAdapter(
                         internalPlayWhenReady = false
                         Logger.d(TAG, "Pause: During PREPARING - will not auto-play")
                     }
+
+                    InternalState.ERROR -> internalPlayWhenReady = false // fork: ends the wait for the connection
 
                     else -> {
                         Logger.w(TAG, "Pause: Called in invalid state: $internalState")
@@ -2041,6 +2048,7 @@ class MpvPlayerAdapter(
                             }
                             if (source == null || source.url.isEmpty()) {
                                 Logger.e(TAG, "Failed to extract playable URL for $videoId after retry")
+                                cachedPosition = startPositionMs // fork: was still the last song's
                                 transitionToState(InternalState.ERROR)
                                 return@launch
                             }
@@ -2056,6 +2064,7 @@ class MpvPlayerAdapter(
 
                     // mpv native calls on the service thread
                     cleanupCurrentPlayerInternal()
+                    cachedPosition = startPositionMs // fork: was still the last song's
                     currentPlayer = player
                     currentPlayerIsVideo = player.videoFrames != null
                     _currentVideoFrames.value = player.videoFrames

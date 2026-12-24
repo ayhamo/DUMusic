@@ -15,6 +15,11 @@ package com.maxrave.domain.fork
 
 import kotlin.math.abs
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
 
 /** How often one song is retried, and from where. One per player, used on its thread. */
 class ForkRecovery(
@@ -114,4 +119,19 @@ class ForkSkipLimit {
         const val MAX_SKIPS = 3
         private const val PROGRESS_MS = 30_000L
     }
+}
+
+/** Asks [online] every few seconds. False when the song is no longer [wanted], or after [atMost]. */
+suspend fun waitForConnection(
+    wanted: () -> Boolean,
+    every: Duration = 3.seconds,
+    atMost: Duration = 10.minutes,
+    online: suspend () -> Boolean,
+): Boolean {
+    val start = TimeSource.Monotonic.markNow()
+    while (wanted() && start.elapsedNow() < atMost) {
+        delay(every)
+        if (online()) return wanted()
+    }
+    return false
 }

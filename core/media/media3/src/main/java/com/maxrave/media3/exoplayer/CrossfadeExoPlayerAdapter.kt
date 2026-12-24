@@ -942,6 +942,11 @@ internal class CrossfadeExoPlayerAdapter(
                     cachedIsLoading = false
                 }
 
+                InternalState.ERROR -> { // fork: was ignored, and only another song got out of it
+                    internalPlayWhenReady = true // fork
+                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, cachedPosition, shouldPlay = true) // fork
+                } // fork
+
                 else -> {
                     Logger.w(TAG, "Play: Called in invalid state: $internalState")
                 }
@@ -987,6 +992,8 @@ internal class CrossfadeExoPlayerAdapter(
                     InternalState.PREPARING -> {
                         internalPlayWhenReady = false
                     }
+
+                    InternalState.ERROR -> internalPlayWhenReady = false // fork: ends the wait for the connection
 
                     else -> {
                         Logger.w(TAG, "Pause: Called in invalid state: $internalState")
@@ -2042,6 +2049,7 @@ internal class CrossfadeExoPlayerAdapter(
                     val oldPlayer = currentPlayer
 
                     // 3. Set new player as current
+                    cachedPosition = startPositionMs // fork: was still the last song's
                     currentPlayer = player
                     currentPlayerFilter = playerFilter
 

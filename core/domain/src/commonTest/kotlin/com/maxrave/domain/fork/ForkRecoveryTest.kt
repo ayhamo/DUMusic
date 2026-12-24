@@ -12,6 +12,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.runBlocking
 
 class ForkRecoveryTest {
     private var now = 1_000_000L
@@ -80,5 +82,15 @@ class ForkRecoveryTest {
         limit.onProgress("e", 0)
         limit.onProgress("e", 30_000)
         assertTrue(limit.trySkip())
+    }
+
+    @Test
+    fun aSongWaitsForTheConnectionWhileItIsWanted() = runBlocking {
+        var asked = 0
+        assertTrue(waitForConnection({ true }, every = 1.milliseconds) { ++asked == 3 }, "back at the third try")
+        assertEquals(3, asked)
+        var wanted = 3
+        assertFalse(waitForConnection({ wanted-- > 0 }, every = 1.milliseconds) { false }, "paused or skipped meanwhile")
+        assertFalse(waitForConnection({ true }, every = 1.milliseconds, atMost = 20.milliseconds) { false }, "gone for too long")
     }
 }
