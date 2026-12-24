@@ -19,6 +19,7 @@
 
 package com.maxrave.media3.exoplayer
 
+import com.maxrave.media3.fork.HeadphonesGone // fork
 import com.maxrave.media3.fork.own.undecodable // fork
 import com.maxrave.media3.fork.own.soundCannotBeDecoded // fork
 import com.maxrave.common.fork.isOwnSong // fork
@@ -1839,7 +1840,10 @@ internal class CrossfadeExoPlayerAdapter(
 
     // ========== Release Resources ==========
 
+    private val headphonesGone = HeadphonesGone(context) { if (internalState == InternalState.ERROR) internalPlayWhenReady = false } // fork: a song waiting for the connection
+
     override fun release() {
+        headphonesGone.release() // fork
         eightDOrbit.setPlaying(false)
         // Cancel all ongoing jobs
         currentLoadJob?.cancel()

@@ -40,6 +40,9 @@ class LyricsSourceOrderTest {
     private fun List<LyricsSourceSetting>.enabled(source: LyricsSource) = first { it.source == source }.enabled
 
     @Test
+    fun aStoredChoiceOfSimpMusicGoesOnTop() = assertEquals(listOf(OWN, SIMPMUSIC), LyricsSourceOrder.read(null, "simpmusic", spotifyOn = false).take(2).map { it.source }) // fork
+
+    @Test
     fun aNewUsersList() { // fork
         val default = LyricsSourceOrder.read(null, null, spotifyOn = false)
         val on = listOf(OWN, LRC_RED, BETTER_LYRICS, PAXSENIX, MUSIXMATCH, LRCLIB, SIMPMUSIC)

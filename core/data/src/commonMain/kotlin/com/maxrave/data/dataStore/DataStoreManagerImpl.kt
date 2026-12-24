@@ -29,6 +29,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SponsorBlockType
+import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.data.model.discord.DiscordSession
 import com.maxrave.domain.data.model.lyrics.LyricsSource
 import com.maxrave.domain.data.model.lyrics.LyricsSourceOrder
@@ -467,8 +468,7 @@ internal class DataStoreManagerImpl(
     override suspend fun getSponsorBlockCategories(): ArrayList<String> {
         val list: ArrayList<String> = arrayListOf()
         for (category in SponsorBlockType.toList()) {
-            val ticked = getString(category.value).first() ?: if (category == SponsorBlockType.MUSIC_OFF_TOPIC) TRUE else FALSE // fork
-            if (ticked == TRUE) list.add(category.value) // fork
+            if (category.isSkipped(getString(category.value).first())) list.add(category.value) // fork
         }
         return list
     }

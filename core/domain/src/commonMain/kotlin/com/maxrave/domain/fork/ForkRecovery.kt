@@ -18,7 +18,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 
 /** How often one song is retried, and from where. One per player, used on its thread. */
@@ -121,17 +120,36 @@ class ForkSkipLimit {
     }
 }
 
-/** Asks [online] every few seconds. False when the song is no longer [wanted], or after [atMost]. */
-suspend fun waitForConnection(
-    wanted: () -> Boolean,
-    every: Duration = 3.seconds,
-    atMost: Duration = 10.minutes,
-    online: suspend () -> Boolean,
-): Boolean {
-    val start = TimeSource.Monotonic.markNow()
-    while (wanted() && start.elapsedNow() < atMost) {
-        delay(every)
-        if (online()) return wanted()
+/** A failed song that waits for the connection. [shown] hears of it, so the button can say Pause: nothing else ends the wait. */
+class ConnectionWait(
+    private val every: Duration = 3.seconds,
+    private val atMost: Duration = 10.minutes,
+    /** The clock on the wall: a timer stands still while the device sleeps, and the song would start hours later. */
+    private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val shown: (waiting: Boolean) -> Unit = {},
+) {
+    var active = false
+        private set
+
+    /** Asks [online] every few seconds. False when the song is no longer [wanted], or after [atMost]. */
+    suspend fun until(
+        wanted: () -> Boolean,
+        online: suspend () -> Boolean,
+    ): Boolean {
+        val end = nowMs() + atMost.inWholeMilliseconds
+
+        fun goesOn() = wanted() && nowMs() < end
+        active = true
+        shown(true)
+        try {
+            while (goesOn()) {
+                delay(every)
+                if (goesOn() && online()) return goesOn()
+            }
+            return false
+        } finally {
+            active = false
+            shown(false)
+        }
     }
-    return false
 }

@@ -19,6 +19,7 @@
 
 package com.maxrave.data.mediaservice
 
+import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.fork.OwnSongFailures // fork
 import com.maxrave.domain.fork.OwnSongFailure // fork
 import com.maxrave.common.fork.isOwnSong // fork
@@ -79,7 +80,7 @@ import com.maxrave.domain.extension.toSongEntity
 import com.maxrave.data.network.canReachYouTube // fork
 import com.maxrave.data.fork.own.OwnPlays // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
-import com.maxrave.domain.fork.waitForConnection // fork
+import com.maxrave.domain.fork.ConnectionWait // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -517,7 +518,7 @@ internal class MediaServiceHandlerImpl(
                 launch {
                     combine(
                         SponsorBlockType.toList().map { type ->
-                            dataStoreManager.getString(type.value).map { if (it == TRUE) type.value else null }
+                            dataStoreManager.getString(type.value).map { if (type.isSkipped(it)) type.value else null } // fork: was it == TRUE
                         },
                     ) { ticked -> ticked.filterNotNull().toSet() }
                         .combine(dataStoreManager.sponsorBlockEnabled) { ticked, enabled -> ticked.takeIf { enabled == TRUE } }
@@ -1125,7 +1126,10 @@ internal class MediaServiceHandlerImpl(
             }
 
             PlayerEvent.PlayPause -> {
-                if (player.isPlaying) {
+                if (connectionWait.active) { // fork: the button says Pause
+                    player.pause() // fork
+                    skipJob?.cancel() // fork
+                } else if (player.isPlaying) { // fork: else
                     player.pause()
                     stopProgressUpdate()
                 } else {
@@ -3135,6 +3139,7 @@ internal class MediaServiceHandlerImpl(
     // fork
     private val skipLimit = ForkSkipLimit()
     private var skipJob: Job? = null
+    private val connectionWait = ConnectionWait { waiting -> _controlState.update { it.copy(isPlaying = waiting || player.isPlaying) } }
 
     /** Every way to play this song failed: goes on to the next one, or pauses after a few in a row. Offline it waits for the connection. */
     private fun skipFailedSong(evenOffline: Boolean = false) {
@@ -3150,7 +3155,7 @@ internal class MediaServiceHandlerImpl(
             if (wanted && online && player.hasNextMediaItem() && skipLimit.trySkip()) {
                 Logger.w(TAG, "Nothing plays ${failed.first}, skipping it")
                 player.seekToNext()
-            } else if (!online && player.playWhenReady && waitForConnection({ waitsStill(failed) }) { canReachYouTube() }) {
+            } else if (!online && player.playWhenReady && connectionWait.until({ waitsStill(failed) }) { canReachYouTube() }) {
                 Logger.w(TAG, "The connection is back, playing ${failed.first} on")
                 player.play()
             } else if (online || waitsStill(failed)) {

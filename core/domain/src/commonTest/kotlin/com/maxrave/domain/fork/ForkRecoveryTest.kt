@@ -13,6 +13,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 class ForkRecoveryTest {
@@ -87,10 +90,31 @@ class ForkRecoveryTest {
     @Test
     fun aSongWaitsForTheConnectionWhileItIsWanted() = runBlocking {
         var asked = 0
-        assertTrue(waitForConnection({ true }, every = 1.milliseconds) { ++asked == 3 }, "back at the third try")
+        val wait = ConnectionWait(every = 1.milliseconds)
+        assertTrue(wait.until({ true }) { ++asked == 3 }, "back at the third try")
         assertEquals(3, asked)
         var wanted = 3
-        assertFalse(waitForConnection({ wanted-- > 0 }, every = 1.milliseconds) { false }, "paused or skipped meanwhile")
-        assertFalse(waitForConnection({ true }, every = 1.milliseconds, atMost = 20.milliseconds) { false }, "gone for too long")
+        assertFalse(wait.until({ wanted-- > 0 }) { false }, "paused or skipped meanwhile")
+        assertFalse(ConnectionWait(1.milliseconds, atMost = 20.milliseconds).until({ true }) { false }, "gone for too long")
+    }
+
+    @Test
+    fun aDeviceThatSleptThroughTheWaitStaysSilent() = runBlocking {
+        val start = now
+        assertFalse(ConnectionWait(1.milliseconds, nowMs = { now }).until({ now += 11 * 60_000; true }) { true }, "slept before the question")
+        now = start
+        assertFalse(ConnectionWait(1.milliseconds, nowMs = { now }).until({ true }) { now += 11 * 60_000; true }, "slept during it")
+    }
+
+    @Test
+    fun theButtonKnowsOfTheWaitAndOfItsEnd() = runBlocking {
+        val told = ArrayList<Boolean>()
+        val wait = ConnectionWait(1.milliseconds) { told += it }
+        assertTrue(wait.until({ true }) { wait.active })
+        val job = launch { wait.until({ true }) { false } }
+        while (!wait.active) delay(1)
+        job.cancelAndJoin()
+        assertFalse(wait.active, "Pause cancels it")
+        assertEquals(listOf(true, false, true, false), told)
     }
 }

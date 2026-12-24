@@ -38,6 +38,7 @@ import com.maxrave.common.SponsorBlockType
 import com.maxrave.common.TITLE
 import com.maxrave.data.db.Converters
 import com.maxrave.data.scrobble.Scrobbler
+import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -550,7 +551,7 @@ class SharedMediaPlayerHandler(
                 launch {
                     combine(
                         SponsorBlockType.toList().map { type ->
-                            dataStoreManager.getString(type.value).map { if (it == TRUE) type.value else null }
+                            dataStoreManager.getString(type.value).map { if (type.isSkipped(it)) type.value else null } // fork: was it == TRUE
                         },
                     ) { ticked -> ticked.filterNotNull().toSet() }
                         .combine(dataStoreManager.sponsorBlockEnabled) { ticked, enabled -> ticked.takeIf { enabled == TRUE } }
