@@ -24,6 +24,9 @@ Copy-Item $Lib "$app\lib" -Recurse
 Copy-Item $Jre "$app\runtime" -Recurse
 Copy-Item $Mpv "$app\mpv" -Recurse
 Copy-Item "$PSScriptRoot\java.args" $app
+# In app, so an update brings the current texts.
+Copy-Item "$repo\LICENSE", "$repo\NOTICES.md" $app
+Copy-Item "$repo\licenses" "$app\licenses" -Recurse
 [IO.File]::WriteAllText("$app\build.txt", "$build")
 
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize "/win32icon:$repo\composeApp\icon\circle_app_icon.ico" "/out:$folder\MusicFork.exe" "$PSScriptRoot\Launcher.cs"

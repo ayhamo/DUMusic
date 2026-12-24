@@ -1,19 +1,27 @@
-Không chỉ là ứng dụng nghe nhạc, nó là SimpMusic
+MusicFork phát YouTube Music và nhạc của riêng bạn, và có thể trộn các bài hát theo nhịp. Đây là phiên bản sửa đổi của SimpMusic do maxrave-dev phát triển; nhà phát triển SimpMusic không tạo ra hay hỗ trợ ứng dụng này. Ứng dụng có ID riêng nên có thể cài song song với SimpMusic.
 
-<br><b>Tính năng:</b>
+<br><b>Trộn nhạc</b>
 
-- Chơi nhạc từ YouTube Music hoặc YouTube miễn phí, không có quảng cáo và trong nền
-- Duyệt Trang chủ, Bảng xếp hạng, Podcast, Tâm trạng & Thể loại với dữ liệu YouTube Music tốc độ cao
-- Tìm kiếm mọi thứ trên YouTube
-- Phân tích dữ liệu chơi nhạc của bạn, tạo danh sách phát tùy chỉnh và đồng bộ với YouTube Music...
-- Spotify Canvas được hỗ trợ
-- Chơi video 1080p với phụ đề
-- Gợi ý bài hát AI
-- Thông báo từ các nghệ sĩ đã theo dõi
-- Hỗ trợ bộ nhớ đệm và phát lại ngoại tuyến
-- Lời bài hát đồng bộ từ SimpMusic Lyrics, LRCLIB, Spotify (yêu cầu đăng nhập) và YouTube Transcript - Dịch lời bài hát AI (BETA) (\*)
-- Dữ liệu cá nhân hóa (\**) và hỗ trợ nhiều tài khoản YouTube
-- Hỗ trợ SponsorBlock và Return YouTube Dislike
-- Hẹn giờ ngủ
-- Android Auto với nội dung trực tuyến
-- Và nhiều hơn nữa!
+- "Mix on the beat" căn nhịp của hai bài hát rồi hòa chúng vào nhau
+- Xem, thay đổi và nghe thử bản trộn dự kiến cho các bài tiếp theo
+- Bài hát được phân tích ngay trên thiết bị
+
+<br><b>Nhạc của riêng bạn</b>
+
+- Máy chủ: Navidrome hoặc máy chủ Subsonic khác, Jellyfin, Emby, Plex
+- Thư mục: WebDAV, SMB hoặc tệp trên thiết bị
+
+<br><b>Âm thanh, lời bài hát và hàng đợi</b>
+
+- Addon có thể cung cấp bản lossless của bài hát. Ứng dụng không kèm sẵn addon nào
+- Mở danh sách phát Spotify, nhập lịch sử Spotify, đồng bộ danh sách phát và lượt thích. Việc đồng bộ cần ứng dụng nhà phát triển Spotify của riêng bạn
+- Lời bài hát từ nhiều nguồn, chỉnh độ lệch theo bài hát hoặc thiết bị Bluetooth
+- Đoạn video lặp lại cắt từ video âm nhạc của bài hát
+- Cất hàng đợi để quay lại sau, hoặc hoàn tác thay đổi gần nhất
+
+Bộ chỉnh âm, hẹn giờ ngủ, tiện ích, Listen Together và Android Auto đến từ SimpMusic.
+
+<br><b>Cần biết</b>
+
+- Ứng dụng dùng cùng giao diện riêng tư như trang web YouTube Music. Khi YouTube thay đổi, việc phát nhạc có thể dừng cho đến khi ứng dụng được cập nhật
+- Ứng dụng không gửi báo cáo sự cố. Ứng dụng liên lạc với YouTube Music, các nguồn lời bài hát và những gì bạn thêm vào

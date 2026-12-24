@@ -17,10 +17,12 @@ SimpMusic's own credits stay where SimpMusic has them: in its source files, in t
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTubeX, the library that finds YouTube's audio, and the rules for retrying and skipping |
 | [AutoMix](https://github.com/heydavidf/automix) by heydavidf | AGPL-3.0 | The base of "Mix on the beat" |
 | [Beat This!](https://github.com/CPJKU/beat_this) | MIT, `licenses/beat_this-MIT.txt` | The model that finds a song's beats; ships in the app |
-| [Open-Unmix](https://github.com/sigsep/open-unmix-pytorch) | MIT, `licenses/open-unmix-MIT.txt` | The model that finds a song's vocals; ships in the app |
+| [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD) by FireRedTeam | Apache-2.0, `licenses/fireredvad-Apache-2.0.txt` | The model that finds a song's vocals (`pretrained_models/onnx_models/fireredvad_aed.onnx`, unchanged); ships in the app |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT, `licenses/onnxruntime-MIT.txt` | Runs both models |
 | [Essentia](https://github.com/MTG/essentia) | AGPL-3.0 | The method that finds a song's key |
-
-Parts are based on Prism, GPL-3.0: https://github.com/Yigder/Prism
+| [Prism](https://github.com/Yigder/Prism) | GPL-3.0 | Parts of the canvas, lyrics and mixing code, and the rules for matching Spotify songs |
+| [smbj](https://github.com/hierynomus/smbj) | Apache-2.0, `licenses/smbj-Apache-2.0.txt` | Reads Windows shares |
+| [mbassador](https://github.com/bennidi/mbassador) by Benjamin Diedrichsen | MIT, `licenses/mbassador-MIT.txt` | Used by smbj |
+| [Jellyfin Kotlin SDK](https://github.com/jellyfin/jellyfin-sdk-kotlin) | LGPL-3.0, `licenses/jellyfin-sdk-LGPL-3.0.txt` | Talks to Jellyfin servers |
 
 Files that follow Metrolist or Prism say so at their top.

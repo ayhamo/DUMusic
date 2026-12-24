@@ -1,1 +1,1 @@
-Ứng dụng nghe nhạc đơn giản sử dụng dữ liệu từ YouTube Music
+Phát YouTube Music và nhạc của riêng bạn, trộn bài hát theo nhịp

@@ -1,1 +1,1 @@
-A simple music app using YouTube Music for backend
+Plays YouTube Music and your own music, and mixes songs on the beat

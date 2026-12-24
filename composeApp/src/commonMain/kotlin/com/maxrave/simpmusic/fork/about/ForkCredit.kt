@@ -25,6 +25,8 @@ import simpmusic.composeapp.generated.resources.fork_added
 import simpmusic.composeapp.generated.resources.fork_added_analysis
 import simpmusic.composeapp.generated.resources.fork_added_automix
 import simpmusic.composeapp.generated.resources.fork_added_metrolist
+import simpmusic.composeapp.generated.resources.fork_added_prism
+import simpmusic.composeapp.generated.resources.fork_added_sources
 import simpmusic.composeapp.generated.resources.fork_based_on
 import simpmusic.composeapp.generated.resources.fork_modified
 
@@ -52,9 +54,13 @@ private val ADDED =
         Work("Metrolist", "GPL-3.0", "https://github.com/MetrolistGroup/Metrolist", Res.string.fork_added_metrolist),
         Work("AutoMix by heydavidf", "AGPL-3.0", "https://github.com/heydavidf/automix", Res.string.fork_added_automix),
         Work("Beat This!", "MIT", "https://github.com/CPJKU/beat_this", Res.string.fork_added_analysis),
-        Work("Open-Unmix", "MIT", "https://github.com/sigsep/open-unmix-pytorch", Res.string.fork_added_analysis),
+        Work("FireRedVAD", "Apache-2.0", "https://github.com/FireRedTeam/FireRedVAD", Res.string.fork_added_analysis),
         Work("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime", Res.string.fork_added_analysis),
         Work("Essentia", "AGPL-3.0", "https://github.com/MTG/essentia", Res.string.fork_added_analysis),
+        Work("Prism", "GPL-3.0", "https://github.com/Yigder/Prism", Res.string.fork_added_prism),
+        Work("smbj", "Apache-2.0", "https://github.com/hierynomus/smbj", Res.string.fork_added_sources),
+        Work("mbassador", "MIT", "https://github.com/bennidi/mbassador", Res.string.fork_added_sources),
+        Work("Jellyfin Kotlin SDK", "LGPL-3.0", "https://github.com/jellyfin/jellyfin-sdk-kotlin", Res.string.fork_added_sources),
     )
 
 /** What this fork adds from others; the same list as NOTICES.md. */

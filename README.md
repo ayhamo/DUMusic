@@ -81,7 +81,7 @@ You need JDK 21 and the Android SDK.
 - [SimpMusic](https://github.com/maxrave-dev/SimpMusic) by maxrave-dev and its contributors: the app this one is built on
 - [Metrolist](https://github.com/MetrolistGroup/Metrolist): the library that finds YouTube's audio
 - [AutoMix](https://github.com/heydavidf/automix) by heydavidf: the base of "Mix on the beat"
-- [Beat This!](https://github.com/CPJKU/beat_this) and [Open-Unmix](https://github.com/sigsep/open-unmix-pytorch): the models for beats and vocals
+- [Beat This!](https://github.com/CPJKU/beat_this) and [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD): the models for beats and vocals
 - [Prism](https://github.com/Yigder/Prism): parts of the canvas, lyrics and mixing code
 
 The full list with licences is in [NOTICES.md](NOTICES.md).

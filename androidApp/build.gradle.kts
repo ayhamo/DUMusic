@@ -1,4 +1,5 @@
 import java.util.Properties
+import javax.inject.Inject // fork
 
 // fork: only decides about Sentry in this file. Our app reports to nobody, so it is built without it.
 val isFullBuild = false
@@ -150,6 +151,43 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+// fork: the licence texts go into the APK as assets/notices, straight from the repository's root.
+abstract class LicenceTexts : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val folder: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            into(assets.dir("notices"))
+            from(texts)
+            from(folder) { into("licenses") }
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val copy =
+            tasks.register<LicenceTexts>("${variant.name}LicenceTexts") {
+                texts.from(rootProject.file("LICENSE"), rootProject.file("NOTICES.md"))
+                folder.set(rootProject.file("licenses"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, LicenceTexts::assets)
     }
 }
 

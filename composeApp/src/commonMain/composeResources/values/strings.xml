@@ -1964,4 +1964,6 @@
     <string name="fork_added_metrolist">InnerTubeX library, retry and skip rules</string>
     <string name="fork_added_automix">Base of "Mix on the beat"</string>
     <string name="fork_added_analysis">Song analysis</string>
+    <string name="fork_added_prism">Parts of the canvas, lyrics, mixing and Spotify matching code</string>
+    <string name="fork_added_sources">Your own servers and shared folders</string>
 </resources>

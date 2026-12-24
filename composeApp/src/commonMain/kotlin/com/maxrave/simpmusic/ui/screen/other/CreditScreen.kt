@@ -240,8 +240,7 @@ fun CreditScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // README's "Legal Disclaimer & Terms of Use", bundled as files/legal_disclaimer.md: a copy,
-        // so the two are updated together.
+        // fork: our own wording of SimpMusic's disclaimer. README.md has no copy of it.
         val legalDisclaimer by produceState<String?>(null) {
             value = Res.readBytes("files/legal_disclaimer.md").decodeToString()
         }

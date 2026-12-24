@@ -1,19 +1,27 @@
-Not a simple music player, it's SimpMusic
+MusicFork plays YouTube Music and your own music, and can mix songs on the beat. It is a changed version of SimpMusic by maxrave-dev, whose developer does not make or support it. It has its own app ID, so you can install it next to SimpMusic.
 
-<br><b>Features:</b>
+<br><b>Mixing</b>
 
-- Play music from YouTube Music or YouTube for free, without ads and in the background
-- Browsing Home, Charts, Podcast, Moods & Genre with YouTube Music data at high speed
-- Search everything on YouTube
-- Analyze your playing data, create custom playlists, and sync with YouTube Music...
-- Spotify Canvas supported
-- Play 1080p video option with subtitle
-- AI song suggestions
-- Notifications from followed artists
-- Caching and offline playback support
-- Synced lyrics from SimpMusic Lyrics, LRCLIB, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA) (\*)
-- Personalize data (\**) and multi-YouTube-account support
-- Supports SponsorBlock and Return YouTube Dislike
-- Sleep Timer
-- Android Auto with online content
-- And many more!
+- "Mix on the beat" lines up the beats of two songs and blends them
+- See, change and preview the planned mix for the next songs
+- Songs are analysed on your device
+
+<br><b>Your own music</b>
+
+- Servers: Navidrome or another Subsonic server, Jellyfin, Emby, Plex
+- Folders: WebDAV, SMB, or files on the device
+
+<br><b>Sound, lyrics and queue</b>
+
+- Addons can supply lossless copies of a song. The app ships without any addon
+- Open Spotify playlists, import your Spotify history, and sync playlists and likes. Sync needs your own Spotify developer app
+- Lyrics from several sources, with an offset per song or Bluetooth device
+- Looping clips cut from a song's music video
+- Put a queue aside and return to it, or undo its last change
+
+The equalizer, sleep timer, widgets, Listen Together and Android Auto come from SimpMusic.
+
+<br><b>Good to know</b>
+
+- The app uses the same private interface as YouTube Music's website. When YouTube changes it, playback can stop until the app is updated
+- The app sends no crash reports. It contacts YouTube Music, your lyrics sources and whatever you add
