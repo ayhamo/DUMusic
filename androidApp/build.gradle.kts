@@ -1,11 +1,7 @@
 import java.util.Properties
 
-val isFullBuild: Boolean =
-    try {
-        extra["isFullBuild"] == "true"
-    } catch (e: Exception) {
-        false
-    }
+// fork: only decides about Sentry in this file. Our app reports to nobody, so it is built without it.
+val isFullBuild = false
 
 plugins {
     alias(libs.plugins.android.application)
