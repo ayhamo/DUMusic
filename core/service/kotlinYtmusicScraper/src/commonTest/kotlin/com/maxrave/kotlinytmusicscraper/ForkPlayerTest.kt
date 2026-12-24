@@ -43,6 +43,11 @@ class ForkPlayerTest {
         assertTrue(forkQualityFits(asked = 774, got = 141, keepItag = false, canHaveHigh = true))
         assertFalse(forkQualityFits(asked = 774, got = 251, keepItag = false, canHaveHigh = true))
         assertTrue(forkQualityFits(asked = 774, got = 251, keepItag = false, canHaveHigh = false))
+        // YouTube names a 256 kbps stream only to an account that can play it: no second look for the others
+        assertTrue(forkQualityFits(asked = 774, got = 251, keepItag = false, canHaveHigh = true, listed = setOf(139, 140, 249, 251)))
+        assertFalse(forkQualityFits(asked = 774, got = 251, keepItag = false, canHaveHigh = true, listed = setOf(140, 141, 251)))
+        assertTrue(forkQualityFits(asked = 774, got = 140, keepItag = false, canHaveHigh = false, listed = setOf(139, 140)))
+        assertFalse(forkQualityFits(asked = 774, got = 139, keepItag = false, canHaveHigh = false, listed = setOf(139, 251)))
     }
 
     @Test

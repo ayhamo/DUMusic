@@ -33,7 +33,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/viewModel/SharedViewModel.kt` | New sources; `getLyricsOffsetMs` is all offsets together, `setLyricsOffsetMs` removed |
 | `composeApp/src/iosMain/kotlin/com/maxrave/simpmusic/expect/ui/MediaPlayerView.ios.kt` | All lyrics offsets together |
 | `composeApp/src/jvmMain/kotlin/com/maxrave/simpmusic/ui/mini_player/MiniPlayerLayout.kt` | All lyrics offsets together |
-| core/domain/.../data/model/lyrics/LyricsSource.kt (and its test) | Musixmatch and PaxSenix, off at first |
+| core/domain/.../data/model/lyrics/LyricsSource.kt (and its test) | Musixmatch and PaxSenix; a new user's order and what is on (`FIRST_RUN`, `OFF_AT_FIRST`) |
 | `core/domain/.../data/model/metadata/Line.kt` | `side` of a duet line |
 | core/domain/.../manager/DataStoreManager.kt, core/data/.../dataStore/DataStoreManagerImpl.kt | Duet sides |
 | `core/data/.../db/MusicDatabase.kt` | Version 36: tables `lyrics_song_offset` and `lyrics_output_offset` |
@@ -49,6 +49,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `core/service/kotlinYtmusicScraper/.../YouTube.kt` | `player()` takes a `ForkAsk`, asks our resolver before `newPipePlayer`, and once more if everything failed |
 | `core/service/kotlinYtmusicScraper/.../Extractor.android.kt`, `Extractor.jvm.kt` | Set our resolver; leave out an extractor whose link just failed for the song |
 | `core/data/.../StreamRepositoryImpl.kt` | `getStream` passes the `ForkAsk` for audio |
+| `core/common/.../Config.kt`, `core/data/.../DataStoreManagerImpl.kt`, `StreamRepositoryImpl.kt` | A new user's defaults: Automix with Apple Music's beats, High Opus, animated artwork, Spotify canvas, SponsorBlock for the non-music part. Without Premium, High plays the medium stream. The Tidal tempo lookup runs beside the song instead of before it |
 | `core/data/.../StreamRepositoryImpl.kt` (`getFullMetadata`), `LyricsCanvasRepositoryImpl.kt`, `viewModel/SharedViewModel.kt` (`loadSharedMediaItem`) | A song opened by link gets YouTube Music's square cover, album and artist name instead of the wide picture that made it a video; one saved before is asked for again |
 | `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | A song nothing can play is skipped (three in a row at most) instead of pausing; without a connection it still pauses |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Retries go through `ForkRecovery` and ask another way; lost connections are retried too |

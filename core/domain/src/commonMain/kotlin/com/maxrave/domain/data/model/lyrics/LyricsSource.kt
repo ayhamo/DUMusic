@@ -49,8 +49,24 @@ object LyricsSourceOrder {
     /** The four a user could pick as the main provider before there was a list. */
     private val MAIN_PROVIDERS = listOf(LyricsSource.SIMPMUSIC, LyricsSource.YOUTUBE, LyricsSource.LRCLIB, LyricsSource.BETTER_LYRICS)
 
+    /** fork: a new user's list, best word timing first. */
+    private val FIRST_RUN =
+        listOf(
+            LyricsSource.LRC_RED,
+            LyricsSource.BETTER_LYRICS,
+            LyricsSource.PAXSENIX,
+            LyricsSource.MUSIXMATCH,
+            LyricsSource.LRCLIB,
+            LyricsSource.SIMPMUSIC,
+            LyricsSource.SPOTIFY,
+            LyricsSource.YOUTUBE,
+            LyricsSource.KUGOU,
+            LyricsSource.NETEASE,
+            LyricsSource.OWN,
+        )
+
     /** fork: these start switched off. */
-    private val OFF_AT_FIRST = setOf(LyricsSource.YOUTUBE, LyricsSource.MUSIXMATCH, LyricsSource.PAXSENIX)
+    private val OFF_AT_FIRST = setOf(LyricsSource.YOUTUBE, LyricsSource.KUGOU, LyricsSource.NETEASE)
 
     /**
      * The list in [stored]. Someone who never changed it gets the [mainProvider] they had picked on top and
@@ -61,10 +77,10 @@ object LyricsSourceOrder {
      */
     fun read(
         stored: String?,
-        mainProvider: String,
+        mainProvider: String?, // fork
         spotifyOn: Boolean,
     ): List<LyricsSourceSetting> {
-        val main = LyricsSource.entries.firstOrNull { it.id == mainProvider } ?: LyricsSource.SIMPMUSIC
+        val main = LyricsSource.entries.firstOrNull { it.id == mainProvider } // fork
         val known =
             stored
                 .orEmpty()
@@ -76,7 +92,7 @@ object LyricsSourceOrder {
                 }.distinctBy { it.source }
         val untouched = known.isEmpty()
         val added =
-            LyricsSource.entries
+            FIRST_RUN // fork
                 .filter { source -> known.none { it.source == source } }
                 .sortedByDescending { untouched && it == main }
                 .map { LyricsSourceSetting(it, enabled = it !in OFF_AT_FIRST || (untouched && it == main)) } // fork

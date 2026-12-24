@@ -70,7 +70,8 @@ private var accountWithoutHigh: String? = null
 /**
  * Whether a stream of [got] is what a listener who asked for [asked] should hear. The 256 kbps
  * qualities exist only for Premium accounts ([canHaveHigh]); everyone else gets the medium one.
- * [listed] is the audio YouTube names for the song: some have no Opus, and then nobody can find it.
+ * [listed] is the audio YouTube names for the song and this account: some songs have no Opus, and a 256 kbps stream
+ * is named only to an account that can play it, so nobody can find what is missing from it.
  */
 internal fun forkQualityFits(
     asked: Int,
@@ -82,7 +83,8 @@ internal fun forkQualityFits(
     if (keepItag || got == asked) return got == asked
     if (asked == ITAG.AUDIO_OPUS_LOW && got in LOW_ITAGS) return true
     val twin = ITAG.highQualityTwinOf(asked) ?: return listed.isNotEmpty() && asked !in listed
-    return got == twin || (!canHaveHigh && got == ITAG.AUDIO_OPUS_MEDIUM)
+    val noHigh = !canHaveHigh || (listed.isNotEmpty() && asked !in listed && twin !in listed)
+    return got == twin || (noHigh && (got == ITAG.AUDIO_OPUS_MEDIUM || (listed.isNotEmpty() && ITAG.AUDIO_OPUS_MEDIUM !in listed)))
 }
 
 /** Whether [url] is in the language asked for. Only dubbed videos have a choice, and name their track. */

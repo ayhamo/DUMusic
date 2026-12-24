@@ -366,6 +366,9 @@ object QUALITY {
             "High AAC - 256kps (YT Premium)",
         )
 
+    /** fork: what a new user streams and downloads in. An account without Premium gets the medium stream. */
+    val FIRST_RUN: String = items[2].toString()
+
     /** Parallel to [items]: an index into one is an index into the other, so the order is load-bearing. */
     val itags: Array<Int> =
         arrayOf(

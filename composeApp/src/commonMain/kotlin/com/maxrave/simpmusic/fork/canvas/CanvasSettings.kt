@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Everything the canvas and the best part keep in settings. Both ask YouTube, so both start off. */
+/** Everything the canvas and the best part keep in settings. Both start on. */
 class CanvasSettings(
     private val store: DataStoreManager,
 ) {
@@ -41,13 +41,13 @@ class CanvasSettings(
 
     suspend fun setLimitMb(megabytes: Int) = store.putString(LIMIT, megabytes.toString())
 
-    /** The sources that are on. Apple and Spotify follow SimpMusic's own switches. */
+    /** The sources that are on. Apple and Spotify follow SimpMusic's own switches, and Spotify needs a sign-in. */
     val sources: Flow<Set<CanvasSource>> =
-        combine(musicVideo, store.amAnimatedArtwork, store.spotifyCanvas) { video, apple, spotify ->
+        combine(musicVideo, store.amAnimatedArtwork, store.spotifyCanvas, store.spdc) { video, apple, spotify, signIn ->
             buildSet {
                 if (video) add(CanvasSource.MUSIC_VIDEO)
                 if (apple == TRUE) add(CanvasSource.APPLE)
-                if (spotify == TRUE) add(CanvasSource.SPOTIFY)
+                if (spotify == TRUE && signIn.isNotEmpty()) add(CanvasSource.SPOTIFY)
             }
         }.distinctUntilChanged()
 
@@ -75,7 +75,7 @@ class CanvasSettings(
             store.putString(MISSES, misses().apply(change).text())
         }
 
-    private fun switch(key: String) = store.getString(key).map { it == TRUE }.distinctUntilChanged()
+    private fun switch(key: String) = store.getString(key).map { it != FALSE }.distinctUntilChanged()
 
     private suspend fun lines(key: String) = SavedLines(SONGS_KEPT).apply { load(store.getString(key).first()) }
 

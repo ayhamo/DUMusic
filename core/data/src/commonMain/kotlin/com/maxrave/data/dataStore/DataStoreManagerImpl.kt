@@ -54,7 +54,6 @@ import com.maxrave.domain.manager.DataStoreManager.Values.PROXY_TYPE_SOCKS
 import com.maxrave.domain.manager.DataStoreManager.Values.REPEAT_ALL
 import com.maxrave.domain.manager.DataStoreManager.Values.REPEAT_MODE_OFF
 import com.maxrave.domain.manager.DataStoreManager.Values.REPEAT_ONE
-import com.maxrave.domain.manager.DataStoreManager.Values.SIMPMUSIC
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
@@ -170,7 +169,7 @@ internal class DataStoreManagerImpl(
 
     override val quality: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[QUALITY] ?: COMMON_QUALITY.items[0].toString()
+            preferences[QUALITY] ?: COMMON_QUALITY.FIRST_RUN // fork
         }
 
     override suspend fun setQuality(quality: String) {
@@ -183,7 +182,7 @@ internal class DataStoreManagerImpl(
 
     override val downloadQuality: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[DOWNLOAD_QUALITY] ?: COMMON_QUALITY.items[0].toString()
+            preferences[DOWNLOAD_QUALITY] ?: COMMON_QUALITY.FIRST_RUN // fork
         }
 
     override suspend fun setDownloadQuality(quality: String) {
@@ -448,7 +447,7 @@ internal class DataStoreManagerImpl(
 
     override val sponsorBlockEnabled =
         settingsDataStore.data.map { preferences ->
-            preferences[SPONSOR_BLOCK_ENABLED] ?: FALSE
+            preferences[SPONSOR_BLOCK_ENABLED] ?: TRUE // fork
         }
 
     override suspend fun setSponsorBlockEnabled(enabled: Boolean) {
@@ -468,7 +467,8 @@ internal class DataStoreManagerImpl(
     override suspend fun getSponsorBlockCategories(): ArrayList<String> {
         val list: ArrayList<String> = arrayListOf()
         for (category in SponsorBlockType.toList()) {
-            if (getString(category.value).first() == TRUE) list.add(category.value)
+            val ticked = getString(category.value).first() ?: if (category == SponsorBlockType.MUSIC_OFF_TOPIC) TRUE else FALSE // fork
+            if (ticked == TRUE) list.add(category.value) // fork
         }
         return list
     }
@@ -520,7 +520,7 @@ internal class DataStoreManagerImpl(
             .map { preferences ->
                 LyricsSourceOrder.read(
                     stored = preferences[LYRICS_SOURCES],
-                    mainProvider = preferences[LYRICS_PROVIDER] ?: SIMPMUSIC,
+                    mainProvider = preferences[LYRICS_PROVIDER], // fork
                     spotifyOn = preferences[SPOTIFY_LYRICS] == TRUE,
                 )
             }.distinctUntilChanged()
@@ -575,13 +575,13 @@ internal class DataStoreManagerImpl(
     override suspend fun setDuetSides(on: Boolean) = store(LYRICS_DUET_SIDES, if (on) TRUE else FALSE)
 
     // fork
-    override val automixV2: Flow<Boolean> = settingsDataStore.data.map { it[AUTOMIX_V2] == TRUE }.distinctUntilChanged()
+    override val automixV2: Flow<Boolean> = settingsDataStore.data.map { it[AUTOMIX_V2] != FALSE }.distinctUntilChanged()
 
     // fork
     override suspend fun setAutomixV2(on: Boolean) = store(AUTOMIX_V2, if (on) TRUE else FALSE)
 
     // fork
-    override val automixAppleBeats: Flow<Boolean> = settingsDataStore.data.map { it[AUTOMIX_APPLE_BEATS] == TRUE }.distinctUntilChanged()
+    override val automixAppleBeats: Flow<Boolean> = settingsDataStore.data.map { it[AUTOMIX_APPLE_BEATS] != FALSE }.distinctUntilChanged()
 
     // fork
     override suspend fun setAutomixAppleBeats(on: Boolean) = store(AUTOMIX_APPLE_BEATS, if (on) TRUE else FALSE)
@@ -1021,7 +1021,7 @@ internal class DataStoreManagerImpl(
 
     override val spotifyCanvas: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[SPOTIFY_CANVAS] ?: FALSE
+            preferences[SPOTIFY_CANVAS] ?: TRUE // fork
         }
 
     override suspend fun setSpotifyCanvas(spotifyCanvas: Boolean) {
@@ -1040,7 +1040,7 @@ internal class DataStoreManagerImpl(
 
     override val amAnimatedArtwork: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[AM_ANIMATED_ARTWORK] ?: FALSE
+            preferences[AM_ANIMATED_ARTWORK] ?: TRUE // fork
         }
 
     override suspend fun setAMAnimatedArtwork(enabled: Boolean) {
@@ -1647,7 +1647,7 @@ internal class DataStoreManagerImpl(
 
     override val crossfadeEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[CROSSFADE_ENABLED] ?: FALSE
+            preferences[CROSSFADE_ENABLED] ?: TRUE // fork
         }
 
     override suspend fun setCrossfadeEnabled(enabled: Boolean) {
@@ -1666,7 +1666,7 @@ internal class DataStoreManagerImpl(
 
     override val crossfadeDuration: Flow<Int> =
         settingsDataStore.data.map { preferences ->
-            preferences[CROSSFADE_DURATION] ?: 5000
+            preferences[CROSSFADE_DURATION] ?: DataStoreManager.CROSSFADE_DURATION_AUTO // fork
         }
 
     override suspend fun setCrossfadeDuration(duration: Int) {

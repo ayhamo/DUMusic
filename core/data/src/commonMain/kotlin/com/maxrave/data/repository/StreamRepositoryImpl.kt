@@ -40,14 +40,18 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.kotlinytmusicscraper.ForkAsk // fork
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.MediaType
+import com.maxrave.kotlinytmusicscraper.models.TidalMetadataResult // fork
 import com.maxrave.kotlinytmusicscraper.models.response.PlayerResponse
 import com.maxrave.logger.Logger
+import kotlinx.coroutines.CoroutineScope // fork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob // fork
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch // fork
 import kotlinx.coroutines.withContext
 import com.maxrave.data.network.isOnMeteredNetwork
 import com.maxrave.domain.manager.NetworkPrefs
@@ -65,6 +69,10 @@ internal class StreamRepositoryImpl(
      * after it (they may have changed while it ran).
      */
     private val resolvedQuality = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** fork: tempo and key found this run, by song, for [getNewFormat] until the song's row is written again. */
+    private val tidalFound = MutableStateFlow<Map<String, TidalMetadataResult>>(emptyMap())
+    private val lookups = CoroutineScope(SupervisorJob() + Dispatchers.IO) // fork
 
     private suspend fun qualityFor(
         dataStoreManager: DataStoreManager,
@@ -130,7 +138,9 @@ internal class StreamRepositoryImpl(
             row.videoUrl?.let { url -> Regex("[?&]itag=(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull() } == wanted
         } else {
             val wanted = QUALITY.itagOf(audioQualityLabel(dataStoreManager, metered))
-            row.itag == wanted || row.itag == ITAG.highQualityTwinOf(wanted)
+            row.itag == wanted || row.itag == ITAG.highQualityTwinOf(wanted) ||
+                // fork: the last song asked for in 256 kbps came in less, so this one would again
+                (ITAG.highQualityTwinOf(wanted) != null && row.itag in LESS_THAN_HIGH && dataStoreManager.getString(HIGH_NOT_SERVED).first() == DataStoreManager.TRUE)
         }
     }
     override suspend fun insertNewFormat(newFormat: NewFormatEntity) =
@@ -138,7 +148,10 @@ internal class StreamRepositoryImpl(
             localDataSource.insertNewFormat(newFormat)
         }
 
-    override fun getNewFormat(videoId: String): Flow<NewFormatEntity?> = flow { emit(localDataSource.getNewFormat(videoId)) }.flowOn(Dispatchers.Main)
+    override fun getNewFormat(videoId: String): Flow<NewFormatEntity?> = flow { emit(localDataSource.getNewFormat(videoId)?.withTidal()) }.flowOn(Dispatchers.Main) // fork
+
+    private fun NewFormatEntity.withTidal(): NewFormatEntity =
+        tidalFound.value[videoId]?.takeIf { bpm == null }?.let { copy(bpm = it.bpm, musicKey = it.musicKey, keyScale = it.keyScale) } ?: this
 
     override suspend fun getFormatFlow(videoId: String) = localDataSource.getNewFormatAsFlow(videoId)
 
@@ -308,6 +321,8 @@ internal class StreamRepositoryImpl(
                         if (audioMimeType == null) {
                             formatList.find { it.itag == itag } ?: if (audioTwinItag != null) {
                                 formatList.find { it.itag == audioTwinItag }
+                                    ?: LESS_THAN_HIGH.firstNotNullOfOrNull { less -> formatList.find { it.itag == less } } // fork
+                                    ?: formatList.filter { it.isAudio }.maxByOrNull { it.bitrate ?: 0 } // fork
                             } else {
                                 formatList.find { it.isAudio && it.url.isNullOrEmpty().not() }
                             }
@@ -343,6 +358,11 @@ internal class StreamRepositoryImpl(
                                 url != null && youTube.isManifestUrl(url)
                             }.maxByOrNull { it.width ?: 0 } ?: formatList.find { it.itag == videoItag }
                     }
+                    // fork: whether this account is served 256 kbps, for the links kept across a restart
+                    if (audioTwinItag != null && keepItag == null && !isVideo && !muxed && audioMimeType == null) {
+                        val less = if (format?.itag == itag || format?.itag == audioTwinItag) DataStoreManager.FALSE else DataStoreManager.TRUE
+                        if (dataStoreManager.getString(HIGH_NOT_SERVED).first() != less) dataStoreManager.putString(HIGH_NOT_SERVED, less)
+                    }
                     // One line per resolved stream and never the URL: a googlevideo URL carries the
                     // listener's IP address.
                     Logger.i(
@@ -357,9 +377,10 @@ internal class StreamRepositoryImpl(
                     // re-resolution. Asked only while AutoMix (crossfade on Auto) is on, the one thing that
                     // uses it.
                     val stored = if (isVideo) null else localDataSource.getNewFormat(videoId)
-                    var tidalBpm: Int? = stored?.bpm
-                    var tidalMusicKey: String? = stored?.musicKey
-                    var tidalKeyScale: String? = stored?.keyScale
+                    val found = tidalFound.value[videoId] // fork
+                    val tidalBpm: Int? = stored?.bpm ?: found?.bpm // fork
+                    val tidalMusicKey: String? = stored?.musicKey ?: found?.musicKey // fork
+                    val tidalKeyScale: String? = stored?.keyScale ?: found?.keyScale // fork
                     val autoMixOn =
                         dataStoreManager.crossfadeEnabled.first() == DataStoreManager.TRUE &&
                             dataStoreManager.crossfadeDuration.first() == DataStoreManager.CROSSFADE_DURATION_AUTO
@@ -379,16 +400,18 @@ internal class StreamRepositoryImpl(
                                 .replace(".", " ")
                                 .replace("  ", " ")
                         Logger.d("Stream", "Search Tidal metadata for: $q")
-                        youTube
-                            .searchTidalMetadata(q, durationSecond)
-                            .onSuccess { metadata ->
-                                Logger.d("Stream", "Tidal metadata: $metadata")
-                                tidalBpm = metadata.bpm
-                                tidalMusicKey = metadata.musicKey
-                                tidalKeyScale = metadata.keyScale
-                            }.onFailure {
-                                Logger.e("Stream", "Tidal metadata error: ${it.message}", it)
-                            }
+                        // fork: beside the song, not before it: it held the first sound back by 1.5 s. Kept in
+                        // memory, since writing the row again would report the play to YouTube twice.
+                        lookups.launch {
+                            youTube
+                                .searchTidalMetadata(q, durationSecond)
+                                .onSuccess { metadata ->
+                                    Logger.d("Stream", "Tidal metadata: $metadata")
+                                    tidalFound.update { (if (it.size > 500) emptyMap() else it) + (videoId to metadata) }
+                                }.onFailure {
+                                    Logger.w("Stream", "Tidal metadata: ${it.message}")
+                                }
+                        }
                     }
                     insertNewFormat(
                         NewFormatEntity(
@@ -591,3 +614,7 @@ internal class StreamRepositoryImpl(
 
 /** AAC renditions every DLNA, Sonos and FCast receiver plays: 256 kbps (Premium), then 128 kbps. */
 private val CAST_AAC_ITAGS = listOf(141, 140)
+
+/** fork: what 256 kbps falls back to, best first: medium Opus, medium AAC. */
+private val LESS_THAN_HIGH = listOf(ITAG.AUDIO_OPUS_MEDIUM, ITAG.AUDIO_AAC_MEDIUM)
+private const val HIGH_NOT_SERVED = "fork_high_not_served"
