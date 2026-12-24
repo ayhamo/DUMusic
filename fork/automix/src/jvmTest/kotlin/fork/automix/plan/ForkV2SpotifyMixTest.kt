@@ -178,6 +178,25 @@ class ForkV2SpotifyMixTest {
         assertEquals(502.751, points.sumOf { it[0] + it[1] }, 1e-6)
     }
 
+    /** The points left are the ones a search through the whole curve each time leaves, and a huge curve is done at once. */
+    @Test
+    fun thinningIsFastAndLeavesTheSamePoints() {
+        fun off(a: List<Double>, p: List<Double>, b: List<Double>) = kotlin.math.abs(p[1] - (if (b[0] > a[0]) a[1] + (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) else a[1]))
+        for (seed in 1..20) {
+            val random = kotlin.random.Random(seed)
+            // coarse steps: many points are equally near, and some share an x
+            val curve = List(300) { listOf(it / 2 / 10.0, random.nextInt(6) / 5.0) }
+            val slow = curve.toMutableList()
+            while (slow.size > 128) slow.removeAt((1 until slow.size - 1).minByOrNull { off(slow[it - 1], slow[it], slow[it + 1]) }!!)
+            assertEquals(slow, ForkV2SpotifyMix.thinned(curve, 128))
+        }
+        val random = kotlin.random.Random(7)
+        val huge = List(200_000) { listOf(it / 1000.0, random.nextDouble()) }
+        val begun = System.nanoTime()
+        assertEquals(128, ForkV2SpotifyMix.thinned(huge, 128).size)
+        assertTrue((System.nanoTime() - begun) / 1e9 < 10, "took too long")
+    }
+
     /** No durationMs at all is no straight cut: skipped, "its timing is not valid" (rule 7). */
     @Test
     fun aMixWithNoDurationIsSkippedNotACut() {

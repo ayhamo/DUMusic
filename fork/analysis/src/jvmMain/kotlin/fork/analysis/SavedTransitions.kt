@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The transition overview and editor on top of the planner; what is changed goes to [ForkV2OverrideStore], where the players read it. */
@@ -66,7 +68,15 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
         return Look(from, to, planned, saved)
     }
 
-    override suspend fun change(pair: SongPair, change: TransitionChange) =
+    /** One edit after the other: each starts from what the one before saved. */
+    private val edits = Mutex()
+
+    override suspend fun change(pair: SongPair, change: TransitionChange) = edits.withLock { changed(pair, change) }
+
+    override suspend fun move(pair: SongPair, positionSec: Double, outgoing: Boolean, bySec: Double, exact: Boolean): Boolean =
+        edits.withLock { moved(pair, positionSec, outgoing, bySec, exact) }
+
+    private suspend fun changed(pair: SongPair, change: TransitionChange) =
         withContext(Dispatchers.IO) {
             val saved = ForkV2OverrideStore.get(pair.from, pair.to)
             val unlocking = change is TransitionChange.Lock || change == TransitionChange.Reset
@@ -114,7 +124,7 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
         if (edited == null) ForkV2OverrideStore.reset(pair.from, pair.to) else ForkV2OverrideStore.put(pair.from, pair.to, edited)
     }
 
-    override suspend fun move(pair: SongPair, positionSec: Double, outgoing: Boolean, bySec: Double, exact: Boolean): Boolean =
+    private suspend fun moved(pair: SongPair, positionSec: Double, outgoing: Boolean, bySec: Double, exact: Boolean): Boolean =
         withContext(Dispatchers.Default) {
             // planned from the song's start: near its end the playhead pushes the mix-out along, and that place would be saved
             val now = plan(pair, 0.0) ?: return@withContext false

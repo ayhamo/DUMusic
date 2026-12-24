@@ -142,6 +142,67 @@ internal object ForkV2SpotifyMix {
     private fun offLine(a: List<Double>, p: List<Double>, b: List<Double>): Double =
         abs(p[1] - (if (b[0] > a[0]) a[1] + (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) else a[1]))
 
+    /**
+     * [points] without the ones nearest the line between their neighbours, one at a time until [most] are left; of two
+     * as near the first goes. The nearest is kept at hand in a heap: looking through all of them each time took minutes
+     * on a curve of 100,000 points.
+     */
+    internal fun thinned(points: List<List<Double>>, most: Int): List<List<Double>> {
+        val n = points.size
+        if (n <= most) return points
+        val before = IntArray(n) { it - 1 }
+        val after = IntArray(n) { it + 1 }
+        val off = DoubleArray(n)
+        val heap = IntArray(n - 2)
+        val place = IntArray(n) { -1 }
+        var size = 0
+
+        fun first(a: Int, b: Int) = off[a].compareTo(off[b]).let { if (it != 0) it < 0 else a < b }
+
+        fun put(at: Int, p: Int) {
+            heap[at] = p
+            place[p] = at
+        }
+
+        fun settle(start: Int, p: Int) {
+            var at = start
+            while (at > 0 && first(p, heap[(at - 1) / 2])) {
+                put(at, heap[(at - 1) / 2])
+                at = (at - 1) / 2
+            }
+            while (2 * at + 1 < size) {
+                var child = 2 * at + 1
+                if (child + 1 < size && first(heap[child + 1], heap[child])) child++
+                if (!first(heap[child], p)) break
+                put(at, heap[child])
+                at = child
+            }
+            put(at, p)
+        }
+
+        fun measure(p: Int) {
+            off[p] = offLine(points[before[p]], points[p], points[after[p]])
+        }
+        for (p in 1 until n - 1) {
+            measure(p)
+            settle(size++, p)
+        }
+        repeat(n - most) {
+            val gone = heap[0]
+            place[gone] = -1
+            val last = heap[--size]
+            if (size > 0) settle(0, last)
+            after[before[gone]] = after[gone]
+            before[after[gone]] = before[gone]
+            for (p in intArrayOf(before[gone], after[gone])) {
+                if (place[p] < 0) continue
+                measure(p)
+                settle(place[p], p)
+            }
+        }
+        return points.filterIndexed { p, _ -> p == 0 || p == n - 1 || place[p] >= 0 }
+    }
+
     private fun num(v: Any?): Double = (v as? Number)?.toDouble() ?: Double.NaN
 
     private fun r3(v: Double): Double = jround(v * 1000) / 1000.0
@@ -253,8 +314,7 @@ internal object ForkV2SpotifyMix {
             // -> Domino, A's bass [32, -1.74] then 4 beats down to -54 instead of out at beat 32 (64 decks in 45 mixes).
             val kept = out.filterIndexedTo(ArrayList()) { i, p -> !(i > 0 && i < out.size - 1 && out[i - 1][0] == p[0] && out[i + 1][0] == p[0]) }
             // More points than a line holds: the ones nearest the line between their neighbours go. The end was cut off.
-            while (kept.size > ForkV2Drawing.MAX_POINTS) kept.removeAt((1 until kept.size - 1).minByOrNull { offLine(kept[it - 1], kept[it], kept[it + 1]) }!!)
-            return kept
+            return thinned(kept, ForkV2Drawing.MAX_POINTS)
         }
         val gain = F(true) { y -> clamp(y, 0.0, 1.0) }
         val amount = gain

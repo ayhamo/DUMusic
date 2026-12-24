@@ -26,9 +26,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
@@ -44,8 +47,14 @@ class SavedTransitionsTest {
     private val played = ArrayList<Double>()
     private val folder = Files.createTempDirectory("transitions").toFile()
 
+    /** Holds an edit up while it plans. */
+    private var hold: CompletableDeferred<Unit>? = null
+
     private inner class App(private val analyses: Map<String, ForkV2Analysis>) : SavedTransitions.App {
-        override suspend fun analysis(id: String) = analyses[id]
+        override suspend fun analysis(id: String): ForkV2Analysis? {
+            hold?.await()
+            return analyses[id]
+        }
 
         override suspend fun decode(id: String, into: File): PcmFile? {
             val song = songs.getValue(id)
@@ -122,7 +131,7 @@ class SavedTransitionsTest {
             }
         }.let { it[0] to it[1] }
 
-    private fun withSteadySongs(songs: Pair<ForkV2Analysis, ForkV2Analysis> = steadySongs, block: suspend (SavedTransitions) -> Unit) {
+    private fun withSteadySongs(songs: Pair<ForkV2Analysis, ForkV2Analysis> = steadySongs, block: suspend CoroutineScope.(SavedTransitions) -> Unit) {
         val analyses = mapOf(steadyPair.from to songs.first, steadyPair.to to songs.second)
         val job = Job()
         try {
@@ -178,6 +187,22 @@ class SavedTransitionsTest {
             assertEquals(roll, roll())
             studio.change(steadyPair, TransitionChange.Preset("blend"))
             assertNull(roll())
+        }
+
+    @Test
+    fun twoQuickEditsAreBothKept() =
+        withSteadySongs { studio ->
+            hold = CompletableDeferred()
+            val slow = launch { studio.change(steadyPair, TransitionChange.Preset("custom")) }
+            delay(200)
+            val quick = launch { studio.change(steadyPair, TransitionChange.Lock(true)) }
+            delay(200)
+            hold!!.complete(Unit)
+            slow.join()
+            quick.join()
+            val saved = assertNotNull(ForkV2OverrideStore.get(steadyPair.from, steadyPair.to))
+            assertEquals("custom", saved.preset)
+            assertTrue(saved.lock == true)
         }
 
     @Test
