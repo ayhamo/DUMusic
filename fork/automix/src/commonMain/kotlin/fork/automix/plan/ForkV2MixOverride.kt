@@ -505,8 +505,11 @@ class ForkV2MixOverride {
             return n
         }
 
+        /** No song is longer; a position past it (a broken mix file) is none (automix.js normalizeOverride). */
+        private const val LAST_SEC = 3600.0
+
         private fun clean(p: Position?, late: Boolean): Position? {
-            if (p == null || p.sec.isNaN() || p.sec.isInfinite()) return null
+            if (p == null || !(abs(p.sec) <= LAST_SEC)) return null
             val nudge = max(-2000L, min(2000L, jround(p.nudgeMs / 10.0) * 10)).toInt()
             val beat = if (p.bar != null && p.beat in 1..3) p.beat else 0 // as normalizeOverride: beats 1 to 3, else on the downbeat; none without a bar
             // B's late entry (mix-file.md rule 2): on the mix-in only, 1 ms to 60 s, to 1 ms

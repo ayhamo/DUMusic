@@ -161,6 +161,23 @@ class ForkV2SpotifyMixTest {
         assertEquals("[[8,0],[9,-1.74],[10,-3.748],[11,-6.124],[12,-9.031],[13,-12.779],[14,-18.062],[15,-27.093],[16,-54]]", ForkV2Json.write(eq.points("bassDb", true).map { listOf(it[0], it[1]) }))
     }
 
+    /** A curve of more points than a line holds is thinned and keeps its end, which was cut off. The points are automix.js's. */
+    @Test
+    fun aCurveOfTooManyPointsKeepsItsEnd() {
+        val segments =
+            (0 until 20).joinToString(",") { i ->
+                fun y(k: Int) = (i * 7 + k * 3) % 11 / 10.0
+                """{"start":${i / 20.0},"end":${(i + 1) / 20.0},"points":[[0,${y(0)}],[0.3,${y(1)}],[0.6,${y(2)}],[1,${y(3)}]]}"""
+            }
+        val long = """{"index":1,"from":$s1,"to":$s2,"fromStartMs":218142,"durationMs":9919,"bars":4,"fromBpm":98,"style":{"volume":7,"eq":4,"filter":0},""" +
+            """"curves":{"eq":{"from":{"low":[$segments]}}}}"""
+        val points = ForkV2MixFile.read(export(3, long)).mixes[0].override.drawing("eq")!!.points("bassDb", true).map { listOf(it[0], it[1]) }
+        assertEquals(128, points.size)
+        assertEquals("[[0,-54],[0.09,-19.435],[0.181,-10.404]]", ForkV2Json.write(points.take(3)))
+        assertEquals("[[15.57,0.828],[15.774,3.807],[16,6.021]]", ForkV2Json.write(points.takeLast(3)))
+        assertEquals(502.751, points.sumOf { it[0] + it[1] }, 1e-6)
+    }
+
     /** No durationMs at all is no straight cut: skipped, "its timing is not valid" (rule 7). */
     @Test
     fun aMixWithNoDurationIsSkippedNotACut() {

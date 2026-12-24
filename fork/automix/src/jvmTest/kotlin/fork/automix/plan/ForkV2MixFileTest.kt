@@ -19,7 +19,7 @@ import kotlin.test.fail
  * the spec's words, a replacement lists what it changes, and a file's beats fold onto a grid at half or double time.
  *
  * The ready-made files are read from the spec where it is mounted (RULEBOOK_SPEC, else /spec), as
- * [ForkV2EditorCasesTest] reads it: spec/automix/mixes/ holds copies of the user's D:\Programs\Projects\YT Clients\mixes\.
+ * [ForkV2EditorCasesTest] reads it: spec/automix/mixes/ holds them.
  */
 class ForkV2MixFileTest {
 
@@ -221,6 +221,15 @@ class ForkV2MixFileTest {
         assertNull(r.refused)
         assertEquals(1200, r.mixes.size)
         assertEquals(0, r.skipped.size)
+    }
+
+    /** Numbers no song has, as a broken file may hold (automix.js normalizeOverride and normalizeDrawing). */
+    @Test
+    fun positionsAndPointsOutOfRangeAreNotTaken() {
+        val o = ForkV2MixOverride.fromJson(ov("""{"v":1,"bars":8,"window":{"out":{"sec":3600.1},"in":{"sec":3600}}}"""))!!
+        assertEquals("""{"in":{"sec":3600}}""", ForkV2Json.write(o.toJson()["window"]))
+        val drawn = ForkV2Drawing.normalize("volume", ov("""{"unit":"sec","out":[[0,0],[1e9,-6]],"in":[[0,0]]}""")) as ForkV2Drawing
+        assertEquals(100_000.0, drawn.points("gain", true).last()[0])
     }
 
     /**

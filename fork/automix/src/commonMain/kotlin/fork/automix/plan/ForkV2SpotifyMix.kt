@@ -6,6 +6,7 @@
  */
 package fork.automix.plan
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.pow
 
@@ -137,6 +138,10 @@ internal object ForkV2SpotifyMix {
         return linkedMapOf("videoId" to id, "title" to t["title"], "artist" to artists?.joinToString(", ") { it.toString() })
     }
 
+    /** How far [p]'s value lies from the line between [a] and [b]. */
+    private fun offLine(a: List<Double>, p: List<Double>, b: List<Double>): Double =
+        abs(p[1] - (if (b[0] > a[0]) a[1] + (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) else a[1]))
+
     private fun num(v: Any?): Double = (v as? Number)?.toDouble() ?: Double.NaN
 
     private fun r3(v: Double): Double = jround(v * 1000) / 1000.0
@@ -246,7 +251,10 @@ internal object ForkV2SpotifyMix {
             // first and the last, a jump from the value before to the value after. A drawing keeps two points at one x
             // (editor.md §10 rule 2), so a third was dropped and the jump lost: the extension, on Feel This Moment
             // -> Domino, A's bass [32, -1.74] then 4 beats down to -54 instead of out at beat 32 (64 decks in 45 mixes).
-            return out.filterIndexed { i, p -> !(i > 0 && i < out.size - 1 && out[i - 1][0] == p[0] && out[i + 1][0] == p[0]) }
+            val kept = out.filterIndexedTo(ArrayList()) { i, p -> !(i > 0 && i < out.size - 1 && out[i - 1][0] == p[0] && out[i + 1][0] == p[0]) }
+            // More points than a line holds: the ones nearest the line between their neighbours go. The end was cut off.
+            while (kept.size > ForkV2Drawing.MAX_POINTS) kept.removeAt((1 until kept.size - 1).minByOrNull { offLine(kept[it - 1], kept[it], kept[it + 1]) }!!)
+            return kept
         }
         val gain = F(true) { y -> clamp(y, 0.0, 1.0) }
         val amount = gain

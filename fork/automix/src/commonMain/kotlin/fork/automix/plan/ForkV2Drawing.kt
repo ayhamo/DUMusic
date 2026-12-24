@@ -72,6 +72,8 @@ class ForkV2Drawing(
     companion object {
         /** DRAW_MAX_POINTS: 20 gates of 4 points (a stutter) and their lead-in fit. */
         const val MAX_POINTS = 128
+        /** The last beat or second a point may lie at (editor.md §10). */
+        private const val MAX_X = 100_000.0
         const val TOO_MANY = "128 points is the most for one line"
 
         /** A lane's plan curves (automix.js DRAW_KEYS; mid, noise and the Effects lane: editor.md §12), in the chips' order. */
@@ -184,7 +186,7 @@ class ForkV2Drawing(
         /**
          * A drawing as saved, from its stored JSON form (automix.js normalizeDrawing): a [ForkV2Drawing],
          * "none" for an EQ or effect drawing with no curve left, or null when it is invalid (no valid
-         * unit, a volume deck with no points). x rounded to 0.001 and never below 0, v clamped and
+         * unit, a volume deck with no points). x rounded to 0.001 and kept from 0 to 100,000, v clamped and
          * rounded (Hz to 1 Hz), sorted by x with ties in the drawn order, a third point at one x and
          * everything past 128 points dropped.
          */
@@ -229,7 +231,7 @@ class ForkV2Drawing(
                 val v = (p[1] as? Number)?.toDouble() ?: continue
                 if (!x.isFinite() || !v.isFinite()) continue
                 val cv = max(c.lo, min(c.hi, v))
-                ok.add(doubleArrayOf(max(0.0, r3(x)), if (c.hz) jround(cv).toDouble() else r3(cv)))
+                ok.add(doubleArrayOf(max(0.0, min(MAX_X, r3(x))), if (c.hz) jround(cv).toDouble() else r3(cv)))
             }
             val sorted = ok.sortedBy { it[0] } // stable: ties keep the drawn order
             val kept = ArrayList<DoubleArray>()
