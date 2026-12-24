@@ -10,6 +10,7 @@ import fork.automix.plan.ForkV2Mix
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
@@ -36,11 +37,12 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
     private var newer = 0L
 
     /** The song frame the plan wants heard at mix frame [t]. */
-    fun wanted(t: Double): Double = deck.unwrappedAt(t / perSec) * rate
+    fun wanted(t: Double): Double = deck.jumpedAt(t / perSec) * rate
 
     /** The first song frame not needed to play up to mix frame [t]. */
     fun needs(t: Long): Long {
-        val last = wanted((t + hop).toDouble())
+        // (a grain may already belong to a jump one hop after its middle)
+        val last = max(wanted((t + hop).toDouble()), placed((t + hop).toDouble()))
         val loopEnd = if (deck.loopB > deck.loopA && deck.release > last / rate) deck.loopB * rate else Double.MAX_VALUE
         return min(last, loopEnd).toLong() + 2 * hop + 2 * tolerance
     }
@@ -73,9 +75,15 @@ class TempoDeck(private val pcm: PcmWindow, private val deck: ForkV2Mix.Deck, pr
         k = grain
     }
 
+    /**
+     * The song frame for the middle of a grain at mix frame [t]. A grain still heard after a cue jump is the new place's:
+     * the fade between the two is over at the jump, and the beat jumped to comes whole.
+     */
+    private fun placed(t: Double): Double = deck.jumpedAt(t / perSec, hop / perSec) * rate
+
     /** Where grain [g] starts so that its middle is heard where the knots say, a loop's rounds taken off. */
     private fun target(g: Long): Double {
-        val middle = wanted(((g + 1) * hop).toDouble())
+        val middle = placed(((g + 1) * hop).toDouble())
         val rounds = deck.rounds(middle / rate)
         return middle - hop - if (rounds > 0) rounds * (deck.loopB - deck.loopA) * rate else 0.0
     }

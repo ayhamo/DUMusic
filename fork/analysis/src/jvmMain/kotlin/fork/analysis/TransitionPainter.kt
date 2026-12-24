@@ -85,6 +85,8 @@ internal class TransitionPainter(private val planned: ForkV2Transition, private 
 
     /** The song second heard at [t] seconds from the mix's start; NaN for none. */
     private fun songSecond(out: Boolean, t: Double): Double {
+        val deck = if (out) mix.out else mix.`in`
+        if (deck.jumps.isNotEmpty()) return deck.trackAt(mix.t0 + t)
         if (loop == null) {
             val base = if (out) plan.mixOutTrackTime else plan.mixInTrackTime
             return ForkV2EditorGeometry.songAt(out, t, length, base, if (out) 0.0 else plan.inDelaySec, plan)

@@ -84,7 +84,7 @@ class ForkV2Transition internal constructor(
     val incomingPace: Double get() = if (plan.speedIn > 0 && ForkSongSpeed.off1(plan.speedIn)) plan.speedIn else 1.0
 
     /** The first and the last song second of the incoming song that the mix itself plays. */
-    val incomingFirst: Double get() = mix.`in`.trackAt(max(mix.t0, mix.`in`.startAt))
+    val incomingFirst: Double get() = min(mix.`in`.trackAt(max(mix.t0, mix.`in`.startAt)), mix.`in`.jumps.minOfOrNull { it.song } ?: Double.MAX_VALUE)
     val incomingLast: Double get() = mix.`in`.trackAt(mix.elementAt)
 
     /**
@@ -97,9 +97,13 @@ class ForkV2Transition internal constructor(
             max(mix.t0, min(max(x.handoffAt, x.releaseAt - mix.`in`.loopB), mix.outEnd - LOOP_ENTER_SEC))
         } ?: max(mix.t0, mix.`in`.startAt)
 
-    /** The incoming song second its own player starts from at [enterAt]. */
+    /** The incoming song second its own player starts from at [enterAt]: with a cue jump, so that it is in step after it. */
     val incomingCue: Double
-        get() = if (mix.loopPlan == null) mix.`in`.unwrappedAt(enterAt) else max(0.0, incomingLast - (mix.elementAt - enterAt))
+        get() = when {
+            mix.loopPlan != null -> max(0.0, incomingLast - (mix.elementAt - enterAt))
+            mix.`in`.jumps.isNotEmpty() -> max(0.0, incomingLast - (mix.`in`.unwrappedAt(mix.elementAt) - mix.`in`.unwrappedAt(enterAt)))
+            else -> mix.`in`.unwrappedAt(enterAt)
+        }
 
     /** Both decks at one moment. Hz are the cut-offs [fork.automix.dsp.ForkMixShelf] takes. */
     class Frame {

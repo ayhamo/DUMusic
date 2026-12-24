@@ -8,8 +8,11 @@ package fork.automix.mix
 
 import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2Curves
+import fork.automix.plan.ForkV2Mix
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
+import fork.automix.plan.ForkV2Planner
 import fork.automix.plan.ForkV2Transition
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -40,8 +43,7 @@ class OnePlayerMixerTest {
     }
 
     /** The whole of A up to and through its mix into B, [sec] seconds past the earliest hand-over. */
-    private fun run(a: ClickSong, b: ClickSong, ov: ForkV2MixOverride? = null, sec: Double = 3.0): Run {
-        val plan = ForkV2Automix.planBlend("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0, ov)
+    private fun run(a: ClickSong, b: ClickSong, ov: ForkV2MixOverride? = null, sec: Double = 3.0, plan: ForkV2Transition = ForkV2Automix.planBlend("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0, ov)): Run {
         val (song, mixer) = decoded(b, a.rate) { OnePlayerMixer(plan, a.rate, it) }
         val end = mixer.settledFrame + (sec * a.rate).toLong()
         val out = FloatArray((end.toInt() + mixer.blockFrames) * 2)
@@ -211,6 +213,67 @@ class OnePlayerMixerTest {
                 assertTrue(rms > 1e-4, "$name into ${next.bpm.roundToInt()}: silent at ${w / a.rate.toDouble() - r.plan.mix.takeoverSong} s of the mix (${r.plan.plan})")
             }
         }
+    }
+
+    /** The mix of [p], set by hand, played on click songs. */
+    private fun play(p: ForkV2Planner.Plan, a: ClickSong, b: ClickSong) = run(a, b, plan = ForkV2Transition(p, ForkV2Mix.blend(p, "a", "b", a.seconds)))
+
+    private fun blendOf(a: ClickSong, b: ClickSong, inBeat: Int) = ForkV2Planner.Plan().apply {
+        style = "blend"
+        v2 = true
+        bars = 4
+        beatSec = a.beat
+        barSec = 4 * a.beat
+        durationSec = 16 * a.beat
+        mixOutTrackTime = a.beatAt(40)
+        mixInTrackTime = b.beatAt(inBeat)
+        rate = b.beat / a.beat
+        outRate = 1.0
+        curves = ForkV2Curves().also { c ->
+            c.durationSec = durationSec
+            c.out["gain"] = arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(durationSec, 1.0))
+            c.`in`["gain"] = arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(durationSec, 1.0))
+        }
+        preset = "custom"
+    }
+
+    @Test
+    fun aRolledBeatStartsOnEveryRepeatAndCleanly() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        val p = blendOf(a, b, 4)
+        val from = a.beatAt(47)
+        p.cuesOut = arrayOf(doubleArrayOf(4.0, from, 0.5), doubleArrayOf(6.0, from, 0.25), doubleArrayOf(7.0, from, 0.125))
+        val r = play(p, a, b)
+        val start = r.plan.mix.takeoverSong + r.plan.mix.t0
+        for (at in listOf(3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.25, 6.5, 6.75, 7.0, 7.125, 7.25, 7.375, 7.5, 7.625, 7.75)) {
+            // sample for sample the song's own beat, from its first moment
+            val x = ((start + at) * a.rate).roundToInt()
+            val y = (from * a.rate).roundToInt()
+            val before = clickAt(r.out, 0, a.rate, start + at)
+            assertTrue(before != null && abs(before - start - at) < 0.001, "the repeat at $at is heard at ${before?.minus(start)}")
+            assertTrue((-1..1).any { d -> (0 until a.rate / 20).all { abs(a.stereo[2 * (y + it + d)]) < 1e-3f || r.out[2 * (x + it)] != 0f } }, "a hole at $at")
+        }
+    }
+
+    @Test
+    fun aCueMovesTheNextSongOnTheBeatAndItGoesOnFromThere() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        val p = blendOf(a, b, 4)
+        // from beat 16 of B to its beat 56
+        p.cuesIn = arrayOf(doubleArrayOf(6.0, b.beatAt(56)))
+        val r = play(p, a, b)
+        val m = r.plan.mix
+        val start = m.takeoverSong + m.t0
+        for (k in 1..14) {
+            val at = start + k * a.beat
+            val y = clickAt(r.out, 1, a.rate, at)
+            assertTrue(y != null && abs(y - at) < 0.0075, "the next song's beat $k: $y, not $at")
+        }
+        val settled = r.mixer.settledFrame + a.rate
+        val planned = b.beatAt(56) + m.`in`.unwrappedAt(settled.toDouble() / a.rate - m.takeoverSong) - m.`in`.unwrappedAt(m.t0 + 6)
+        assertEquals(planned, r.mixer.incomingAt(settled)!! / a.rate, 0.0055)
     }
 
     @Test

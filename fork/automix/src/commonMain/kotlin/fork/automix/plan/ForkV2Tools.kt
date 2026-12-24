@@ -8,6 +8,7 @@ package fork.automix.plan
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Auto's tools (the extension's versions.md "Auto's tools", the user 2026-12-15: "yes, auto should use all new tools";
@@ -21,7 +22,8 @@ import kotlin.math.max
  * - one lane move (rule 3: Slam, Rise, Melt, a start bass swap, the 3-band fade, Wave), played as the preset plays;
  * - an Effects tail (rule 4: a reverb or an echo, its time on the mix's beat at its end);
  * - the Looping lane (rule 5: A's first bar or two, when A would sing or drop out later in the window);
- * - B cued to its hook over the window's last bar (rule 6), only once the engines play cue jumps ([CUES_PLAYED]).
+ * - B cued to its hook over the window's last bar (rule 6);
+ * - or, alone and before all of these, the build-up (rules 10 and 12, [buildUp]): A's last beat rolls into B's drop.
  * The longer window over a long intro (rule 7) is [ForkV2BestSpot]'s; the rotation (rule 8) is [ForkV2Moves]'.
  *
  * With nothing fitting, the blend is today's, curve for curve: [autoTools] answers null.
@@ -55,12 +57,18 @@ object ForkV2Tools {
     internal const val TOOL_STEADY = 1.18
 
     /**
-     * Whether Auto may cue B to its hook (rule 6). Neither engine plays B's cue jumps yet (mix-file.md rule 2 `cues` was
-     * never ported: the phone's incoming ExoPlayer and the PC's decoder deck have no mid-mix jump), so a cue on the plan
-     * would be drawn and counted but not heard. [autoTools] still finds it (its rule checked by ForkV2ToolsTest); [playable]
-     * leaves it out of the plan until an engine plays it.
+     * The build-up (rule 10): B's drop is in its first [BUILD_MAX_IN_SEC], at [BUILD_AFTER] of its usual level or louder
+     * and not out of silence ([BUILD_BEFORE]); A plays at [BUILD_A_FULL] of its own up to the roll.
      */
-    const val CUES_PLAYED = false
+    private const val BUILD_MAX_IN_SEC = 60.0
+    private const val BUILD_AFTER = 0.9
+    private const val BUILD_BEFORE = 0.1
+    private const val BUILD_A_FULL = 0.7
+
+    /** A's high-pass at the drop, B's level under the roll and over its last repeats. */
+    private const val BUILD_HP_HZ = 400.0
+    private const val BUILD_UNDER = 0.75
+    private const val BUILD_BACK = 0.45
 
     /** The start bass swap: not a preset, a Custom set (rule 3). */
     private val BASS_START = arrayOf<String?>("smooth", "startBassSwap", "none", "none", "none")
@@ -72,11 +80,27 @@ object ForkV2Tools {
         val looping: Pair<String, String>?,
         /** The cue [t, s] (mix second t, B's song second s) and why. */
         val cue: Pair<DoubleArray, String>?,
+        /** The build-up, which plays alone: the others are null. */
+        val build: Build? = null,
+    )
+
+    /**
+     * A build-up (rule 10): B starts at [mixIn] so that the window ends on its drop; from mix second [rollAt] A repeats the
+     * beat before it by the jumps [cues], a [beat] of the mix long, then a half, then a quarter.
+     */
+    class Build(
+        val mixIn: Double,
+        val clash: Double,
+        val beat: Double,
+        val rollAt: Double,
+        val cues: Array<DoubleArray>,
+        val trim: ForkV2Planner.Trim?,
+        val why: String,
     )
 
     /**
      * What the plan took (plan.schema.json `tools`, rule 9): the moves as the rotation counts them (rule 8: the lane move,
-     * `echoTail` or `reverbTail`, `looping`, `cue`), why each fits, and what was set.
+     * `echoTail` or `reverbTail`, `looping`, `cue`, `build`), why each fits, and what was set.
      */
     class Applied(
         val moves: List<String>,
@@ -85,6 +109,7 @@ object ForkV2Tools {
         val fx: String?,
         val looping: String?,
         val cue: Boolean,
+        val build: Boolean = false,
     )
 
     /**
@@ -109,6 +134,7 @@ object ForkV2Tools {
         val g = ForkV2Planner.gridOf(cur)
         val tg = ForkV2Planner.gridOf(next)
         if (g == null || tg == null || p.bars <= 0 || !(p.durationSec > 0)) return null
+        buildUp(p, cur, next, g, tg, sung)?.let { return Tools(null, null, null, null, it) }
         val bars = p.bars
         val outSpan = bars * g.barSec
         val pg = p.glide
@@ -220,8 +246,104 @@ object ForkV2Tools {
         return if (lane != null || fx != null || looping != null || cue != null) Tools(lane, fx, looping, cue) else null
     }
 
-    /** [t] as the engines can play it: without the cue while they don't play cue jumps ([CUES_PLAYED]). */
-    internal fun playable(t: Tools): Tools = if (CUES_PLAYED || t.cue == null) t else Tools(t.lane, t.fx, t.looping, null)
+    /** B's first drop with [span] seconds of it before, and how much its level steps up there: a downbeat with a beat after. */
+    private fun dropOf(next: ForkV2Analysis, tg: ForkV2Planner.Grid, span: Double, uB: Double): Pair<Double, Double>? {
+        val bar = tg.barSec
+        val last = min(next.durationSec / 4, BUILD_MAX_IN_SEC) + span
+        var best: Pair<Double, Double>? = null
+        var d = tg.downbeatSec - bar
+        while (true) {
+            d += bar
+            if (d > last + 1e-6 || d + 4 * bar >= next.durationSec) break
+            if (d - span < -1e-6) continue
+            if (best != null && d > best.first + 1.5 * bar) break // (the step is spread over two bars at most: its strongest one)
+            val after = ForkV2Planner.ampMean(next, d, d + 4 * bar)
+            val step = after / max(1e-9, ForkV2Planner.ampMean(next, d - 2 * bar, d))
+            if (!(step >= TOOL_DROP) || !(after >= BUILD_AFTER * uB) || !(ForkV2Planner.ampMean(next, d - span, d) >= BUILD_BEFORE * uB)) continue
+            if (!(ForkV2Planner.bassMean(next, d, d + 2 * bar) >= 0.5)) continue
+            if (best == null || step > best.second) best = d to step
+        }
+        return best
+    }
+
+    /** The build-up into B's drop (rules 10 and 12; automix.js buildUp). Strict on purpose: a wrong one is worse than none. */
+    private fun buildUp(
+        p: ForkV2Planner.Plan, cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, sung: ForkV2Planner.Sung,
+    ): Build? {
+        val bars = p.bars
+        val D = p.durationSec
+        if (p.glide != null || bars < 4 || bars % 2 != 0 || !(cur.gridConfidence >= TOOL_CUE_GRID) || !(next.gridConfidence >= TOOL_CUE_GRID)) return null
+        // (never twice within three mixes: a trick heard often is no trick)
+        if (p.harmonic?.severeClash == true || ForkV2Moves.recentTools().takeLast(2).any { "build" in it }) return null
+        val uA = if (cur.loudnessCurve?.values?.isNotEmpty() == true) ForkV2Planner.usualLevel(cur) else Double.NaN
+        val uB = if (next.loudnessCurve?.values?.isNotEmpty() == true) ForkV2Planner.usualLevel(next) else Double.NaN
+        if (!(uA > 0 && uB > 0)) return null
+        val inSpan = D * (if (p.rate != 0.0) p.rate else 1.0)
+        val o = p.mixOutTrackTime
+        val (drop, step) = dropOf(next, tg, inSpan, uB) ?: return null
+        val mixIn = drop - inSpan
+        // rule 12: B has a beat of its own under the roll; with none, the thinning song leaves a hole before the drop
+        if (!(ForkV2Planner.bassMean(next, mixIn, drop) >= TOOL_BEAT)) return null
+        if (ForkV2Planner.voiceRisk(next, mixIn, drop, sung.`in`) >= TOOL_B_SUNG) return null
+        // the roll: half the window, or when A is mid-line there a bar less or more (2 bars at least). The beat just heard
+        // rolls, and the song is never cut inside a line (its voice unknown: no build-up)
+        fun ready(n: Int): Boolean {
+            val at = o + (bars - n) * g.barSec
+            return ForkV2Planner.ampMean(cur, o, at) >= BUILD_A_FULL * uA && ForkV2Planner.ampMean(cur, at - g.beatSec, at) >= 0.6 * uA &&
+                ForkV2Planner.voiceRisk(cur, at + 0.05, at + 0.05 + g.beatSec, sung.out) < TOOL_UNSUNG
+        }
+        val half = bars / 2
+        val roll = listOf(half, half - 1, half + 1).firstOrNull { it in 2 until bars && ready(it) } ?: return null
+        val from = r3(o + (bars - roll) * g.barSec - g.beatSec)
+        val outSpan = bars * g.barSec
+        val clash = or0(ForkV2Planner.vocalOverlap(cur, next, o, outSpan, mixIn, inSpan / outSpan, sung))
+        if (clash > ForkV2Planner.V2_CLASH_MAX) return null
+        val b = D / (bars * 4)
+        val t0 = (bars - roll) * 4 * b
+        val n = roll * 4
+        val cues = arrayOf(
+            doubleArrayOf(r3(t0), from, r3(g.beatSec)),
+            doubleArrayOf(r3(t0 + n / 2.0 * b), from, r3(g.beatSec / 2)),
+            doubleArrayOf(r3(t0 + n * 0.75 * b), from, r3(g.beatSec / 4)),
+        )
+        // (the trim never turns A down: it plays on full, and B before its drop is quieter than B as a whole)
+        val trim = ForkV2Planner.loudnessTrim(cur, o, outSpan, next, mixIn, inSpan)?.also { it.outDb = 0.0 }
+        return Build(mixIn, clash, b, t0, cues, trim, "the next song drops at ${forkV2Format("%.1f", drop)} s (x${forkV2Format("%.2f", step)}): a $roll-bar roll into it")
+    }
+
+    /**
+     * The build-up's curves over [D] seconds (automix.js buildCurves): A full, thinning out as it rolls, each repeat chopped
+     * over its last bar, cut on the drop; B under it without its bass, back a step over the last repeats, whole on the drop;
+     * an echo of the last chop rings over it.
+     */
+    private fun buildCurves(D: Double, u: Build): ForkV2Curves {
+        val b = u.beat
+        val gain = arrayListOf(doubleArrayOf(0.0, 1.0))
+        var t = D - 4 * b
+        while (t < D - 1e-3) {
+            val len = b / (1 shl max(0, u.cues.count { it[0] <= t + 2e-3 } - 1))
+            val on = t + 0.7 * len
+            gain += listOf(doubleArrayOf(t, 1.0), doubleArrayOf(on, 1.0), doubleArrayOf(on + 0.012, 0.0))
+            t += len
+            if (t < D - 1e-3) gain += doubleArrayOf(t - 0.012, 0.0)
+        }
+        gain += doubleArrayOf(D, 0.0)
+        fun rounded(vararg c: DoubleArray) = Array(c.size) { doubleArrayOf(jround(c[it][0] * 1e4) / 1e4, c[it][1]) }
+        val kill = ForkV2MixOverride.BASS_KILL_DB
+        return ForkV2Curves().also { c ->
+            c.durationSec = jround(D * 1e4) / 1e4
+            c.bassBand = true
+            c.out["gain"] = rounded(*gain.toTypedArray())
+            c.out["highpassHz"] = rounded(doubleArrayOf(0.0, 20.0), doubleArrayOf(u.rollAt, 20.0), doubleArrayOf(D, BUILD_HP_HZ))
+            c.out["echoSend"] = rounded(doubleArrayOf(0.0, 0.0), doubleArrayOf(D - 2 * b, 0.0), doubleArrayOf(D, 0.5))
+            c.`in`["gain"] = rounded(
+                doubleArrayOf(0.0, 0.0), doubleArrayOf(2 * b, BUILD_UNDER), doubleArrayOf(D - 4 * b, BUILD_UNDER),
+                doubleArrayOf(D - 2 * b, BUILD_BACK), doubleArrayOf(D - 0.02, BUILD_BACK), doubleArrayOf(D, 1.0),
+            )
+            c.`in`["bassDb"] = rounded(doubleArrayOf(0.0, kill), doubleArrayOf(D - 0.02, kill), doubleArrayOf(D, 0.0))
+            c.fxTime = ForkV2MixOverride.fxTime(0.5, 0.0, b)
+        }
+    }
 
     /**
      * The tools on the plan (automix.js applyTools, rule 9): a lane move plays as a preset does (its curves, the blend's
@@ -230,6 +352,19 @@ object ForkV2Tools {
      * step: B's own tempo), so the repeats stay on B's beat.
      */
     fun applyTools(p: ForkV2Planner.Plan, t: Tools) {
+        t.build?.let { u ->
+            val c = buildCurves(p.durationSec, u)
+            p.curves?.out?.get("rate")?.let { c.out["rate"] = it }
+            p.curves?.`in`?.get("rate")?.let { c.`in`["rate"] = it }
+            p.mixInTrackTime = u.mixIn
+            p.cuesOut = u.cues
+            p.trim = u.trim
+            p.clash = u.clash
+            p.curves = c
+            p.preset = "custom"
+            p.tools = Applied(listOf("build", "echoTail"), listOf(u.why, "an echo over the drop"), null, null, null, false, build = true)
+            return
+        }
         val moves = ArrayList<String>()
         val why = ArrayList<String>()
         val D = p.durationSec

@@ -142,6 +142,14 @@ class ForkV2Mix {
          */
         var startAt = Double.NEGATIVE_INFINITY
 
+        /**
+         * Cue jumps (mix-file.md rule 2 `cues`), in time order: from mix second `at` the deck plays from song second `song`;
+         * with a `loop`, that many song seconds again and again until the next jump.
+         */
+        class Jump(val at: Double, val song: Double, val loop: Double)
+
+        var jumps: List<Jump> = emptyList()
+
         /** After the last knot: on at [runRate] (the incoming song), or stop. */
         var runOn = false
 
@@ -179,6 +187,20 @@ class ForkV2Mix {
             return knotP[i - 1] + (knotP[i] - knotP[i - 1]) * f
         }
 
+        /**
+         * [unwrappedAt] with the cue jumps. What is played at [t] belongs to the jump and the repeat of [lead] seconds
+         * later, so a grain that fades in before a jump is already the new place, run up to.
+         */
+        fun jumpedAt(t: Double, lead: Double = 0.0): Double {
+            val u = unwrappedAt(t)
+            var j: Jump? = null
+            for (k in jumps.indices) if (jumps[k].at <= t + lead + 1e-9) j = jumps[k]
+            if (j == null) return u
+            val start = unwrappedAt(j.at)
+            val repeats = if (j.loop > 0) floor((unwrappedAt(t + lead) - start) / j.loop + 1e-9) else 0.0
+            return j.song + (u - start) - repeats * j.loop
+        }
+
         private fun rate(seg: Int): Double {
             val dt = knotT[seg + 1] - knotT[seg]
             // A zero-length segment (a 0 s hand-over or fallback: the blend's two knots on one time) is 0/0: NaN, which
@@ -187,8 +209,9 @@ class ForkV2Mix {
             return (knotP[seg + 1] - knotP[seg]) / dt
         }
 
-        /** The song second heard at mix second [t]: the loop and its release applied. */
+        /** The song second heard at mix second [t]: the loop and its release, or the cue jumps, applied. */
         fun trackAt(t: Double): Double {
+            if (jumps.isNotEmpty()) return jumpedAt(t)
             val u = unwrappedAt(t)
             val len = loopB - loopA
             if (len > 0 && u >= loopB) return if (u < release) loopA + (u - loopA) % len else loopB + (u - release)
@@ -509,6 +532,9 @@ class ForkV2Mix {
 
         /** The blend's gains, EQ and filters, and its names (scheduleDeckBlend, blendShape). */
         private fun shape(m: ForkV2Mix, p: ForkV2Planner.Plan, rate: Double) {
+            fun jumps(cues: Array<DoubleArray>?) = cues.orEmpty().map { Deck.Jump(m.t0 + it[0], it[1], it.getOrElse(2) { 0.0 }) }
+            m.out.jumps = jumps(p.cuesOut)
+            m.`in`.jumps = jumps(p.cuesIn)
             if (p.preset != null && p.curves != null) {
                 preset(m, p)
             } else {

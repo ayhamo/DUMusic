@@ -60,23 +60,24 @@ internal object ForkV2BestSpot {
 
     /**
      * The best spot leaving at [earliestOut] or later; null when there is none (or not [canSearch]). [inPerOut]: the next
-     * song's seconds in one of the playing song's; [clashing]: the keys or the sub-bass styles clash; [bars]: the only
+     * song's seconds in one of the playing song's; [clashing]: the keys or the sub-bass styles clash; [long]: 16 bars may be
+     * tried, never two keys that clash nor two songs changing speed for that long (rule 11); [bars]: the only
      * length to try, 0 for the best. Planning asks about once a second, so a pair is scored once and kept.
      */
     fun find(
         cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, inPerOut: Double,
-        earliestOut: Double, clashing: Boolean, bars: Int, sung: ForkV2Planner.Sung,
+        earliestOut: Double, clashing: Boolean, long: Boolean, bars: Int, sung: ForkV2Planner.Sung,
     ): Spot? {
         if (!canSearch(cur, next)) return null
         val curves = listOf(cur.loudnessCurve!!.values, next.loudnessCurve!!.values)
-        val on = listOf(g.downbeatSec, g.barSec, tg.downbeatSec, tg.barSec, inPerOut, clashing, bars, cur.durationSec, sung.out?.map { it.toList() }, sung.`in`?.map { it.toList() })
+        val on = listOf(g.downbeatSec, g.barSec, tg.downbeatSec, tg.barSec, inPerOut, clashing, long, bars, cur.durationSec, sung.out?.map { it.toList() }, sung.`in`?.map { it.toList() })
         val known = kept.value.firstOrNull { k -> k.curves.indices.all { k.curves[it] === curves[it] } && k.on == on }
-        val scored = known ?: Scored(on, curves, score(cur, next, g, tg, inPerOut, clashing, bars, sung)).also { s -> kept.update { (listOf(s) + it).take(PAIRS_KEPT) } }
+        val scored = known ?: Scored(on, curves, score(cur, next, g, tg, inPerOut, clashing, long, bars, sung)).also { s -> kept.update { (listOf(s) + it).take(PAIRS_KEPT) } }
         return scored.spots.firstOrNull { it.mixOut >= earliestOut }
     }
 
     private fun score(
-        cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, inPerOut: Double, clashing: Boolean, setBars: Int,
+        cur: ForkV2Analysis, next: ForkV2Analysis, g: ForkV2Planner.Grid, tg: ForkV2Planner.Grid, inPerOut: Double, clashing: Boolean, long: Boolean, setBars: Int,
         sung: ForkV2Planner.Sung,
     ): List<Spot> {
         searches++
@@ -93,7 +94,7 @@ internal object ForkV2BestSpot {
             else -> USUAL
         }
         val spots = ArrayList<Spot>()
-        for (bars in if (setBars > 0) intArrayOf(setBars) else intArrayOf(16, 8, 4)) {
+        for (bars in if (setBars > 0) intArrayOf(setBars) else if (long) intArrayOf(16, 8, 4) else intArrayOf(8, 4)) {
             val span = bars * g.barSec
             if (setBars == 0 && tooLong(bars, span, cur, next)) continue
             val entries = entries(tg, fullEnergy - span * inPerOut, lastEntry)

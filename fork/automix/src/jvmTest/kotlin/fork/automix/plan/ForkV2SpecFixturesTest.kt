@@ -413,10 +413,12 @@ class ForkV2SpecFixturesTest {
             t.fx?.let { tm["fx"] = it }
             t.looping?.let { tm["looping"] = it }
             if (t.cue) tm["cue"] = true
+            if (t.build) tm["build"] = true
             m["tools"] = tm
         }
         if (p.loopSec > 0) m["loopSec"] = p.loopSec
         p.cuesIn?.let { c -> m["cuesIn"] = c.map { q -> q.toList() } }
+        p.cuesOut?.let { c -> m["cuesOut"] = c.map { q -> q.toList() } }
         m["curves"] = curvesJson(p.curves)
         return m
     }

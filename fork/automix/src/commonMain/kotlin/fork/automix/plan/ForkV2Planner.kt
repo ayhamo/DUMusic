@@ -176,10 +176,12 @@ object ForkV2Planner {
 
         /**
          * B's cue jumps (mix-file.md rule 2 `cues`, plan.schema.json `cuesIn`): each [t, s], at mix second t B jumps to its
-         * song second s. Only Auto's own cue to B's hook sets it here ([ForkV2Tools], rule 6), and only when the engines
-         * play cue jumps ([ForkV2Tools.CUES_PLAYED]); null: none.
+         * song second s. Only Auto's own cue to B's hook sets it here ([ForkV2Tools], rule 6); null: none.
          */
         var cuesIn: Array<DoubleArray>? = null
+
+        /** A's cue jumps, each [t, s, loop]: from s on, that many of its seconds repeat until the next. Only the build-up sets them. */
+        var cuesOut: Array<DoubleArray>? = null
 
         /** B's second at the mix start (crossfade.js inStartOf): its mix-in less the late entry, before 0 while B is silent. */
         fun inStart(): Double = mixInTrackTime - inDelaySec * rate
@@ -234,6 +236,7 @@ object ForkV2Planner {
             p.inDelaySec = inDelaySec
             p.tools = tools
             p.cuesIn = cuesIn
+            p.cuesOut = cuesOut
             return p
         }
 
@@ -536,7 +539,7 @@ object ForkV2Planner {
             val spans = Sung()
             spans.out = ForkV2Sung.forPlanner(sung?.out, cur)
             spans.`in` = ForkV2Sung.forPlanner(sung?.`in`, to!!)
-            ForkV2Tools.autoTools(p, cur, to, spans)?.let { ForkV2Tools.applyTools(p, ForkV2Tools.playable(it)) }
+            ForkV2Tools.autoTools(p, cur, to, spans)?.let { ForkV2Tools.applyTools(p, it) }
         }
         // each song's speed (spotify-mixes.md rule 10): A plays at its own from before the mix (a blend's outRate is
         // it), B at its own, through the mix and after it
@@ -791,7 +794,7 @@ object ForkV2Planner {
         val first = earliest + rampSongSec
         val lo = max(first, pos + rampSongSec)
         val gridBars = if (s.pinned > 0) bars else effectiveBlendBars(bars, cur.gridConfidence, next.gridConfidence)
-        val spot = if (searched) ForkV2BestSpot.find(cur, next, fromGrid, toGrid, inPerOut, lo, keyClash != null || bassClash, if (forced || s.bars > 0) gridBars else 0, sung) else null
+        val spot = if (searched) ForkV2BestSpot.find(cur, next, fromGrid, toGrid, inPerOut, lo, keyClash != null || bassClash, keyClash == null && !gliding, if (forced || s.bars > 0) gridBars else 0, sung) else null
         val effBars = spot?.bars ?: gridBars
         val outSpan = effBars * fromGrid.barSec
         val glide = if (gliding) glideSteps(glideQ, effBars * 4, fromGrid.beatSec) else null

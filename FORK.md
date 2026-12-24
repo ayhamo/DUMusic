@@ -107,7 +107,8 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 - Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
 - "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
 - On the PC a rendered mix carries each song's "Normalize volume" level (`SongLoudness.gain`).
-- One search (`fork/automix/plan/ForkV2BestSpot.kt`): Automix scores every exit, entry and length (16, 8 or 4 bars) of a pair once and plays the best. A length the user set is the only one tried; a mix the user placed is not moved. No spot: drop-in, muffle, echo out or hand-over.
+- One search (`fork/automix/plan/ForkV2BestSpot.kt`): Automix scores every exit, entry and length (16, 8 or 4 bars) of a pair once and plays the best. A length the user set is the only one tried; a mix the user placed is not moved. No spot: drop-in, muffle, echo out or hand-over. 16 bars are never tried when the keys clash or both songs change speed.
+- Build-up and cue (`ForkV2Tools.kt`): the playing song's last beat repeats shorter and shorter into the next song's drop, or the next song jumps to its hook. Both are cue jumps of a deck (`ForkV2Mix.Deck.jumps`, played by `TempoDeck`). Only Automix sets them: a saved mix or mix file with jumps plays without them, and editing a build-up makes it an ordinary mix.
 - Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
 
 ## Canvas

@@ -62,7 +62,7 @@ class OnePlayerMixer(val transition: ForkV2Transition, val rate: Int, private va
 
     val settledFrame = clock(mix.`in`.knotT.last() + 0.1)
 
-    private val outgoing = PcmWindow(((2 + mix.out.loopB - mix.out.loopA) * rate).toInt())
+    private val outgoing = PcmWindow(((2 + mix.out.loopB - mix.out.loopA + (mix.out.jumps.maxOfOrNull { it.loop } ?: 0.0)) * rate).toInt())
     private var listening = false
     private var outgoingOver = false
     private val outDeck = TempoDeck(outgoing, mix.out, rate, pace)

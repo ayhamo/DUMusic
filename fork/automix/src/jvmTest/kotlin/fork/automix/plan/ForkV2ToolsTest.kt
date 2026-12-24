@@ -200,12 +200,78 @@ class ForkV2ToolsTest {
     }
 
     @Test
-    fun rule6NoEngineHereJumpsSoThePlannerLeavesTheCueOut() {
-        // (mix-file.md rule 2's cues aren't played by either engine: ForkV2Tools.CUES_PLAYED)
-        assertTrue(!ForkV2Tools.CUES_PLAYED)
-        val p = plan(toolSong(), toolSong(intro = 60.0))
-        assertNull(p.cuesIn)
-        assertTrue(p.tools?.moves?.contains("cue") != true, "${p.tools?.moves}")
+    fun theDecksPlayTheCueAndTheNextPlayerStartsInStepAfterIt() {
+        val b = toolSong(intro = 40.0)
+        val p = toolPlan(curves = ForkV2Curves().also { it.durationSec = 8.0 })
+        ForkV2Tools.applyTools(p, ForkV2Tools.autoTools(p, toolSong(), b, ForkV2Planner.Sung())!!)
+        val t = ForkV2Transition(p, ForkV2Mix.blend(p, "a", "b", 200.0))
+        val m = t.mix
+        assertEquals(0.4 + 5.9, m.`in`.trackAt(m.t0 + 5.9), 1e-6)
+        assertEquals(46.4, m.`in`.trackAt(m.t0 + 6), 1e-6)
+        assertEquals(48.4, m.`in`.trackAt(m.t0 + 8), 1e-6)
+        assertEquals(0.4, t.incomingFirst, 1e-6)
+        assertEquals(40.4, t.incomingCue, 1e-6)
+        assertEquals(t.incomingCue + m.elementAt - t.enterAt, t.incomingLast, 1e-6)
+    }
+
+    private fun build(p: ForkV2Planner.Plan, a: ForkV2Analysis, b: ForkV2Analysis) = ForkV2Tools.autoTools(p, a, b, ForkV2Planner.Sung())?.build
+
+    /** B drops at [at], a beat of its own before it. */
+    private fun dropB(at: Double = 32.4, before: Double = 0.4, sung: (Double) -> Boolean = { false }) =
+        toolSong(bass = { t -> if (t < at) before else 0.6 }, level = stepB(at), sung = sung)
+
+    private fun value(c: Array<DoubleArray>, t: Double) = ForkV2Mix.overviewValue(c, t, 0.0)
+
+    @Test
+    fun rule10TheBuildUpAsTheLastBeatRollsIntoTheNextSongsDrop() {
+        val p = toolPlan(curves = ForkV2Curves().also { it.durationSec = 8.0 })
+        val t = ForkV2Tools.autoTools(p, toolSong(), dropB(), ForkV2Planner.Sung())!!
+        assertTrue(t.build != null && t.lane == null && t.fx == null && t.looping == null && t.cue == null, "alone")
+        ForkV2Tools.applyTools(p, t)
+        assertEquals(32.4, p.mixInTrackTime + p.durationSec, 1e-6)
+        assertEquals(listOf(listOf(4.0, 173.9, 0.5), listOf(6.0, 173.9, 0.25), listOf(7.0, 173.9, 0.125)), p.cuesOut!!.map { it.toList() })
+        assertEquals(listOf("build", "echoTail"), p.tools!!.moves)
+        assertEquals("custom", p.preset)
+        val a = p.curves!!.out
+        val b = p.curves!!.`in`
+        for (c in listOf(a["gain"]!!, a["highpassHz"]!!, a["echoSend"]!!, b["gain"]!!, b["bassDb"]!!)) for (i in 1 until c.size) assertTrue(c[i][0] > c[i - 1][0])
+        // full until its last bar, then every repeat chopped, the quarter ones too
+        for ((at, v) in listOf(5.9 to 1.0, 6.1 to 1.0, 6.2 to 0.0, 6.35 to 1.0, 7.2 to 1.0, 7.1 to 0.0, 8.0 to 0.0)) assertEquals(v, value(a["gain"]!!, at), 1e-6, "A at $at")
+        assertEquals(0.75, value(b["gain"]!!, 5.9), 1e-6)
+        assertEquals(0.45, value(b["gain"]!!, 7.5), 1e-6)
+        assertEquals(1.0, value(b["gain"]!!, 8.0), 1e-6)
+        assertEquals(-54.0, value(b["bassDb"]!!, 7.9), 1e-6)
+        assertEquals(0.0, value(b["bassDb"]!!, 8.0), 1e-6)
+        assertEquals(0.0, p.trim!!.outDb, "A plays on full")
+        // on the decks: the same beat, a half, a quarter of it
+        val m = ForkV2Mix.blend(p, "a", "b", 200.0)
+        for ((at, s) in listOf(3.9 to 174.3, 4.0 to 173.9, 4.45 to 174.35, 4.5 to 173.9, 6.2 to 174.1, 6.3 to 173.95, 7.1 to 174.0, 7.9 to 173.925)) {
+            assertEquals(s, m.out.trackAt(m.t0 + at), 1e-6, "at $at")
+        }
+    }
+
+    @Test
+    fun rule10AndWhenThereIsNone() {
+        assertEquals(2.0, build(toolPlan(), toolSong(sung = { t -> t >= 174 && t < 175.4 }), dropB())!!.cues[0][0], "mid-line: a bar earlier")
+        assertNull(build(toolPlan(), toolSong(sung = { t -> t >= 170 && t < 178 }), dropB()), "never inside a line")
+        assertNull(build(toolPlan(), toolSong().apply { vocals.clear() }, dropB()), "its voice unknown")
+        assertNull(build(toolPlan(), toolSong(), dropB(sung = { t -> t > 20 && t < 32.4 })), "B sings before its drop")
+        assertNull(build(toolPlan(), toolSong(), toolSong()), "no drop")
+        assertNull(build(toolPlan(), toolSong(), dropB(90.4)), "too far into the song")
+        assertNull(build(toolPlan(), toolSong(), toolSong(bass = { 0.4 }, level = stepB(32.4))), "a drop without a beat")
+        assertNull(build(toolPlan(), toolSong(level = { t -> if (t >= 170) -20.0 else -10.0 }), dropB()), "A already quiet")
+        assertNull(build(toolPlan(), toolSong(), dropB().apply { gridConfidence = 0.5 }), "a weak grid")
+        assertNull(build(toolPlan(glide = ForkV2Planner.Glide(1.05, 16, 0.5)), toolSong(), dropB()), "a glide")
+        assertNull(build(toolPlan(bars = 2, dur = 4.0), toolSong(), dropB()), "under 4 bars")
+        assertNull(build(toolPlan(h = harmonic(0.1, 0.9).also { it.severeClash = true }), toolSong(), dropB()), "the keys clash")
+        assertNull(build(toolPlan(), toolSong(), dropB(before = 0.1)), "rule 12: no beat under the roll")
+        // heard on either of the last two mixes: not again
+        ForkV2Moves.heard(heardWith("build", "echoTail"))
+        assertNull(build(toolPlan(), toolSong(), dropB()))
+        ForkV2Moves.heard(heardWith())
+        assertNull(build(toolPlan(), toolSong(), dropB()))
+        ForkV2Moves.heard(heardWith())
+        assertNotNull(build(toolPlan(), toolSong(), dropB()))
     }
 
     @Test
