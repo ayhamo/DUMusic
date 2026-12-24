@@ -20,8 +20,11 @@ class RenderedMixTest {
     @Test
     fun twoSongsBecomeOneFile() {
         val rate = 44_100
-        val a = Tape(MadeSong(200.0, "drums", listOf(MadeSong.Part(0.4, 120.0))).render())
-        val b = Tape(MadeSong(190.0, "drums", listOf(MadeSong.Part(0.9, 124.0))).render())
+        // quiet enough for the mix's limiter to leave the songs alone: the kit alone is over full scale
+        fun song(sec: Double, from: Double, bpm: Double) =
+            Tape(MadeSong(sec, "drums", listOf(MadeSong.Part(from, bpm))).render().also { for (i in it.indices) it[i] *= 0.6f })
+        val a = song(200.0, 0.4, 120.0)
+        val b = song(190.0, 0.9, 124.0)
         val (x, y) = loadModels().use { m -> SongAnalyzer(m.beats, m.vocals).let { it.analyse("a", a) to it.analyse("b", b) } }
         val plan = assertNotNull(ForkV2Automix.planShown("a", "b", x, y, 200.0, 30.0), "a plan")
         val file = Files.createTempFile("mix", ".wav").toFile()

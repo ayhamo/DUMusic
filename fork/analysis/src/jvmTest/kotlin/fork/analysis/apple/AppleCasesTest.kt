@@ -87,6 +87,15 @@ class AppleCasesTest {
     }
 
     @Test
+    fun aShortSongHasItsGridAtItsEndToo() {
+        val a = ForkV2Analysis().apply { durationSec = 50.0 }
+        AppleTimes.write(AppleSong("1", 50.0, DoubleArray(98) { 0.5 + it * 0.5 }, DoubleArray(0), null, null, null), 0.0, emptyList(), a)
+        assertNotNull(a.headBeats)
+        assertNull(a.tailBeats)
+        assertEquals(120.0, assertNotNull(a.tailGrid).bpm, 1e-6)
+    }
+
+    @Test
     fun voices() {
         for (case in rulebook("apple-cases.json").rows("vocals")) {
             val voices = case.rows("spans").map { AppleSong.Voice(it.number("startInMilliseconds") / 1000, it.number("endInMilliseconds") / 1000, it["strength"] as String) }

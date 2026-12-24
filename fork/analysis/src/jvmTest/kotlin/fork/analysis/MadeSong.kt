@@ -10,7 +10,7 @@ package fork.analysis
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.exp
-import kotlin.math.max
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -28,7 +28,7 @@ class Tape(private val mono: FloatArray, override val rate: Int = 44_100) : Song
 
 /**
  * A made-up song whose beats are known exactly, rendered as the rulebook spells out (spec/automix/analysis-cases.md):
- * a click or a drum kit, tempo by tempo, with a voice-like tone and a held chord if asked for.
+ * a click or a drum kit, tempo by tempo, with a sung line and a held chord if asked for.
  */
 class MadeSong(
     val sec: Double,
@@ -98,9 +98,14 @@ class MadeSong(
             var phase = 0.0
             for (i in (from * rate).roundToInt() until min(x.size, (to * rate).roundToInt())) {
                 val s = i.toDouble() / rate
-                phase += 2 * PI * 220 * (1 + 0.02 * sin(2 * PI * 5.5 * s)) / rate
-                val tone = (1..8).sumOf { sin(it * phase) / it }
-                x[i] += (0.1 * tone * (0.3 + 0.7 * max(0.0, sin(2 * PI * 4 * s)))).toFloat()
+                val note = floor(s / NOTE_SEC).toInt()
+                val into = s - note * NOTE_SEC
+                val hz = 220 * 2.0.pow(NOTES[note % 6] / 12.0) * (1 + 0.02 * sin(2 * PI * 5.5 * s))
+                phase += 2 * PI * hz / rate
+                val tone = (1..14).sumOf { h ->
+                    (0.02 + VOWELS[note % 2].sumOf { (at, width, gain) -> gain / (1 + ((h * hz - at) / width).pow(2)) }) * sin(h * phase)
+                }
+                x[i] += (0.2 * tone * minOf(1.0, into / 0.03, (NOTE_SEC - into) / 0.05)).toFloat()
             }
         }
         for (note in chord) {
@@ -111,6 +116,15 @@ class MadeSong(
     }
 
     companion object {
+        private const val NOTE_SEC = 0.5
+        private val NOTES = listOf(0, 3, 5, 7, 5, 3)
+
+        /** "ah" and "ee": each formant's frequency, half width and gain. */
+        private val VOWELS = listOf(
+            listOf(Triple(700, 110, 1.0), Triple(1220, 120, 0.5), Triple(2600, 160, 0.25)),
+            listOf(Triple(300, 80, 1.0), Triple(2300, 150, 0.4), Triple(3000, 200, 0.3)),
+        )
+
         fun of(song: Map<*, *>) =
             MadeSong(
                 sec = song.number("sec"),
@@ -136,7 +150,7 @@ private val models by lazy {
     }
 }
 
-fun loadModels() = modelFolder().let { OnnxModels(File(it, "model_beat_this_final0_q8.onnx"), File(it, "model_vocals_umxhq_int8.onnx")) }
+fun loadModels() = modelFolder().let { OnnxModels(File(it, "model_beat_this_final0_q8.onnx"), File(it, "fireredvad_aed.onnx")) }
 
 /** A file of the rulebook, or a skipped test (-PrulebookSpec=<folder>). */
 fun rulebook(name: String): Map<*, *> {

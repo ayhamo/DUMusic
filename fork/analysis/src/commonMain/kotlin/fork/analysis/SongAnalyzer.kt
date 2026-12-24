@@ -95,7 +95,7 @@ class SongAnalyzer(beats: BeatModel, vocals: VocalModel) {
 
     companion object {
         /** A change to what is measured raises this, and saved analyses are made again. */
-        const val VERSION = "simp.1"
+        const val VERSION = "simp.2"
 
         /** Longer recordings (DJ sets, whole albums) aren't analysed. */
         const val LONGEST_SEC = 900.0

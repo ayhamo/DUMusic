@@ -30,12 +30,12 @@ class AnalysisStore(private val dir: File) {
         recent[id]?.let { return it }
         val file = file(id).takeIf { it.isFile } ?: return null
         val a = runCatching { GZIPInputStream(file.inputStream()).bufferedReader().use { ForkV2Analysis.fromJsonText(it.readText()) } }.getOrNull()
-        if (a?.analysisVersion !in VERSIONS) {
+        if (a == null || !current(a)) {
             file.delete()
             return null
         }
         file.setLastModified(System.currentTimeMillis())
-        return a?.also { recent[id] = it }
+        return a.also { recent[id] = it }
     }
 
     @Synchronized
@@ -57,5 +57,18 @@ class AnalysisStore(private val dir: File) {
         const val IN_MEMORY = 12
         const val ON_DISK = 2000
         val VERSIONS = setOf(SongAnalyzer.VERSION, SongAnalyzer.VERSION + AppleTimes.VERSION)
+
+        /** Before the new singing model: still good where Apple said who sings. */
+        const val APPLE_BEFORE = "simp.1+apple3"
+
+        fun current(a: ForkV2Analysis) =
+            !endForgotten(a) &&
+                (
+                    a.analysisVersion in VERSIONS ||
+                        (a.analysisVersion == APPLE_BEFORE && a.vocals.isNotEmpty() && a.vocals.all { it.fps == AppleTimes.VOICE_FPS })
+                )
+
+        /** Short songs with Apple's beats were once saved without a grid for their end; a new analysis with beats always has it. */
+        private fun endForgotten(a: ForkV2Analysis) = a.durationSec <= SongAnalyzer.BEATS_SEC && a.headBeats != null && a.tailGrid == null
     }
 }

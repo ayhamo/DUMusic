@@ -30,7 +30,7 @@ class ModelFilesTest {
         assertEquals(
             mapOf(
                 "model_beat_this_final0_q8.onnx" to "7801f9c1adfd5ff193f37ececa3320bf1fda1ddee2bf7de341cea4c25ffd0acd",
-                "model_vocals_umxhq_int8.onnx" to "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb",
+                "fireredvad_aed.onnx" to "4ec27ccd86b16c38aec043215d5d2e528c07eb3b7bad8f14d636633166cff137",
             ),
             dir.listFiles()!!.associate { it.name to MessageDigest.getInstance("SHA-256").digest(it.readBytes()).joinToString("") { b -> "%02x".format(b) } },
         )
@@ -40,6 +40,13 @@ class ModelFilesTest {
     fun aHalfWrittenModelIsNotKept() {
         assertFailsWith<IOException> { ModelFiles(dir) { "half".byteInputStream() }.ensure() }
         assertEquals(emptyList(), dir.listFiles()!!.toList())
+    }
+
+    @Test
+    fun aBrokenModelIsReplaced() {
+        val broken = File(dir, "fireredvad_aed.onnx").apply { writeText("broken") }
+        ModelFiles(dir).ensure()
+        assertEquals(2_390_544L, broken.length())
     }
 
     @Test

@@ -61,15 +61,11 @@ class SongQueue(
     private var noModels: Failure? = null // held against no song
     private val calls = Channel<Unit>(Channel.CONFLATED)
     private val finished = MutableStateFlow(0)
-    private val current = MutableStateFlow<String?>(null)
 
-    private class Failure(val times: Int, val at: Long)
+    private class Failure(val times: Int, val at: Long, val forGood: Boolean = false)
 
     /** Goes up with every new analysis, so that a plan made without it can be made again. */
     val changes: StateFlow<Int> = finished
-
-    /** The song being analysed. */
-    val analysing: StateFlow<String?> = current
 
     init {
         // left behind when the app was closed in the middle
@@ -93,18 +89,31 @@ class SongQueue(
         calls.trySend(Unit)
     }
 
-    @Synchronized
+    /** The saved analyses are read without the lock: the player's thread needs it in [want]. */
     private fun start(): Job? {
-        running = null
-        if (modelsWait() > 0) return null
-        val id = wanted.firstOrNull { it.isNotBlank() && !heldBack(it) && store.get(it) == null } ?: return null
-        return scope.launch { analyse(id) }.also { running = id to it }
+        while (true) {
+            val id = ready().firstOrNull { store.get(it) == null } ?: return null
+            begin(id)?.let { return it }
+        }
     }
+
+    @Synchronized
+    private fun ready(): List<String> {
+        running = null
+        return if (modelsWait() > 0) emptyList() else wanted.filter { it.isNotBlank() && !heldBack(it) }
+    }
+
+    /** Null when the song is no longer wanted. */
+    @Synchronized
+    private fun begin(id: String): Job? = if (id in wanted) scope.launch { analyse(id) }.also { running = id to it } else null
 
     private fun heldBack(id: String): Boolean {
         val f = failures[id] ?: return false
-        return f.times >= TRIES || left(f, retryMs) > 0
+        return f.forGood || songWait(f) > 0
     }
+
+    /** The first tries come soon, for a lost connection; then an hour later, and each time after twice that, up to eight. */
+    private fun songWait(f: Failure): Long = left(f, if (f.times < TRIES) retryMs else retryMs * LONGER shl minOf(f.times - TRIES, MOST_LONGER_DOUBLED))
 
     /** Without room the models fail for every song; each time they are left alone for twice as long. */
     private fun modelsWait(): Long = noModels?.let { left(it, retryMs shl minOf(it.times - 1, MOST_DOUBLED)) } ?: 0L
@@ -112,17 +121,18 @@ class SongQueue(
     private fun left(f: Failure, wait: Long) = (f.at + wait - System.currentTimeMillis()).coerceAtMost(wait)
 
     /** Milliseconds until a wanted song that failed may be tried again, or null when none is waiting. */
+    private fun nextTry(): Long? = waits().filter { (id, _) -> store.get(id) == null }.minOfOrNull { (_, wait) -> wait }
+
     @Synchronized
-    private fun nextTry(): Long? {
+    private fun waits(): List<Pair<String, Long>> {
         val models = modelsWait()
         return wanted
-            .filter { it.isNotBlank() && (failures[it]?.times ?: 0) < TRIES && store.get(it) == null }
-            .minOfOrNull { id -> maxOf(models, failures[id]?.let { left(it, retryMs) } ?: 0L, 1L) }
+            .filter { it.isNotBlank() && failures[it]?.forGood != true }
+            .map { id -> id to maxOf(models, failures[id]?.let(::songWait) ?: 0L, 1L) }
     }
 
     private suspend fun analyse(id: String) {
         val started = System.currentTimeMillis()
-        current.value = id
         try {
             if (!modelsReady()) return
             temporary.mkdirs()
@@ -150,8 +160,6 @@ class SongQueue(
         } catch (e: Throwable) {
             // also a missing native library or too little memory: the song then plays unanalysed
             failed(id, e.toString())
-        } finally {
-            current.value = null
         }
     }
 
@@ -169,7 +177,7 @@ class SongQueue(
 
     @Synchronized
     private fun failed(id: String, why: String, forGood: Boolean = false) {
-        failures[id] = Failure(if (forGood) TRIES else (failures[id]?.times ?: 0) + 1, System.currentTimeMillis())
+        failures[id] = Failure((failures[id]?.times ?: 0) + 1, System.currentTimeMillis(), forGood)
         log("$id not analysed: $why")
     }
 
@@ -177,5 +185,7 @@ class SongQueue(
         const val TRIES = 3
         const val RETRY_MS = 60_000L
         const val MOST_DOUBLED = 4
+        const val LONGER = 60
+        const val MOST_LONGER_DOUBLED = 3
     }
 }

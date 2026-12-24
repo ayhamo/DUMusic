@@ -7,8 +7,6 @@
  */
 package fork.analysis.apple
 
-import fork.automix.plan.ForkV2Json
-
 /** A song as Apple Music's own analysis describes it; times are seconds on Apple's copy. */
 class AppleSong(
     val id: String,
@@ -38,8 +36,6 @@ class AppleSong(
                 vocals = (attributes["vocalActivity"] as? List<*>)?.mapNotNull(::voice),
             )
         }
-
-        fun parse(json: String): Any? = ForkV2Json.parse(json)
 
         private fun voice(row: Any?): Voice? {
             val m = row as? Map<*, *> ?: return null

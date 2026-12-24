@@ -12,8 +12,6 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.io.Closeable
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /** Both models, loaded for one song and let go again: they take tens of megabytes. */
@@ -35,16 +33,10 @@ class OnnxModels(beatFile: File, vocalFile: File) : Closeable {
 
     val vocals =
         object : VocalModel {
-            override fun run(fill: (put: (Int, Float) -> Unit) -> Unit, read: (mix: (Int) -> Float, vocals: (Int) -> Float) -> Unit) {
-                val size = 2 * VocalSpectrogram.BINS * VocalSinger.FRAMES
-                val mix = ByteBuffer.allocateDirect(size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-                fill { i, v -> mix.put(i, v) }
-                val shape = longArrayOf(1, 2, VocalSpectrogram.BINS.toLong(), VocalSinger.FRAMES.toLong())
-                OnnxTensor.createTensor(environment, mix, shape).use { input ->
-                    vocal.value.run(mapOf(vocal.value.inputNames.first() to input)).use { out ->
-                        val voice = (out[0] as OnnxTensor).floatBuffer
-                        read(mix::get, voice::get)
-                    }
+            override fun run(features: FloatArray, frames: Int): FloatArray {
+                val shape = longArrayOf(1, frames.toLong(), VocalFeatures.BANDS.toLong())
+                OnnxTensor.createTensor(environment, FloatBuffer.wrap(features), shape).use { input ->
+                    vocal.value.run(mapOf(vocal.value.inputNames.first() to input)).use { return floats(it, 0) }
                 }
             }
         }

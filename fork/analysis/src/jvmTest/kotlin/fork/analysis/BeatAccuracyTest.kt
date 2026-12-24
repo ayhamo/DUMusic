@@ -90,20 +90,25 @@ class BeatAccuracyTest {
     }
 
     @Test
-    fun aVoiceIsHeardWhereItIs() {
-        val case = rulebook("analysis-cases.json").rows("synthetic").first { it["name"] == "voice-section" }
-        val a = measure("voice-section", MadeSong.of(case["song"] as Map<*, *>)).found
-        var both = 0
-        var either = 0
-        for (w in a.vocals) for ((i, v) in w.curve.withIndex()) {
-            val t = w.startSec + i / w.fps
-            if (abs(t - 22.2) < 0.25 || abs(t - 44.4) < 0.25) continue
-            val found = v >= 0.25
-            val sung = t in 22.2..44.4
-            if (found && sung) both++
-            if (found || sung) either++
+    fun aVoiceIsHeardWhereItIsAndNowhereElse() {
+        val rules = rulebook("analysis-cases.json")
+        for (case in rules.rows("synthetic").filter { "vocals" in it["check"] as List<*> }) {
+            val song = case["song"] as Map<*, *>
+            val voice = (song["voice"] as? List<*>).orEmpty().map { v -> (v as List<*>).map { (it as Number).toDouble() } }
+            val a = measure(case["name"] as String, MadeSong.of(song)).found
+            var both = 0
+            var either = 0
+            for (w in a.vocals) for ((i, v) in w.curve.withIndex()) {
+                val t = w.startSec + i / w.fps
+                if (voice.any { (from, to) -> abs(t - from) < 0.25 || abs(t - to) < 0.25 }) continue
+                val found = v >= 0.25
+                val sung = voice.any { (from, to) -> t >= from && t < to }
+                if (found && sung) both++
+                if (found || sung) either++
+            }
+            val share = if (either == 0) 1.0 else both.toDouble() / either
+            println("VOCALS ${case["name"]}: $share of $either frames")
+            assertTrue(share >= 0.8, "${case["name"]}: $share")
         }
-        println("VOCALS overlap ${both.toDouble() / either}")
-        assertTrue(both.toDouble() / either >= 0.8)
     }
 }

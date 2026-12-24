@@ -9,7 +9,7 @@ package fork.analysis
 
 import fork.automix.plan.ForkV2Analysis.BeatSide
 import fork.automix.plan.ForkV2Analysis.VocalWindow
-import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 
 /** Beat This! (CPJKU, ISMIR 2024): how likely each of [frames] frames is a beat, and a bar's first beat. */
@@ -19,13 +19,10 @@ interface BeatModel {
     fun run(bands: FloatArray, frames: Int): Curves
 }
 
-/** Open-Unmix's vocals model (Inria, SigSep): the vocals' part of each magnitude of a window of [VocalSinger.FRAMES]. */
+/** FireRedVAD's audio event model (FireRedTeam): how much speech, singing and music there is, every 10 ms. */
 interface VocalModel {
-    /**
-     * [fill] writes the mix's magnitudes and [read] gets them with the vocals' ones, at index
-     * (channel * bins + bin) * [VocalSinger.FRAMES] + frame.
-     */
-    fun run(fill: (put: (Int, Float) -> Unit) -> Unit, read: (mix: (Int) -> Float, vocals: (Int) -> Float) -> Unit)
+    /** [features] from [VocalFeatures]; three values a frame, speech, singing and music. */
+    fun run(features: FloatArray, frames: Int): FloatArray
 }
 
 /** Runs the beat model over a stretch of a song, half a minute at a time as it was trained. */
@@ -65,40 +62,37 @@ internal class BeatFinder(private val model: BeatModel) {
 /** How much of the singing range (200 Hz to 4 kHz) is voice, over windows at the song's start and end. */
 internal class VocalSinger(private val model: VocalModel) {
     fun voice(song: SongAudio, from: Double): VocalWindow {
-        val stereo = song.stereo(VocalSpectrogram.RATE, from, from + WINDOW_SEC)
-        val frames = VocalSpectrogram.frames(stereo.size / 2)
-        val share = FloatArray(frames)
-        model.run(
-            fill = { put -> VocalSpectrogram.of(stereo) { c, bin, f, v -> put((c * VocalSpectrogram.BINS + bin) * FRAMES + f, v) } },
-            read = { mix, vocals ->
-                for (f in 0 until frames) {
-                    var sum = 0.0
-                    var count = 0
-                    for (c in 0..1) for (bin in LOWEST..HIGHEST) {
-                        val i = (c * VocalSpectrogram.BINS + bin) * FRAMES + f
-                        val whole = mix(i)
-                        val part = vocals(i)
-                        if (whole <= 1e-6f || part.isNaN()) continue
-                        sum += (part / whole).coerceIn(0f, 1f)
-                        count++
-                    }
-                    share[f] = if (count > 0) (sum / count).toFloat() else 0f
-                }
-            },
-        )
+        val stereo = song.stereo(VocalFeatures.RATE, from, from + WINDOW_SEC)
         return VocalWindow().apply {
             startSec = from
-            fps = VocalSpectrogram.RATE.toDouble() / VocalSpectrogram.HOP
-            curve = share
+            fps = CURVE_RATE
+            curve = curve(FloatArray(stereo.size / 2) { (stereo[2 * it] + stereo[2 * it + 1]) / 2 })
+        }
+    }
+
+    /** A window's curve from its samples at [VocalFeatures.RATE]. */
+    fun curve(mono: FloatArray): FloatArray {
+        val frames = VocalFeatures.frames(mono.size)
+        val out = model.run(VocalFeatures.of(mono), frames)
+        val sung = DoubleArray(frames) { sung(max(out[3 * it], out[3 * it + 1]).toDouble()) }
+        return FloatArray(CURVE_SIZE) { k ->
+            val at = (k / CURVE_RATE * VocalFeatures.RATE / VocalFeatures.HOP - FRAME_CENTRE).coerceIn(0.0, frames - 1.0)
+            val i = at.toInt()
+            val next = min(i + 1, frames - 1)
+            (sung[i] + (sung[next] - sung[i]) * (at - i)).toFloat()
         }
     }
 
     companion object {
-        /** The model's fixed input length. */
-        const val FRAMES = 960
         const val WINDOW_SEC = 958 * 1024 / 44_100.0
-        private const val LOWEST = 200 * VocalSpectrogram.SIZE / VocalSpectrogram.RATE
-        private val HIGHEST = ceil(4000.0 * VocalSpectrogram.SIZE / VocalSpectrogram.RATE).toInt()
+        const val CURVE_RATE = 44_100 / 1024.0
+        const val CURVE_SIZE = 959
+
+        /** Frame i stands for the 25 ms from i x 10 ms on. */
+        private const val FRAME_CENTRE = 1.25
+
+        /** The model's 0.5 is the planner's 0.25. */
+        internal fun sung(p: Double) = if (p < 0.5) p / 2 else 0.25 + (p - 0.5) * 1.5
 
         /** Two windows from the song's start and up to three before its end, never overlapping. */
         fun windows(seconds: Double): List<Double> =

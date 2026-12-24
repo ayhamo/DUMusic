@@ -65,8 +65,7 @@ class SavedTransitionsTest {
     }
 
     /**
-     * A loop from our own beats, key and loudness. Only who sings is set by hand: Open-Unmix takes these made drums for a
-     * voice about 30% of the time, as the rulebook's "no-voice" case notes too.
+     * A loop from our own beats, key and loudness. Who sings is set by hand, to have both cases.
      */
     @Test
     fun songsWithoutSingingCanLoop() {

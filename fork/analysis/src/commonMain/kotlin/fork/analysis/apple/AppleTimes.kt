@@ -81,8 +81,9 @@ object AppleTimes {
             a.headBeats = side(beats, bars, 0.0, headTo)
         }
         val tail = grid(beats.filter { it >= tailFrom }.toDoubleArray(), bars)?.takeIf(::steady)
-        if (tail != null && length > WINDOW_SEC) {
-            a.tailBeats = side(beats, bars, tailFrom, length)
+        if (tail != null) {
+            // a song of one window has no beats of its own for the end, but its grid holds there too
+            if (length > WINDOW_SEC) a.tailBeats = side(beats, bars, tailFrom, length)
             a.tailGrid = tail
         }
         writeKey(apple, a)
@@ -178,7 +179,7 @@ object AppleTimes {
     private const val WINDOW_SEC = 59.0
     private const val STEADY = 0.6
     private const val KEY_CONFIDENCE = 0.8
-    private const val VOICE_FPS = 10.0
+    const val VOICE_FPS = 10.0
     private val ROOTS = listOf("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 
     /** On our vocal curve's scale, where 0.25 and over counts as sung. */
