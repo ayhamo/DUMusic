@@ -33,7 +33,9 @@ object BestMix {
     /** Two copies of one song. */
     private const val SAME_SONG = 1000.0
     private const val PLAN_FAILED = 40.0
-    private const val PLAN_WITH_WARNINGS = 4.0
+
+    /** A drop-in, a muffle or a blend with a warning. */
+    private const val LESSER_BLEND = 4.0
 
     /** Null: too few of [songs] have a summary. [before]: the song playing. [plan]: the planner's cost of a pair. */
     fun sort(songs: List<Song>, before: Song?, plan: ((from: String, to: String) -> Double)?): Result? {
@@ -64,13 +66,13 @@ object BestMix {
 
     /** What the planner makes of a pair, as a cost. */
     fun planCost(fromId: String, toId: String, from: ForkV2Analysis, to: ForkV2Analysis): Double {
-        val p = ForkV2Automix.planShown(fromId, toId, from, to, from.durationSec, pos = 30.0).plan
+        val p = ForkV2Automix.planShown(fromId, toId, from, to, from.durationSec, pos = 30.0, history = false).plan
         return when {
             p.style == "loop" -> 0.0
             p.fallback || p.handoff -> 20.0
             p.bridge -> 8.0
             p.style == "crossfade" || p.style == "filter" || p.shape == "echo" -> 12.0
-            p.style == "blend" -> if (p.warnings.isNullOrEmpty()) 0.0 else PLAN_WITH_WARNINGS
+            p.style == "blend" -> if (p.shape == null && p.warnings.isNullOrEmpty()) 0.0 else LESSER_BLEND
             else -> 20.0
         }
     }
@@ -88,7 +90,7 @@ object BestMix {
         }
 
         val planned get() = asked.size
-        val onTheBeat get() = steps().count { asked.getOrElse(it) { PLAN_FAILED } <= PLAN_WITH_WARNINGS }
+        val onTheBeat get() = steps().count { asked.getOrElse(it) { PLAN_FAILED } <= LESSER_BLEND }
 
         /** Neighbours in the path; -1 is the song before the run. */
         private fun steps() = order.indices.map { k -> (if (k > 0) order[k - 1] else -1) to order[k] }

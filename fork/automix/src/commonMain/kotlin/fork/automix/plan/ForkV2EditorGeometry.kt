@@ -165,7 +165,7 @@ object ForkV2EditorGeometry {
     /**
      * [ov]'s window with [side] set to [pos] ([out]: A's mix-out). The other side is saved too, where
      * the plan has it now ([planOut], [planIn] song seconds), unsnapped: with one side saved the
-     * planner would still move the other (B's skip cap, the vocal re-route), so B's mix-in could jump
+     * planner would still move the other (B's skip cap), so B's mix-in could jump
      * bars under a 10 ms nudge of A (editor.md §6). Returns (out, in).
      */
     fun windowWith(

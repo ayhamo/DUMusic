@@ -80,8 +80,7 @@ class ForkV2SpecFixturesTest {
 
     /**
      * versions.md "Tempo too far apart" and "Where the blend sits" (automix_fixtures.mjs, spec):
-     * Stereo Love plays a filter mix, Unethical and Poker Face an echo out; Vaina Loca's blend ends where
-     * its outro begins (163.5 s) and starts before Classic's 160.98 s.
+     * Stereo Love plays a filter mix, Unethical and Poker Face an echo out.
      */
     @Test
     fun automixV2PlacesTheBlendAndMixesUnmatchedTempos() {
@@ -97,14 +96,8 @@ class ForkV2SpecFixturesTest {
                 assertTrue(got == w, "$n under v3 must play ${if (w == "echo") "an echo out" else "a $w"}, plays $got")
                 checked++
             }
-            if (n.startsWith("1-")) {
-                val a = blend["anchor"] as Map<String, Any?>?
-                val out = blend["mixOutTrackTime"] as Double
-                assertTrue(a?.get("kind") == "outro" && abs((a["sec"] as Double) - 163.53) < 0.1 && out < 160.98, "$n: the blend must end on the outro (163.5 s), starting before 160.98 s; got $a from $out")
-                checked++
-            }
         }
-        assertTrue(checked == 4, "all four rule pairs present")
+        assertTrue(checked == 3, "all three rule pairs present")
     }
 
     /**
@@ -234,7 +227,7 @@ class ForkV2SpecFixturesTest {
         s.version = version
         // as captured, the extension plans the blend without sung spans (nothing primed); with
         // lyrics it primes both songs' spans, which its blend planner reads (lyricSpans, carved); the loop reads loopSung
-        var blend = ForkV2Planner.plan(s, a["id"] as String?, b["id"] as String?, from, to, from.durationSec, pos, earliest, if (lyrics == null) null else sung)
+        val blend = ForkV2Planner.plan(s, a["id"] as String?, b["id"] as String?, from, to, from.durationSec, pos, earliest, if (lyrics == null) null else sung)
 
         val cur = ForkV2Planner.asOutgoing(from)
         val loop: Any?
@@ -249,16 +242,9 @@ class ForkV2SpecFixturesTest {
         val m = LinkedHashMap<String, Any?>()
         m["pos"] = pos
         m["earliest"] = earliest
-        // what plays: the loop mix when it found bars (Automix v2: and it scores over the blend)
-        val choice = ForkV2Planner.loopOrBlend(version, blend, lp)
-        // Automix v2 with no loop mix: the curator blend (analysis-cases.md "The curator blend"), chosen after
-        // the loop-or-blend score, which keeps the usual blend's numbers (automix_fixtures.mjs)
-        if (version == 3 && !choice.loop) {
-            s.curator = true
-            blend = ForkV2Planner.plan(s, a["id"] as String?, b["id"] as String?, from, to, from.durationSec, pos, earliest, if (lyrics == null) null else sung)
-        }
-        m["plays"] = if (choice.loop) "loop" else blend.style
-        if (choice.why != null) m["choice"] = choice.why
+        // what plays: the loop mix when it found bars
+        val plays = lp != null && lp.none == null
+        m["plays"] = if (plays) "loop" else blend.style
         m["loop"] = loop
         m["blend"] = blendJson(blend)
         return m
@@ -350,7 +336,7 @@ class ForkV2SpecFixturesTest {
             m["reason"] = p.reason
             m["v2"] = p.v2
             m["clash"] = p.clash
-            m["rerouted"] = p.rerouted
+            m["rerouted"] = null
             p.anchor?.let { m["anchor"] = anchorJson(it) }
             m["mixOutTrackTime"] = p.mixOutTrackTime
             m["durationSec"] = p.durationSec
@@ -367,7 +353,6 @@ class ForkV2SpecFixturesTest {
         m["style"] = p.style
         if (p.shape != null) m["shape"] = p.shape
         p.anchor?.let { m["anchor"] = anchorJson(it) }
-        if (p.curator) m["curator"] = true
         p.echo?.let { m["echo"] = linkedMapOf("beats" to it.beats.toDouble(), "delaySec" to it.delaySec, "feedback" to it.feedback, "cutSec" to it.cutSec) }
         if ("muffle" == p.shape) m["muffleLead"] = p.muffleLead
         m["fallback"] = p.fallback
@@ -404,8 +389,8 @@ class ForkV2SpecFixturesTest {
         }
         m["v2"] = p.v2
         m["clash"] = p.clash
-        m["rerouted"] = p.rerouted
-        m["vocalsBy"] = p.vocalsBy
+        m["rerouted"] = null
+        m["vocalsBy"] = null
         m["keyClash"] = p.keyClash
         m["mixOutTrackTime"] = p.mixOutTrackTime
         m["durationSec"] = p.durationSec

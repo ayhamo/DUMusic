@@ -1,0 +1,131 @@
+/*
+ * MusicFork, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the MusicFork authors
+ *
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
+ */
+package fork.automix.plan
+
+import java.io.File
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+import org.junit.Assume
+
+class ForkV2BestSpotTest {
+    /** 120 BPM from 0.4 s, 200 s long, 40 s of intro, bass and singing where asked. */
+    private fun song(bass: ((Double) -> Boolean)? = { true }, key: String = "C major", sung: (Int) -> Boolean = { false }) = ForkV2Analysis().apply {
+        bpm = 120.0
+        beatIntervalSec = 0.5
+        firstDownbeatSec = 0.4
+        gridConfidence = 1.0
+        durationSec = 200.0
+        energyCurve = DoubleArray(25) { 1.0 }
+        energy = 1.0
+        introEndSec = 24.0
+        outroStartSec = 180.0
+        tailGridKnown = false
+        keyName = key
+        keyConfidence = 0.9
+        vocals.add(ForkV2Analysis.VocalWindow().also { it.startSec = 0.0; it.fps = 1.0; it.curve = FloatArray(200) { t -> if (sung(t)) 1f else 0f } })
+        if (bass != null) {
+            fun curve(value: (Double) -> Double) = mapOf("start" to 0.0, "step" to 0.1, "values" to List(2000) { value(it / 10.0) })
+            val curves = ForkV2Analysis.fromJson(mapOf("bassCurve" to curve { if (bass(it)) 1.0 else 0.0 }, "loudnessCurve" to curve { -10.0 }))
+            bassCurve = curves.bassCurve
+            loudnessCurve = curves.loudnessCurve
+        }
+    }
+
+    private fun plan(a: ForkV2Analysis, b: ForkV2Analysis, ov: String? = null, bars: Int = 0, pos: Double = 20.0): ForkV2Planner.Plan {
+        ForkV2Moves.clear()
+        return ForkV2Planner.plan(ForkV2Automix.settings(bars), "a", "b", a, b, 200.0, pos, pos + 4.5, null, ov?.let { ForkV2MixOverride.fromJson(ForkV2Json.parse(it)) })
+    }
+
+    private fun ForkV2Planner.Plan.plain() = style == "blend" && shape == null
+
+    @Test
+    fun `the blend moves off a stretch where neither song has bass`() {
+        val usual = plan(song(), song())
+        val p = plan(song({ it < 175 }), song())
+        assertTrue(usual.plain() && p.plain(), "$usual / $p")
+        assertTrue(p.mixOutTrackTime + p.durationSec / 2 <= 177.1, "$p")
+    }
+
+    @Test
+    fun `two songs that sing all through get the ladder and never a blend`() {
+        val p = plan(song(sung = { true }), song(sung = { true }))
+        assertTrue(!p.plain(), "$p")
+    }
+
+    @Test
+    fun `songs without curves get a plain blend of 4 bars at the end`() {
+        val p = plan(song(null), song())
+        assertTrue(p.plain() && p.bars == 4, "$p")
+        assertTrue(p.mixOutTrackTime > 185, "$p")
+    }
+
+    @Test
+    fun `clashing keys get a shorter blend`() {
+        assertEquals(8, plan(song(), song()).bars)
+        assertEquals(4, plan(song(), song(key = "F# major")).bars)
+    }
+
+    @Test
+    fun `a length the user set is searched at that length and a placed mix is not moved`() {
+        assertEquals(16, plan(song(), song(), bars = 16).bars)
+        assertEquals(4, plan(song(), song(), """{"v":1,"bars":4}""").bars)
+        assertEquals(170.4, plan(song({ it < 165 }), song(), """{"v":1,"bars":8,"window":{"out":{"sec":170.4}}}""").mixOutTrackTime, 0.01)
+    }
+
+    /** A preset picked without a window goes where the search puts it; a mix the user drew stays at the natural end. */
+    @Test
+    fun `a picked preset is searched and a drawn mix is not`() {
+        val a = song({ it < 175 })
+        val picked = plan(a, song(), """{"v":1,"preset":"blend"}""")
+        val searches = ForkV2BestSpot.searches
+        val drawn = plan(a, song(), """{"v":1,"preset":"custom","lanes":{"volume":"crossfade","eq":"none","effect":"none"}}""")
+        assertEquals(searches, ForkV2BestSpot.searches)
+        assertEquals("blend", picked.preset)
+        assertTrue(picked.mixOutTrackTime < drawn.mixOutTrackTime, "$picked / $drawn")
+    }
+
+    @Test
+    fun `a pair is scored once and a passed spot gives way to a later one`() {
+        val a = song()
+        val b = song()
+        val first = plan(a, b)
+        val searches = ForkV2BestSpot.searches
+        assertEquals(first.toString(), plan(a, b, pos = 21.0).toString())
+        val late = plan(a, b, pos = first.mixOutTrackTime)
+        assertEquals(searches, ForkV2BestSpot.searches)
+        assertNotEquals(first.mixOutTrackTime, late.mixOutTrackTime)
+        assertTrue(late.mixOutTrackTime >= first.mixOutTrackTime + 4.5, "$late")
+    }
+
+    /** The rulebook's cases, planned from real songs. */
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun `the shared cases`() {
+        val file = File(rulebookDir(), "automix/search-cases.json")
+        Assume.assumeTrue("an older rulebook", file.isFile)
+        val all = ForkV2Json.parse(file.readText()) as Map<String, Any?>
+        val songs = (all["analyses"] as Map<String, Any?>).mapValues { ForkV2Analysis.fromJson(it.value as Map<String, Any?>) }
+        val cases = all["cases"] as List<Map<String, Any?>>
+        val wrong =
+            cases.mapNotNull { c ->
+                ForkV2Moves.clear()
+                val from = c["from"] as String
+                val to = c["to"] as String
+                val a = songs.getValue(from)
+                val p = ForkV2Planner.plan(ForkV2Automix.settings(), from, to, a, songs.getValue(to), a.durationSec, (all["pos"] as Number).toDouble(), (all["earliest"] as Number).toDouble(), null, null)
+                val want = c["after"] as Map<String, Any?>
+                fun off(key: String, got: Double) = abs((want[key] as Number).toDouble() - got)
+                val right = ForkV2Moves.moveOf(p) == want["kind"] && off("bars", p.bars.toDouble()) == 0.0 && off("mixOut", p.mixOutTrackTime) <= 0.05 &&
+                    off("mixIn", p.mixInTrackTime) <= 0.05 && off("durationSec", p.durationSec) <= 0.05 && (p.tools?.moves ?: emptyList<String>()) == want["tools"]
+                if (right) null else "$from > $to: $p, not $want"
+            }
+        assertTrue(cases.size >= 26 && wrong.isEmpty(), wrong.joinToString("\n"))
+    }
+}

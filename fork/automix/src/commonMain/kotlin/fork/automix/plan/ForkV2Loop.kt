@@ -15,7 +15,7 @@ import kotlin.math.sqrt
 
 /** The loop mix as the players get it: whole bars of both songs loop while the tempo goes from one song's to the other's. */
 object ForkV2Loop {
-    /** The loop mix for a pair, or null when a blend plays: nothing to loop, another transition saved, or the blend is better. [refused] is told why a picked one can't play. */
+    /** The loop mix for a pair, or null when a blend plays: nothing to loop, or another transition saved. [refused] is told why a picked one can't play. */
     internal fun plan(
         fromId: String,
         toId: String,
@@ -39,7 +39,6 @@ object ForkV2Loop {
         val loop = ForkV2Planner.planLoopMix(3, out, loudness(from), to, loudness(to), pos + ForkV2Planner.LOOP_SETUP_SEC, ForkV2Sung.liveLoopSung(fromId, toId)) ?: return no("no steady beat")
         loop.none?.let { return no(it) }
         val blend = ForkV2Planner.plan(settings, fromId, toId, from, to, durationSec, pos, pos + ForkV2Automix.LATCH_LEAD_SEC, ForkV2Sung.liveSung(fromId, toId))
-        if (!picked && !ForkV2Planner.loopOrBlend(3, blend, loop).loop) return null
         val plan = blend.copy()
         plan.style = "loop"
         plan.shape = null

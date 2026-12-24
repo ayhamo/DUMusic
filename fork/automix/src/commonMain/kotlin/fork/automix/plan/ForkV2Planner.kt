@@ -45,23 +45,16 @@ object ForkV2Planner {
         var speedIn = 1.0
 
         /**
-         * Ask for the curator blend (analysis-cases.md "The curator blend" [all]; automix.js plan's `curator`,
-         * extension): Automix v2's beat-matched blend, when Auto didn't pick the loop mix, placed as
-         * Spotify's playlist editors place theirs. The planner falls back to the usual blend where it doesn't
-         * fit; [Plan.curator] says which it got. [ForkV2Planner.planAuto] asks for it as the players do.
-         */
-        var curator = false
-
-        /**
          * A length the user picked for this pair, in bars (0: none). Whichever move Automix picks plays at it (editor.md §6
          * "A length picked is kept", ruled 2026-11-26 [all]): a blend with no weak-grid cap, a filter mix with no 8-bar
          * cap, a drop-in, an echo out, a bridge, a hand-over or a crossfade. Only the loop mix keeps its own length.
          */
         internal var pinned = 0
 
-        /** Look for a spot without a hole in the bass, at most [mostBars] bars long (0: any length); [planAuto] asks ([ForkV2QuietGap]). */
-        internal var closeGap = false
-        internal var mostBars = 0
+        /** Whether the mixes heard before count ("No effect three times in a row", [ForkV2Moves]). */
+        internal var history = true
+
+        internal fun avoidedMove(): String? = if (history) ForkV2Moves.avoidedMove() else null
 
         internal val speeds: Boolean get() = ForkSongSpeed.off1(speedOut) || ForkSongSpeed.off1(speedIn)
 
@@ -74,9 +67,6 @@ object ForkV2Planner {
         var out: Array<DoubleArray>? = null
         var `in`: Array<DoubleArray>? = null
     }
-
-    /** The seconds with neither song's bass, before and after a plan moved for them. */
-    class QuietGap(val was: Double, val now: Double)
 
     class Plan {
         /** blend | filter | crossfade | loop */
@@ -121,9 +111,6 @@ object ForkV2Planner {
         /** Automix v2's own placement (versions.md "Where the blend sits"), or null: the natural point. */
         var anchor: Anchor? = null
 
-        /** The curator blend (analysis-cases.md "The curator blend"; plan.schema.json `curator`): false, the usual blend. */
-        var curator = false
-
         /** The echo out's delay line (editor.md §5), with shape "echo". */
         var echo: Echo? = null
         var muffleLead = Double.NaN
@@ -134,12 +121,8 @@ object ForkV2Planner {
         var harmonic: Harmonic? = null
         var trim: Trim? = null
         var clash = 0.0
-        var rerouted: String? = null
-        var vocalsBy: String? = null
         var keyClash: String? = null
 
-        /** The hole in the bass this plan was moved for (plan.schema.json `quietGap`; [ForkV2QuietGap]), or null. */
-        var quietGap: QuietGap? = null
         var mixOutTrackTime = 0.0
         var durationSec = 0.0
         var mixInTrackTime = 0.0
@@ -220,7 +203,6 @@ object ForkV2Planner {
             p.bridge = bridge
             p.shape = shape
             p.anchor = anchor
-            p.curator = curator
             p.echo = echo
             p.muffleLead = muffleLead
             p.subBassContrast = subBassContrast
@@ -230,10 +212,7 @@ object ForkV2Planner {
             p.harmonic = harmonic
             p.trim = trim
             p.clash = clash
-            p.rerouted = rerouted
-            p.vocalsBy = vocalsBy
             p.keyClash = keyClash
-            p.quietGap = quietGap
             p.mixOutTrackTime = mixOutTrackTime
             p.durationSec = durationSec
             p.mixInTrackTime = mixInTrackTime
@@ -280,10 +259,7 @@ object ForkV2Planner {
             }
             if (v2 && style != "crossfade") {
                 b.append(forkV2Format(" [AutoDJ: both sing %d%%", jround(clash * 100)))
-                if (vocalsBy != null) b.append(" (").append(vocalsBy).append(')')
-                if (rerouted != null) b.append("; ").append(rerouted)
-                if (keyClash != null) b.append("; keys clash (").append(keyClash).append("), short blend")
-                quietGap?.let { b.append(forkV2Format("; no bass for %.2f s, moved to %.2f s", it.was, it.now)) }
+                if (keyClash != null) b.append("; keys clash (").append(keyClash).append(")")
                 b.append(']')
             }
             return b.toString()
@@ -344,7 +320,7 @@ object ForkV2Planner {
         downbeatAtOrBefore(g, cur.durationSec - g.barSec - dur)
 
     // ───────── Auto blend length ─────────
-    internal val AUTO_BAR_CHOICES = intArrayOf(32, 16, 8, 4)
+    internal val AUTO_BAR_CHOICES = intArrayOf(16, 8, 4)
     internal const val AUTO_BEATS = 16
     internal const val AUTO_MAX_SEC = 12.0
     internal const val AUTO_CALM_MAX_SEC = 16.0
@@ -365,36 +341,35 @@ object ForkV2Planner {
         return sum / (i1 - i0 + 1) / a.energy
     }
 
-    /**
-     * Automix v2's long intro (versions.md "Auto's tools" rule 7, the user 2026-12-15 [all]; automix.js autoBars,
-     * extension): an intro of [LONG_INTRO_BARS] or more of B's bars past its first downbeat holds a window twice
-     * as long, the caps 12 s and 16 s becoming [LONG_MAX_SEC] and [LONG_CALM_MAX_SEC]. Spotify's DJs blend over a long
-     * intro for 16 bars where Auto's 16 beats left most of it unheard; 40% of the next song stays the limit.
-     */
-    internal const val LONG_INTRO_BARS = 16
-    internal const val LONG_MAX_SEC = 16.0
-    internal const val LONG_CALM_MAX_SEC = 32.0
-
-    internal fun autoBars(cur: ForkV2Analysis, next: ForkV2Analysis, g: Grid, entrySec: Double, filter: Boolean, v3: Boolean = false): Int {
+    /** Both songs under [CALM_ENERGY] of their usual energy where they meet. */
+    internal fun bothCalm(cur: ForkV2Analysis, next: ForkV2Analysis, g: Grid, entrySec: Double): Boolean {
         val window = ENERGY_WINDOW_BEATS * g.beatSec
         val exit = cur.durationSec - g.barSec
         val out = energyShare(cur, exit - window, exit)
         val into = energyShare(next, entrySec, entrySec + window)
-        val calm = !out.isNaN() && !into.isNaN() && out < CALM_ENERGY && into < CALM_ENERGY
-        // (rule 7: Automix v2's own blend only, never a filter mix; B's bar on its own grid)
-        val inBar = if (next.beatIntervalSec > 0) next.beatIntervalSec * 4 else 0.0
-        val long = v3 && !filter && inBar > 0 && next.introEndSec > 0 && next.introEndSec - entrySec >= LONG_INTRO_BARS * inBar - 1e-6
-        val beats = AUTO_BEATS * (if (calm) 2 else 1) * (if (long) 2 else 1)
+        return !out.isNaN() && !into.isNaN() && out < CALM_ENERGY && into < CALM_ENERGY
+    }
+
+    /** So many bars of intro in the next song hold a longer blend. */
+    internal const val LONG_INTRO_BARS = 16
+
+    /**
+     * The length without a searched spot ([ForkV2BestSpot]): the filter mix's, the fallback ladder's and a picked preset's.
+     * [longer]: a preset picked without a length, which plays twice as long over a long intro.
+     */
+    internal fun autoBars(cur: ForkV2Analysis, next: ForkV2Analysis, g: Grid, entrySec: Double, filter: Boolean, longer: Boolean = false): Int {
+        val calm = bothCalm(cur, next, g, entrySec)
+        val long = longer && next.beatIntervalSec > 0 && next.introEndSec - entrySec >= LONG_INTRO_BARS * BEATS_PER_BAR * next.beatIntervalSec - 1e-6
+        val seconds = if (filter) AUTO_FILTER_MAX_SEC else if (calm) AUTO_CALM_MAX_SEC else AUTO_MAX_SEC
         val cap = min(
-            min(beats * g.beatSec, if (filter) AUTO_FILTER_MAX_SEC else if (long) (if (calm) LONG_CALM_MAX_SEC else LONG_MAX_SEC) else if (calm) AUTO_CALM_MAX_SEC else AUTO_MAX_SEC),
+            min(AUTO_BEATS * (if (calm) 2 else 1) * (if (long) 2 else 1) * g.beatSec, if (long) (if (calm) 32.0 else 16.0) else seconds),
             if (next.durationSec > 0) next.durationSec * MAX_NEXT_SHARE else Double.POSITIVE_INFINITY,
         )
-        for (b in AUTO_BAR_CHOICES) if (b * g.barSec <= cap + 1e-6) return b
-        return AUTO_BAR_CHOICES[AUTO_BAR_CHOICES.size - 1]
+        return AUTO_BAR_CHOICES.firstOrNull { it * g.barSec <= cap + 1e-6 } ?: AUTO_BAR_CHOICES.last()
     }
 
     internal fun requestedBars(s: Settings, cur: ForkV2Analysis, next: ForkV2Analysis, g: Grid, entrySec: Double, filter: Boolean): Int =
-        if (s.bars <= 0) autoBars(cur, next, g, entrySec, filter, s.version == 3) else s.bars
+        if (s.bars <= 0) autoBars(cur, next, g, entrySec, filter) else s.bars
 
     /**
      * A length picked ([Settings.pinned]) in seconds: its bars on A's end grid, else on A's own tempo, over A's playlist
@@ -483,10 +458,11 @@ object ForkV2Planner {
             p.pinned = pinned
             p.speedOut = s.speedOut
             p.speedIn = s.speedIn
-            s = p // (no curator: a length asked for wins)
+            p.history = s.history
+            s = p
         }
         val warnings = ArrayList<String>()
-        val p = planFor(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov, warnings, s.curator)
+        val p = planFor(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov, warnings)
         // The songs' speeds go on the plan before its curves are built, so the curves' tempo shows them (extension L2;
         // automix.js plan sets them before blendCurves). They were only set further down, after the curves, which then
         // drew x1 for a filter mix or crossfade at a playlist speed and glided B back to x1. The block below sets the same.
@@ -674,7 +650,6 @@ object ForkV2Planner {
     private fun planFor(
         s: Settings, fromId: String?, toId: String?, from: ForkV2Analysis?, to: ForkV2Analysis?, durationSec: Double,
         pos: Double, earliest: Double, sungIn: Sung?, pick: ForkV2MixOverride?, warnings: MutableList<String>,
-        curatorAsk: Boolean = false,
     ): Plan {
         val both = from != null && to != null
         val cur: ForkV2Analysis
@@ -749,9 +724,7 @@ object ForkV2Planner {
         toGrid!!
 
         val ratio = played(fromGrid.bpm, toGrid.bpm)
-        // v2: never more than V2_MAX_STRETCH of speed-up, never two 808 styles at once, never
-        // keys that clash badly; it can't beatmatch those, so it hands over instead (an override
-        // is the user's choice: the style gates warn instead)
+        // v2: never more than V2_MAX_STRETCH of speed-up (an override is the user's choice: played, with a warning)
         if (v3 && !asked && stretchOf(ratio) > V2_MAX_STRETCH) {
             val why = "tempos " + jround(stretchOf(ratio) * 100) + "% apart (v2 stretches at most " + jround(V2_MAX_STRETCH * 100) + "%)"
             // (a length alone, "Auto, 8 bars": Auto's own move at that length, editor.md §6 "A length picked is kept")
@@ -761,15 +734,10 @@ object ForkV2Planner {
             return overlap(s, cur, next, fromGrid, pick, earliest, why, warnings)
         }
         val contrast = subBassContrast(cur, next)
-        if (v3 && contrast >= V2_SUB_BASS_VETO) {
-            if (!forced) return echoOrHandoff(s, cur, next, fromGrid, toGrid, pos, earliest, "different sub-bass styles (" + forkV2Format("%.2f", contrast) + " apart)", sung)
-            warnings.add("the productions clash (sub-bass " + forkV2Format("%.2f", contrast) + " apart)")
-        }
+        val bassClash = v3 && contrast >= V2_SUB_BASS_VETO
+        if (bassClash && forced) warnings.add("the productions clash (sub-bass " + forkV2Format("%.2f", contrast) + " apart)")
         val harmonic = if (v3) harmonicEvidence(cur, next) else null
-        if (harmonic != null && harmonic.severeClash) {
-            if (!forced) return echoOrHandoff(s, cur, next, fromGrid, toGrid, pos, earliest, "the keys clash (" + cur.keyName + " → " + next.keyName + ", " + forkV2Js(harmonic.score) + ")", sung)
-            warnings.add("the keys clash (" + cur.keyName + " → " + next.keyName + ")")
-        }
+        if (harmonic != null && harmonic.severeClash && forced) warnings.add("the keys clash (" + cur.keyName + " → " + next.keyName + ")")
         // (Classic's limits: +25%, -10%. Automix v2's is V2_MAX_STRETCH above, either way: over 4% its glide
         // slows a song only at its quiet end, so -10% to -12% plays as its glide too)
         if (!asked && !v3 && !stretchAllowed(ratio)) {
@@ -799,17 +767,19 @@ object ForkV2Planner {
         val outRate = if (sp) s.speedOut else if (gliding) 1.0 else if (sync || ratio >= 1) 1.0 else 1 / ratio
         val rampBeats = if (!sp && outRate > 1.0001) ceil((outRate - 1) / TEMPO_STEP_PER_BEAT).toInt() else 0
         val rampSongSec = rampBeats * fromGrid.beatSec
-        // Automix v2: a shorter blend by its own key score
-        val keyClash = if (v3) (if (harmonic!!.shortBlend) cur.keyName + " → " + next.keyName + ", " + forkV2Js(harmonic.score) else null)
-        else null
-        val pinnedBars = pick != null && pick.pinnedBars() > 0
-        // the curator blend (analysis-cases.md "The curator blend"): only Auto's own blend on Automix v2, nothing
-        // picked or set for its length, keys both trusted and not clashing, a song of 2 min or more (fallbacks 1
-        // and 3; 2 and 4 are below). A fallback is the usual blend exactly: planned again without the ask.
-        val curator = curatorAsk && v3 && !forced && !pinnedBars && s.bars == 0 && pick?.out == null && pick?.`in` == null &&
-            keyClash == null && (harmonic?.confidence ?: 0.0) >= TRUSTED_KEY && musicEnd(cur).durationSec >= CURATOR_MIN_SONG_SEC
-        fun usual(): Plan = planFor(s, fromId, toId, from, to, durationSec, pos, earliest, sungIn, pick, warnings, false)
-        val bars = if (curator) CURATOR_BARS else if (keyClash != null && !pinnedBars) keyClashBars(fromGrid) else requestedBars(s, cur, next, fromGrid, toGrid.downbeatSec, false).let { if (s.mostBars > 0) min(s.mostBars, it) else it }
+        val inPerOut = if (gliding) 1 / glideQ else rate / outRate
+        val keyClash = if (harmonic?.shortBlend == true) cur.keyName + " → " + next.keyName + ", " + forkV2Js(harmonic.score) else null
+        // Automix v2 places its own blend with one search ([ForkV2BestSpot]); a song without the curves for it gets a plain one
+        val auto = v3 && !forced
+        // (a preset picked without a window too, at its one length; a mix placed, imported or drawn stays where it is)
+        val placedByUser = forced && (pick!!.out != null || pick.`in` != null || pick.preset == "custom" || pick.gridBpm > 0)
+        val searched = v3 && !placedByUser && ForkV2BestSpot.canSearch(cur, next)
+        val bars = when {
+            s.bars > 0 -> s.bars
+            auto && !searched -> PLAIN_BLEND_BARS
+            keyClash != null -> keyClashBars(fromGrid)
+            else -> autoBars(cur, next, fromGrid, toGrid.downbeatSec, false, longer = v3 && forced)
+        }
         // a length picked on a grid too weak to beat-match that many bars (effectiveBlendBars would cut it): the length
         // kept, played without beat match, as for no grid (editor.md §6 "A length picked is kept", ruled 2026-11-26 [all];
         // extension). Automix's own lengths keep the cut.
@@ -818,24 +788,20 @@ object ForkV2Planner {
             warnings.add("$why: plays without beat match")
             return overlap(s, cur, next, fromGrid, pick, earliest, why, warnings)
         }
-        val effBars = if (s.pinned > 0) bars else effectiveBlendBars(bars, cur.gridConfidence, next.gridConfidence)
+        val first = earliest + rampSongSec
+        val lo = max(first, pos + rampSongSec)
+        val gridBars = if (s.pinned > 0) bars else effectiveBlendBars(bars, cur.gridConfidence, next.gridConfidence)
+        val spot = if (searched) ForkV2BestSpot.find(cur, next, fromGrid, toGrid, inPerOut, lo, keyClash != null || bassClash, if (forced || s.bars > 0) gridBars else 0, sung) else null
+        val effBars = spot?.bars ?: gridBars
         val outSpan = effBars * fromGrid.barSec
         val glide = if (gliding) glideSteps(glideQ, effBars * 4, fromGrid.beatSec) else null
         val dur = glide?.total ?: (outSpan / outRate)
-        val inPerOut = if (glide != null) 1 / glideQ else rate / outRate
 
-        val first = earliest + rampSongSec
         val v2 = s.version >= 2
-        var mixOut = naturalMixOut(fromGrid, if (v2) musicEnd(cur) else cur, outSpan)
-        // Automix v2: where the blend sits, from the playing song's own shape (versions.md "Where the blend sits")
-        val anchor = if (v3 && !forced && !curator) anchoredMixOut(cur, fromGrid, outSpan, max(first, pos + rampSongSec), sung.out) else null
+        var mixOut = spot?.mixOut ?: naturalMixOut(fromGrid, if (v2) musicEnd(cur) else cur, outSpan)
+        // no spot: the fallback ladder works from the playing song's own shape (versions.md "Where the blend sits")
+        val anchor = if (auto && searched && spot == null) anchoredMixOut(cur, fromGrid, outSpan, lo, sung.out) else null
         if (anchor != null) mixOut = anchor.mixOut
-        if (curator) {
-            // the downbeat (on the song's end grid) nearest 31 s before its music ends; too early to reach: the usual blend
-            val t = musicEnd(cur).durationSec - CURATOR_LEAD_SEC
-            mixOut = fromGrid.downbeatSec + jround((t - fromGrid.downbeatSec) / fromGrid.barSec) * fromGrid.barSec
-            if (mixOut < max(first, pos + rampSongSec)) return usual()
-        }
         if (mixOut < pos + rampSongSec) mixOut = phraseAtOrAfter(fromGrid, first)
         if (mixOut < first) mixOut = downbeatAtOrAfter(fromGrid, first)
         // the editor's window (editor.md §6): A's mix-out on A's end grid, clamped to what can still play
@@ -850,8 +816,6 @@ object ForkV2Planner {
             mixOut = clampWindow(wOut.sec, first, max(first, cur.durationSec - 0.3 - lastBar(outSpan, fromGrid.barSec)), "the mix-out", warnings, fromGrid)
         }
         if (wOut != null && wOut.moved) warnings.add("the mix-out moved with a new beat grid")
-        // (the curator blend too close to the end: the usual blend, as its other fallbacks, not a hand-over)
-        if (curator && mixOut + outSpan > cur.durationSec - 0.3) return usual()
         // a placed mix-out plays its whole window, A ending inside it (editor.md §6 "A length that doesn't fit")
         val placed = wOut != null && wOut.sec >= first - 0.01
         if (!placed && mixOut + outSpan > cur.durationSec - 0.3) {
@@ -869,31 +833,13 @@ object ForkV2Planner {
         val introShort = mixIn < toGrid.downbeatSec - 1e-6
         if (mixIn < toGrid.downbeatSec) mixIn = toGrid.downbeatSec
 
-        var dj: Reroute? = null
         val wIn = if (pick != null) ForkV2MixOverride.resolveWindow(pick.`in`, toGrid) else null
         if (wIn != null) {
             mixIn = clampWindow(wIn.sec, 0.0, inRoom(next, outSpan * inPerOut), "the mix-in", warnings, toGrid)
             if (wIn.moved) warnings.add("the mix-in moved with a new beat grid")
         }
-        if (curator) {
-            // B comes in as the planner places it (its cue, at most a quarter in); both singing over more than
-            // V2_CLASH_MAX of the 8 bars, or no intro to blend over: the usual blend (fallback 2)
-            mixIn = capIncomingSkip(next, toGrid, mixIn)
-            val both = vocalOverlap(cur, next, mixOut, outSpan, mixIn, inPerOut, sung)
-            val clash = if (both.isNaN()) 0.0 else both
-            if (introShort || clash > V2_CLASH_MAX) return usual()
-            dj = Reroute().also { it.clash = clash; it.mixOut = mixOut; it.mixIn = mixIn }
-        } else if (v2 && wIn == null && wOut == null) {
-            mixIn = capIncomingSkip(next, toGrid, mixIn)
-            dj = rerouteForVocals(cur, next, fromGrid, toGrid, mixOut, mixIn, outSpan, inPerOut, max(first, pos + rampSongSec), sung, s.version)
-            mixOut = dj.mixOut
-            mixIn = dj.mixIn
-        }
-        if (s.closeGap && dj != null) {
-            dj = ForkV2QuietGap.close(cur, next, fromGrid, toGrid, dj, outSpan, inPerOut, effBars, max(first, pos + rampSongSec), sung)
-            mixOut = dj.mixOut
-            mixIn = dj.mixIn
-        }
+        if (spot != null) mixIn = spot.mixIn else if (v2 && wIn == null && wOut == null) mixIn = capIncomingSkip(next, toGrid, mixIn)
+        val clash = spot?.clash ?: if (v2) vocalOverlap(cur, next, mixOut, outSpan, mixIn, inPerOut, sung).let { if (it.isNaN()) 0.0 else it } else 0.0
         // v2: the bass changes hands on a bar where the playing song isn't mid-line
         val swap = if (v3 && effBars >= 2) vocalSafeSwap(cur, mixOut, outSpan, effBars, sung.out) else null
 
@@ -902,23 +848,17 @@ object ForkV2Planner {
         var shape: String? = null
         var shapeWhy: String? = null
         var muffleLead = Double.NaN
-        var djClash = dj?.clash ?: 0.0
         if (forced && v3) {
-            if (dj == null) {
-                val bothSing = vocalOverlap(cur, next, mixOut, outSpan, mixIn, inPerOut, sung)
-                djClash = if (bothSing.isNaN()) 0.0 else bothSing
-            }
-            if (djClash > V2_CLASH_MAX) warnings.add("both sing over " + jround(djClash * 100) + "% of the window")
-            if (introShort && wIn == null) warnings.add("no intro in the next song to blend over")
+            if (clash > V2_CLASH_MAX) warnings.add("both sing over " + jround(clash * 100) + "% of the window")
+            if (introShort && wIn == null && spot == null) warnings.add("no intro in the next song to blend over")
         }
-        if (v3 && !forced && (introShort || djClash > V2_CLASH_MAX)) {
-            val why = if (introShort) "no intro in the next song to blend over" else "both would sing " + jround(djClash * 100) + "% of a blend"
+        if (auto && spot == null && (searched || clash > V2_CLASH_MAX)) {
+            val why = if (introShort) "no intro in the next song to blend over" else if (clash > V2_CLASH_MAX) "both would sing " + jround(clash * 100) + "% of a blend" else "no good spot for a blend"
             val dBars = if (s.pinned > 0) s.pinned else DROP_IN_BARS // a length picked: the drop-in's overlap is it
             val dSpan = dBars * fromGrid.barSec
             val dGlide = if (gliding) glideSteps(glideQ, dBars * 4, fromGrid.beatSec) else null
-            val lo = max(first, pos + rampSongSec)
             val natural = naturalMixOut(fromGrid, musicEnd(cur), dSpan)
-            val avoid = ForkV2Moves.avoidedMove() // an effect heard twice running isn't picked a third time
+            val avoid = s.avoidedMove() // an effect heard twice running isn't picked a third time
             // the drop-in's exit k bars before its natural one, from [kFrom] bars while within [reach] s of music
             // (at most 12 s earlier; 24 s once no muffle fits either, V2_LAST_REACH_SEC)
             fun dropIn(kFrom: Int, reach: Double): Plan? {
@@ -940,7 +880,6 @@ object ForkV2Planner {
                 p.v2 = v2
                 p.v3 = true
                 p.clash = if (bothSing.isNaN()) 0.0 else bothSing
-                p.vocalsBy = dj?.by
                 p.keyClash = keyClash
                 p.subBassContrast = contrast
                 p.glide = if (dGlide != null) Glide(glideQ, dBars * 4, fromGrid.beatSec) else null
@@ -1009,12 +948,9 @@ object ForkV2Planner {
         p.muffleLead = muffleLead
         p.v2 = v2
         p.v3 = v3
-        p.clash = djClash
-        p.rerouted = dj?.rerouted
-        p.vocalsBy = dj?.by
+        p.clash = clash
         p.keyClash = keyClash
         p.anchor = anchor
-        p.curator = curator
         // every blend carries its glide: Classic's too, when the editor's Glide asks for one
         p.glide = if (glide != null) Glide(glideQ, effBars * 4, fromGrid.beatSec) else null
         if (v3) {
@@ -1095,54 +1031,17 @@ object ForkV2Planner {
 
     // ───────── AutoDJ (Automix version 2) ─────────
     internal const val VOCAL_SUNG = 0.25
-    internal const val REROUTE_OVERLAP = 0.3
-    internal const val REROUTE_GAIN = 0.5
     internal const val MAX_DISCARD_SEC = 12.0
     // Automix v2's last reach (2026-12-01): Spotify's mixes (331 pairs) leave the playing song a
     // median 28 s before its music ends; where every exit within 12 s has both songs singing (or no unsung beat to
     // echo), v2 looks up to 24 s back before it gives up a move
     internal const val V2_LAST_REACH_SEC = 24.0
     internal const val MAX_IN_SKIP = 0.25
-    internal val ENTRY_SHIFTS = intArrayOf(0, -4, 4, -8, 8)
 
-    /** The curator blend's length, its lead before the music's end and the shortest song it plays on (automix.js CURATOR_*). */
-    internal const val CURATOR_BARS = 8
-    internal const val CURATOR_LEAD_SEC = 31.0
-    internal const val CURATOR_MIN_SONG_SEC = 120.0
+    /** Auto's blend when a song has no loudness or bass curve to search ([ForkV2BestSpot]). */
+    internal const val PLAIN_BLEND_BARS = 4
 
-    /**
-     * The plan as the players ask for it (crossfade.js): the usual plan, then on Automix v2 a
-     * plain beat-matched blend (no drop-in, muffle or echo; not a fallback) is asked again the curator's way and
-     * kept when the planner gave it ([Plan.curator]). The loop-or-blend choice is upstream's and never reads this.
-     * A hole in the bass of what comes out is closed where that can be done ([ForkV2QuietGap]).
-     */
-    fun planAuto(
-        s: Settings, fromId: String?, toId: String?, from: ForkV2Analysis?, to: ForkV2Analysis?, durationSec: Double,
-        pos: Double, earliest: Double, sung: Sung?, ov: ForkV2MixOverride?,
-    ): Plan {
-        fun planned(curator: Boolean): Plan {
-            s.curator = curator
-            return plan(s, fromId, toId, from, to, durationSec, pos, earliest, sung, ov)
-        }
-        fun withCurator(): Plan {
-            val p = planned(false)
-            if (s.version != 3 || p.style != "blend" || p.shape != null || p.fallback) return p
-            return planned(true).takeIf { it.curator } ?: p
-        }
-        try {
-            return ForkV2QuietGap.better(withCurator(), s, from, to, ov) { mostBars ->
-                s.closeGap = true
-                s.mostBars = mostBars
-                if (mostBars == 0) withCurator() else planned(false)
-            }
-        } finally {
-            s.curator = false
-            s.closeGap = false
-            s.mostBars = 0
-        }
-    }
-
-    internal fun keyClashBars(g: Grid): Int = if (2 * g.barSec >= (if (g.bpm >= 140) 6 else 4)) 2 else 4
+    internal fun keyClashBars(g: Grid): Int = if (2 * g.barSec >= 4) 2 else 4
 
     internal fun musicEnd(a: ForkV2Analysis): ForkV2Analysis {
         val end = a.contentEndSec
@@ -1189,91 +1088,6 @@ object ForkV2Planner {
         }
         return if (steps > 0 && n >= steps * 0.5) both / n.toDouble() else Double.NaN
     }
-
-    internal class Reroute {
-        var mixOut = 0.0
-        var mixIn = 0.0
-        var clash = 0.0
-        var rerouted: String? = null
-        var by: String? = null
-    }
-
-    internal fun rerouteForVocals(
-        cur: ForkV2Analysis, next: ForkV2Analysis, fromGrid: Grid, toGrid: Grid, mixOut: Double, mixIn: Double,
-        outSpan: Double, inPerOut: Double, earliestOut: Double, sung: Sung, version: Int = 2,
-    ): Reroute {
-        // [version] 3 (Automix v2): none within 12 s bringing the two under V2_CLASH_MAX, the nearest that does up to
-        // 24 s back (V2_LAST_REACH_SEC)
-        val reach = if (version == 3) V2_LAST_REACH_SEC else MAX_DISCARD_SEC
-        val by = (if (sung.out != null) "lyrics" else "mask") + "/" + (if (sung.`in` != null) "lyrics" else "mask")
-        val primary = vocalOverlap(cur, next, mixOut, outSpan, mixIn, inPerOut, sung)
-        val keep = Reroute()
-        keep.mixOut = mixOut
-        keep.mixIn = mixIn
-        keep.clash = if (primary.isNaN()) 0.0 else primary
-        keep.by = by
-        if (primary.isNaN() || primary <= REROUTE_OVERLAP) return keep
-        val inCap = if (next.durationSec > 0) next.durationSec * MAX_IN_SKIP else Double.POSITIVE_INFINITY
-        var bestO = Double.NaN
-        var bestCost = 0.0
-        var bestMo = 0.0
-        var bestMi = 0.0
-        var bestK = 0
-        var bestJ = 0
-        var farO = Double.NaN
-        var farCost = 0.0
-        var farMo = 0.0
-        var farMi = 0.0
-        var farK = 0
-        var farJ = 0
-        var kNext = 0
-        while (kNext * fromGrid.barSec <= reach) {
-            val k = kNext++
-            val isFar = k * fromGrid.barSec > MAX_DISCARD_SEC
-            for (j in ENTRY_SHIFTS) {
-                if (k == 0 && j == 0) continue
-                val mi = mixIn + j * toGrid.barSec
-                if (mi < toGrid.downbeatSec - 1e-6 || mi > inCap) continue
-                val mo = mixOut - k * fromGrid.barSec
-                val o = vocalOverlap(cur, next, mo, outSpan, mi, inPerOut, sung)
-                if (o.isNaN()) continue
-                if (mo < earliestOut) continue // the playhead is past where its ramp would start
-                val cost = k + abs(j) / 2.0
-                if (isFar) {
-                    if (o <= V2_CLASH_MAX && (farO.isNaN() || cost < farCost)) {
-                        farO = o; farCost = cost; farMo = mo; farMi = mi; farK = k; farJ = j
-                    }
-                    continue
-                }
-                if (bestO.isNaN() || o < bestO - 1e-9 || (abs(o - bestO) < 1e-9 && cost < bestCost)) {
-                    bestO = o
-                    bestCost = cost
-                    bestMo = mo
-                    bestMi = mi
-                    bestK = k
-                    bestJ = j
-                }
-            }
-        }
-        // v2: none within 12 s keeps them under V2_CLASH_MAX: the nearest that does, up to 24 s back
-        if (version == 3 && (if (bestO.isNaN()) primary else bestO) > V2_CLASH_MAX && !farO.isNaN()) {
-            bestO = farO; bestCost = farCost; bestMo = farMo; bestMi = farMi; bestK = farK; bestJ = farJ
-        }
-        if (bestO.isNaN() || bestO > primary * REROUTE_GAIN) {
-            keep.rerouted = "both sing " + pct(primary) + " of it, no cleaner point"
-            return keep
-        }
-        val r = Reroute()
-        r.mixOut = bestMo
-        r.mixIn = bestMi
-        r.clash = bestO
-        r.by = by
-        r.rerouted = "both sang " + pct(primary) + " of it, moved to " + pct(bestO) + " (exit " + bestK + " bars earlier, cue " +
-            (if (bestJ >= 0) "+" else "") + bestJ + " bars)"
-        return r
-    }
-
-    private fun pct(x: Double): String = jround(x * 100).toString() + "%"
 
     /** AutoMix's fallback: a plain 12 s equal-power fade that ends with the song; [pin]: a length picked, the fade runs it. */
     internal fun fallback(cur: ForkV2Analysis, next: ForkV2Analysis, earliest: Double, reason: String, pin: Double = Double.NaN): Plan {
@@ -1324,7 +1138,6 @@ object ForkV2Planner {
     internal const val KEY_CONTEXT_SEC = 24.0
     internal const val TRIM_TOLERANCE_DB = 1.0
     internal const val TRIM_MAX_DB = 6.0
-    internal const val LOOP_MARGIN = 0.02
 
 
     /** The speed-up a pair needs, however it is split. */
@@ -1659,6 +1472,14 @@ object ForkV2Planner {
 
     private class AnchorCand(val kind: String, val sec: Double, val end: Double, val conf: Double, val stab: Double)
 
+    /** Where a song's sound ends: its last half second at a tenth of the usual level, within the music. */
+    internal fun audibleEnd(a: ForkV2Analysis): Double {
+        val level = usualLevel(a)
+        var end = min(musicEnd(a).durationSec, a.durationSec - 0.3)
+        while (end > a.durationSec / 2 && or0(ampMean(a, end - ANCHOR_STEP_SEC, end)) < AUDIBLE_SHARE * level) end -= ANCHOR_STEP_SEC
+        return end
+    }
+
     /**
      * Candidates over the playing song's last min(60 s, 40%), each a mix-out of [span] on its end grid,
      * scored; null when none fits (the natural point then).
@@ -1668,9 +1489,7 @@ object ForkV2Planner {
         val level = usualLevel(cur)
         if (!(level > 0)) return null
         val dur = cur.durationSec
-        // the audible end: the last half second at a tenth of the usual level, within the music
-        var audible = min(musicEnd(cur).durationSec, dur - 0.3)
-        while (audible > dur / 2 && or0(ampMean(cur, audible - ANCHOR_STEP_SEC, audible)) < AUDIBLE_SHARE * level) audible -= ANCHOR_STEP_SEC
+        val audible = audibleEnd(cur)
         val from = max(dur / 2, audible - min(ANCHOR_SEARCH_SEC, ANCHOR_SEARCH_SHARE * dur))
         val E = { x: Double, y: Double -> min(1.5, or0(ampMean(cur, x, y)) / level) }
         val L = { x: Double, y: Double -> min(1.5, or0(bassMean(cur, x, y))) }
@@ -1779,7 +1598,7 @@ object ForkV2Planner {
         val b = DoubleArray(3)
         if (beatlessBridge(cur, next, sung, b) == null && b[0] >= earliest) return handoff(cur, next, earliest, why, sung, pinnedSec(s, cur))
         val lo = max(earliest, pos)
-        val avoid = ForkV2Moves.avoidedMove() // versions.md "No effect three times in a row"
+        val avoid = s.avoidedMove() // versions.md "No effect three times in a row"
         val fWhy = "$why: a filter mix (no beat match)"
         val f = filterMix(
             s, cur, next, fromGrid, toGrid, requestedBars(s, cur, next, fromGrid, toGrid?.downbeatSec ?: 0.0, true), pos, earliest,
@@ -1848,7 +1667,7 @@ object ForkV2Planner {
     internal fun echoOrHandoff(
         s: Settings, cur: ForkV2Analysis, next: ForkV2Analysis, fromGrid: Grid, toGrid: Grid?, pos: Double, earliest: Double, why: String, sung: Sung,
     ): Plan {
-        val avoid = ForkV2Moves.avoidedMove()
+        val avoid = s.avoidedMove()
         val lo = max(earliest, pos)
         val no = avoid == "echo" || s.speeds
         val e = if (no) null else echoOut(cur, next, fromGrid, toGrid, lo, "$why: an echo out", sung, s.pinned)
@@ -2082,40 +1901,11 @@ object ForkV2Planner {
         return s
     }
 
-    /** What plays: the loop mix or the blend (automix.js loopOrBlend), with why under Automix v2. */
-    class Choice internal constructor(val loop: Boolean, val why: String?) {
-        companion object {
-            /** The editor's Loop preset: the loop mix whenever one was found (crossfade.js loopPicked). */
-            internal fun picked(found: Boolean): Choice = Choice(found, "Loop picked for these two")
-        }
-    }
-
-    /**
-     * Loop mix or blend. Before Automix v2 a loop mix that found bars always plays. Under v2 a blend
-     * that fell back never beats it; otherwise both are scored on what differs
-     * (both singing, the keys, the length) and the blend has to win by LOOP_MARGIN.
-     */
-    fun loopOrBlend(version: Int, blend: Plan?, loop: LoopPlan?): Choice {
-        if (version != 3 || loop == null || loop.none != null) return Choice(loop != null && loop.none == null, null)
-        if (blend == null || blend.fallback || "blend" != blend.style || blend.shape != null) return Choice(true, "the blend fell back")
-        val b = choiceScore(blend.clash, blend.harmonic?.score ?: 0.5, blend.bars * 4)
-        val l = choiceScore(min(loop.out!!.vocal, loop.`in`!!.vocal), 1.0, loop.totalBars * 4)
-        return Choice(b < l + LOOP_MARGIN, "loop " + forkV2Js(r4(l)) + " vs blend " + forkV2Js(r4(b)) + " (the blend needs " + forkV2Js(LOOP_MARGIN) + " more)")
-    }
-
-    private fun choiceScore(clash: Double, keys: Double, beats: Int): Double {
-        val vocal = 1 - min(1.0, clash * 1.15) * 0.72
-        val length = if (beats == 16) 1.0 else if (beats == 8) 0.85 else if (beats == 32) 0.75 else 0.65
-        return 0.82 * (0.15 * vocal + 0.13 * keys + 0.02 * length)
-    }
-
     internal fun clamp(x: Double, lo: Double, hi: Double): Double = min(hi, max(lo, x))
 
     private fun r1(v: Double): Double = jround(v * 10) / 10.0
 
     private fun r3(v: Double): Double = if (v.isNaN()) Double.NaN else jround(v * 1000) / 1000.0
-
-    private fun r4(v: Double): Double = jround(v * 1e4) / 1e4
 
     /** A number as JavaScript prints it in a template string. */
     internal fun js(v: Double): String = forkV2Js(v)
@@ -2137,10 +1927,7 @@ object ForkV2Planner {
     internal const val MIN_LOUDNESS = 0.6
     internal const val OUT_SEARCH_SEC = 60.0
     internal const val IN_SEARCH_SEC = 45.0
-    const val OUT_REGION_SEC = OUT_SEARCH_SEC + 5
-    const val IN_REGION_SEC = IN_SEARCH_SEC + 40
     const val LOOP_SETUP_SEC = 15.0
-    const val HANDOVER_SEC = 0.025
     const val BASS_CUT_DB = -18.0
 
     /** A decoded song for the loop search: its loudness (channel 0, the extension's rms) and length. */

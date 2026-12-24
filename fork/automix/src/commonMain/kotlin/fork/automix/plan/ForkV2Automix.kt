@@ -60,7 +60,7 @@ object ForkV2Automix {
         return planBlend(fromId, toId, from, to, durationSec, pos, ov).takeIf { analysed || it.plan.unanalysed }
     }
 
-    /** Only to look at or compare, never refused: the blend from [from] to [to] with the playhead at [pos]. A song not analysed (null) gets a plain crossfade; a saved loop mix ([ov]) that finds no loop plays as Auto. */
+    /** Only to look at or compare, never refused: the blend from [from] to [to] with the playhead at [pos]. A song not analysed (null) gets a plain crossfade; a saved loop mix ([ov]) that finds no loop plays as Auto. [history]: whether the mixes heard before count. */
     fun planShown(
         fromId: String,
         toId: String,
@@ -70,12 +70,14 @@ object ForkV2Automix {
         pos: Double,
         ov: ForkV2MixOverride? = null,
         phraseBars: Int = 0,
+        history: Boolean = true,
     ): ForkV2Transition {
         val s = settings(phraseBars)
+        s.history = history
         var noLoop: String? = null
         ForkV2Loop.plan(fromId, toId, from, to, durationSec, pos, ov, s) { noLoop = it }?.let { return it }
         ForkSongSpeed.pair(fromId, toId)?.let { s.speedOut = it[0]; s.speedIn = it[1] }
-        val planned = ForkV2Planner.planAuto(s, fromId, toId, from, to, durationSec, pos, pos + LATCH_LEAD_SEC, ForkV2Sung.liveSung(fromId, toId), ov?.takeUnless { it.loop() })
+        val planned = ForkV2Planner.plan(s, fromId, toId, from, to, durationSec, pos, pos + LATCH_LEAD_SEC, ForkV2Sung.liveSung(fromId, toId), ov?.takeUnless { it.loop() })
         val p = kickLocked(planned, fromId, toId, pos).copy()
         noLoop?.let { p.warnings = p.warnings.orEmpty() + it }
         return ForkV2Transition(p, ForkV2Mix.blend(p, fromId, toId, durationSec))

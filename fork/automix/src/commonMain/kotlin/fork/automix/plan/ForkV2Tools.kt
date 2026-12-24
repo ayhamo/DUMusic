@@ -22,7 +22,7 @@ import kotlin.math.max
  * - an Effects tail (rule 4: a reverb or an echo, its time on the mix's beat at its end);
  * - the Looping lane (rule 5: A's first bar or two, when A would sing or drop out later in the window);
  * - B cued to its hook over the window's last bar (rule 6), only once the engines play cue jumps ([CUES_PLAYED]).
- * The longer window over a long intro (rule 7) is [ForkV2Planner.autoBars]'; the rotation (rule 8) is [ForkV2Moves]'.
+ * The longer window over a long intro (rule 7) is [ForkV2BestSpot]'s; the rotation (rule 8) is [ForkV2Moves]'.
  *
  * With nothing fitting, the blend is today's, curve for curve: [autoTools] answers null.
  */
@@ -151,7 +151,7 @@ object ForkV2Tools {
         if (!aBass.isNaN() && !bBass.isNaN() && aBass < TOOL_BEAT && bBass >= 0.5) {
             fits += "bassStart" to "no beat in the playing song, the next one's from its first bar: the bass swaps at the start"
         }
-        if (bars >= 4 && keys && clash > 0.1 && clash <= ForkV2Planner.V2_CLASH_MAX) fits += "blend" to "both sing ${jround(clash * 100)}%: a 3-band fade"
+        if (bars >= 4 && keys && midSwap && clash > 0.1 && clash <= ForkV2Planner.V2_CLASH_MAX) fits += "blend" to "both sing ${jround(clash * 100)}%: a 3-band fade"
         fun steady(r: Double) = !r.isNaN() && r >= 1 / TOOL_STEADY && r <= TOOL_STEADY
         if (bars >= 4 && keys && clash <= 0.1 && midSwap && steady(aRise) && steady(bRise)) fits += "wave" to "both songs steady: a wave"
         // rule 8: a move heard on the last two mixes isn't picked; one not heard last time comes first

@@ -80,21 +80,20 @@ class ForkV2EffectBeforeHandoverTest {
     }
 
     @Test
-    fun subBassClashEchoesOutBeforeTheHandover() {
+    fun aPairTooCloseToTheEndEchoesOutBeforeTheHandover() {
         val a = song("a", 120.0, 200.0, 0.9)
         val b = song("b", 120.0, 180.0, 0.9)
-        a.subBassRatio = 0.2
-        b.subBassRatio = 1.2
+        fun plan(a: ForkV2Analysis, b: ForkV2Analysis) = ForkV2PlannerTest.plan(ForkV2Automix.settings(16), a, b, 170.0)
         val p = plan(a, b)
         assertEquals("echo", p.shape, p.reason)
         // (the last bar whose 8 beats of echo still fit before the song's end)
-        assertEquals("different sub-bass styles (1.00 apart): an echo out (2 bars earlier, off a sung beat)", p.reason)
+        assertTrue(p.reason!!.startsWith("too close to the end for a blend: an echo out"), p.reason)
         // an echo out the last two times: the hand-over, saying why
         echoHeard()
         echoHeard()
         val h = plan(a, b)
         assertTrue(h.handoff)
-        assertTrue(h.reason!!.startsWith("different sub-bass styles (1.00 apart), and no echo out fits"), h.reason)
+        assertTrue(h.reason!!.startsWith("too close to the end for a blend, and no echo out fits"), h.reason)
     }
 
     @Test
@@ -176,8 +175,9 @@ class ForkV2EffectBeforeHandoverTest {
     /** A drop-in's playing song goes at least 1.5 dB down (automix.js DROP_IN_OUT_DB), measured or not. */
     @Test
     fun aDropInTurnsThePlayingSongDown() {
-        // the next song at full energy from its first beat: no intro to blend over
-        val p = plan(song("a", 120.0, 200.0, 0.9), song("b", 120.0, 180.0, 0.9).also { it.introEndSec = 0.0 })
+        // the next song sings from its second bar: a blend would lay two voices over each other, two bars don't
+        val a = song("a", 120.0, 200.0, 0.9).also { it.vocals.add(mask(100.0, 200.0, 100.0, 194.5)) }
+        val p = plan(a, song("b", 120.0, 180.0, 0.9).also { it.introEndSec = 0.0; it.vocals.add(mask(0.0, 60.0, 2.5, 60.0)) })
         assertEquals("dropin", p.shape, p.reason)
         val t = assertNotNull(p.trim)
         assertEquals(-1.5, t.outDb)

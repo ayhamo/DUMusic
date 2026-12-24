@@ -163,7 +163,12 @@ class LoopMixTest {
     @Test
     fun aLoopDoesNotGiveTheBlendsReason() {
         val from = measured(ClickSong(120.0, 48_000, 0, 0.21), "a")
-        val to = measured(ClickSong(124.0, 44_100, 1, 0.37), "b").also { it.introEndSec = 0.0 } // no intro: no plain blend
+        val to = measured(ClickSong(124.0, 44_100, 1, 0.37), "b")
+        // both sing where a blend would go, and neither where they loop
+        to.introEndSec = 24.0
+        fun sung(a: ForkV2Analysis, start: Double) = a.vocals.single().run { for (i in curve.indices) if (i / fps >= start) curve[i] = 1f }
+        sung(from, from.durationSec - 10)
+        sung(to, 12.0)
         val blend = ForkV2Planner.plan(ForkV2Automix.settings(), "a", "b", from, to, from.durationSec, 30.0, 30.0 + ForkV2Automix.LATCH_LEAD_SEC, null)
         assertNotNull(blend.reason)
         val p = ForkV2Automix.planShown("a", "b", from, to, from.durationSec, 30.0, loop).plan

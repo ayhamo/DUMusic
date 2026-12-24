@@ -102,10 +102,10 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 - Models, 26 MB, inside the app (`fork/analysis/src/jvmMain/resources/models`, their SHA-256 is in `ModelFilesTest`), laid out as files on first use: Beat This! final0, 8 bit (CPJKU, MIT) and FireRedVAD audio events (FireRedTeam, Apache-2.0).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
 - `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions.
-- Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing and it scores over the blend, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
+- Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
 - "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
 - On the PC a rendered mix carries each song's "Normalize volume" level (`SongLoudness.gain`).
-- Quiet gap (`fork/automix/plan/ForkV2QuietGap.kt`): a blend with 4 s or more without bass from either song is planned again, leaving earlier or coming in elsewhere.
+- One search (`fork/automix/plan/ForkV2BestSpot.kt`): Automix scores every exit, entry and length (16, 8 or 4 bars) of a pair once and plays the best. A length the user set is the only one tried; a mix the user placed is not moved. No spot: drop-in, muffle, echo out or hand-over.
 - Tests: `tools/build.sh analysis :fork-analysis:jvmTest :fork-automix:jvmTest -PrulebookSpec=<spec folder>`. `MpvAutomixTest` needs libmpv, see its header.
 
 ## Canvas

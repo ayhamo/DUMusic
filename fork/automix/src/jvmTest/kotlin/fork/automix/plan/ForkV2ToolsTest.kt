@@ -282,11 +282,12 @@ class ForkV2ToolsTest {
     }
 
     @Test
-    fun rule7BsIntroOf16BarsOrMoreDoublesAutosLengthOnAutomixV2Only() {
+    fun aPresetWithoutALengthPlaysTwiceAsLongOverAnIntroOf16Bars() {
+        fun plan(a: ForkV2Analysis, b: ForkV2Analysis) =
+            ForkV2Planner.plan(ForkV2Automix.settings(), "a", "b", a, b, a.durationSec, 20.0, 24.5, null, ForkV2MixOverride.fromJson(ForkV2Json.parse("""{"v":1,"preset":"blend"}""")))
         val long = song(120.0, 200.0).apply { introEndSec = 40.0 }
         assertEquals(8, plan(song(120.0, 200.0), long).bars)
         assertEquals(4, plan(song(120.0, 200.0), song(120.0, 200.0).apply { introEndSec = 20.0 }).bars, "an intro under 16 bars")
-        assertEquals(4, plan(song(120.0, 200.0), long, version = 2).bars, "Classic")
         val calmEnd = { t: Double -> if (t > 170) 0.3 else 1.0 }
         val calmStart = { t: Double -> if (t < 30) 0.3 else 1.0 }
         assertEquals(16, plan(song(120.0, 200.0, energy = calmEnd), song(120.0, 200.0, energy = calmStart).apply { introEndSec = 40.0 }).bars)
