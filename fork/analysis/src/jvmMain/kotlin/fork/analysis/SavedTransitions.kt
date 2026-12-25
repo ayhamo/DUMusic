@@ -83,13 +83,13 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
             if (saved?.lock == true && !unlocking) return@withContext
             when (change) {
                 is TransitionChange.Preset -> {
-                    val shown = if (change.name == "custom") built(pair, saved) else null
+                    val shown = if (change.name == "custom") shown(pair, saved) else null
                     save(pair, saved, ForkV2Cues.Edit(preset = true), shown) { preset = change.name.takeIf { it != "auto" }; if (change.name == "custom") lanes(saved, shown) }
                 }
                 is TransitionChange.Bars -> save(pair, saved, ForkV2Cues.Edit(bars = true)) { bars = change.bars }
                 is TransitionChange.BeatMatch -> save(pair, saved, ForkV2Cues.Edit(beatMatch = true)) { beatMatch = change.name.takeIf { it != "auto" } }
                 is TransitionChange.Shape -> {
-                    val shown = built(pair, saved)
+                    val shown = shown(pair, saved)
                     save(pair, saved, ForkV2Cues.Edit(preset = true), shown) {
                         preset = "custom"
                         lanes(saved, shown)
@@ -102,14 +102,13 @@ class SavedTransitions(scope: CoroutineScope, analysed: StateFlow<Int>, private 
             Unit
         }
 
-    /** Auto's own build-up for [pair], when that is what an edit of [saved] starts from. */
-    private suspend fun built(pair: SongPair, saved: ForkV2MixOverride?): Look? =
-        if (saved?.presetOrAuto() ?: "auto" != "auto") null else plan(pair, 0.0)?.takeIf { ForkV2Cues.fresh(saved, it.planned.plan) }
+    /** The mix for [pair] as it plays, which the first change of its curves starts from; null once [saved] has its own. */
+    private suspend fun shown(pair: SongPair, saved: ForkV2MixOverride?): Look? = if (saved?.preset == "custom") null else plan(pair, 0.0)
 
-    /** The curves [saved] has now, or those of the build-up [shown], as the custom ones to start from; drawn ones stay as they are. */
+    /** The curves [saved] has now, or those of the build-up in [shown], as the custom ones to start from; drawn ones stay as they are. */
     private fun ForkV2MixOverride.lanes(saved: ForkV2MixOverride?, shown: Look?) {
         if (saved?.preset == "custom") return
-        if (shown != null) return ForkV2Cues.autoLanes(this, shown.planned.plan, ForkV2EditorGeometry.editorGrid(shown.from, true))
+        if (shown != null && (saved?.presetOrAuto() ?: "auto") == "auto" && ForkV2Cues.fresh(saved, shown.planned.plan)) return ForkV2Cues.autoLanes(this, shown.planned.plan, ForkV2EditorGeometry.editorGrid(shown.from, true))
         val now = ForkV2EditorGeometry.lanesNow(saved)
         ForkV2MixOverride.LANES.forEachIndexed { k, lane -> setLane(lane, now[k]) }
     }

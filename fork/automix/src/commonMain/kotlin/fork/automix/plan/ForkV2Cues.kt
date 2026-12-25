@@ -131,11 +131,15 @@ object ForkV2Cues {
             }
             next.cuesOut = p!!.cuesOut
         }
-        // a plain blend placed on Auto keeps the length shown: Auto picks it together with the place (editor.md §6)
-        if (e.window && next.bars == 0 && (next.out != null || next.`in` != null) && next.cuesOut == null && next.cuesIn == null &&
-            p?.style == "blend" && p.shape == null && p.bars in LENGTHS
-        ) {
-            next.bars = p.bars
+        if (p != null && p.bars in LENGTHS && p.style != "crossfade" && p.style != "loop" && next.cuesOut == null && next.cuesIn == null) {
+            // a drawn mix is never searched: the first change of the curves keeps the place and the length shown (editor.md §7)
+            if (e.preset && next.preset == "custom" && saved?.preset != "custom" && next.out == null && next.`in` == null) {
+                next.out = ForkV2EditorGeometry.positionOf(p.mixOutTrackTime, gridOut, false, false)
+                next.`in` = ForkV2EditorGeometry.positionOf(p.mixInTrackTime, gridIn, false, false)
+                if (next.bars == 0) next.bars = p.bars
+            }
+            // nor is a placed one, and Auto picks a plain blend's length together with its place (§6)
+            if (e.window && next.bars == 0 && (next.out != null || next.`in` != null) && p.style == "blend" && p.shape == null) next.bars = p.bars
         }
         val roll = next.cuesOut ?: return
         if (!isRoll(roll)) return

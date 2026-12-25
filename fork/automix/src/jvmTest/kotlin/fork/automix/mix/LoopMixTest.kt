@@ -9,6 +9,7 @@ package fork.automix.mix
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2MixOverride
+import fork.automix.plan.ForkV2Moves
 import fork.automix.plan.ForkV2Planner
 import fork.automix.plan.ForkV2Sung
 import fork.automix.plan.ForkV2OverrideStore
@@ -177,6 +178,19 @@ class LoopMixTest {
         assertNull(p.tools)
         assertNull(p.preset)
         assertFalse(p.handoff || p.bridge)
+    }
+
+    @Test
+    fun theBlendALoopReplacedIsNotHeard() {
+        val from = measured(ClickSong(120.0, 48_000, 0, 0.21), "a")
+        val to = measured(ClickSong(124.0, 44_100, 1, 0.37), "b")
+        ForkV2Moves.clear()
+        val blend = ForkV2Planner.plan(ForkV2Automix.settings(), "a", "b", from, to, from.durationSec, 30.0, 30.0 + ForkV2Automix.LATCH_LEAD_SEC, null)
+        assertTrue(!blend.tools?.moves.isNullOrEmpty(), "$blend")
+        val played = ForkV2Automix.planShown("a", "b", from, to, from.durationSec, 30.0, loop)
+        ForkV2Moves.ended(played, played.plan, reachedEnd = true)
+        assertEquals(listOf("loop") to listOf(emptyList<String>()), ForkV2Moves.recentMoves() to ForkV2Moves.recentTools())
+        ForkV2Moves.clear()
     }
 
     @Test

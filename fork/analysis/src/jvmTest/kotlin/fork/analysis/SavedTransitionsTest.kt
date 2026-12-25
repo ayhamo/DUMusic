@@ -116,8 +116,8 @@ class SavedTransitionsTest {
     private val steadySongs get() = steady(steadyPair.from, 200.0, 120.0) to steady(steadyPair.to, 190.0, 122.0)
 
     /** Steady songs without singing; the next one's bass and level come in at 32.4 s, so Automix builds up to it. */
-    private fun droppingSongs() =
-        listOf(steadyPair.from to 0.0, steadyPair.to to 32.4).map { (id, drop) ->
+    private fun droppingSongs(at: Double = 32.4) =
+        listOf(steadyPair.from to 0.0, steadyPair.to to at).map { (id, drop) ->
             steady(id, 200.0, 120.0).apply {
                 introEndSec = drop
                 outroStartSec = 180.0
@@ -187,6 +187,33 @@ class SavedTransitionsTest {
             assertEquals(roll, roll())
             studio.change(steadyPair, TransitionChange.Preset("blend"))
             assertNull(roll())
+        }
+
+    /** The place is searched for only while nothing is drawn: the first curve changed keeps what was shown. */
+    @Test
+    fun theFirstCurveChangedMovesNothing() =
+        // (the playing song sings all through, so there is nothing to loop)
+        withSteadySongs(droppingSongs(at = 0.0).also { (from, _) -> from.vocals.single().curve.fill(0.9f) }) { studio ->
+            fun saved() = ForkV2OverrideStore.get(steadyPair.from, steadyPair.to)
+            suspend fun look() = assertNotNull(studio.look(steadyPair, 0.0))
+            assertEquals("blend", look().kind)
+            assertNull(saved(), "looking saves nothing")
+            for (preset in listOf("auto", "melt")) for (edit in listOf(TransitionChange.Shape("eq", "none"), TransitionChange.Preset("custom"))) {
+                studio.change(steadyPair, TransitionChange.Preset(preset))
+                val before = look()
+                studio.change(steadyPair, edit)
+                val edited = look()
+                assertEquals(before.fromSec, edited.fromSec, 0.0011, "$preset, $edit")
+                assertEquals(before.toSec, edited.toSec, 0.0011, "$preset, $edit")
+                assertEquals(before.bars, edited.bars, "$preset, $edit")
+                assertNull(saved()!!.cuesOut)
+                studio.change(steadyPair, TransitionChange.Reset)
+            }
+            // placed by the user: the next curve changed leaves it there
+            assertTrue(studio.move(steadyPair, 0.0, outgoing = true, bySec = -8.0, exact = true))
+            val placed = saved()!!.out!!.sec
+            studio.change(steadyPair, TransitionChange.Shape("eq", "none"))
+            assertEquals(placed, saved()!!.out!!.sec)
         }
 
     @Test
