@@ -21,5 +21,9 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "3g"
     testLogging.showStandardStreams = true
     // The planner's rulebook (the extension's spec/ folder); its tests are skipped without it.
-    providers.gradleProperty("rulebookSpec").orNull?.let { environment("RULEBOOK_SPEC", it) }
+    providers.gradleProperty("rulebookSpec").orNull?.let {
+        environment("RULEBOOK_SPEC", it)
+        // Else Gradle knows only the folder's name, and takes an old result after a rule changed.
+        inputs.dir(it).withPropertyName("rulebook").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }

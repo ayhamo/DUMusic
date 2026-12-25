@@ -32,5 +32,9 @@ kotlin {
 tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
     testLogging.showStandardStreams = true
-    providers.gradleProperty("rulebookSpec").orNull?.let { environment("RULEBOOK_SPEC", it) }
+    providers.gradleProperty("rulebookSpec").orNull?.let {
+        environment("RULEBOOK_SPEC", it)
+        // Else Gradle knows only the folder's name, and takes an old result after a rule changed.
+        inputs.dir(it).withPropertyName("rulebook").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }
