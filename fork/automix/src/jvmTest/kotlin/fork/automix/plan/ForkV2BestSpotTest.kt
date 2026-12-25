@@ -168,6 +168,14 @@ class ForkV2BestSpotTest {
         assertTrue(late.mixOutTrackTime >= first.mixOutTrackTime + 4.5, "$late")
     }
 
+    @Test
+    fun `a long blend never runs past a short next song's end`() {
+        // the next song sings its first 12 s, so its later entries are the clean ones
+        val short = song(sung = { it < 12 }).apply { durationSec = 72.0; outroStartSec = 66.0 }
+        val p = plan(song(sung = { true }), short, """{"v":1,"preset":"blend","bars":32}""")
+        assertTrue(p.mixInTrackTime + 64 * p.rate <= 72, "$p")
+    }
+
     /** A window placed without a length plays at the fallback's: here 4 bars instead of 8 (editor.md §6). */
     @Test
     @Suppress("UNCHECKED_CAST")

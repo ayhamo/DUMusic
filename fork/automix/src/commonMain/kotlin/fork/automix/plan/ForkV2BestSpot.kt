@@ -103,7 +103,8 @@ internal object ForkV2BestSpot {
         for (bars in if (setBars > 0) intArrayOf(setBars) else intArrayOf(8, 4)) {
             val span = bars * g.barSec
             if (setBars == 0 && tooLong(bars, span, cur, next)) continue
-            val entries = entries(tg, fullEnergy - span * inPerOut, lastEntry)
+            // never where the blend would run past the next song's end
+            val entries = entries(tg, fullEnergy - span * inPerOut, min(lastEntry, next.durationSec - 0.3 - span * inPerOut))
             var mixOut = ForkV2Planner.downbeatAtOrBefore(g, min(end + 0.25, dur - 0.3) - span)
             // in the last 30% of the song; a set length too long for that starts as late as it fits
             val late = dur * LAST_PART
