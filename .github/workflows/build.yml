@@ -1,8 +1,8 @@
 # Builds DUMusic for Android and Windows, runs the tests and signs the phone apps.
 # The phone and the PC app share almost no compiled code, so they build side by side.
-# It runs by hand (Actions > Build apps > Run workflow) and on version tags, not on every push: a private repository
-# has about 2,000 free minutes a month and slower machines (2 cores, 8 GB).
-# The files are under the run's "Artifacts". A tag such as v2.9.0 also makes a draft release with them.
+# It runs by hand (Actions > Build apps > Run workflow) and on version tags, not on every push.
+# The files are under the run's "Artifacts". A tag such as v2.9.0 also publishes them as a release, once every job has
+# passed, with the notes in fork/releases/v2.9.0.md.
 # Secrets: SIGNING_KEYSTORE (the keystore as base64) and SIGNING_PASSWORD.
 name: Build apps
 
@@ -31,11 +31,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: The tag must match the app's version
+      - name: The tag must match the app's version and have notes
         if: github.ref_type == 'tag'
         run: |
           version=$(sed -n 's/^version-name = "\(.*\)"/\1/p' gradle/libs.versions.toml)
           [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, the app is v$version"; exit 1; }
+          [ -s "fork/releases/$GITHUB_REF_NAME.md" ] || { echo "::error::fork/releases/$GITHUB_REF_NAME.md has no notes"; exit 1; }
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -182,20 +183,24 @@ jobs:
           retention-days: 3
 
   release:
-    name: Draft release
+    name: Release
     if: github.ref_type == 'tag'
     needs: [android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: DUMusic-*
           merge-multiple: true
           path: files
 
-      - name: Make the draft
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "DUMusic ${GITHUB_REF_NAME#v}" --notes ""
+        run: >
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --latest
+          --title "DUMusic ${GITHUB_REF_NAME#v}" --notes-file "fork/releases/$GITHUB_REF_NAME.md"

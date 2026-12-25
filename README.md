@@ -49,7 +49,7 @@ Get the files from [Releases](../../releases).
 
 | Device | File |
 |---|---|
-| Android 8 or newer | `DUMusic-arm64-v8a.apk` for nearly every phone, `DUMusic-x86_64.apk` for emulators |
+| Android 8 or newer | `DUMusic-arm64-v8a.apk` for nearly every phone, `DUMusic-universal.apk` if you are not sure |
 | Windows, 64-bit | `DUMusic-…-portable.zip`: unzip it anywhere and start `DUMusic.exe` |
 
 The Windows app keeps its data in its own folder. Move the folder and your settings move with it.
