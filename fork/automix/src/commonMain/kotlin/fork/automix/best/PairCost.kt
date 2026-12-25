@@ -30,8 +30,8 @@ internal class PairCost(
         fun of(tail: EdgeSummary, head: EdgeSummary): PairCost {
             val contrast = apart(tail.subBass, head.subBass)
             val gap = tempoGap(tail.bpm, head.bpm)
-            val onTheBeat = (contrast == null || contrast < STYLE_CLASH) && gap != null && gap <= LARGEST_TEMPO_GAP
-            var extra = if (onTheBeat) 0.5 * gap!! / LARGEST_TEMPO_GAP else 0.0
+            val onTheBeat = gap != null && gap <= LARGEST_TEMPO_GAP
+            var extra = if (onTheBeat) 0.5 * gap / LARGEST_TEMPO_GAP else 0.0
             if (tail.key != null && head.key != null) harmony(tail.key, head.key)?.let { extra += 0.5 * (1 - it) }
             contrast?.let { extra += 0.4 * min(1.0, it / STYLE_CLASH) }
             apart(tail.energy, head.energy)?.let { extra += 0.3 * min(1.0, it / 1.5) }

@@ -42,6 +42,13 @@ class BestMixTest {
     }
 
     @Test
+    fun differentSubBassStillMixesOnTheBeat() {
+        fun cost(subBass: Double, bpm: Double) = PairCost.of(EdgeSummary(bpm = 120.0, subBass = 0.0), EdgeSummary(bpm = bpm, subBass = subBass)).kind
+        assertEquals(PairCost.ON_THE_BEAT, cost(0.95, 121.0))
+        assertEquals(PairCost.PLAY_OUT, cost(0.95, 150.0))
+    }
+
+    @Test
     fun paths() {
         for (c in rows("optimize")) {
             val start = (c["start"] as List<*>).map { (it as Number).toDouble() }.toDoubleArray()
