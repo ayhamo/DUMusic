@@ -47,6 +47,7 @@ import io.ktor.http.parameters
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import org.simpmusic.lyrics.am.AMTokenManager
+import org.simpmusic.lyrics.fork.RequestPause // fork
 import org.simpmusic.lyrics.models.request.AudioAnalysisBody
 import org.simpmusic.lyrics.models.request.DeleteBody
 import org.simpmusic.lyrics.models.request.LyricsBody
@@ -237,13 +238,17 @@ class SimpMusicLyrics {
         )
     }
 
+    private val lrclibPause = RequestPause() // fork
+
     suspend fun searchLrclibLyrics(
         q_track: String,
         q_artist: String,
-    ) = httpClient.get("https://lrclib.net/api/search") {
-        buildDefaultHeaders()
-        parameter("q", "$q_artist $q_track")
-    }
+    ) = lrclibPause.ask { // fork
+        httpClient.get("https://lrclib.net/api/search") {
+            buildDefaultHeaders()
+            parameter("q", "$q_artist $q_track")
+        }
+    } // fork
 
     suspend fun searchBetterLyrics(
         q_track: String,
