@@ -1,14 +1,15 @@
 # Builds DUMusic for Android and Windows, runs the tests and signs the phone apps.
+# The phone and the PC app share almost no compiled code, so they build side by side.
+# It runs by hand (Actions > Build apps > Run workflow) and on version tags, not on every push: a private repository
+# has about 2,000 free minutes a month and slower machines (2 cores, 8 GB).
 # The files are under the run's "Artifacts". A tag such as v2.9.0 also makes a draft release with them.
 # Secrets: SIGNING_KEYSTORE (the keystore as base64) and SIGNING_PASSWORD.
 name: Build apps
 
 on:
-  push:
-    branches: [fork]
-    tags: ["v*"]
-    paths-ignore: ["**.md"]
   workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -19,10 +20,12 @@ concurrency:
 
 env:
   CERTIFICATE: f25dd08db1fbbaa506189bf42c7c93610aa35e1dbd3d221d06efa7389d09fa78
+  # Kotlin compiles inside Gradle: a second process of 5 GB does not fit.
+  GRADLE: ./gradlew --no-daemon --console=plain --build-cache --continue -Pkotlin.compiler.execution.strategy=in-process
 
 jobs:
   android:
-    name: Tests and Android
+    name: Android
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -33,9 +36,6 @@ jobs:
         run: |
           version=$(sed -n 's/^version-name = "\(.*\)"/\1/p' gradle/libs.versions.toml)
           [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, the app is v$version"; exit 1; }
-
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -49,20 +49,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
 
-      # Kotlin compiles inside Gradle: a second process of 5 GB does not fit.
       - name: Build and test
-        run: >
-          ./gradlew --no-daemon --console=plain --max-workers=2 --continue
-          -Pkotlin.compiler.execution.strategy=in-process
-          -I fork/portable/windows/collect-jars.init.gradle -PforkLib="$RUNNER_TEMP/lib"
-          :androidApp:assembleRelease :desktopApp:forkWinCp
-          jvmTest :media-jvm:test :media3:testDebugUnitTest -x :fork-analysis:jvmTest
-
-      # Alone: it needs most of the memory.
-      - name: Test the song analysis
-        run: >
-          ./gradlew --no-daemon --console=plain --max-workers=2
-          -Pkotlin.compiler.execution.strategy=in-process :fork-analysis:jvmTest
+        run: $GRADLE :androidApp:assembleRelease :media3:testDebugUnitTest
 
       - name: Sign the phone apps
         env:
@@ -89,7 +77,35 @@ jobs:
           path: apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
+
+  pc:
+    name: PC and shared tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+
+      - name: Build and test
+        run: >
+          $GRADLE -I fork/portable/windows/collect-jars.init.gradle -PforkLib="$RUNNER_TEMP/lib"
+          :desktopApp:forkWinCp jvmTest :media-jvm:test -x :fork-analysis:jvmTest
+
+      # Alone: it needs most of the memory.
+      - name: Test the song analysis
+        run: $GRADLE :fork-analysis:jvmTest
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -101,7 +117,7 @@ jobs:
 
   windows:
     name: Windows
-    needs: android
+    needs: pc
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -145,7 +161,7 @@ jobs:
           path: out
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 3
 
   release:
     name: Draft release
