@@ -450,14 +450,21 @@ class FollowerTest {
         assertTrue("ALBUM=After Hours" in String(saved, 0, 1000) && "image/jpeg" in String(saved, 0, 1000))
         assertTrue(!File(folder.root, "work").exists())
 
+        // A save tells how it went a moment before it ends, and none begins before that.
+        suspend fun again() = withTimeout(20_000) {
+            val last = saver.state.value
+            while (saver.state.value == last) {
+                saver.save(song)
+                delay(5)
+            }
+            saver.state.first { it is SavingSong.Done || it is SavingSong.Failed }
+        }
         metered = false
-        saver.save(song)
-        withTimeout(20_000) { saver.state.first { it is SavingSong.Done } }
+        again()
         assertEquals(setOf("The Weeknd - Blinding Lights.flac", "The Weeknd - Blinding Lights (2).flac"), target.list()!!.toSet())
 
         reader.copyIsAnother = true
-        saver.save(song)
-        withTimeout(20_000) { saver.state.first { it is SavingSong.Failed } }
+        again()
         assertEquals(SavingSong.Failed("v1", SaveFailure.NO_LOSSLESS_COPY), saver.state.value)
         assertEquals(2, target.list()!!.size)
     }
