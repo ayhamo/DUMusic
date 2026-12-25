@@ -1,0 +1,167 @@
+# Builds DUMusic for Android and Windows, runs the tests and signs the phone apps.
+# The files are under the run's "Artifacts". A tag such as v2.9.0 also makes a draft release with them.
+# Secrets: SIGNING_KEYSTORE (the keystore as base64) and SIGNING_PASSWORD.
+name: Build
+
+on:
+  push:
+    branches: [fork]
+    tags: ["v*"]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CERTIFICATE: f25dd08db1fbbaa506189bf42c7c93610aa35e1dbd3d221d06efa7389d09fa78
+
+jobs:
+  android:
+    name: Tests and Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: The tag must match the app's version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version-name = "\(.*\)"/\1/p' gradle/libs.versions.toml)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, the app is v$version"; exit 1; }
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+
+      # Kotlin compiles inside Gradle: a second process of 5 GB does not fit.
+      - name: Build and test
+        run: >
+          ./gradlew --no-daemon --console=plain --max-workers=2 --continue
+          -Pkotlin.compiler.execution.strategy=in-process
+          -I fork/portable/windows/collect-jars.init.gradle -PforkLib="$RUNNER_TEMP/lib"
+          :androidApp:assembleRelease :desktopApp:forkWinCp
+          jvmTest :media-jvm:test :media3:testDebugUnitTest -x :fork-analysis:jvmTest
+
+      # Alone: it needs most of the memory.
+      - name: Test the song analysis
+        run: >
+          ./gradlew --no-daemon --console=plain --max-workers=2
+          -Pkotlin.compiler.execution.strategy=in-process :fork-analysis:jvmTest
+
+      - name: Sign the phone apps
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"; key="$RUNNER_TEMP/key.jks"; mkdir -p apk
+          trap 'rm -f "$key"' EXIT
+          printf %s "$SIGNING_KEYSTORE" | base64 -d > "$key"
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            in=$(find androidApp/build/outputs/apk -name "*release*.apk" | grep -m1 -- "$abi" || true)
+            [ -n "$in" ] || { echo "::error::No $abi app was built"; exit 1; }
+            "$tools/zipalign" -p -f 4 "$in" "$RUNNER_TEMP/aligned.apk"
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias musicfork --ks-pass env:SIGNING_PASSWORD \
+              --out "apk/DUMusic-$abi.apk" "$RUNNER_TEMP/aligned.apk"
+            "$tools/apksigner" verify --print-certs "apk/DUMusic-$abi.apk" | grep -q "$CERTIFICATE" ||
+              { echo "::error::$abi is not signed with the release key"; exit 1; }
+          done
+          rm -f apk/*.idsig; ls -l apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DUMusic-Android
+          path: apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pc-jars
+          path: ${{ runner.temp }}/lib
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  windows:
+    name: Windows
+    needs: android
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pc-jars
+          path: ${{ runner.temp }}/lib
+
+      # mpv's builders delete old versions, so the tested libmpv (0.41.0-744-g304426c39) is in our release "build-files".
+      - name: Java and libmpv
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Test-Sum($file, $sha256) {
+            if ((Get-FileHash $file).Hash -ne $sha256) { throw "$file is not the file expected" }
+          }
+          Set-Location $env:RUNNER_TEMP
+          Invoke-WebRequest 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip' -OutFile jre.zip
+          Test-Sum jre.zip 'e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1'
+          gh release download build-files --repo $env:GITHUB_REPOSITORY --pattern libmpv-2.zip
+          if ($LASTEXITCODE) { throw 'libmpv did not download' }
+          Expand-Archive jre.zip jre
+          Expand-Archive libmpv-2.zip mpv
+          Test-Sum mpv/libmpv-2.dll '5c876d79e070529128331591b48f87846fb30557f19c11280df9c6ee9b6dbafa'
+          Move-Item (Get-ChildItem jre -Directory)[0].FullName runtime
+
+      - name: Make the portable app
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          fork/portable/windows/make-portable.ps1 -Lib "$env:RUNNER_TEMP/lib" -Jre "$env:RUNNER_TEMP/runtime" -Mpv "$env:RUNNER_TEMP/mpv" -Out out
+          Remove-Item out/DUMusic -Recurse
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DUMusic-Windows
+          path: out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: DUMusic-*
+          merge-multiple: true
+          path: files
+
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "DUMusic ${GITHUB_REF_NAME#v}" --notes ""
