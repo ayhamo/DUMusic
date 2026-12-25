@@ -23,6 +23,7 @@ import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.fork.isOwnSong
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.common.fork.isOwnStation
+import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.entities.SongInfoEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -66,6 +67,7 @@ internal class OwnSongRepository(
     private val link: () -> OwnMusicLink? = ::ownMusicLink,
     /** Null where there is no own music (iOS), or before it is loaded. */
     private val onDevice: () -> OwnOnDevice? = { null },
+    private val onDownloaded: (SongEntity) -> Unit = {},
 ) : SongRepository by youTube {
     // An own song on this device counts as downloaded; the database knows nothing of its file.
     override fun getSongById(id: String): Flow<SongEntity?> =
@@ -85,7 +87,16 @@ internal class OwnSongRepository(
         videoId: String,
         downloadState: Int,
     ) {
-        if (!isOwnSong(videoId)) youTube.updateDownloadState(videoId, downloadState)
+        if (isOwnSong(videoId)) return
+        // The phone reports every finished download again at each start; only one that just finished is new.
+        val finished =
+            if (downloadState == DownloadState.STATE_DOWNLOADED) {
+                youTube.getSongById(videoId).first()?.takeIf { it.downloadState != DownloadState.STATE_DOWNLOADED }
+            } else {
+                null
+            }
+        youTube.updateDownloadState(videoId, downloadState)
+        finished?.let(onDownloaded)
     }
 
     override suspend fun updateListenCount(videoId: String) {

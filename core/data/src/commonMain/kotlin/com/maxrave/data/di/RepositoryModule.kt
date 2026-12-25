@@ -34,7 +34,11 @@ import com.maxrave.data.lyrics.LyricsRomanizerRepositoryImpl
 import com.maxrave.data.repository.CommonRepositoryImpl
 import com.maxrave.data.repository.DiscordRepositoryImpl
 import com.maxrave.data.db.MusicDatabase // fork
+import com.maxrave.data.fork.DownloadLyrics // fork
+import com.maxrave.data.fork.LyricsServices // fork
 import com.maxrave.data.fork.SavedQueuesImpl // fork
+import kotlinx.coroutines.IO // fork
+import kotlinx.coroutines.flow.first // fork
 import com.maxrave.domain.fork.HandlerQueue // fork
 import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.fork.SavedQueues // fork
@@ -161,7 +165,7 @@ val repositoryModule =
         }
 
         single<SongRepository>(createdAtStart = true) {
-            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get()), get(), onDevice = { getKoin().getOrNull() }) // fork
+            OwnSongRepository(SongRepositoryImpl(get(), get(), get(), get(), get(), get(), get()), get(), onDevice = { getKoin().getOrNull() }, onDownloaded = { getKoin().get<DownloadLyrics>().add(it) }) // fork
         }
 
         single<OutputSwitcher> { LanCastManager(get(), get(), get()) }
@@ -195,6 +199,15 @@ val repositoryModule =
         }
 
         // fork
+        single {
+            val lyrics = get<LyricsCanvasRepository>()
+            DownloadLyrics(
+                saved = { lyrics.getSavedLyrics(it).first() },
+                find = LyricsServices(lyrics, get())::find,
+                save = lyrics::insertLyrics,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            )
+        }
         single { QueueUndo(HandlerQueue(get()), CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
         single<SavedQueues> { SavedQueuesImpl(get<MusicDatabase>().getSavedQueueDao(), get()) }
 
