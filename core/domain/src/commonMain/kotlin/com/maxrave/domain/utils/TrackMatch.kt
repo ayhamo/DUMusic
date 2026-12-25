@@ -19,6 +19,8 @@
 
 package com.maxrave.domain.utils
 
+import com.maxrave.domain.fork.withoutRemaster // fork
+
 /**
  * How well a search result from a lyrics or canvas provider names the song being played, 0 to 1; 0 means
  * another song or another recording, and the result must not be used however close its length is.
@@ -58,6 +60,7 @@ fun trackVersionTags(title: String): Set<String> = words(title).filter { it in V
 private fun titleWords(title: String): Set<String> =
     words(title)
         .takeWhile { it !in FEATURING_WORDS }
+        .withoutRemaster() // fork
         .filter { it !in DECORATION_WORDS }
         .toSet()
 
