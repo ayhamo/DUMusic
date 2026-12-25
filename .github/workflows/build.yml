@@ -1,7 +1,7 @@
 # Builds DUMusic for Android and Windows, runs the tests and signs the phone apps.
 # The files are under the run's "Artifacts". A tag such as v2.9.0 also makes a draft release with them.
 # Secrets: SIGNING_KEYSTORE (the keystore as base64) and SIGNING_PASSWORD.
-name: Build
+name: Build apps
 
 on:
   push:

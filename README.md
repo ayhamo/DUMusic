@@ -74,7 +74,7 @@ You need JDK 21 and the Android SDK.
 ./gradlew :androidApp:assembleRelease
 ```
 
-[FORK.md](FORK.md) lists our modules and every SimpMusic file we changed. The portable Windows app is put together by `fork/portable/windows/make-portable.ps1`.
+[FORK.md](FORK.md) lists our modules and every SimpMusic file we changed. The portable Windows app is put together by `fork/portable/windows/make-portable.ps1`. GitHub builds both apps from `.github/workflows/build.yml`.
 
 ## Credits
 
