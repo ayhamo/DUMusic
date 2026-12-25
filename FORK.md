@@ -244,3 +244,14 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `media3/.../CrossfadeExoPlayerAdapter.kt` | `Automix` also hears whether mixing is on, for saved mixes of songs not analysed yet |
 
 - Song speeds from imported Spotify mixes: `MpvPlayer.songSpeed` and `setRate`, `MpvPlayerAdapter` and `CrossfadeExoPlayerAdapter` (`currentSongSpeed`, `nextSongSpeed`, `parametersOf`). They count only with "Mix on the beat" on, the user's speed at x1, and no casting or Listen Together.
+
+## Fixes to playback and lyrics
+
+| File | Change |
+|---|---|
+| `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `SharedMediaPlayerHandler.kt` | A late SponsorBlock answer no longer lands on the next song |
+| `core/` `media3/.../CrossfadeExoPlayerAdapter.kt` | The system equalizer follows from player to player: the old audio session is closed and the new one opened |
+| `core/` `service/lyricsService/.../SimpMusicLyrics.kt` | LRCLIB is left alone for as long as it asks after "too many requests" (`fork/RequestPause.kt`) |
+| `core/` `service/lyricsService/.../LrcTextParser.kt` | Reads other ways to write a time, and lines with several times (`fork/LrcTimes.kt`) |
+| `core/` `domain/.../utils/TrackMatch.kt` | "Remastered 2011" doesn't count when titles are compared (`fork/RemasterWords.kt`) |
+| `core/` `data/.../di/RepositoryModule.kt` | A finished download gets its lyrics right away (`fork/DownloadLyrics.kt`) |
