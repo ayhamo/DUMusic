@@ -2054,6 +2054,7 @@ internal class CrossfadeExoPlayerAdapter(
 
                     // 3. Set new player as current
                     cachedPosition = startPositionMs // fork: was still the last song's
+                    closeEqualizerSession() // fork
                     currentPlayer = player
                     currentPlayerFilter = playerFilter
 
@@ -2381,6 +2382,7 @@ internal class CrossfadeExoPlayerAdapter(
         crossfadeJob = null
         setCrossfading(false)
 
+        closeEqualizerSession() // fork
         currentPlayer?.let { cleanupPlayerInternal(it) }
         currentPlayer = null
     }
@@ -2407,10 +2409,12 @@ internal class CrossfadeExoPlayerAdapter(
 
         // Release the outgoing player (A). Do NOT remove listeners — the active listener
         // is on the incoming player (A+1), which we are keeping (same as finalizeCrossfade).
+        closeEqualizerSession() // fork
         currentPlayer?.let { cleanupPlayerInternal(it) }
 
         // Promote incoming (A+1) to current.
         currentPlayer = secondaryPlayer
+        openEqualizerSession() // fork
         currentPlayerFilter = secondaryPlayerFilter
         secondaryPlayer = null
         secondaryPlayerFilter = null
@@ -3440,6 +3444,7 @@ internal class CrossfadeExoPlayerAdapter(
         stopPositionUpdates()
 
         // Cleanup the old current player manually
+        closeEqualizerSession() // fork
         currentPlayer?.let { oldPlayer ->
             try {
                 oldPlayer.stop()
@@ -3457,6 +3462,7 @@ internal class CrossfadeExoPlayerAdapter(
 
         // Promote secondary to current
         currentPlayer = nextPlayer
+        openEqualizerSession() // fork
         currentPlayerFilter = secondaryPlayerFilter
         secondaryPlayer = null
         secondaryPlayerFilter = null
@@ -3529,7 +3535,9 @@ internal class CrossfadeExoPlayerAdapter(
                 stopPositionUpdates()
                 automix.cancel()
                 setupPlayerListenerInternal(spare.player)
+                closeEqualizerSession()
                 currentPlayer = spare.player
+                openEqualizerSession()
                 currentPlayerFilter = spare.own as CrossfadeFilterAudioProcessor
                 forwardingPlayer.swapDelegate(spare.player)
                 forwardingPlayer.notifyMediaItemChanged()
@@ -3824,6 +3832,21 @@ internal class CrossfadeExoPlayerAdapter(
     private fun notifyEqualizerIntent(shouldOpen: Boolean) {
         listeners.forEach { it.shouldOpenOrCloseEqualizerIntent(shouldOpen) }
     }
+
+    // fork
+    /**
+     * Every player has an audio session of its own, and [listeners] read it off [currentPlayer]: the system equalizer
+     * is told goodbye while the old player is still the current one, and hello once the new one is.
+     */
+    private fun closeEqualizerSession() {
+        if (currentPlayer != null) notifyEqualizerIntent(false)
+    }
+
+    /** For a player that began to play before it became the current one; [setupPlayerListenerInternal] ignored it then. */
+    private fun openEqualizerSession() {
+        if (currentPlayer?.playWhenReady == true) notifyEqualizerIntent(true)
+    }
+    // end fork
 
     // ========== Internal: Shuffle Management ==========
     // Mirrors GstreamerPlayerAdapter shuffle management exactly
