@@ -23,23 +23,18 @@ import com.maxrave.domain.extension.decodeHtmlEntities
 import org.simpmusic.lyrics.domain.Lyrics
 import org.simpmusic.lyrics.fork.Singer // fork
 import org.simpmusic.lyrics.fork.TtmlSingers // fork
+import org.simpmusic.lyrics.fork.lrcLine // fork
 import org.simpmusic.lyrics.fork.withSides // fork
 
 fun parseSyncedLyrics(data: String): Lyrics {
-    val regex = Regex("\\[(\\d{2}):(\\d{2})\\.(\\d{2})\\](.+)")
     val lines = data.lines()
     val linesLyrics = ArrayList<Lyrics.LyricsX.Line>()
     lines.map { line ->
-        val matchResult = regex.matchEntire(line)
-        if (matchResult != null) {
-            val minutes = matchResult.groupValues[1].toLong()
-            val seconds = matchResult.groupValues[2].toLong()
-            val milliseconds = matchResult.groupValues[3].toLong()
-            val timeInMillis = minutes * 60_000L + seconds * 1000L + milliseconds * 10 // fork: two digits are hundredths
+        val (times, rawContent) = lrcLine(line) ?: return@map // fork
+        times.forEach { timeInMillis -> // fork
             // Trim, don't drop a fixed first character. Most providers leave a space after
             // "]", but LRCLIB packs the text right against it — "[00:27.12]boy, you got me"
             // — so removeRange(0, 1) ate the first letter of every single line.
-            val rawContent = matchResult.groupValues[4]
             val content = if (rawContent.isBlank()) "♫" else rawContent.trimStart()
             linesLyrics.add(
                 Lyrics.LyricsX.Line(
@@ -54,7 +49,7 @@ fun parseSyncedLyrics(data: String): Lyrics {
     return Lyrics(
         lyrics =
             Lyrics.LyricsX(
-                lines = linesLyrics,
+                lines = linesLyrics.sortedBy { it.startTimeMs.toLong() }, // fork: a line can carry a later time too
                 syncType = "LINE_SYNCED",
             ),
     )
