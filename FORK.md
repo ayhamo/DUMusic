@@ -91,7 +91,7 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 
 | File | Change |
 |---|---|
-| `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT) |
+| `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT); our own version number since 2.9.1 |
 | `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Keep ONNX Runtime |
 | `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | "Mix on the beat", "Use Apple Music's beats", mix files, the transition sheet |
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | `BestMixButton` in the queue: Best Mix and "Next transition" |
