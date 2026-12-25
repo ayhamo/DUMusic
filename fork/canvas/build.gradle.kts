@@ -38,6 +38,7 @@ kotlin {
 
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.junit)
         }
     }
 }
@@ -52,4 +53,10 @@ tasks.withType<Test> {
     systemProperty("liveCanvas", live)
     outputs.upToDateWhen { !live }
     testLogging.showStandardStreams = true
+    // -PrulebookSpec=<folder>: the rulebook; its tests are skipped without it.
+    providers.gradleProperty("rulebookSpec").orNull?.let {
+        environment("RULEBOOK_SPEC", it)
+        // Else Gradle knows only the folder's name, and takes an old result after a rule changed.
+        inputs.dir(it).withPropertyName("rulebook").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }

@@ -17,6 +17,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import org.junit.Assume
+import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -31,7 +33,9 @@ class CanvasCasesTest {
 
     @Test
     fun sharedCases() {
-        val text = javaClass.getResource("/canvas-cases.json")!!.readText()
+        val folder = System.getenv("RULEBOOK_SPEC")
+        Assume.assumeTrue("no rulebook (-PrulebookSpec=<folder>)", folder != null)
+        val text = File(folder, "canvas/canvas-cases.json").readText()
         val skipped = ArrayList<String>()
         for ((group, cases) in Json.parseToJsonElement(text) as JsonObject) {
             if (group == "notes") continue

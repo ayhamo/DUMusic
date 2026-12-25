@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assume
 import org.simpmusic.fork.addons.check.SizeCheck
 import org.simpmusic.fork.addons.match.SearchQueries
 import org.simpmusic.fork.addons.match.TrackMatcher
@@ -28,16 +29,21 @@ import org.simpmusic.fork.addons.protocol.flag
 import org.simpmusic.fork.addons.protocol.number
 import org.simpmusic.fork.addons.protocol.objects
 import org.simpmusic.fork.addons.protocol.text
+import java.io.File
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** Every rulebook case about addons, read from copies of YT Music Extension's spec/addons JSON files. */
+/** Every rulebook case about addons, read from the folder RULEBOOK_SPEC names; skipped without it. */
 class RulebookTest {
-    private val matcher = read("matcher-cases.json")
-    private val picks = read("pick-cases.json")
+    private val matcher by lazy { read("matcher-cases.json") }
+    private val picks by lazy { read("pick-cases.json") }
 
     private fun read(name: String) =
-        LenientJson.parseToJsonElement(javaClass.getResource("/rulebook/$name")!!.readText()) as JsonObject
+        LenientJson.parseToJsonElement(File(System.getenv("RULEBOOK_SPEC"), "addons/$name").readText()) as JsonObject
+
+    @BeforeTest
+    fun needsTheRulebook() = Assume.assumeTrue("no rulebook (-PrulebookSpec=<folder>)", System.getenv("RULEBOOK_SPEC") != null)
 
     /** Runs all cases of a list, then says which failed. */
     private fun <T> run(name: String, cases: List<T>, case: (T) -> Pair<Any?, Any?>) {
