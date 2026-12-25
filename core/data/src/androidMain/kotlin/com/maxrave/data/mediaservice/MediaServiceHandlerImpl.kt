@@ -693,6 +693,7 @@ internal class MediaServiceHandlerImpl(
             )
         }
         _format.value = null
+        getSkipSegmentsJob?.cancel() // fork: the last song's answer must not land on this one
         _skipSegments.value = null
         getDataOfNowPlayingTrackStateJob?.cancel()
         getDataOfNowPlayingTrackStateJob =
@@ -821,9 +822,11 @@ internal class MediaServiceHandlerImpl(
     }
 
     private fun getSkipSegments(videoId: String) {
+        getSkipSegmentsJob?.cancel() // fork
         _skipSegments.value = null
-        coroutineScope.launch {
+        getSkipSegmentsJob = coroutineScope.launch { // fork: kept, so the next song can stop it
             streamRepository.getSkipSegments(videoId).collect { response ->
+                if (_nowPlayingState.value.mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO) != videoId) return@collect // fork
                 when (response) {
                     is Resource.Success -> {
                         _skipSegments.value = response.data
