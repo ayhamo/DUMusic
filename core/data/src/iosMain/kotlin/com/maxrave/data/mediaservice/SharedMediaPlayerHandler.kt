@@ -2305,7 +2305,8 @@ class SharedMediaPlayerHandler(
         _currentSongIndex.value = index
     }
 
-    override suspend fun playNext(track: Track) {
+    override suspend fun playNext(track: Track, afterAdded: Boolean) { // fork: afterAdded
+        fun place() = if (afterAdded) player.indexAfterAdded() else player.currentMediaItemIndex + 1 // fork
         _queueData.update {
             it.copy(
                 queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -2347,7 +2348,8 @@ class SharedMediaPlayerHandler(
                                         ),
                                     ),
                             )
-                        inserted = (player.currentMediaItemIndex + 1) to withArtist
+                        val at = place() // fork
+                        inserted = at to withArtist // fork
                         addMediaItemNotSet(
                             GenericMediaItem(
                                 mediaId = track.videoId,
@@ -2362,7 +2364,7 @@ class SharedMediaPlayerHandler(
                                     ),
                                 customCacheKey = track.videoId,
                             ),
-                            player.currentMediaItemIndex + 1,
+                            at, // fork
                         )
                     } else {
                         val mediaItem =
@@ -2379,12 +2381,14 @@ class SharedMediaPlayerHandler(
                                     ),
                                 customCacheKey = track.videoId,
                             )
-                        addMediaItemNotSet(mediaItem, player.currentMediaItemIndex + 1)
+                        val at = place() // fork
+                        addMediaItemNotSet(mediaItem, at) // fork
                         val withArtist = track.copy(artists = listOf(Artist("", "Various Artists")))
-                        inserted = (player.currentMediaItemIndex + 1) to withArtist
+                        inserted = at to withArtist // fork
                     }
                 }
             } else {
+                val at = place() // fork
                 addMediaItemNotSet(
                     GenericMediaItem(
                         mediaId = track.videoId,
@@ -2399,9 +2403,9 @@ class SharedMediaPlayerHandler(
                             ),
                         customCacheKey = track.videoId,
                     ),
-                    player.currentMediaItemIndex + 1,
+                    at, // fork
                 )
-                inserted = (player.currentMediaItemIndex + 1) to track
+                inserted = at to track // fork
             }
             Logger.d(
                 "MusicSource",

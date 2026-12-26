@@ -160,7 +160,8 @@ interface MediaPlayerHandler {
 
     fun setCurrentSongIndex(index: Int)
 
-    suspend fun playNext(track: Track)
+    /** [afterAdded]: behind the songs already added this way, not before them. */ // fork
+    suspend fun playNext(track: Track, afterAdded: Boolean = false) // fork: afterAdded
 
     suspend fun <T> loadMediaItem(
         anyTrack: T,

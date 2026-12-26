@@ -77,6 +77,9 @@ interface MediaPlayerInterface {
         mediaItem: GenericMediaItem,
     )
 
+    /** The playlist index that puts a song behind the ones the user already added after the current track. */ // fork
+    fun indexAfterAdded(): Int = currentMediaItemIndex + 1 // fork
+
     fun removeMediaItem(index: Int)
 
     /**

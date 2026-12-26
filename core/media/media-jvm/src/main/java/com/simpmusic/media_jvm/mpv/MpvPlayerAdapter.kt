@@ -47,6 +47,7 @@ import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.extension.now // fork
 import com.maxrave.domain.fork.ForkPrefs // fork
+import com.maxrave.domain.fork.AddedNext // fork
 import com.maxrave.domain.fork.ForkRecovery // fork
 import com.maxrave.domain.fork.ForkWays // fork
 import com.maxrave.domain.fork.SkipFade // fork
@@ -97,8 +98,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Collections
-import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.exp
@@ -450,12 +449,10 @@ class MpvPlayerAdapter(
     private var shuffleOrder = mutableListOf<Int>()
 
     /**
-     * Tracks that keep their place right after the current one when a track is appended under
-     * shuffle: one put there with Play next, and the one a crossfade has picked. Held by identity,
-     * since a queue can hold the same song twice.
+     * Tracks that keep their place right after the current one: those put there with Play next, and
+     * the one a crossfade has picked.
      */
-    private val pinnedNextItems: MutableSet<GenericMediaItem> =
-        Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap<GenericMediaItem, Boolean>()))
+    private val addedNext = AddedNext<GenericMediaItem>() // fork: was pinnedNextItems, which shuffle on or off emptied
 
     // Loading management
     private var currentLoadJob: Job? = null
@@ -809,6 +806,7 @@ class MpvPlayerAdapter(
 
             playlist.clear()
             clearAllPrecacheInternal()
+            addedNext.clear() // fork
             playlist.add(mediaItem)
             localCurrentMediaItemIndex = 0
 
@@ -855,8 +853,10 @@ class MpvPlayerAdapter(
     ) {
         if (index in 0..playlist.size) {
             val currentIndexBeforeInsert = localCurrentMediaItemIndex
+            val skipped = addedSongsBefore(index) // fork
 
             playlist.add(index, mediaItem)
+            if (skipped != null) addedNext.add(mediaItem, skipped) // fork: with shuffle off too
 
             if (index <= localCurrentMediaItemIndex) {
                 localCurrentMediaItemIndex++
@@ -864,10 +864,9 @@ class MpvPlayerAdapter(
             pointAtFirstItemIfUnset()
 
             if (internalShuffleModeEnabled) {
-                if (currentIndexBeforeInsert >= 0 && index == currentIndexBeforeInsert + 1) {
+                if (skipped != null) { // fork
                     val currentShufflePos = shuffleIndices.getOrNull(currentIndexBeforeInsert) ?: 0
-                    insertIntoShuffleOrder(index, currentShufflePos)
-                    pinnedNextItems.add(mediaItem)
+                    insertIntoShuffleOrder(index, currentShufflePos + skipped) // fork
                 } else {
                     createShuffleOrder()
                 }
@@ -881,6 +880,30 @@ class MpvPlayerAdapter(
             }
         }
     }
+
+    // fork
+    override fun indexAfterAdded(): Int {
+        val position = playPosition()
+        if (position < 0) return localCurrentMediaItemIndex + 1
+        val last = getUnshuffledIndex(position + songsToPlayNext(position))
+        return (if (last < 0) localCurrentMediaItemIndex else last) + 1
+    }
+
+    /** How many songs added by hand play before one inserted at [index]. Null when that is not a place for such a song. */
+    private fun addedSongsBefore(index: Int): Int? =
+        when {
+            localCurrentMediaItemIndex < 0 -> null
+            index == localCurrentMediaItemIndex + 1 -> 0
+            index == indexAfterAdded() -> songsToPlayNext(playPosition())
+            else -> null
+        }
+
+    private fun songsToPlayNext(position: Int): Int = addedNext.countFrom(position + 1) { playlist.getOrNull(getUnshuffledIndex(it)) }
+
+    /** Where the current track is in the order the queue plays in. */
+    private fun playPosition(): Int =
+        if (internalShuffleModeEnabled) shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: -1 else localCurrentMediaItemIndex
+    // end fork
 
     override fun removeMediaItem(index: Int) {
         coroutineScope.launch {
@@ -896,7 +919,7 @@ class MpvPlayerAdapter(
             // Rebuilding it here (createShuffleOrder) reshuffled the whole queue every time one track
             // was removed with shuffle on.
             if (internalShuffleModeEnabled) removeFromShuffleOrder(index)
-            pinnedNextItems.remove(track)
+            addedNext.remove(track) // fork
 
             precachedPlayers.remove(track.mediaId)?.let { cached ->
                 cleanupPlayerInternal(cached.player)
@@ -1021,6 +1044,8 @@ class MpvPlayerAdapter(
 
             if (internalShuffleModeEnabled) {
                 createShuffleOrder()
+            } else { // fork
+                addedNext.moved(playlist.toList(), localCurrentMediaItemIndex, toIndex) // fork
             }
 
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
@@ -1044,13 +1069,7 @@ class MpvPlayerAdapter(
             rebuildShuffleIndices()
             // Put right after the current track (Move to play next, or a drag), it keeps that slot
             // the way a Play next track does; moved anywhere else, it no longer holds one.
-            playlist.getOrNull(shuffleOrder[toShuffledIndex])?.let { moved ->
-                if (toShuffledIndex == (shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: -1) + 1) {
-                    pinnedNextItems.add(moved)
-                } else {
-                    pinnedNextItems.remove(moved)
-                }
-            }
+            addedNext.moved(getShuffledMediaItemList(), playPosition(), toShuffledIndex) // fork: also between two such tracks
 
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
 
@@ -1065,6 +1084,7 @@ class MpvPlayerAdapter(
             playlist.clear()
             localCurrentMediaItemIndex = -1
             clearShuffleOrder()
+            addedNext.clear() // fork
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
             cleanupCurrentPlayerInternal()
             clearAllPrecacheInternal()
@@ -1079,6 +1099,7 @@ class MpvPlayerAdapter(
             // Same reason as removeMediaItem (issue #2156): a queued removal — a radio trimming its
             // history — can shrink the playlist between an outside check and this body.
             if (index !in playlist.indices) return@launch
+            addedNext.replace(playlist[index], mediaItem) // fork
             playlist[index] = mediaItem
 
             precachedPlayers.remove(mediaItem.mediaId)?.let { cached ->
@@ -1274,6 +1295,7 @@ class MpvPlayerAdapter(
                 createShuffleOrder()
             } else {
                 clearShuffleOrder()
+                putAddedAfterCurrent() // fork
             }
 
             val mediaItemList = getShuffledMediaItemList()
@@ -2569,7 +2591,7 @@ class MpvPlayerAdapter(
 
         // Pinned now, not inside the launch: the target is already chosen, and an append that runs
         // before the fade makes it current must not take its slot.
-        if (internalShuffleModeEnabled) pinnedNextItems.add(playlist[nextIndex])
+        addedNext.fadesTo(playlist[nextIndex]) // fork: was pinned, and only under shuffle
 
         crossfadeJob =
             coroutineScope.launch {
@@ -3838,25 +3860,13 @@ class MpvPlayerAdapter(
     // ========== Shuffle Management ==========
 
     private fun createShuffleOrder() {
-        // A rebuilt order puts no track in any particular place, the pinned ones included.
-        pinnedNextItems.clear()
         if (playlist.isEmpty()) {
             shuffleIndices.clear()
             shuffleOrder.clear()
             return
         }
 
-        val indices = playlist.indices.toMutableList()
-        val currentIndex = localCurrentMediaItemIndex
-        if (currentIndex in indices) {
-            indices.removeAt(currentIndex)
-        }
-
-        indices.shuffle()
-
-        if (currentIndex in playlist.indices) {
-            indices.add(0, currentIndex)
-        }
+        val indices = addedNext.shuffled(playlist.toList(), localCurrentMediaItemIndex) // fork: the added songs stay next
 
         shuffleOrder.clear()
         shuffleOrder.addAll(indices)
@@ -3873,8 +3883,20 @@ class MpvPlayerAdapter(
     private fun clearShuffleOrder() {
         shuffleIndices.clear()
         shuffleOrder.clear()
-        pinnedNextItems.clear()
     }
+
+    // fork
+    /** Under shuffle an added track can stand anywhere in [playlist]: once that plays in its own order, it would not come next. */
+    private fun putAddedAfterCurrent() {
+        val tracks = playlist.toList()
+        val places = addedNext.unshuffled(tracks, localCurrentMediaItemIndex)
+        if (places == tracks.indices.toList()) return
+        // One by one: another thread may be reading, and must never find it empty.
+        places.forEachIndexed { index, from -> playlist[index] = tracks[from] }
+        localCurrentMediaItemIndex = places.indexOf(localCurrentMediaItemIndex)
+        if (crossfadeFromIndex >= 0) crossfadeFromIndex = places.indexOf(crossfadeFromIndex)
+    }
+    // end fork
 
     private fun insertIntoShuffleOrder(
         insertedOriginalIndex: Int,
@@ -3906,7 +3928,7 @@ class MpvPlayerAdapter(
      * whole queue on every Add to queue and on every track an endless queue appended, and put tracks
      * already played back in front of the listener.
      *
-     * The slots right after the current track that hold [pinnedNextItems] are skipped: a Play next
+     * The slots right after the current track that hold [addedNext] are skipped: a Play next
      * track, and the track a crossfade has picked. The fade chooses its next index first and only
      * makes it current after resolving and loading it, so a track inserted ahead of it meanwhile
      * would end up behind Now Playing. Every other slot stays open, so a queue built by appends is
@@ -3925,12 +3947,7 @@ class MpvPlayerAdapter(
         val orderSize = shuffleOrder.size
         val currentShufflePos =
             (shuffleIndices.getOrNull(localCurrentMediaItemIndex) ?: -1).coerceIn(-1, orderSize - 1)
-        var firstOpenPos = currentShufflePos + 1
-        while (firstOpenPos < orderSize) {
-            val item = shuffleOrder.getOrNull(firstOpenPos)?.let { playlist.getOrNull(it) } ?: break
-            if (item !in pinnedNextItems) break
-            firstOpenPos++
-        }
+        val firstOpenPos = (currentShufflePos + 1 + songsToPlayNext(currentShufflePos)).coerceAtMost(orderSize) // fork
         insertIntoShuffleOrder(appendedIndex, Random.nextInt(firstOpenPos, orderSize + 1) - 1)
     }
 
@@ -3947,11 +3964,11 @@ class MpvPlayerAdapter(
     }
 
     /**
-     * Releases the pin of the track that just became current. It has had its turn: still pinned, it
-     * would hold every later append back once the queue wraps around to it again.
+     * Releases the track that just became current from [addedNext], and those that were passed over. They
+     * have had their turn: still held, they would hold every later append back once the queue wraps around.
      */
     private fun unpinCurrent() {
-        playlist.getOrNull(localCurrentMediaItemIndex)?.let { pinnedNextItems.remove(it) }
+        addedNext.currentChanged(getShuffledMediaItemList(), playPosition()) // fork
     }
 
     /**

@@ -2440,7 +2440,7 @@ class SharedViewModel(
             // on a song row) goes right after the current one instead.
             val endlessQueue = dataStoreManager.endlessQueue.first() == TRUE
             if (listTrack.size == 1 && mediaPlayerHandler.queueData.value.addToQueueBlock(endlessQueue) != null) {
-                queueUndo.change { mediaPlayerHandler.playNext(listTrack.first()) }.join() // fork: in change
+                queueUndo.change { mediaPlayerHandler.playNext(listTrack.first(), afterAdded = true) }.join() // fork: in change, afterAdded
                 makeToast(getString(Res.string.play_next))
             } else {
                 queueUndo.change { mediaPlayerHandler.loadMoreCatalog(listTrack) }.join() // fork: in change

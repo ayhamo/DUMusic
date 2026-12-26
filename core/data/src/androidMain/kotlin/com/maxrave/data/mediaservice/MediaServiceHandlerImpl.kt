@@ -2300,7 +2300,8 @@ internal class MediaServiceHandlerImpl(
         _currentSongIndex.value = index
     }
 
-    override suspend fun playNext(track: Track) {
+    override suspend fun playNext(track: Track, afterAdded: Boolean) { // fork: afterAdded
+        fun place() = if (afterAdded) player.indexAfterAdded() else player.currentMediaItemIndex + 1 // fork
         _queueData.update {
             it.copy(
                 queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -2342,7 +2343,8 @@ internal class MediaServiceHandlerImpl(
                                         ),
                                     ),
                             )
-                        inserted = (player.currentMediaItemIndex + 1) to withArtist
+                        val at = place() // fork
+                        inserted = at to withArtist // fork
                         addMediaItemNotSet(
                             GenericMediaItem(
                                 mediaId = track.videoId,
@@ -2357,7 +2359,7 @@ internal class MediaServiceHandlerImpl(
                                     ),
                                 customCacheKey = track.videoId,
                             ),
-                            player.currentMediaItemIndex + 1,
+                            at, // fork
                         )
                     } else {
                         val mediaItem =
@@ -2374,12 +2376,14 @@ internal class MediaServiceHandlerImpl(
                                     ),
                                 customCacheKey = track.videoId,
                             )
-                        addMediaItemNotSet(mediaItem, player.currentMediaItemIndex + 1)
+                        val at = place() // fork
+                        addMediaItemNotSet(mediaItem, at) // fork
                         val withArtist = track.copy(artists = listOf(Artist("", "Various Artists")))
-                        inserted = (player.currentMediaItemIndex + 1) to withArtist
+                        inserted = at to withArtist // fork
                     }
                 }
             } else {
+                val at = place() // fork
                 addMediaItemNotSet(
                     GenericMediaItem(
                         mediaId = track.videoId,
@@ -2394,9 +2398,9 @@ internal class MediaServiceHandlerImpl(
                             ),
                         customCacheKey = track.videoId,
                     ),
-                    player.currentMediaItemIndex + 1,
+                    at, // fork
                 )
-                inserted = (player.currentMediaItemIndex + 1) to track
+                inserted = at to track // fork
             }
             Logger.d(
                 "MusicSource",
@@ -3234,6 +3238,7 @@ internal class MediaServiceHandlerImpl(
             }
         }
         reorderShuffledQueue(list)
+        _currentSongIndex.value = player.currentMediaItemIndex // fork: songs added next may have moved in front of it
         updateNextPreviousTrackAvailability()
     }
 
