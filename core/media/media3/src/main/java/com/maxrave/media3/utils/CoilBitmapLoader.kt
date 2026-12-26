@@ -35,6 +35,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.google.common.util.concurrent.ListenableFuture
 import com.maxrave.logger.Logger
+import com.maxrave.media3.fork.inSrgb // fork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.guava.future
@@ -50,7 +51,7 @@ class CoilBitmapLoader(
 
     override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> =
         coroutineScope.future(Dispatchers.IO) {
-            BitmapFactory.decodeByteArray(data, 0, data.size)
+            BitmapFactory.decodeByteArray(data, 0, data.size)?.inSrgb() // fork: inSrgb
                 ?: error("Could not decode image data")
         }
 
@@ -70,7 +71,7 @@ class CoilBitmapLoader(
                 throw ExecutionException(result.throwable)
             }
             try {
-                result.image?.toBitmap() ?: throw ExecutionException(NullPointerException())
+                result.image?.toBitmap()?.inSrgb() ?: throw ExecutionException(NullPointerException()) // fork: inSrgb
             } catch (e: Exception) {
                 throw ExecutionException(e)
             }
