@@ -268,7 +268,7 @@ fun PlaylistScreen(
         Logger.d(tag, "shouldStartPaginate: ${shouldStartPaginate.value}")
         Logger.d(tag, "tracksListState: $tracksListState")
         Logger.d(tag, "Continuation: $continuation")
-        if (shouldStartPaginate.value && tracksListState == ListState.IDLE) {
+        if (shouldStartPaginate.value && (tracksListState == ListState.IDLE || tracksListState == ListState.ERROR)) { // fork: ERROR
             viewModel.getContinuationTrack(
                 id,
                 continuation,
@@ -1325,7 +1325,7 @@ fun PlaylistScreen(
                 if (playlistBottomSheetShow) {
                     Logger.w("PlaylistScreen", "PlaylistBottomSheet")
                     val addToQueue = {
-                        viewModel.getFullTracks { track ->
+                        viewModel.getFullTracks(viewModel::tellNotLoaded) { track -> // fork: tellNotLoaded
                             sharedViewModel.addListToQueue(
                                 track.toCollection(arrayListOf()),
                             )
@@ -1337,7 +1337,7 @@ fun PlaylistScreen(
                         playlistName = data.title,
                         isYourYouTubePlaylist = isYourYouTubePlaylist && !data.isRadio,
                         onSaveToLocal = {
-                            viewModel.getFullTracks { track ->
+                            viewModel.getFullTracks(viewModel::tellNotLoaded) { track -> // fork: tellNotLoaded
                                 viewModel.saveToLocal(track)
                             }
                         },

@@ -637,8 +637,7 @@ internal class MediaServiceHandlerImpl(
                                             if (snap.seq < lastHandledSeq) return@collectLatest
                                             lastHandledSeq = snap.seq
                                             // Drop it if playback stopped meanwhile — e.g. a seek's
-                                            // updateDiscordRpc() suspends at playbackSpeed.first() and
-                                            // its snapshot lands here after onIsPlayingChanged(false)
+                                            // snapshot lands here after onIsPlayingChanged(false)
                                             // already closed the RPC (Fix 1). controlState.value is a
                                             // safe field read from Dispatchers.IO, unlike player.isPlaying.
                                             if (!controlState.value.isPlaying) return@collectLatest
@@ -3094,7 +3093,7 @@ internal class MediaServiceHandlerImpl(
                     speed = player.playbackParameters.speed, // fork: was the saved one, which a room doesn't play at
                     seq = seq,
                 )
-            // Compare-and-keep-newest: the playbackSpeed.first() suspend above means two calls to
+            // Compare-and-keep-newest: two calls to
             // updateDiscordRpc() can interleave and resolve out of order, so a plain `.value = ...`
             // write could let an older call clobber a newer one. Keep whichever has the higher seq.
             rpcSnapshotFlow.update { cur -> if (cur == null || seq >= cur.seq) snapshot else cur }

@@ -23,11 +23,12 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.fork.PlaylistChange // fork
+import com.maxrave.domain.fork.playlistChange // fork
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.toTrack
-import com.maxrave.simpmusic.fork.worked // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.NonCancellable // fork
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +43,8 @@ import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.added_to_playlist
 import simpmusic.composeapp.generated.resources.added_to_queue
+import simpmusic.composeapp.generated.resources.can_t_add_to_youtube_playlist // fork
+import simpmusic.composeapp.generated.resources.can_t_delete_from_youtube_playlist // fork
 import simpmusic.composeapp.generated.resources.delete_song_from_playlist
 import simpmusic.composeapp.generated.resources.downloading
 import simpmusic.composeapp.generated.resources.error
@@ -151,8 +154,7 @@ class SongSelectionViewModel(
             val toAdd = songsOf(videoIds).filterNot { already.contains(it.videoId) }
             val wanted = videoIds.count { it !in already } // fork
             if (wanted == 0) return@launchToTheEnd // fork
-            var added = 0
-            toAdd.forEach { song ->
+            val changes = toAdd.map { song -> // fork
                 localPlaylistRepository
                     .addTrackToLocalPlaylist(
                         id = playlistId,
@@ -160,11 +162,10 @@ class SongSelectionViewModel(
                         successMessage = getString(Res.string.added_to_playlist),
                         updatedYtMessage = getString(Res.string.added_to_playlist),
                         errorMessage = getString(Res.string.error),
-                    ).worked() // fork
-                    .let { if (it) added++ } // fork
+                    ).playlistChange() // fork
             }
             // One toast for the batch: 25 songs would otherwise stack 25 toasts.
-            makeToast(batchResult(Res.string.added_to_playlist, added, wanted)) // fork
+            toastBatch(changes, wanted, Res.string.added_to_playlist, Res.string.can_t_add_to_youtube_playlist) // fork
         }
     }
 
@@ -179,9 +180,8 @@ class SongSelectionViewModel(
                 makeToast(getString(Res.string.error_occurred))
                 return@launchToTheEnd // fork
             }
-            var removed = 0 // fork
-            rows.forEach { (pairId, videoId) ->
-                val song = songs[videoId] ?: return@forEach
+            val changes = rows.mapNotNull { (pairId, videoId) -> // fork
+                val song = songs[videoId] ?: return@mapNotNull null // fork
                 localPlaylistRepository
                     .removeTrackFromLocalPlaylist(
                         id = playlistId,
@@ -190,10 +190,9 @@ class SongSelectionViewModel(
                         successMessage = getString(Res.string.delete_song_from_playlist),
                         updatedYtMessage = getString(Res.string.removed_from_YouTube_playlist),
                         errorMessage = getString(Res.string.error_occurred),
-                    ).worked() // fork
-                    .let { if (it) removed++ } // fork
+                    ).playlistChange() // fork
             }
-            makeToast(batchResult(Res.string.fork_removed_from_playlist, removed, rows.size)) // fork
+            toastBatch(changes, rows.size, Res.string.fork_removed_from_playlist, Res.string.can_t_delete_from_youtube_playlist) // fork
         }
     }
 
@@ -203,17 +202,22 @@ class SongSelectionViewModel(
         viewModelScope.launch { withContext(NonCancellable) { batch() } }
     }
 
-    /** What was done, with how many songs it worked for when not all. */
-    private suspend fun batchResult(
-        done: StringResource,
-        worked: Int,
+    /** Says what was done, with how many songs it worked for when not all, and that YouTube missed some. */
+    private suspend fun toastBatch(
+        changes: List<PlaylistChange>,
         wanted: Int,
-    ): String =
-        when (worked) {
-            0 -> getString(Res.string.error)
-            wanted -> getString(done)
-            else -> "${getString(done)}: ${formatString(Res.string.import_progress_songs, worked, wanted)}"
-        }
+        done: StringResource,
+        missedOnYouTube: StringResource,
+    ) {
+        makeToast(
+            when (val stored = changes.count { it.stored }) {
+                0 -> getString(Res.string.error)
+                wanted -> getString(done)
+                else -> "${getString(done)}: ${formatString(Res.string.import_progress_songs, stored, wanted)}"
+            },
+        )
+        if (changes.any { it.missedOnYouTube }) makeToast(getString(missedOnYouTube))
+    }
     // end fork
 
     /**

@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import org.simpmusic.fork.ownmusic.AddSource
 import org.simpmusic.fork.ownmusic.OwnSources
 import org.simpmusic.fork.ownmusic.PlexSignInFactory
+import org.simpmusic.fork.sources.account.SourceAccount
 
 /** Adds a source or changes one, for as long as its sheet is there. */
 class AddSourceViewModel(
@@ -19,4 +20,17 @@ class AddSourceViewModel(
     plex: PlexSignInFactory,
 ) : ViewModel() {
     val adding = AddSource(own, plex, viewModelScope)
+    private var isOpen = false
+
+    /** Asked again when the phone was turned: what was typed and a sign-in under way stay then. */
+    fun open(account: SourceAccount?) {
+        if (isOpen && adding.form.value.replaces?.id == account?.id) return
+        isOpen = true
+        adding.open(account)
+    }
+
+    fun close() {
+        isOpen = false
+        adding.close()
+    }
 }

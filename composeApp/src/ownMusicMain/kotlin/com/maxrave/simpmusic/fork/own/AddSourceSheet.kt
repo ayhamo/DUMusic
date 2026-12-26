@@ -82,10 +82,10 @@ internal fun AddSourceSheet(
     val form by adding.form.collectAsStateWithLifecycle()
     val device = rememberDeviceMusic()
     val close = {
-        adding.close()
+        viewModel.close()
         onDismiss()
     }
-    LaunchedEffect(account?.id) { adding.open(account) }
+    LaunchedEffect(account?.id) { viewModel.open(account) }
     LaunchedEffect(form.done) { if (form.done) close() }
 
     CanvasSheet(title = account?.name ?: stringResource(Res.string.own_add_source), onDismiss = close) { colors ->
