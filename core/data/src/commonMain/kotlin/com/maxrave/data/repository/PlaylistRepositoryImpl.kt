@@ -748,7 +748,9 @@ internal class PlaylistRepositoryImpl(
                             ?.firstOrNull()
                             ?.nextContinuationData
                             ?.continuation
-                    while (continuation != null) {
+                    var complete = true // fork
+                    val asked = mutableSetOf<String>() // fork: a token seen twice would loop forever
+                    while (continuation != null && asked.add(continuation)) { // fork: asked
                         youTube
                             .nextYouTubePlaylists(continuation)
                             .onSuccess { nextData ->
@@ -762,6 +764,7 @@ internal class PlaylistRepositoryImpl(
                                 exception.printStackTrace()
                                 Logger.e("Library", "Error: ${exception.message}")
                                 continuation = null
+                                complete = false // fork
                             }
                     }
                     if (listItem.isNotEmpty()) {
@@ -770,7 +773,7 @@ internal class PlaylistRepositoryImpl(
                         val isNeeded =
                             dataStoreManager.keepYouTubePlaylistOffline.first() == DataStoreManager.TRUE &&
                                 dataStoreManager.loggedIn.first() == DataStoreManager.TRUE && account != null
-                        if (isNeeded) {
+                        if (isNeeded && complete) { // fork: complete; a part doesn't replace the offline list
                             insertYourYouTubePlaylist(
                                 YourYouTubePlaylistList(
                                     emailPageId = "${account.email}_${account.pageId ?: ""}",
