@@ -255,3 +255,25 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `service/lyricsService/.../LrcTextParser.kt` | Reads other ways to write a time, and lines with several times (`fork/LrcTimes.kt`) |
 | `core/` `domain/.../utils/TrackMatch.kt` | "Remastered 2011" doesn't count when titles are compared (`fork/RemasterWords.kt`) |
 | `core/` `data/.../di/RepositoryModule.kt` | A finished download gets its lyrics right away (`fork/DownloadLyrics.kt`) |
+
+## Fixes that follow Metrolist
+
+| File | Change |
+|---|---|
+| `core/` `service/aiService/.../AiClient.kt`, `AiService.kt`, `domain/.../DataStoreManager.kt`, `data/.../DataStoreManagerImpl.kt`, `DatabaseModule.kt`, `CommonRepositoryImpl.kt`, `LyricsCanvasRepositoryImpl.kt`, `composeApp/.../SettingsViewModel.kt`, `SharedViewModel.kt`, `values*/strings.xml` | Newer default models for AI translation, one key per service (`fork/AiKeys.kt`), and a message when a translation fails (`fork/AiFailureNotice.kt`) |
+| `composeApp/.../SearchViewModel.kt`, `SearchScreen.kt` | Suggestions are asked for after a pause in typing, and a late answer is dropped (`fork/LatestRequest.kt`) |
+| `composeApp/.../UIExt.jvm.kt`, `DesktopApp.kt`, `FullscreenLyricsContent.kt` | The PC's screen stays on while lyrics play in a visible window (`fork/ScreenAwake.kt`) |
+| `composeApp/.../WrappedViewModel.kt`, nine `values-*/strings.xml` | Last year's Wrapped stays until the new year has 30 days with music (`fork/WrappedYearToShow.kt`) |
+| `composeApp/.../HomeViewModel.kt`, `HomeScreen.kt` | A failed reload keeps the shelves of the same account and chip, and tries again (`fork/home/HomeReload.kt`) |
+| `androidApp/.../MainActivity.kt`, `composeApp/.../SearchScreen.kt` | An opened link is handled once, and the recognition sheet doesn't come back after a restart |
+| `composeApp/.../ui/screen/MiniPlayer.kt` | A swipe back always goes to the previous song |
+| `composeApp/.../DesktopApp.kt` | Small covers are shrunk smoothly (`fork/picture/SmoothImageDecoder.kt`) |
+| `core/` `domain/.../MediaPlayerInterface.kt`, `MediaPlayerHandler.kt`, `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `SharedMediaPlayerHandler.kt`, `media/.../CrossfadeExoPlayerAdapter.kt`, `MpvPlayerAdapter.kt`, `composeApp/.../SharedViewModel.kt` | Songs added by hand stay next through shuffle and play in the order added (`fork/AddedNext.kt`) |
+| `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt`, `Media3ServiceModule.kt`, `DownloadUtils.kt` | Damaged stored songs are fetched again (`fork/DamagedSongs.kt`). The next song is tried again after a lost connection, and no fade goes into a failed player |
+| `core/` `media/media3/.../CoilBitmapLoader.kt` | Covers reach the system in sRGB (`fork/SrgbBitmap.kt`) |
+| `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt`, `MergingMediaSourceFactory.kt` | A music video whose picture fails still plays its sound |
+| `core/` `data/.../ListenTogetherPlaybackBridge.kt`, `ListenTogetherRepositoryImpl.kt`, `ListenTogetherModule.kt`, `domain/.../ListenTogetherModels.kt`, `service/listenTogether/.../ListenTogetherSession.kt` | A new host takes in the room's song before sharing its own player (`fork/HostTakeover.kt`, `fork/RoomSongs.kt`), and a reconnect applies the room's state. `RoomCommands.kt` is new. `core/data/build.gradle.kts`: virtual time for its test |
+| `core/` `data/.../ImportRepositoryImpl.kt`, `domain/.../ImportRepository.kt`, `ImportData.kt`, `composeApp/.../SettingScreen.kt`, `strings.xml` | An import waits when YouTube limits searches (`fork/PatientSearch.kt`) |
+| `core/` `data/.../LyricsCanvasRepositoryImpl.kt`, `ArtistRepositoryImpl.kt`, `LocalDataSource.kt`, `DatabaseDao.kt`, `domain/.../LyricsCanvasRepository.kt`, `ArtistRepository.kt`, `service/lyricsService/.../SimpMusicLyricsClient.kt`, `composeApp/.../ArtistViewModel.kt` | Artist pictures only from the same artist (`fork/ArtistChoice.kt`) |
+| `core/` `service/kotlinYtmusicScraper/.../Ytmusic.kt`, `YouTube.kt`, `data/.../SearchRepositoryImpl.kt` | Signed in, songs are searched without the account too (`fork/PublicSongs.kt`) |
+| `composeApp/.../App.kt`, `SearchScreen.kt`, `AppNavigationGraph.kt`, `strings.xml`, `androidApp/.../AndroidManifest.xml` | Opens Spotify and Apple Music links (`fork/spotifyapp/.../links/`, `composeApp/.../fork/links/`) |

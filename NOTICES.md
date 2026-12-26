@@ -14,7 +14,7 @@ SimpMusic's own credits stay where SimpMusic has them: in its source files, in t
 
 | Work | Licence | Used for |
 |---|---|---|
-| [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTubeX, the library that finds YouTube's audio, and the rules for retrying and skipping |
+| [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTubeX, the library that finds YouTube's audio, the rules for retrying and skipping, and the ideas behind the changes under "Fixes that follow Metrolist" in `FORK.md` |
 | [AutoMix](https://github.com/heydavidf/automix) by heydavidf | AGPL-3.0 | The base of "Mix on the beat" |
 | [Beat This!](https://github.com/CPJKU/beat_this) | MIT, `licenses/beat_this-MIT.txt` | The model that finds a song's beats; ships in the app |
 | [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD) by FireRedTeam | Apache-2.0, `licenses/fireredvad-Apache-2.0.txt` | The model that finds a song's vocals (`pretrained_models/onnx_models/fireredvad_aed.onnx`, unchanged); ships in the app |
@@ -25,4 +25,4 @@ SimpMusic's own credits stay where SimpMusic has them: in its source files, in t
 | [mbassador](https://github.com/bennidi/mbassador) by Benjamin Diedrichsen | MIT, `licenses/mbassador-MIT.txt` | Used by smbj |
 | [Jellyfin Kotlin SDK](https://github.com/jellyfin/jellyfin-sdk-kotlin) | LGPL-3.0, `licenses/jellyfin-sdk-LGPL-3.0.txt` | Talks to Jellyfin servers |
 
-Files that follow Metrolist or Prism say so at their top.
+Files that follow Metrolist or Prism say so at their top or beside the code.
