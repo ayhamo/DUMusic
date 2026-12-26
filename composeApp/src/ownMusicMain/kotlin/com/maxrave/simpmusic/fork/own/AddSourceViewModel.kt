@@ -53,8 +53,12 @@ class AddSourceViewModel(
     private val _form = MutableStateFlow(SourceForm())
     val form: StateFlow<SourceForm> = _form.asStateFlow()
     private var job: Job? = null
+    private var isOpen = false
 
+    /** Asked again when the phone was turned: what was typed and a sign-in under way stay then. */
     fun open(account: SourceAccount?) {
+        if (isOpen && _form.value.replaces?.id == account?.id) return
+        isOpen = true
         job?.cancel()
         _form.value =
             if (account == null) {
@@ -73,6 +77,7 @@ class AddSourceViewModel(
     fun edit(change: (SourceForm) -> SourceForm) = _form.update { change(it).copy(problem = null) }
 
     fun close() {
+        isOpen = false
         job?.cancel()
         _form.value = SourceForm()
     }
