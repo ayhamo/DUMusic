@@ -558,6 +558,14 @@ interface DatabaseDao {
     @Insert(onConflict = OnConflictStrategy.Companion.REPLACE)
     suspend fun upsertArtistMotion(motion: ArtistMotionEntity)
 
+    // fork
+    @Query("DELETE FROM artist_motion")
+    suspend fun deleteAllArtistMotion()
+
+    // fork
+    @Query("UPDATE artist SET nameLogoUrl = NULL, nameLogoColor = NULL")
+    suspend fun clearAllArtistNameLogos()
+
     @Query("UPDATE artist SET followed = :followed, followedAt = :followedAt WHERE channelId = :channelId")
     suspend fun updateFollowed(
         followed: Int,

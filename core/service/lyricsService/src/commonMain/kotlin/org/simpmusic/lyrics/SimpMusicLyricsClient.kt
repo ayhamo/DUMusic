@@ -32,6 +32,7 @@ import org.simpmusic.lyrics.am.parseAMHlsVariants
 import org.simpmusic.lyrics.am.pickAMRendition
 import org.simpmusic.lyrics.am.AMArtistResource
 import org.simpmusic.lyrics.am.AMSearchResponse
+import org.simpmusic.lyrics.fork.readArtistTitles // fork
 import org.simpmusic.lyrics.models.request.AudioAnalysisBody
 import org.simpmusic.lyrics.models.request.DeleteBody
 import org.simpmusic.lyrics.models.request.LyricsBody
@@ -250,6 +251,14 @@ class SimpMusicLyricsClient {
                 .resources
                 ?.artists
                 ?.get(id)
+        }
+
+    /** fork: songs and albums of an artist, from Apple's public lookup; it knows the same ids and needs no token. */
+    suspend fun getAMArtistTitles(id: String): Result<Set<String>> =
+        runCatching {
+            val response = lyricsService.fetch("https://itunes.apple.com/lookup?id=$id&entity=song&limit=200", emptyMap())
+            if (!response.status.isSuccess()) throw Exception("Artist lookup failed: ${response.status.value}")
+            readArtistTitles(response.bodyAsText())
         }
 
     /**

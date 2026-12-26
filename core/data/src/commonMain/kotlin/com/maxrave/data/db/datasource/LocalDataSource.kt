@@ -362,6 +362,12 @@ internal class LocalDataSource(
 
     suspend fun upsertArtistMotion(motion: ArtistMotionEntity) = databaseDao.upsertArtistMotion(motion)
 
+    // fork
+    suspend fun clearArtistArtwork() {
+        databaseDao.clearAllArtistNameLogos()
+        databaseDao.deleteAllArtistMotion()
+    }
+
     suspend fun updateFollowed(
         followed: Int,
         channelId: String,

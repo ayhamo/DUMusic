@@ -22,6 +22,8 @@
 package com.maxrave.data.repository
 
 import com.maxrave.data.db.datasource.LocalDataSource
+import com.maxrave.data.fork.ArtistCandidate // fork
+import com.maxrave.data.fork.chooseArtist // fork
 import com.maxrave.data.mapping.toCanvasResult
 import com.maxrave.data.mapping.toLyrics
 import com.maxrave.domain.data.entities.DeletedLyricsEntity
@@ -733,12 +735,19 @@ internal class LyricsCanvasRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
-    override fun getArtistEditorial(artistName: String): Flow<Resource<ArtistEditorial>> =
+    override fun getArtistEditorial(
+        artistName: String,
+        knownTitles: List<String>, // fork
+    ): Flow<Resource<ArtistEditorial>> =
         flow {
             simpMusicLyrics
-                .searchAMArtist(artistName, limit = 1)
-                .onSuccess { artists ->
-                    val id = artists.firstOrNull()?.id
+                .searchAMArtist(artistName, limit = AM_ARTIST_SEARCH_LIMIT) // fork
+                .mapCatching { artists ->
+                    // fork: the first hit can be somebody else
+                    chooseArtist(artistName, knownTitles, artists.map { ArtistCandidate(it.id, it.attributes?.name) }) { id ->
+                        simpMusicLyrics.getAMArtistTitles(id).getOrThrow()
+                    }
+                }.onSuccess { id -> // fork
                     if (id == null) {
                         // A definitive answer, not a failure: the catalog was reached and holds no
                         // such artist. Handed back as an empty Success so the caller can remember
@@ -1091,6 +1100,7 @@ private const val AM_PREVIEW_FRAME_SIZE = 1080
 
 /** The name-logo is served far larger than any header needs; ~1000px wide is plenty. */
 private const val AM_LOGO_TARGET_WIDTH = 1000
+private const val AM_ARTIST_SEARCH_LIMIT = 10 // fork
 
 /**
  * The url is a `{w}x{h}` template and the frame carries its own dimensions — an artist's wide cut
@@ -1147,7 +1157,7 @@ private fun String.normalizeForMatch(): String =
  * which is exactly what happens to an album titled with a symbol: Ed Sheeran's "÷" and "=" contain
  * no letters or digits at all, reduce to an empty string, and would otherwise match nothing.
  */
-private fun String.matchKey(): String = normalizeForMatch().ifEmpty { trim().lowercase() }
+internal fun String.matchKey(): String = normalizeForMatch().ifEmpty { trim().lowercase() } // fork: internal, for chooseArtist
 
 private fun String.matchesLoosely(other: String): Boolean {
     val a = matchKey()

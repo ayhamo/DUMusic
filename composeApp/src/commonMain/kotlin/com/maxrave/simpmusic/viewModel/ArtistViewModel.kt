@@ -172,6 +172,11 @@ class ArtistViewModel(
                                         ?.lastOrNull()
                                         ?.url,
                                 ),
+                                // fork
+                                knownTitles =
+                                    data.songs?.results.orEmpty().map { it.title } +
+                                        data.albums?.results.orEmpty().map { it.title } +
+                                        data.singles?.results.orEmpty().map { it.title },
                             )
                         }
                         _artistScreenState.value =
@@ -202,21 +207,25 @@ class ArtistViewModel(
     private suspend fun fetchAndCacheArtistEditorial(
         channelId: String,
         artistName: String,
+        knownTitles: List<String>, // fork
     ) {
-        lyricsCanvasRepository.getArtistEditorial(artistName).collectLatest { res ->
+        lyricsCanvasRepository.getArtistEditorial(artistName, knownTitles).collectLatest { res -> // fork
             if (res !is Resource.Success) return@collectLatest
             val editorial = res.data ?: return@collectLatest
-            editorial.logo?.let { logo ->
-                _artistLogo.value = logo
-                artistRepository.updateArtistNameLogo(channelId, logo.logoUrl, logo.bgColorHex)
-            }
+            // fork: "no logo" is an answer too, and replaces one stored before
+            _artistLogo.value = editorial.logo
+            artistRepository.updateArtistNameLogo(channelId, editorial.logo?.logoUrl, editorial.logo?.bgColorHex)
             _artistMotion.value = editorial.motion
             artistRepository.upsertArtistMotion(editorial.motion.toEntity(channelId))
         }
     }
 
-    fun insertArtist(artist: ArtistEntity) {
+    fun insertArtist(
+        artist: ArtistEntity,
+        knownTitles: List<String>, // fork
+    ) {
         viewModelScope.launch {
+            artistRepository.forgetUncheckedArtwork() // fork
             artistRepository.insertArtist(artist)
             artistRepository.updateArtistInLibrary(now(), artist.channelId)
             delay(100)
@@ -245,7 +254,7 @@ class ArtistViewModel(
                     // stand in for it: every artist already in the library has one of those and no
                     // motion row at all, so keying off the logo would mean they never get a video.
                     if (cachedMotion?.isFresh() != true) {
-                        launch { fetchAndCacheArtistEditorial(artist.channelId, artist.name) }
+                        launch { fetchAndCacheArtistEditorial(artist.channelId, artist.name, knownTitles) } // fork
                     }
                 }
             }

@@ -144,8 +144,13 @@ interface LyricsCanvasRepository {
      *
      * One call, because both ride the same response — splitting them would double a pair of
      * requests against an API that is not ours. Either half may be null on a success.
+     *
+     * fork: [knownTitles] are songs and albums of the artist; they tell artists of the same name apart.
      */
-    fun getArtistEditorial(artistName: String): Flow<Resource<ArtistEditorial>>
+    fun getArtistEditorial(
+        artistName: String,
+        knownTitles: List<String>, // fork
+    ): Flow<Resource<ArtistEditorial>>
 
     fun getAITranslationLyrics(
         lyrics: Lyrics,

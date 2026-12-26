@@ -54,6 +54,12 @@ interface ArtistRepository {
     suspend fun upsertArtistMotion(motion: ArtistMotionEntity)
 
     /**
+     * fork: drops, once, the logos and videos stored while the first Apple Music hit was taken unchecked. Each artist is
+     * looked up again when their page is opened.
+     */
+    suspend fun forgetUncheckedArtwork()
+
+    /**
      * Records the follow locally, and mirrors it onto the YouTube account when that is enabled.
      *
      * Returns null when mirroring is off or was not attempted, true when the account was updated,

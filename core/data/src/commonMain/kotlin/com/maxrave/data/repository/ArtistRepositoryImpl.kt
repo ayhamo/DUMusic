@@ -25,6 +25,9 @@ import com.maxrave.data.parser.parseArtistData
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.ArtistMotionEntity
 import com.maxrave.domain.data.model.browse.artist.ArtistBrowse
+import com.maxrave.domain.fork.ForkPrefs // fork
+import com.maxrave.domain.fork.forkSwitch // fork
+import com.maxrave.domain.fork.setForkSwitch // fork
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.kotlinytmusicscraper.YouTube
@@ -87,6 +90,15 @@ internal class ArtistRepositoryImpl(
     override suspend fun upsertArtistMotion(motion: ArtistMotionEntity) =
         withContext(Dispatchers.IO) {
             localDataSource.upsertArtistMotion(motion)
+        }
+
+    // fork
+    override suspend fun forgetUncheckedArtwork() =
+        withContext(Dispatchers.IO) {
+            if (!dataStoreManager.forkSwitch(ForkPrefs.ARTIST_ARTWORK_CHECKED).first()) {
+                localDataSource.clearArtistArtwork()
+                dataStoreManager.setForkSwitch(ForkPrefs.ARTIST_ARTWORK_CHECKED, true)
+            }
         }
 
     /**

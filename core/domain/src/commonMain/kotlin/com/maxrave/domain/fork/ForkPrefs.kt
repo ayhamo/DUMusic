@@ -25,6 +25,9 @@ object ForkPrefs {
 
     /** Songs of the user's own that YouTube has too count in its history. */
     const val OWN_IN_YOUTUBE_HISTORY = "fork_own_in_youtube_history"
+
+    /** Not a switch: artist logos and videos stored before their artist was checked are gone. */
+    const val ARTIST_ARTWORK_CHECKED = "fork_artist_artwork_checked"
 }
 
 fun DataStoreManager.forkSwitch(key: String): Flow<Boolean> = getString(key).map { it == DataStoreManager.TRUE }.distinctUntilChanged()
