@@ -258,6 +258,35 @@ class HostTakeoverTest {
             assertFalse(player.playWhenReady)
         }
 
+    @Test
+    fun `a host's own song never reaches the room, which waits`() =
+        inRoom {
+            player.starts("own:song:device:C%3A%2Fme.flac")
+            room.value = ListenTogetherRoom(roomCode = "ROOM", isHost = true, entry = 2)
+            settle()
+            assertEquals(setOf("pause "), sent.toSet())
+
+            sent.clear()
+            player.starts("b")
+            settle()
+            assertEquals("change_track b", sent.first())
+            assertTrue("play " in sent)
+
+            sent.clear()
+            player.starts("own:song:device:C%3A%2Fme.flac")
+            settle()
+            assertEquals(setOf("pause "), sent.toSet())
+        }
+
+    @Test
+    fun `only a guest leaves skipping to the host`() =
+        inRoom {
+            assertTrue(RoomGuest.follows)
+            promote(currentTrack = null)
+            settle()
+            assertFalse(RoomGuest.follows)
+        }
+
     private fun inRoom(test: suspend CoroutineScope.() -> Unit) =
         runTest {
             // The bridge's collectors never end by themselves; the background scope ends them with the test.
