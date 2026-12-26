@@ -31,19 +31,23 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesFileSerializer
 import androidx.datastore.preferences.core.emptyPreferences
 import com.maxrave.common.SETTINGS_FILENAME
+import com.maxrave.data.fork.startOverWhenDamaged // fork
 import com.maxrave.data.io.getHomeFolderPath
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+
+private fun settingsFile() = File(getHomeFolderPath(listOf(".simpmusic")), "$SETTINGS_FILENAME.preferences_pb").absoluteFile // fork
 
 actual fun createDataStoreInstance(): DataStore<Preferences> =
     PreferenceDataStoreFactory.create(
         storage =
             ReadsWaitForWritesStorage(
                 FileStorage(PreferencesFileSerializer) {
-                    File(getHomeFolderPath(listOf(".simpmusic")), "$SETTINGS_FILENAME.preferences_pb").absoluteFile
+                    settingsFile() // fork
                 },
             ),
+        corruptionHandler = startOverWhenDamaged { settingsFile().path }, // fork
     )
 
 // Same storage as the settings file, for the same Windows reason (see ReadsWaitForWritesStorage).

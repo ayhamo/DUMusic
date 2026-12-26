@@ -66,6 +66,7 @@ import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.sync_follow_failed
 import simpmusic.composeapp.generated.resources.subscribed_on_youtube
 import simpmusic.composeapp.generated.resources.unsubscribed_on_youtube
+import org.jetbrains.compose.resources.StringResource // fork
 import org.jetbrains.compose.resources.getString
 
 class ArtistViewModel(
@@ -121,6 +122,46 @@ class ArtistViewModel(
         )
         loadMediaItem(track, type = Config.SONG_CLICK)
     }
+
+    // fork
+    // YouTube gives some artists no Radio or Shuffle. Then the songs on the page stand in, or the videos of a channel
+    // without songs; false when it has neither.
+    private val pageSongs: List<Track>
+        get() = artistScreenState.value.data.let { it.popularSongs.ifEmpty { it.video?.video.orEmpty() } }
+
+    /** The radio of the first song on the page. */
+    fun playPageRadio(): Boolean {
+        val song = pageSongs.firstOrNull() ?: return false
+        playFromPage(listOf(song), "RDAMVM${song.videoId}", PlaylistType.RADIO, Res.string.radio, Config.SONG_CLICK)
+        return true
+    }
+
+    fun shufflePage(): Boolean {
+        val songs = pageSongs.shuffled().ifEmpty { return false }
+        playFromPage(songs, null, PlaylistType.PLAYLIST, Res.string.shuffle, Config.PLAYLIST_CLICK)
+        return true
+    }
+
+    private fun playFromPage(
+        songs: List<Track>,
+        playlistId: String?,
+        type: PlaylistType,
+        name: StringResource,
+        click: String,
+    ) {
+        setQueueData(
+            QueueData.Data(
+                listTracks = songs,
+                firstPlayedTrack = songs.first(),
+                playlistId = playlistId,
+                playlistName = "\"${artistScreenState.value.data.title}\" ${getString(name)}",
+                playlistType = type,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(songs.first(), click, 0)
+    }
+    // end fork
 
     fun browseArtist(channelId: String) {
         _artistScreenState.value = Loading

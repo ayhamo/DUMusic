@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.absoluteOffset // fork
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -348,7 +349,7 @@ fun MiniPlayer(
                                     onDragEnd = {
                                         Logger.w("MiniPlayer", "Drag Ended")
                                         coroutineScope.launch {
-                                            if (offsetY.value > 70) {
+                                            if (offsetY.value > 24.dp.toPx()) { // fork: was 70 px
                                                 onClose()
                                             }
                                             offsetY.animateTo(0f)
@@ -370,7 +371,7 @@ fun MiniPlayer(
                         Row(
                             modifier =
                                 Modifier
-                                    .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                                    .absoluteOffset { IntOffset(offsetX.value.roundToInt(), 0) } // fork: was offset, which goes against the finger from right to left
                                     .pointerInput(Unit) {
                                         detectHorizontalDragGestures(
                                             onDragStart = {
@@ -387,21 +388,16 @@ fun MiniPlayer(
                                             },
                                             onDragCancel = {
                                                 Logger.w("MiniPlayer", "Drag Cancelled")
-                                                coroutineScope.launch {
-                                                    if (offsetX.value > 200) {
-                                                        sharedViewModel.onUIEvent(UIEvent.SkipToPrevious) // fork: a swipe always changes the song
-                                                    } else if (offsetX.value < -120) {
-                                                        sharedViewModel.onUIEvent(UIEvent.Next)
-                                                    }
+                                                coroutineScope.launch { // fork: changes nothing
                                                     offsetX.animateTo(0f)
                                                 }
                                             },
                                             onDragEnd = {
                                                 Logger.w("MiniPlayer", "Drag Ended")
                                                 coroutineScope.launch {
-                                                    if (offsetX.value > 200) {
+                                                    if (offsetX.value > 64.dp.toPx()) { // fork: was 200 px
                                                         sharedViewModel.onUIEvent(UIEvent.SkipToPrevious) // fork: a swipe always changes the song
-                                                    } else if (offsetX.value < -120) {
+                                                    } else if (offsetX.value < -40.dp.toPx()) { // fork: was 120 px
                                                         sharedViewModel.onUIEvent(UIEvent.Next)
                                                     }
                                                     offsetX.animateTo(0f)
@@ -572,7 +568,16 @@ fun MiniPlayer(
                     ) {
                         Crossfade(targetState = loading, label = "") {
                             if (it) {
-                                Box(modifier = Modifier.size(controlSize), contentAlignment = Alignment.Center) {
+                                // fork: a tap on it pauses, like the button it stands for
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(controlSize)
+                                            .clip(CircleShape)
+                                            .clickable { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    // end fork
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(18.dp),
                                         color = playColor,

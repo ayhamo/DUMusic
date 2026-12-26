@@ -50,6 +50,7 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.manager.NetworkPrefs // fork
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
@@ -430,6 +431,24 @@ internal class DownloadUtils(
     }
 
     // fork
+    /**
+     * Media3's downloads are paused in every new process until its service first comes up, so what a force stop left
+     * unfinished stood still until something else was downloaded. What Pause all holds has a stop reason and stays
+     * stopped. From Prism (GPL-3.0).
+     */
+    override fun resumeUnfinished() {
+        coroutineScope.launch {
+            val unfinished = _downloads.value.values.any { (audio, video) -> audio?.state in UNSETTLED_STATES || video?.state in UNSETTLED_STATES }
+            if (!unfinished || !downloadManager.downloadsPaused) return@launch
+            if (dataStoreManager.getString(NetworkPrefs.OFFLINE_ONLY).first() == DataStoreManager.TRUE) return@launch
+            try {
+                DownloadService.start(context, MusicDownloadService::class.java)
+            } catch (e: IllegalStateException) {
+                Logger.w("Download", "Left the screen before the downloads could go on: ${e.message}")
+            }
+        }
+    }
+
     fun isDownloaded(videoId: String): Boolean {
         val (audio, video) = _downloads.value[videoId] ?: return false
         return audio != null && listOfNotNull(audio, video).all { it.state == DownloadHandler.STATE_COMPLETED }

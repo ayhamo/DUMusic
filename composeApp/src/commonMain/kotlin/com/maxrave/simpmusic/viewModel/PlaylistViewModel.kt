@@ -22,6 +22,7 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.compose.ui.graphics.Color
+import com.maxrave.domain.fork.NextSongsRetry // fork
 import com.maxrave.domain.fork.PageSort // fork
 import com.maxrave.domain.fork.pageSort // fork
 import com.maxrave.domain.fork.setPageSort // fork
@@ -68,6 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.lastOrNull // fork
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
@@ -123,6 +125,7 @@ class PlaylistViewModel(
         combine(_tracks, _sort) { tracks, sort -> sort.of(tracks) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private var sortJob: Job? = null
     private var playJob: Job? = null
+    private val nextSongsRetry = NextSongsRetry(viewModelScope)
 
     private fun followSort(id: String) {
         sortJob?.cancel()
@@ -383,13 +386,24 @@ class PlaylistViewModel(
                 return@launch
             } else {
                 if (_tracksListState.value == ListState.PAGINATING) return@launch // fork: sorting and scrolling can both ask
+                if (nextSongsRetry.isWaiting(continuation)) return@launch // fork
                 _tracksListState.value = ListState.PAGINATING
                 songRepository
                     .getContinueTrack(
                         playlistId,
                         continuation,
                         fromPlaylist = true,
-                    ).collectLatest { res ->
+                    ).lastOrNull().let { res -> // fork: was collectLatest, which never heard of a request without an answer
+                        // fork: the request failed. That was taken for the end, and the songs so far for the whole playlist.
+                        if (res?.first == null) {
+                            if (_continuation.value != continuation) return@launch
+                            _tracksListState.value = ListState.ERROR
+                            nextSongsRetry.onFailed(continuation) {
+                                if (_continuation.value == continuation) getContinuationTrack(playlistId, continuation)
+                            }
+                            return@launch
+                        }
+                        // end fork
                         res.first?.forEach { track ->
                             songRepository
                                 .insertSong(
@@ -722,7 +736,7 @@ class PlaylistViewModel(
                                 playlistRepository.insertAndReplacePlaylist(it)
                             }
                         callback(tracks.value)
-                    } else if (state != ListState.PAGINATING) {
+                    } else if (state == ListState.IDLE) { // fork: was != PAGINATING; a failed request is asked again after a pause
                         getContinuationTrack(id, continuation.value)
                     }
                 }

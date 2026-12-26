@@ -325,6 +325,14 @@ class MpvPlayerAdapter(
 
     /** See MediaPlayerInterface.crossfadeSuppressed — set while in a Listen Together room. */
     override var crossfadeSuppressed: Boolean = false
+        set(value) { // fork: a room plays at normal speed, or this device drifts from the others
+            if (field == value) return
+            field = value
+            playbackParameters = chosenParameters
+        } // end fork
+
+    /** The speed and pitch the user set, which come back after a room. */ // fork
+    private var chosenParameters = GenericPlaybackParameters(1f, 1f) // fork
 
     /** See MediaPlayerInterface.crossfadeHeldBySleepTimer. */
     @Volatile
@@ -1352,7 +1360,8 @@ class MpvPlayerAdapter(
     override var playbackParameters: GenericPlaybackParameters
         get() = GenericPlaybackParameters(internalPlaybackSpeed, internalPlaybackPitch)
         set(value) {
-            internalPlaybackSpeed = value.speed
+            chosenParameters = value // fork
+            internalPlaybackSpeed = if (crossfadeSuppressed) 1f else value.speed // fork: was value.speed
             internalPlaybackPitch = value.pitch
             // Hopped to the player thread for the same reason as seekTo and the volume setters.
             coroutineScope.launch {
@@ -1360,7 +1369,7 @@ class MpvPlayerAdapter(
                 // the precached handles have to carry them too or the next track starts back at 1.0x.
                 forEachLiveHandle {
                     try {
-                        it.setRate(value.speed)
+                        it.setRate(internalPlaybackSpeed) // fork: was value.speed
                         it.applyPitch()
                     } catch (e: Exception) {
                         Logger.e(TAG, "Failed to set playback speed/pitch: ${e.message}")
