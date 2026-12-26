@@ -29,6 +29,9 @@ use std::rc::Rc;
 struct Tools {
     now: QueueTools,
     reading: Task<()>,
+    /// Holds the keyboard once a pressed Undo is gone, or Escape would no longer reach the sheet.
+    focus: FocusHandle,
+    undone: bool,
 }
 impl Tools {
     fn new(cx: &mut Context<Self>) -> Self {
@@ -36,6 +39,8 @@ impl Tools {
         let mut tools = Self {
             now: QueueTools::default(),
             reading: Task::ready(()),
+            focus: cx.focus_handle(),
+            undone: false,
         };
         tools.read(cx);
         tools
@@ -74,11 +79,20 @@ pub(crate) struct AboveQueue;
 impl RenderOnce for AboveQueue {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let tools = window.use_keyed_state("queue-tools", cx, |_, cx| Tools::new(cx));
-        QueueToolsRow {
-            can_undo: tools.read(cx).now.can_undo,
-            undo: Box::new(|_, _, cx| post(api::fork::queue::undo, cx)),
-            saved: Box::new(|_, _, cx| saved_queues(cx)),
+        let can_undo = tools.read(cx).now.can_undo;
+        let focus = tools.read(cx).focus.clone();
+        if !can_undo && tools.read(cx).undone {
+            tools.update(cx, |tools, _| tools.undone = false);
+            window.focus(&focus, cx);
         }
+        div().w_full().track_focus(&focus).child(QueueToolsRow {
+            can_undo,
+            undo: Box::new(move |_, _, cx| {
+                tools.update(cx, |tools, _| tools.undone = true);
+                post(api::fork::queue::undo, cx)
+            }),
+            saved: Box::new(|_, _, cx| saved_queues(cx)),
+        })
     }
 }
 
