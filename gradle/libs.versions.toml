@@ -1,6 +1,6 @@
 [versions]
 # App version
-version-name = "2.11.0"
+version-name = "2.10.0.1"
 version-code = "69"
 
 android = "9.5.3"

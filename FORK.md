@@ -91,7 +91,7 @@ Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). Simp
 
 | File | Change |
 |---|---|
-| `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT); our own version number since 2.9.1 |
+| `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT); our version number: SimpMusic's plus .X. It stays at 2.10.0.X until SimpMusic passes 2.10.0 |
 | `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Keep ONNX Runtime |
 | `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | "Mix on the beat", "Use Apple Music's beats", mix files, the transition sheet |
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | `BestMixButton` in the queue: Best Mix and "Next transition" |
@@ -156,7 +156,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |
 | `NowPlayingScreen.kt`, `ModalBottomSheet.kt`, `SharedViewModel.kt`, `LocalPlaylistViewModel.kt`, `SongSelectionViewModel.kt`, `NowPlayingBottomSheetViewModel.kt` | Every change the user makes to the queue runs inside `QueueUndo.change` (`core/domain/.../fork/QueueUndo.kt`) |
 | `AlbumViewModel.kt`, `PlaylistViewModel.kt`, `AlbumScreen.kt`, `PlaylistScreen.kt` | Sort by title or reversed, kept per page, and the queue follows it (`core/domain/.../fork/PageSort.kt`, `fork/PageSortButton.kt`) |
-| `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is empty, so there is no updater yet |
+| `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is where it looks |
 | `SettingScreen.kt`, `SharedViewModel.kt` | SimpMusic's own update check is off (`OFFERS_SIMPMUSIC_RELEASES`): it offers SimpMusic's releases |
 | `ui/screen/home/HomeScreen.kt`, `SettingScreen.kt`, `SharedViewModel.kt`, `MainActivity.kt`, `IosBackgroundWork.kt` | SimpMusic's developer's own messages are off (`SHOWS_SIMPMUSIC_MESSAGES`): popups, banners, the line under the lyrics, blog notifications |
 | `DesktopApp.kt`, `MiniPlayerWindow.kt` | Cover cache and mini player position of our own, so SimpMusic can run beside it |
@@ -228,7 +228,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/.../viewModel/PlaylistViewModel.kt` | A sorted playlist plays once all pages are loaded, or after 10 s with what is there |
 | `composeApp/src/jvmMain/.../WindowsProtocolRegistrar.kt`, `DesktopApp.kt`, `expect/OpenUrl.jvm.kt` | The portable launcher gets the links; a scheme another app holds is taken only for a login (`LoginLinks.kt`) |
 | `composeApp/src/jvmMain/.../expect/ui/FilePicker.jvm.kt` | The saver never overwrites a file (`FreeFile.kt`) |
-| `desktopApp/build.gradle.kts`, `desktopApp/.../Main.kt`, `conveyor.conf`, `scripts/wrap-mac-dmg.sh` | Our name and id in every package; no `vcs-url` until there is a public repository |
+| `desktopApp/build.gradle.kts`, `desktopApp/.../Main.kt`, `conveyor.conf`, `scripts/wrap-mac-dmg.sh` | Our name and id in every package; no `vcs-url` until there is a public repository; the Windows installer gets the first three numbers of our version |
 | `composeApp/.../composeResources/files/legal_disclaimer.md`, `ui/screen/other/CreditScreen.kt` (comment) | The disclaimer is ours: our name, music from own sources, and no address of SimpMusic's developer. After a merge keep ours |
 | `core/` `service/discord/.../DiscordRpc.kt`, `service/kizzy/.../DiscordRPC.kt` | No SimpMusic logo and no link to it; the button opens the song on YouTube Music |
 | `fastlane/metadata/android/{en-US,vi-VN}/{title,short_description,full_description}.txt` | Our own texts. After a merge keep ours |
