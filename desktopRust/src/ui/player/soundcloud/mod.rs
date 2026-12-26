@@ -343,6 +343,7 @@ impl SoundCloud {
                 quality: state.player.quality_label().map(Into::into),
                 crossfading,
                 crossfade: CrossfadeLabel::new("cloud-crossfade", crossfading, covers, light),
+                best_part: crate::ui::fork::canvas::best_part(&self.now, cx), // fork
             },
             write: CommentBox {
                 write: Rc::new(move |answer, _, cx| {

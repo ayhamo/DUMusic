@@ -254,6 +254,7 @@ pub fn playback(now: &Entity<NowPlaying>, width: f32, cx: &App) -> impl IntoElem
         moving: handover.is_some(),
         light,
         disabled: player.is_live || state.timeline.duration_ms <= 0,
+        best_part: crate::ui::fork::canvas::best_part(now, cx), // fork
         on_scrub: Rc::new(move |value, _, cx| {
             scrubbed.update(cx, |now, cx| now.scrub(value, cx));
         }),
@@ -265,6 +266,7 @@ pub fn playback(now: &Entity<NowPlaying>, width: f32, cx: &App) -> impl IntoElem
         quality: player.quality_label().map(Into::into),
         crossfading: player.is_crossfading,
         crossfade: CrossfadeLabel::new("apple-crossfade", player.is_crossfading, covers, light),
+        best_part: crate::ui::fork::canvas::best_part(now, cx), // fork
     };
     let transport = parts::Transport {
         shuffle: player.is_shuffle,

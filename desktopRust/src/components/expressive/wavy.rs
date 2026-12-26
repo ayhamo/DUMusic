@@ -18,6 +18,7 @@
  */
 
 use super::GUTTER;
+use crate::components::fork::canvas::BestPart; // fork
 use crate::{
     components::{
         On, crossfade_label::CrossfadeLabel, progress::animation_seconds, slider::Slider,
@@ -57,6 +58,7 @@ pub struct WavySeekBar {
     /// Whether it is passing from one song to the next. No light goes with that here: round a wave it would smear.
     pub moving: bool,
     pub disabled: bool,
+    pub best_part: BestPart, // fork
     pub on_scrub: On<f32>,
     pub on_seek: On<f32>,
 }
@@ -248,6 +250,7 @@ impl RenderOnce for WavySeekBar {
             .h(px(TOUCH))
             .child(bar)
             .child(div().absolute().inset_0().child(slider))
+            .children(self.best_part.dot(self.width, 7., colors.tertiary)) // fork
     }
 }
 
@@ -257,6 +260,7 @@ pub struct Times {
     pub elapsed: SharedString,
     pub length: SharedString,
     pub crossfade: CrossfadeLabel,
+    pub best_part: BestPart, // fork
 }
 
 impl RenderOnce for Times {
@@ -274,6 +278,7 @@ impl RenderOnce for Times {
             .items_center()
             .child(time(self.elapsed, TextAlign::Left))
             .child(self.crossfade)
+            .children(self.best_part.button(Role::BodyMedium, None)) // fork
             .child(time(self.length, TextAlign::Right))
     }
 }

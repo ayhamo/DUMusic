@@ -12,6 +12,7 @@ mod settings;
 // own library
 // spotify
 // canvas
+pub(super) mod canvas;
 // mix
 // queue
 // addons

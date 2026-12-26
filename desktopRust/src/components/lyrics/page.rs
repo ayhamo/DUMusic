@@ -19,6 +19,7 @@
 
 //! How the lyrics share the window with the song (FullscreenLyricsContent.kt, landscape).
 
+use crate::components::fork::canvas::MovingCover; // fork
 use crate::{
     artwork::Picture,
     components::{pad_inline, text::Text, window_bar},
@@ -59,6 +60,7 @@ impl SongColumn {
     /// The cover with the rows of the style under it. A window too low for all of it scrolls.
     pub fn song(
         cover: Picture,
+        moving: Option<MovingCover>, // fork
         side: f32,
         track: AnyElement,
         playback: AnyElement,
@@ -80,7 +82,14 @@ impl SongColumn {
                             .w(px(side + 2. * Self::GUTTER))
                             .h(px(side))
                             .px(px(Self::GUTTER))
-                            .child(cover.paint("fullscreen-lyrics-cover", ARTWORK_RADIUS)),
+                            // fork
+                            .child(
+                                div()
+                                    .relative()
+                                    .size_full()
+                                    .child(cover.paint("fullscreen-lyrics-cover", ARTWORK_RADIUS))
+                                    .children(moving),
+                            ), // end fork
                     )
                     .child(div().pt(px(20.)).child(track))
                     .child(playback),

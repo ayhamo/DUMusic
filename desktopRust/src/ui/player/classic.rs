@@ -386,6 +386,7 @@ pub fn playback(now: &Entity<NowPlaying>, width: f32, cx: &App) -> impl IntoElem
         elapsed: state.elapsed().into(),
         length: state.length().into(),
         crossfade: CrossfadeLabel::new("player-crossfade", player.is_crossfading, covers, light),
+        best_part: crate::ui::fork::canvas::best_part(now, cx), // fork
         on_scrub: Rc::new(move |value, _, cx| {
             scrubbed.update(cx, |now, cx| now.scrub(value, cx));
         }),

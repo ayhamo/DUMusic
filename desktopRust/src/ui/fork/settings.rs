@@ -16,6 +16,7 @@ const ALL: &[Group] = &[
     // addons
     // own sources
     // canvas
+    super::canvas::group,
     // spotify
 ];
 pub(crate) const GROUPS: usize = ALL.len();

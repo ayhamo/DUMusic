@@ -11,6 +11,7 @@
 // own library
 // spotify
 // canvas
+pub mod canvas;
 // mix
 // queue
 // addons

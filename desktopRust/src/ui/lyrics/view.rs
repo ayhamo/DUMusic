@@ -336,6 +336,8 @@ struct SongSide {
 
 impl SongSide {
     fn new(player: Entity<NowPlaying>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&crate::ui::video::stage(cx), |_, _, cx| cx.notify())
+            .detach(); // fork: its cover may move
         Self {
             _changes: cx.observe(&player, |_, _, cx| cx.notify()),
             player,
@@ -362,8 +364,10 @@ impl Render for SongSide {
             .map_or(Picture::None, |url| Picture::Remote(artwork, url.into()));
         let side = SongColumn::cover_side(window.viewport_size());
         let width = side + 2. * SongColumn::GUTTER;
+        let moving = crate::ui::fork::canvas::moving_cover(window, cx); // fork
         SongColumn::song(
             cover,
+            moving, // fork
             side,
             player::track_row(style, &self.player, cx),
             player::playback(style, &self.player, width, cx),

@@ -98,6 +98,7 @@ pub(crate) fn install(cx: &mut App) -> Entity<NowPlaying> {
         state: state.clone(),
     };
     cx.set_global(player);
+    super::fork::canvas::install(&state, cx); // fork
     state
 }
 
@@ -339,6 +340,7 @@ pub fn show_menu(window: &mut Window, cx: &mut App) {
     };
     if !track.is_live() {
         menus::lyrics::actions(&mut menu, cx);
+        super::fork::canvas::actions(&mut menu, cx); // fork
     }
     menus::song(&track, menu, window, cx);
 }

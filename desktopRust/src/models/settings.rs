@@ -155,6 +155,8 @@ pub mod keys {
         // own library
         // spotify
         // canvas
+        MUSIC_VIDEO_CANVAS: Switch = "fork_canvas_video",
+        BEST_PART: Switch = "fork_best_part",
         // mix
         // queue
         // addons

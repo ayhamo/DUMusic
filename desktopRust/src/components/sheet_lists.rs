@@ -109,6 +109,7 @@ pub struct SheetSwitch {
     on: bool,
     enabled: bool,
     leading: Option<AnyElement>,
+    plain: bool, // fork
     change: Switched,
 }
 impl SheetSwitch {
@@ -126,6 +127,7 @@ impl SheetSwitch {
             on,
             enabled: true,
             leading: None,
+            plain: false, // fork
             change: Rc::new(change),
         }
     }
@@ -157,20 +159,22 @@ impl RenderOnce for SheetSwitch {
                             .role(Role::TitleSmall)
                             .color(title),
                     )
-                    .child(
+                    // fork: no more than its title in a list that is only put in order
+                    .children((!self.plain).then(|| {
                         Text::new(self.subtitle)
                             .role(Role::BodySmall)
-                            .color(subtitle),
-                    ),
+                            .color(subtitle)
+                    })),
             )
-            .child(
+            .children((!self.plain).then(|| {
                 pad_inline(div(), 12., 0., rtl).flex_shrink_0().child(
                     Switch::new(self.id, self.title)
                         .checked(self.on)
                         .disabled(!self.enabled)
                         .on_change(move |on, window, cx| change(on, window, cx)),
-                ),
-            )
+                )
+            }))
+        // end fork
     }
 }
 
@@ -218,6 +222,7 @@ pub struct SourceList {
     rows: Vec<Source>,
     toggle: Toggled,
     reorder: Moved,
+    order_only: bool, // fork
 }
 impl SourceList {
     pub fn new(
@@ -229,7 +234,13 @@ impl SourceList {
             rows,
             toggle: Rc::new(toggle),
             reorder: Rc::new(reorder),
+            order_only: false, // fork
         }
+    }
+    /// fork: without the switches.
+    pub fn order_only(mut self) -> Self {
+        self.order_only = true;
+        self
     }
 }
 impl RenderOnce for SourceList {
@@ -285,6 +296,7 @@ impl RenderOnce for SourceList {
                 move |on, window, cx| toggle(index, on, window, cx),
             );
             switch.enabled = row.enabled;
+            switch.plain = self.order_only; // fork
             switch.leading = Some(
                 pad_inline(div(), 0., 6., rtl)
                     .child(handle)

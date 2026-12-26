@@ -18,6 +18,7 @@
  */
 
 use super::{Label, PADDING, Waveform, on_card};
+use crate::components::fork::canvas::BestPart; // fork
 use crate::{
     artwork::Picture,
     components::{
@@ -155,12 +156,18 @@ pub struct Status {
     pub quality: Option<SharedString>,
     pub crossfading: bool,
     pub crossfade: CrossfadeLabel,
+    pub best_part: BestPart, // fork
 }
 
 impl RenderOnce for Status {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let ink = Theme::current(cx).scheme.on_surface_variant;
-        let shown = line_swap("cloud-quality-shown", !self.crossfading, window, cx);
+        // fork
+        let active = Theme::current(cx).scheme.primary;
+        let best_part = self.best_part.button(Role::LabelSmall, Some(active));
+        let shows_quality = !self.crossfading && best_part.is_none();
+        let shown = line_swap("cloud-quality-shown", shows_quality, window, cx);
+        // end fork
         let middle = || {
             div()
                 .absolute()
@@ -205,6 +212,7 @@ impl RenderOnce for Status {
                     .child(quality)
             }))
             .child(middle().child(self.crossfade.role(Role::LabelSmall)))
+            .children(best_part.map(|button| middle().child(button))) // fork
     }
 }
 

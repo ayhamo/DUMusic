@@ -50,7 +50,7 @@ pub fn of(
 ) -> Entity<Video> {
     let key = SharedString::from(match &source {
         Source::Player => "video-player".to_owned(),
-        Source::Canvas(id) => format!("video-canvas {id}"),
+        Source::Canvas(id, clip) => format!("video-canvas {id} {clip}"), // fork
         Source::Artist(id) => format!("video-artist {id}"),
     });
     window.use_keyed_state(ElementId::Name(key), cx, |_, cx| {
@@ -74,14 +74,25 @@ pub fn of_player(
 
 /// The clip that is the canvas of the song playing.
 pub fn of_canvas(crop: bool, window: &mut Window, cx: &mut App) -> Option<Entity<Video>> {
+    of_canvas_cut(crop, 0., window, cx) // fork
+}
+
+/// fork: the same with round corners.
+pub fn of_canvas_cut(
+    crop: bool,
+    corner: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Entity<Video>> {
     let shown = stage(cx);
     let shown = shown.read(cx);
     let song = shown.song().filter(|_| {
         let canvas = shown.canvas();
         canvas.is_some_and(|canvas| canvas.is_video)
     })?;
-    let source = Source::Canvas(song.to_owned().into());
-    Some(of(source, crop, 0., window, cx))
+    let clip = shown.canvas().map(|canvas| canvas.clip.clone())?; // fork
+    let source = Source::Canvas(song.to_owned().into(), clip.into()); // fork
+    Some(of(source, crop, corner, window, cx)) // fork
 }
 
 /// The line being sung, for `place`, there for as long as this is drawn.
