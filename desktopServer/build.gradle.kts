@@ -69,6 +69,8 @@ tasks.installDist {
     // JitPack publishes PipePipe's root and one of its modules as two empty jars of this name; its code is in
     // other jars. Any other clash still fails the build, so no real jar can go missing.
     filesMatching("**/PipePipeExtractor-*.jar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
+    // fork: -Pfork.windowsOnly leaves out the song analysis' libraries for other systems, 180 MB
+    val others = if (providers.gradleProperty("fork.windowsOnly").isPresent) "|ai/onnxruntime/native/(?!win-x64/).+" else ""
     // One jar, as the package has. Java keeps the directory of each jar in memory for as long as it runs and a
     // decompressor along with it, 9 MB for the 149 of them; from one that is not compressed it needs none.
     doLast {
@@ -76,7 +78,7 @@ tasks.installDist {
         // The server's own first: the joined jar takes its manifest, where Main.kt reads the version.
         val jars = folder.listFiles { file -> file.extension == "jar" }.orEmpty().sortedBy { if (it.name == "desktopServer.jar") "" else it.name }
         val joined = folder.resolve("joined")
-        val dropped = Regex("""(?i)(.*/)?module-info\.class|META-INF/(versions/.+|INDEX\.LIST|[^/]+\.(SF|RSA|DSA|EC)|SIG-[^/]+)""")
+        val dropped = Regex("""(?i)(.*/)?module-info\.class|META-INF/(versions/.+|INDEX\.LIST|[^/]+\.(SF|RSA|DSA|EC)|SIG-[^/]+)""" + others) // fork: + others
         val services = sortedMapOf<String, String>()
         val names = mutableSetOf<String>()
         ZipOutputStream(joined.outputStream().buffered(1 shl 20)).use { out ->

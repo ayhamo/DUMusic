@@ -118,7 +118,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
 
       - name: Build and test
-        run: $GRADLE :desktopServer:installDist :desktopServer:test jvmTest :media-jvm:test -x :fork-analysis:jvmTest
+        run: $GRADLE -Pfork.windowsOnly :desktopServer:installDist :desktopServer:test jvmTest :media-jvm:test -x :fork-analysis:jvmTest
 
       # Alone: it needs most of the memory.
       - name: Test the song analysis
