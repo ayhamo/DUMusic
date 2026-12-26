@@ -189,10 +189,10 @@ pub fn serving(size: (u32, u32)) -> Result<(Screen, Arc<Fixture>, u16, Arc<Datab
             "/local/move" if db.fail_move.load(Ordering::Acquire) => {
                 return Some(("502 Bad Gateway", json!({"error": "Failed to reorder on YouTube"})));
             }
-            "/local/move" | "/local/remove-rows" | "/local/cover" | "/local/unsync" => {
+            "/local/move" | "/local/cover" | "/local/unsync" => {
                 return Some(("204 No Content", Value::Null));
             }
-            "/local/remove" => json!({"message": body["done"]}),
+            "/local/remove" | "/local/remove-rows" => json!({"message": body["done"]}),
             "/local/add" => json!({"message": body["done"], "row": 5000}),
             "/local/suggestions" => json!({"reload": "again", "tracks": tracks(port, 60..64)}),
             "/local/suggestions/more" => json!({"reload": "again", "tracks": tracks(port, 70..73)}),

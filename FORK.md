@@ -287,7 +287,7 @@ In the server (`desktopServer/src/main/kotlin/.../server`):
 | File | What we changed |
 |---|---|
 | `Main.kt` | Builds our parts, sends their events, keeps its data in the app's own folder |
-| `bridge/PlayerBridge.kt`, `Menus.kt`, `route/player/SongRoutes.kt`, `route/page/LocalPlaylistRoutes.kt` | Own songs, station titles, undo for queue changes; a queue change that fails answers with an error and no longer ends the server |
+| `bridge/PlayerBridge.kt`, `Menus.kt`, `route/player/SongRoutes.kt`, `route/page/LocalPlaylistRoutes.kt` | Own songs, station titles, undo for queue changes; a queue change that fails answers with an error and no longer ends the server; adding or removing several songs says for how many it worked and that YouTube missed some, as in the Compose app |
 | `bridge/SettingsTable.kt`, `SettingsPages.kt`, `SettingsJobs.kt`, `UiPreferences.kt`, `route/settings/SettingsRoutes.kt` | Our settings, every lyrics service's own key, what the restore says |
 | `bridge/Duties.kt`, `route/page/HomeRoutes.kt` | No releases, messages or banners of SimpMusic |
 | `platform/VideoFrames.kt`, `route/player/VideoRoutes.kt` | Moving covers and music video loops with their framing |
@@ -303,6 +303,7 @@ In the window (`desktopRust/src`):
 | `platform/{instance,mod,tray,windows}.rs`, `Cargo.toml` | Beside an installed SimpMusic, links, screen awake |
 | `api/{contract,mod,services,video}.rs`, `models/{lyrics,mod,player,settings}.rs` | Our answers and settings |
 | `ui/home.rs`, `ui/home/{launch,links,shelves}.rs`, `ui/dialogs/update.rs`, `ui/pages/settings/{credits,interface}.rs`, `ui/menus/simple.rs` | Our shelves and their order, tips, our updates, no requests or bug links of SimpMusic |
+| `api/{menu,local_playlist}.rs`, `ui/pages/local_playlist/changes.rs`, `tests/rendering_checks/library/serving.rs` | What the server is to say after adding or removing several songs |
 | `ui/pages/settings/*.rs`, `components/text_field.rs` | Our groups and rows |
 | `ui/pages/{album,playlist,mod}.rs`, `ui/pages/library/*.rs`, `components/collection.rs`, `components/sheet_lists.rs` | Sort, duration, Spotify and own lists, the next page is asked for again when it fails |
 | `ui/pages/search.rs`, `ui/pages/search/*.rs` | Own results, says when a search failed, another filter searches again |

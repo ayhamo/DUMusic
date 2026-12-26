@@ -25,6 +25,7 @@ import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.fork.PlaylistChange // fork
 import com.maxrave.domain.fork.playlistChange // fork
+import com.maxrave.domain.fork.told // fork
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
@@ -202,21 +203,16 @@ class SongSelectionViewModel(
         viewModelScope.launch { withContext(NonCancellable) { batch() } }
     }
 
-    /** Says what was done, with how many songs it worked for when not all, and that YouTube missed some. */
     private suspend fun toastBatch(
         changes: List<PlaylistChange>,
         wanted: Int,
         done: StringResource,
         missedOnYouTube: StringResource,
     ) {
-        makeToast(
-            when (val stored = changes.count { it.stored }) {
-                0 -> getString(Res.string.error)
-                wanted -> getString(done)
-                else -> "${getString(done)}: ${formatString(Res.string.import_progress_songs, stored, wanted)}"
-            },
-        )
-        if (changes.any { it.missedOnYouTube }) makeToast(getString(missedOnYouTube))
+        changes
+            .told(wanted, getString(done), getString(Res.string.error), getString(missedOnYouTube)) { stored, all ->
+                formatString(Res.string.import_progress_songs, stored, all)
+            }.forEach { makeToast(it) }
     }
     // end fork
 

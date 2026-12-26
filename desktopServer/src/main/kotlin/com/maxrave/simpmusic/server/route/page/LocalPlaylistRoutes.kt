@@ -27,6 +27,8 @@ import com.maxrave.domain.data.entities.PendingDownloadEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.fork.QueueUndo // fork
+import com.maxrave.domain.fork.playlistChange // fork
+import com.maxrave.domain.fork.told // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -137,8 +139,9 @@ internal data class RemoveRowsDto(
     val id: Long,
     val rows: List<PickedRowDto>,
     val done: String,
-    val onYouTube: String,
     val failed: String,
+    val some: String, // fork: "%1$d of %2$d songs"
+    val missedOnYouTube: String, // fork: was onYouTube
 )
 
 @Serializable
@@ -216,14 +219,21 @@ internal fun Route.localRoutes(
         call.respondJson(MessageDto(said))
     }
     // SongSelectionViewModel.removeFromLocalPlaylist: one after another, whatever becomes of each.
-    postCommand("/local/remove-rows") { body ->
-        val remove = body.decodeBody<RemoveRowsDto>()
+    post("/local/remove-rows") { // fork: was postCommand
+        val remove = call.receiveText().decodeBody<RemoveRowsDto>() // fork
         val stored = songs.getSongsByListVideoId(remove.rows.map { it.videoId }.distinct()).first().associateBy { it.videoId }
         if (stored.isEmpty()) throw HttpFailure(HttpStatusCode.NotFound, remove.failed)
-        remove.rows.forEach { row ->
-            val song = stored[row.videoId] ?: return@forEach
-            local.removeTrackFromLocalPlaylist(remove.id, song, row.row, remove.done, remove.onYouTube, remove.failed).lastOrNull()
-        }
+        // fork
+        val changes =
+            remove.rows.mapNotNull { row ->
+                val song = stored[row.videoId] ?: return@mapNotNull null
+                local.removeTrackFromLocalPlaylist(remove.id, song, row.row, remove.done, remove.done, remove.failed).playlistChange()
+            }
+        if (changes.none { it.stored }) throw HttpFailure(HttpStatusCode.BadGateway, remove.failed)
+        val said = changes.told(remove.rows.size, remove.done, remove.failed, remove.missedOnYouTube) { gone, all -> remove.some.format(gone, all) }
+        call.respondJson(MessageDto(said.first()))
+        said.drop(1).forEach { later.emit(ToastDto("message", it)) }
+        // end fork
     }
     post("/local/add") {
         val add = call.receiveText().decodeBody<AddTrackDto>()

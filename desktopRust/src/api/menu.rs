@@ -276,6 +276,8 @@ pub fn add_to_playlist(
             "added": t!(added_to_playlist),
             "addedToYouTube": on_youtube,
             "error": t!(error),
+            "some": t!(import_progress_songs), // fork
+            "missedOnYouTube": t!(can_t_add_to_youtube_playlist), // fork
         }),
     )
 }

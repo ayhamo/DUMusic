@@ -171,9 +171,6 @@ impl LocalPlaylist {
                 // They are still in it.
                 this.read_again(cx);
             }
-            let answer = answer.map(|_| Message {
-                message: t!(delete_song_from_playlist).into(),
-            });
             this.said(answer, cx);
         });
     }

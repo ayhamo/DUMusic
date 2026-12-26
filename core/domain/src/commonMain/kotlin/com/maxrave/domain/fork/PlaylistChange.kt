@@ -26,3 +26,20 @@ suspend fun Flow<LocalResource<String>>.playlistChange(): PlaylistChange {
     }
     return PlaylistChange(stored, missedOnYouTube = stored && failed)
 }
+
+/** What several changes say at their end: what was done, with [some] when not all [wanted] are, and that YouTube missed any. */
+suspend fun List<PlaylistChange>.told(
+    wanted: Int,
+    done: String,
+    failed: String,
+    missedOnYouTube: String,
+    some: suspend (stored: Int, wanted: Int) -> String,
+): List<String> =
+    listOfNotNull(
+        when (val stored = count { it.stored }) {
+            0 -> failed
+            wanted -> done
+            else -> "$done: ${some(stored, wanted)}"
+        },
+        missedOnYouTube.takeIf { any { it.missedOnYouTube } },
+    )

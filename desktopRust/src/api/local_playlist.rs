@@ -101,17 +101,19 @@ pub fn remove(client: &Client, id: i64, row: i64, video_id: &str) -> Request<Mes
 }
 
 /// The same for several, each a row and the song in it.
-pub fn remove_rows(client: &Client, id: i64, rows: &[(i64, &str)]) -> Request<()> {
+// fork: was without an answer, and the texts
+pub fn remove_rows(client: &Client, id: i64, rows: &[(i64, &str)]) -> Request<Message> {
     let row = |(row, id): &(i64, &str)| json!({ "row": row, "videoId": id });
     let rows: Vec<_> = rows.iter().map(row).collect();
-    client.post(
+    client.post_for(
         "/local/remove-rows",
         &json!({
-            "id": id, "rows": rows, "done": t!(delete_song_from_playlist),
-            "onYouTube": t!(removed_from_YouTube_playlist), "failed": t!(error_occurred),
+            "id": id, "rows": rows, "done": t!(fork_removed_from_playlist), "failed": t!(error),
+            "some": t!(import_progress_songs), "missedOnYouTube": t!(can_t_delete_from_youtube_playlist),
         }),
     )
 }
+// end fork
 
 pub fn add(client: &Client, id: i64, track: &Track) -> Request<Added> {
     client.post_for(

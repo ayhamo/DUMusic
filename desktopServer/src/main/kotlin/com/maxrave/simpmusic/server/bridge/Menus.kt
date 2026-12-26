@@ -29,6 +29,8 @@ import com.maxrave.domain.data.model.blocked.BlockedArtist
 import com.maxrave.domain.data.model.blocked.BlockedSong
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.fork.QueueUndo // fork
+import com.maxrave.domain.fork.playlistChange // fork
+import com.maxrave.domain.fork.told // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
@@ -146,7 +148,7 @@ internal data class MenuPlaylistDto(val id: Long, val title: String, val tracks:
 @Serializable
 internal data class MenuYouTubePlaylistDto(val browseId: String, val title: String)
 
-/** [addedToYouTube] is there for one song, which says every step; without it the batch ends with one message. */
+/** [addedToYouTube] is there for one song, which says every step; without it the batch says at its end how it went. */ // fork: was one message
 @Serializable
 internal data class MenuAddToPlaylistDto(
     val playlistId: Long,
@@ -154,6 +156,8 @@ internal data class MenuAddToPlaylistDto(
     val added: String,
     val addedToYouTube: String? = null,
     val error: String,
+    val some: String, // fork: "%1$d of %2$d songs"
+    val missedOnYouTube: String, // fork
 )
 
 @Serializable
@@ -357,14 +361,18 @@ internal class Menus(
                         .addTrackToLocalPlaylist(request.playlistId, song, request.added, request.addedToYouTube, request.error)
                         .toastEach()
                 }
-            } else if (picked.isNotEmpty()) {
-                var added = 0
-                picked.forEach { song ->
-                    localPlaylists
-                        .addTrackToLocalPlaylist(request.playlistId, song, request.added, request.added, request.error)
-                        .collectResource(onSuccess = { added++ })
-                }
-                toast(if (added > 0) request.added else request.error)
+            } else {
+                // fork: as SongSelectionViewModel.addToPlaylist
+                val wanted = request.ids.count { it !in already }
+                if (wanted == 0) return@launch
+                picked
+                    .map { song ->
+                        localPlaylists
+                            .addTrackToLocalPlaylist(request.playlistId, song, request.added, request.added, request.error)
+                            .playlistChange()
+                    }.told(wanted, request.added, request.error, request.missedOnYouTube) { stored, all -> request.some.format(stored, all) }
+                    .forEach { toast(it) }
+                // end fork
             }
         }
     }

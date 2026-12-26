@@ -33,4 +33,18 @@ class PlaylistChangeTest {
             assertEquals(failed, flowOf(loading, error).playlistChange(), "the row is gone")
             assertEquals(failed, flowOf<LocalResource<String>>(loading).playlistChange(), "the playlist is gone")
         }
+
+    @Test
+    fun severalSayOneThingAndWhatYouTubeMissed() = runBlocking {
+        val both = PlaylistChange(stored = true, missedOnYouTube = false)
+        val here = PlaylistChange(stored = true, missedOnYouTube = true)
+        val none = PlaylistChange(stored = false, missedOnYouTube = false)
+
+        suspend fun List<PlaylistChange>.said() = told(2, "Added", "Error", "Not on YouTube") { stored, wanted -> "$stored of $wanted" }
+        assertEquals(listOf("Added"), listOf(both, both).said())
+        assertEquals(listOf("Added", "Not on YouTube"), listOf(here, here).said())
+        assertEquals(listOf("Added: 1 of 2", "Not on YouTube"), listOf(here, none).said())
+        assertEquals(listOf("Error"), listOf(none, none).said())
+        assertEquals(listOf("Error"), emptyList<PlaylistChange>().said(), "their rows are gone")
+    }
 }
