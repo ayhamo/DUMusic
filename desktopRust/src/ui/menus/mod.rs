@@ -384,6 +384,7 @@ impl Render for Host {
 }
 
 /// Puts a sheet on top, in the colours the page under it calls for.
+// fork
 pub(in crate::ui) fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
     let over_dark = theme::pressed_over_dark(cx);
     host(cx).update(cx, |host, cx| host.show(over_dark, cx, build));
@@ -460,6 +461,7 @@ pub(in crate::ui) fn post(
     post_for(request, cx, |(), cx| done(cx));
 }
 
+// fork
 pub(in crate::ui) fn post_for<T: 'static>(
     request: impl FnOnce(&Client) -> Request<T>,
     cx: &mut App,
