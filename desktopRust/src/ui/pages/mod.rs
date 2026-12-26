@@ -80,7 +80,7 @@ pub(crate) fn notifications_changed(cx: &mut App) {
 }
 
 /// What stands where a page has nothing yet: the spinner, or why there will be nothing.
-fn waiting(id: &'static str, cx: &App) -> AnyElement {
+pub(super) fn waiting(id: &'static str, cx: &App) -> AnyElement {
     if let Some(reason) = cx.global::<Session>().stopped {
         return ServerStopped(reason).into_any_element();
     }
@@ -137,7 +137,7 @@ fn end_of_page() -> EndOfPage {
 }
 
 /// A page's scrollbar, clear of its bar and of the player over it.
-fn scrollbar(id: &'static str, top: f32, list: &ListState) -> Div {
+pub(super) fn scrollbar(id: &'static str, top: f32, list: &ListState) -> Div {
     div()
         .absolute()
         .top(px(top))
@@ -211,6 +211,11 @@ pub fn build(route: &Route, window: &mut Window, cx: &mut App) -> Option<AnyView
         return Some(page);
     }
     match route {
+        // fork: the user's own albums and artists have pages of their own
+        Route::Album(id) | Route::Artist(id) if id.starts_with("own:") => {
+            super::fork::build(&super::fork::Page::Own(id.clone()), window, cx)
+        }
+        // end fork
         Route::Home => {
             let session = cx.global::<Session>();
             let (preferences, offline, stopped) = (

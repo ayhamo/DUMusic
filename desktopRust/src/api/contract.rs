@@ -304,6 +304,14 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "StoredSongDto" => super::songs::Row,
         "CanvasDto" => super::video::Canvas,
         "VideoStateDto" => super::video::State,
+        "OwnSourcesDto" => models::fork::own_library::Sources, // fork
+        "OwnListDto" => models::fork::own_library::ListPart, // fork
+        "OwnPageDto" => models::fork::own_library::OwnPage, // fork
+        "OwnSongsDto" => models::fork::own_library::Songs, // fork
+        "OwnShelfDto" => models::fork::own_library::Shelf, // fork
+        "OwnHitsDto" => models::fork::own_library::Hits, // fork
+        "HomePartDto" => models::fork::own_library::HomePart, // fork
+        "OwnRadioDto" => models::fork::own_library::Radio, // fork
     }
 }
 
@@ -586,6 +594,14 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
     let sources = [("lrclib", true)];
     let endpoint = models::home::Endpoint::default();
     let patience = std::time::Duration::from_secs(3);
+    // fork
+    let own = models::fork::own_library::Play {
+        tracks: vec![track()],
+        index: 0,
+        name: "name".into(),
+        from: Some("id".into()),
+    };
+    // end fork
     vec![
         told(|server| server.song(&card, "name".into())),
         told(|server| server.endpoint(endpoint, "name".into())),
@@ -611,6 +627,7 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
         told(|server| sync::select_pairing_address(server, address())),
         told(|server| duties::event(server, "name", &[("key", "value")])),
         told(|server| duties::crash(server, &crash, patience).is_ok()),
+        told(|server| super::fork::own_library::play(server, own)), // fork
     ]
 }
 

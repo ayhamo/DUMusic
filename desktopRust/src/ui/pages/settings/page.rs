@@ -64,6 +64,8 @@ impl Page for SettingsPage {
 
 impl SettingsPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        let home = fork::own_library::home_state(cx); // fork
+        cx.observe(&home, |_, _, cx| cx.notify()).detach(); // fork
         Self {
             frame: Frame::new("settings", || t!(settings), ITEMS, cx),
             equalizer: equalizer::Menus::new(cx),

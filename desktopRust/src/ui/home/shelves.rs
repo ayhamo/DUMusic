@@ -132,6 +132,7 @@ fn follow_focus(
 pub(super) fn shelf(
     row: Rc<ShelfRow>,
     index: usize,
+    above: Option<AnyElement>, // fork
     backdrop: Option<&str>,
     account: Option<&str>,
     width: f32,
@@ -338,6 +339,7 @@ pub(super) fn shelf(
                 .when(quick, |d| {
                     d.pt(px(if first { HEADER + 24. } else { 16. })).pb(px(8.))
                 })
+                .children(above) // fork
                 .child(div().pb(px(if quick { 5. } else { 0. })).child(title))
                 .child(strip),
         )

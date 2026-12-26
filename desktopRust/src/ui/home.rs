@@ -23,6 +23,7 @@ pub(crate) mod links;
 pub(super) mod promo;
 mod shelves;
 
+use super::fork::own_library::{HomeParts, home_state}; // fork
 use super::nav::{self, Route};
 use crate::{
     api::{Client, Page, ServerExit},
@@ -113,6 +114,8 @@ pub struct Home {
     rising: Option<(f32, Instant)>,
     artwork: Entity<Artwork>,
     explore: Entity<Explore>,
+    above: Entity<HomeParts>, // fork
+    below: Entity<HomeParts>, // fork
     launch: Entity<Launch>,
     rows: Rc<Vec<Rc<ShelfRow>>>,
     account: Option<String>,
@@ -145,6 +148,18 @@ impl Home {
             cx.notify();
         })
         .detach();
+        // fork
+        let above = cx.new(|cx| HomeParts::new(true, cx));
+        let below = cx.new(|cx| HomeParts::new(false, cx));
+        let state = home_state(cx);
+        cx.observe(&state, |home, _, cx| {
+            let at = home.rows.len();
+            home.scroll.remeasure_items(0..1);
+            home.scroll.remeasure_items(at..at + 1);
+            cx.notify();
+        })
+        .detach();
+        // end fork
         let launch = cx.new(|cx| Launch::new(artwork.clone(), window, cx));
         nav::on_shown(cx, Self::come_back);
         super::session::on_account(cx, |home, cx| home.select(home.mood, cx));
@@ -156,6 +171,8 @@ impl Home {
             rising: None,
             artwork,
             explore,
+            above, // fork
+            below, // fork
             launch,
             rows: Rc::default(),
             account: None,
@@ -267,8 +284,14 @@ impl Home {
     }
 
     /// The views it is made of beside itself.
-    pub(super) fn parts(&self) -> [EntityId; 2] {
-        [self.explore.entity_id(), self.launch.entity_id()]
+    pub(super) fn parts(&self) -> [EntityId; 4] {
+        // fork
+        [
+            self.explore.entity_id(),
+            self.launch.entity_id(),
+            self.above.entity_id(),
+            self.below.entity_id(),
+        ]
     }
 
     pub fn downloaded_only(&self) -> bool {
@@ -410,6 +433,46 @@ impl Home {
             );
         }
     }
+
+    // fork
+    /// Our parts with SimpMusic's `message` under them, or that alone in the middle.
+    fn without_youtube(&self, message: OfflineErrorState, cx: &App) -> AnyElement {
+        if self.above.read(cx).is_empty(cx) && self.below.read(cx).is_empty(cx) {
+            return message.into_any_element();
+        }
+        div()
+            .id("home-own")
+            .size_full()
+            .overflow_y_scroll()
+            .pt(px(8.))
+            .pb(px(MINI_PLAYER_CLEARANCE))
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .w_full()
+                    .flex_shrink_0()
+                    .px(px(15.))
+                    .child(self.above.clone()),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .flex_shrink_0()
+                    .px(px(15.))
+                    .child(self.below.clone()),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(420.))
+                    .flex_shrink_0()
+                    .pt(px(24.))
+                    .child(message),
+            )
+            .into_any_element()
+    }
+    // end fork
 
     /// Whose account it is and its menu, for the bar over the window.
     pub(super) fn account(&self, cx: &mut Context<Self>) -> Div {
@@ -611,7 +674,8 @@ impl Render for Home {
                         .child(LoadingIndicator::new("home-loading-dots"))
                         .into_any_element()
                 } else {
-                    OfflineErrorState::new(
+                    let message = OfflineErrorState::new(
+                        // fork
                         if self.downloaded_only {
                             "downloaded-only"
                         } else {
@@ -620,17 +684,22 @@ impl Render for Home {
                         self.downloaded_only,
                         cx.listener(|this, _, _, cx| this.retry(cx)),
                         |_, _, cx| nav::open(Route::Collection("downloaded".into()), cx),
-                    )
-                    .into_any_element()
+                    );
+                    self.without_youtube(message, cx) // fork
                 })
                 .into_any_element()
         } else {
             let state = self.scroll.clone();
+            // fork
+            let (above, below) = (self.above.clone(), self.below.clone());
+            let own = home_state(cx).read(cx).revision;
+            // end fork
             list(self.scroll.clone(), move |index, window, cx| {
                 if let Some(row) = shelves.get(index) {
                     let (row, art, client) = (row.clone(), art.clone(), client.clone());
                     let (background, account) = (background.clone(), account.clone());
                     let list_state = state.clone();
+                    let above = (index == 0).then(|| above.clone()); // fork
                     kept(
                         ("kept-shelf", index),
                         Keep {
@@ -644,6 +713,7 @@ impl Render for Home {
                             account.clone(),
                             width,
                             client.is_some(),
+                            above.as_ref().map(|_| own), // fork
                         ),
                         window,
                         cx,
@@ -651,6 +721,7 @@ impl Render for Home {
                             shelf(
                                 row.clone(),
                                 index,
+                                above.clone().map(IntoElement::into_any_element), // fork
                                 background.as_deref(),
                                 account.as_deref(),
                                 f32::from(width),
@@ -665,7 +736,16 @@ impl Render for Home {
                         },
                     )
                 } else if index == shelves.len() {
-                    div().w_full().children(explore.clone()).into_any_element()
+                    {
+                        // fork
+                        let below = explore.is_some().then(|| below.clone());
+                        div()
+                            .w_full()
+                            .children(explore.clone())
+                            .child(div().w_full().px(px(15.)).children(below))
+                            .into_any_element()
+                        // end fork
+                    }
                 } else {
                     let footer = div().w_full().relative().flex().flex_col();
                     if let Some(Page::Releases) = failure {

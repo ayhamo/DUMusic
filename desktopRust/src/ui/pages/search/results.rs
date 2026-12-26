@@ -49,6 +49,7 @@ enum Shown {
     Found,
     Nothing,
     Failed,
+    Own, // fork
 }
 
 impl SearchPage {
@@ -61,8 +62,16 @@ impl SearchPage {
             let data = self.data.read(cx);
             (data.status, data.results())
         };
+        // fork
+        let (own, kind) = {
+            let data = self.data.read(cx);
+            (data.own.clone(), data.kind.own())
+        };
+        let has_own = own.update(cx, |own, cx| own.show(kind, cx));
+        // end fork
         let shown = match status {
             Status::Loading => Shown::Loading,
+            Status::Error | Status::Success if has_own && found.is_empty() => Shown::Own, // fork
             Status::Error => Shown::Failed,
             Status::Success if !found.is_empty() => Shown::Found,
             Status::Success | Status::Empty => Shown::Nothing,
@@ -87,6 +96,16 @@ impl SearchPage {
                 .test_support()
                 .into_any_element(),
                 Shown::Failed => self.failed(cx),
+                // fork
+                Shown::Own => div()
+                    .id("search-own")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .pt(px(self.bar_height))
+                    .pb(px(160.))
+                    .child(own.clone())
+                    .into_any_element(),
+                // end fork
             }))
             .child(RefreshIndicator::new(
                 "search-refreshing",
@@ -124,9 +143,10 @@ impl SearchPage {
         self.results.lay(repeat_n(1, found.len() + 2), 66.);
         let (bar, selection, weak) = (self.bar_height, self.selection.clone(), cx.weak_entity());
         let moving = self.results.moved();
+        let own = self.data.read(cx).own.clone(); // fork
         let list = list(self.results.list.clone(), move |index, window, cx| {
             if index == 0 {
-                return div().h(px(bar)).into_any_element();
+                return div().pt(px(bar)).child(own.clone()).into_any_element(); // fork
             }
             let index = index - 1;
             if index >= found.len() {

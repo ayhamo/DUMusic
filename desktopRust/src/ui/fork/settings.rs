@@ -7,6 +7,7 @@
  */
 //! Our groups on the settings page, between Spotify and Discord, in this order.
 
+use super::own_library;
 use crate::ui::pages::settings::{Rows, SettingsPage};
 use gpui_kit::*;
 
@@ -14,6 +15,8 @@ type Group = fn(&Rows, &SettingsPage, &mut Context<SettingsPage>) -> AnyElement;
 
 const ALL: &[Group] = &[
     // addons
+    // own library: goes once the group of own sources has own_library::home_order_item
+    own_library::home_order_group,
     // own sources
     // canvas
     // spotify

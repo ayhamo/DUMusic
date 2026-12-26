@@ -23,7 +23,9 @@
 use crate::{
     api::{self, Client, Request},
     i18n::{Key, keys},
+    models::fork::own_library::HitKind, // fork
     models::search::{Categories, CategoryCover, Found, Suggestions},
+    ui::fork::own_library::OwnSearch, // fork
     ui::session,
 };
 use gpui_kit::*;
@@ -64,6 +66,17 @@ impl Kind {
             Self::Podcasts => keys::podcasts,
         }
     }
+    // fork
+    pub fn own(self) -> HitKind {
+        match self {
+            Self::All => HitKind::All,
+            Self::Songs => HitKind::Songs,
+            Self::Albums => HitKind::Albums,
+            Self::Artists => HitKind::Artists,
+            _ => HitKind::Other,
+        }
+    }
+    // end fork
     fn find(self, client: &Client, query: &str) -> Request<Vec<Found>> {
         match self {
             // All of them together have no route of their own.
@@ -89,6 +102,7 @@ pub(super) enum Status {
 pub(super) struct SearchData {
     pub kind: Kind,
     pub status: Status,
+    pub own: Entity<OwnSearch>, // fork
     results: [Rc<Vec<Found>>; 8],
     pub suggestions: Rc<Suggestions>,
     pub history: Rc<Vec<String>>,
@@ -121,6 +135,7 @@ impl SearchData {
         let mut data = Self {
             kind: Kind::All,
             status: Status::Empty,
+            own: cx.new(|_| OwnSearch::default()), // fork
             results: Default::default(),
             suggestions: Rc::default(),
             history: Rc::default(),
@@ -250,6 +265,7 @@ impl SearchData {
         if kind == Kind::All {
             return self.search_all(query, cx);
         }
+        self.own.update(cx, |own, cx| own.search(query, cx)); // fork
         let Some(client) = self.start(cx) else {
             return;
         };
@@ -275,6 +291,7 @@ impl SearchData {
 
     /// Searches for everything at once. A kind that fails is only missing from it.
     pub fn search_all(&mut self, query: &str, cx: &mut Context<Self>) {
+        self.own.update(cx, |own, cx| own.search(query, cx)); // fork
         let Some(client) = self.start(cx) else {
             return;
         };
