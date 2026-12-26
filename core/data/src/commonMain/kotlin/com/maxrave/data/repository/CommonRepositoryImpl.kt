@@ -28,6 +28,8 @@ import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
 import com.maxrave.domain.data.model.promo.Promo
 import com.maxrave.domain.data.type.RecentlyType
+import com.maxrave.data.fork.own.withKept // fork
+import com.maxrave.domain.fork.OwnOnDevice // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.NetworkPrefs
 import com.maxrave.domain.repository.CommonRepository
@@ -68,6 +70,7 @@ internal class CommonRepositoryImpl(
     private val youTube: YouTube,
     private val spotify: Spotify,
     private val aiClient: AiClient,
+    private val onDevice: () -> OwnOnDevice? = { null }, // fork
 ) : CommonRepository {
     @OptIn(ExperimentalTime::class)
     override suspend fun getAiModels(): Result<List<String>> = aiClient.listModels()
@@ -368,7 +371,8 @@ internal class CommonRepositoryImpl(
             localDataSource.getMostPlayedSongs().map { songs ->
                 LibraryCollectionPreview(songs.size, songs.mapNotNull { it.thumbnails }.take(LIBRARY_ARTWORK))
             },
-            collectionPreview(localDataSource.countDownloadedSongs(), localDataSource.getDownloadedSongThumbnails(LIBRARY_ARTWORK)),
+            collectionPreview(localDataSource.countDownloadedSongs(), localDataSource.getDownloadedSongThumbnails(LIBRARY_ARTWORK))
+                .withKept(onDevice(), LIBRARY_ARTWORK), // fork
         ) { favorite, followed, mostPlayed, downloaded ->
             LibraryOverview(favorite, followed, mostPlayed, downloaded)
         }.distinctUntilChanged()

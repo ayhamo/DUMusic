@@ -171,6 +171,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `ui/component/ModalBottomSheet.kt`, `viewModel/NowPlayingBottomSheetViewModel.kt` | No dislike, download, share or YouTube link for an own song; radio when its source has one; the rows of `fork/own/OwnSongMenu.kt` |
 | `core/` `service/ktorExt/.../AppOkHttp.kt` (both), `build.gradle.kts` | `OwnSongGuard`: a request with an own key in it never leaves the device |
 | `core/` `data/.../di/RepositoryModule.kt` | Song, stream and lyrics repositories wrapped so own songs never reach YouTube |
+| `core/` `data/.../CommonRepositoryImpl.kt`, `di/RepositoryModule.kt` | Kept own songs count as downloaded in the library (`fork/own/KeptInLibrary.kt`) |
 | `core/` `data/.../librarysync/SyncChangeRecorder.kt`, `SyncSnapshot.kt`, `SyncEngine.kt`, `repository/LocalPlaylistRepositoryImpl.kt`, `genre/SongGenreFetcher.kt`, `scrobble/Scrobbler.kt` | Own songs are left out |
 | `core/` `service/listenTogether/.../ListenTogetherSession.kt`, `service/discord/.../DiscordRpc.kt`, `service/kizzy/.../DiscordRPC.kt` | Own ids and covers are not sent |
 | `core/` `domain/.../mediaservice/handler/MediaPlayerHandler.kt`, `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | `ToastType.OwnSong`; a file that can't be decoded is skipped |

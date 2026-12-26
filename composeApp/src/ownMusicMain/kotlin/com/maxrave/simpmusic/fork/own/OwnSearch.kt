@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.simpmusic.fork.ownmusic.OwnItem
@@ -83,16 +84,21 @@ internal fun OwnSearchRows(
     val rows = hits.shownFor(type)
     if (rows.isEmpty()) return false
     Column(modifier) {
-        Text(
-            text = stringResource(Res.string.own_music),
-            style = typo().titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
+        SearchHeading(Res.string.own_music)
         rows.forEach { item -> OwnRow(item, playingId, navController) { if (item is OwnItem.Song) viewModel.play(item.song) } }
     }
     return true
 }
+
+/** Says where the results below it come from. */
+@Composable
+internal fun SearchHeading(name: StringResource) =
+    Text(
+        text = stringResource(name),
+        style = typo().titleMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+    )
 
 /** A few of each beside everything of YouTube's, all of one kind when only that is asked for. */
 private fun SearchHits.shownFor(type: SearchType): List<OwnItem> {

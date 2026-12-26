@@ -111,7 +111,7 @@ val repositoryModule =
         }
 
         single<CommonRepository>(createdAtStart = true) {
-            CommonRepositoryImpl(get(named(SERVICE_SCOPE)), get(), get(), get(), get(), get()).apply {
+            CommonRepositoryImpl(get(named(SERVICE_SCOPE)), get(), get(), get(), get(), get(), onDevice = { getKoin().getOrNull() }).apply { // fork: onDevice
                 this.init("${fileDir()}/ytdlp-cookie.txt", get(), get<AppIdentity>().isDevBuild)
             }
         }

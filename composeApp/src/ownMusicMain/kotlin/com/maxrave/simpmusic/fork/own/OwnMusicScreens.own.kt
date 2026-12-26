@@ -19,6 +19,7 @@
 // Written for DUMusic in 2026 with code from SimpMusic.
 package com.maxrave.simpmusic.fork.own
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.spotify_sync_youtube
 
 @Composable
 actual fun OwnMusicSettings() = OwnSourcesGroup()
@@ -73,8 +76,9 @@ actual fun OwnSearchResults(
     query: String,
     type: SearchType,
     navController: NavController,
-) {
-    OwnSearchRows(query, type, navController)
+) = Column {
+    // YouTube's results follow.
+    if (OwnSearchRows(query, type, navController)) SearchHeading(Res.string.spotify_sync_youtube)
 }
 
 @Composable
