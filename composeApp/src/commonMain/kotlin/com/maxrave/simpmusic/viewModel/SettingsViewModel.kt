@@ -1295,14 +1295,12 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.aiProvider.collect { aiProvider ->
                 _aiProvider.value = aiProvider
-                // Kilo is keyless with its own model, and one key and model ID are shared by every
-                // provider: whatever is stored while Kilo is the provider gets overwritten, whether
-                // it was just picked or already was (its Settings rows are greyed out). Writing only
-                // what differs keeps the re-emission these writes cause from writing again.
+                // Kilo has its own model, and one model ID is shared by every provider: whatever is
+                // stored while Kilo is the provider gets overwritten, whether it was just picked or
+                // already was (its Settings rows are greyed out). Writing only what differs keeps
+                // the re-emission this write causes from writing again.
+                // fork: keys are kept per provider, so Kilo has none to clear
                 if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
-                    if (dataStoreManager.aiApiKey.first().isNotEmpty()) {
-                        dataStoreManager.setAIApiKey("")
-                    }
                     if (dataStoreManager.customModelId.first() != DataStoreManager.AI_KILO_MODEL) {
                         dataStoreManager.setCustomModelId(DataStoreManager.AI_KILO_MODEL)
                     }

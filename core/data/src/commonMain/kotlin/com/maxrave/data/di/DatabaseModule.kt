@@ -39,6 +39,7 @@ import com.maxrave.data.db.datasource.AnalyticsDatasource
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.data.db.getDatabaseBuilder
 import com.maxrave.data.fork.readOnce // fork
+import com.maxrave.data.fork.withOwnAiKeys // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.spotify.Spotify
@@ -90,7 +91,7 @@ val databaseModule =
         }
         // Datastore
         single(createdAtStart = true) {
-            createDataStoreInstance().readOnce() // fork
+            createDataStoreInstance().readOnce().withOwnAiKeys() // fork
         }
         // DatastoreManager
         single<DataStoreManager>(createdAtStart = true) {

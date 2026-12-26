@@ -567,7 +567,7 @@ SimpMusic תמיד בחינם וללא פרסומות \n\nנבנה ב-❤️ מ�
     <string name="ai_api_key">מפתח ה-API שלך לבינה מלאכותית</string>
     <string name="invalid_api_key">מפתח API לא תקין</string>
     <string name="custom_ai_model_id">מזהה מודל בינה מלאכותית מותאם אישית</string>
-    <string name="default_models">מודלי בחירת המחדל הם "gemini-2.0-flash" ו-"gpt-4o"</string>
+    <string name="default_models">מודלי בחירת המחדל הם "gemini-3.6-flash" ו-"gpt-6-luna"</string>
     <string name="invalid">לא תקין</string>
     <string name="ai_model_id_required">נדרש עבור ספק זה</string>
     <string name="default_model_kilo">המודל המוגדר כברירת מחדל הוא "kilo-auto/free"</string>

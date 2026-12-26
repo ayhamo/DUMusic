@@ -568,7 +568,7 @@
     <string name="ai_api_key">Ваш ключ API</string>
     <string name="invalid_api_key">Неверный ключ API</string>
     <string name="custom_ai_model_id">Пользовательский идентификатор ИИ модели</string>
-    <string name="default_models">Стандартные модели - это "gemini-2.0-flash" и "gpt-4o"</string>
+    <string name="default_models">Стандартные модели - это "gemini-3.6-flash" и "gpt-6-luna"</string>
     <string name="invalid">Некорректный</string>
     <string name="ai_model_id_required">Необходим для этого провайдера</string>
     <string name="default_model_kilo">Модель по умолчанию — "kilo-auto/free"</string>

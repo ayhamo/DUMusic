@@ -544,9 +544,14 @@ interface DataStoreManager {
 
     val aiProvider: Flow<String>
 
+    /** Stores the key of the provider selected now. */ // fork
     suspend fun setAIApiKey(apiKey: String)
 
+    /** The key of the provider selected now. */ // fork
     val aiApiKey: Flow<String>
+
+    /** The selected provider with its own key, read together so they always belong to each other. */
+    val aiProviderAndKey: Flow<Pair<String, String>> // fork
 
     val useAITranslation: Flow<String>
 

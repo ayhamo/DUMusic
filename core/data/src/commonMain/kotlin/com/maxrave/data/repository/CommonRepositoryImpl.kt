@@ -273,19 +273,10 @@ internal class CommonRepositoryImpl(
                             Logger.e("RemoteConfig", "TIDAL remote config fetch failed: ${it.message}")
                         }
                 }
-            val aiClientProviderJob =
+            val aiClientAccountJob = // fork: the provider and its key together
                 launch {
-                    dataStoreManager.aiProvider.collectLatest { provider ->
-                        aiClient.host = AIHost.fromSetting(provider)
-                    }
-                }
-            val aiClientApiKeyJob =
-                launch {
-                    dataStoreManager.aiApiKey.collectLatest { apiKey ->
-                        aiClient.apiKey =
-                            apiKey.ifEmpty {
-                                null
-                            }
+                    dataStoreManager.aiProviderAndKey.collectLatest { (provider, apiKey) ->
+                        aiClient.account = AIHost.fromSetting(provider) to apiKey.ifEmpty { null }
                     }
                 }
             val aiCustomModelIdJob =
@@ -344,8 +335,7 @@ internal class CommonRepositoryImpl(
             dataSyncIdJob.join()
             visitorDataJob.join()
             resetSpotifyToken.join()
-            aiClientProviderJob.join()
-            aiClientApiKeyJob.join()
+            aiClientAccountJob.join() // fork
             aiCustomModelIdJob.join()
             aiCustomBaseUrlJob.join()
             aiCustomHeadersJob.join()

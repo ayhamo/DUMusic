@@ -822,8 +822,8 @@ internal class LyricsCanvasRepositoryImpl(
                         Logger.d("AI Translation", "translated ${translatedLyrics.lines?.size ?: 0} lines")
                         emit(Resource.Success(translatedLyrics))
                     }.onFailure { throwable ->
-                        Logger.e("AI Translation", "Error: ${throwable.message}")
-                        emit(Resource.Error<Lyrics>("Translation failed"))
+                        Logger.e("AI Translation", "Error: ${throwable.message} (${throwable.cause?.let { it::class.simpleName }})") // fork: the cause may repeat the key
+                        emit(Resource.Error<Lyrics>(throwable.message.orEmpty())) // fork: an AiTranslationFailure
                     }
             }
         }.flowOn(Dispatchers.IO)

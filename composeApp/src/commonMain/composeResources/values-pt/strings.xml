@@ -562,7 +562,7 @@
     <string name="ai_api_key">Sua Chave de API de IA</string>
     <string name="invalid_api_key">Chave de API inválida</string>
     <string name="custom_ai_model_id">ID de modelo de IA personalizado</string>
-    <string name="default_models">Os modelos padrão são "gemini-2.0-flash" e "gpt-4o"</string>
+    <string name="default_models">Os modelos padrão são "gemini-3.6-flash" e "gpt-6-luna"</string>
     <string name="invalid">Inválido</string>
     <string name="ai_model_id_required">Obrigatório para este fornecedor</string>
     <string name="default_model_kilo">O modelo predefinido é "kilo-auto/free"</string>

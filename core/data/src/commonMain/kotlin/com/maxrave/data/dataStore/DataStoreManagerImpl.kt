@@ -29,6 +29,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SponsorBlockType
+import com.maxrave.data.fork.aiKeyOf // fork
 import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.data.model.discord.DiscordSession
 import com.maxrave.domain.data.model.lyrics.LyricsSource
@@ -46,7 +47,9 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.LibrefmSessionData
 import com.maxrave.domain.manager.ListenBrainzSessionData
 import com.maxrave.domain.manager.TealSessionData
+import com.maxrave.domain.manager.DataStoreManager.Values.AI_KILO_MODEL // fork
 import com.maxrave.domain.manager.DataStoreManager.Values.AI_PROVIDER_GEMINI
+import com.maxrave.domain.manager.DataStoreManager.Values.AI_PROVIDER_KILO // fork
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.GITHUB
 import com.maxrave.domain.manager.DataStoreManager.Values.LOCAL_PLAYLIST_FILTER_OLDER_FIRST
@@ -1533,6 +1536,8 @@ internal class DataStoreManagerImpl(
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[stringPreferencesKey("ai_provider")] = provider
+                // fork: Kilo's own model means nothing to the next provider
+                if (provider != AI_PROVIDER_KILO && settings[CUSTOM_MODEL_ID] == AI_KILO_MODEL) settings.remove(CUSTOM_MODEL_ID)
             }
         }
     }
@@ -1545,15 +1550,19 @@ internal class DataStoreManagerImpl(
     override suspend fun setAIApiKey(apiKey: String) {
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
-                settings[AI_API_KEY] = apiKey
+                settings[aiKeyOf(settings[AI_PROVIDER] ?: AI_PROVIDER_GEMINI)] = apiKey // fork: one key per provider
             }
         }
     }
 
-    override val aiApiKey: Flow<String> =
-        settingsDataStore.data.map { preferences ->
-            preferences[AI_API_KEY] ?: ""
-        }
+    override val aiProviderAndKey: Flow<Pair<String, String>> = // fork
+        settingsDataStore.data
+            .map { preferences ->
+                val provider = preferences[AI_PROVIDER] ?: AI_PROVIDER_GEMINI
+                provider to (preferences[aiKeyOf(provider)] ?: "")
+            }.distinctUntilChanged()
+
+    override val aiApiKey: Flow<String> = aiProviderAndKey.map { it.second } // fork
 
     override val useAITranslation: Flow<String> =
         settingsDataStore.data.map { preferences ->
@@ -2358,7 +2367,6 @@ internal class DataStoreManagerImpl(
         val DATA_SYNC_ID = stringPreferencesKey("data_sync_id")
         val VISITOR_DATA = stringPreferencesKey("visitor_data")
         val AI_PROVIDER = stringPreferencesKey("ai_provider")
-        val AI_API_KEY = stringPreferencesKey("ai_gemini_api_key")
 
         val CUSTOM_MODEL_ID = stringPreferencesKey("custom_model_id")
         val CUSTOM_OPENAI_BASE_URL = stringPreferencesKey("custom_openai_base_url")

@@ -562,7 +562,7 @@
     <string name="ai_api_key">आपकी एआई एपीआई कुंजी</string>
     <string name="invalid_api_key">अमान्य एपीआई कुंजी</string>
     <string name="custom_ai_model_id">कस्टम एआई मॉडल आईडी</string>
-    <string name="default_models">डिफ़ॉल्ट मॉडल "gemini-2.0-flash" और "gpt-4o" हैं</string>
+    <string name="default_models">डिफ़ॉल्ट मॉडल "gemini-3.6-flash" और "gpt-6-luna" हैं</string>
     <string name="invalid">अमान्य</string>
     <string name="ai_model_id_required">इस प्रदाता के लिए ज़रूरी</string>
     <string name="default_model_kilo">डिफ़ॉल्ट मॉडल "kilo-auto/free" है</string>

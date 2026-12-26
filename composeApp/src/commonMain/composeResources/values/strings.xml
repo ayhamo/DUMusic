@@ -705,7 +705,7 @@
     <string name="ai_api_key">Your AI API Key</string>
     <string name="invalid_api_key">Invalid API key</string>
     <string name="custom_ai_model_id">Custom AI model ID</string>
-    <string name="default_models">Default models are "gemini-2.0-flash" and "gpt-4o"</string>
+    <string name="default_models">Default models are "gemini-3.6-flash" and "gpt-6-luna"</string>
     <string name="invalid">Invalid</string>
     <string name="ai_model_id_required">Required for this provider</string>
     <string name="default_model_kilo">Default model is "kilo-auto/free"</string>
@@ -1966,4 +1966,8 @@
     <string name="fork_added_analysis">Song analysis</string>
     <string name="fork_added_prism">Parts of the canvas, lyrics, mixing and Spotify matching code</string>
     <string name="fork_added_sources">Your own servers and shared folders</string>
+    <string name="ai_translation_rejected">The AI service refused the translation. Check the API key and model in Settings › AI.</string>
+    <string name="ai_translation_limit">The AI service's limit is reached, so lyrics can't be translated right now.</string>
+    <string name="ai_translation_unreachable">The AI service can't be reached, so lyrics aren't translated.</string>
+    <string name="ai_translation_failed">The AI couldn't translate these lyrics.</string>
 </resources>

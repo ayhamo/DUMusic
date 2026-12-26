@@ -562,7 +562,7 @@
     <string name="ai_api_key">Din API-nyckel för AI</string>
     <string name="invalid_api_key">Ogiltig API-nyckel</string>
     <string name="custom_ai_model_id">Anpassat AI-modell-ID</string>
-    <string name="default_models">Standardmodellerna är "gemini-2.0-flash" och "gpt-4o"</string>
+    <string name="default_models">Standardmodellerna är "gemini-3.6-flash" och "gpt-6-luna"</string>
     <string name="invalid">Ogiltig</string>
     <string name="ai_model_id_required">Krävs för den här leverantören</string>
     <string name="default_model_kilo">Standardmodellen är "kilo-auto/free"</string>

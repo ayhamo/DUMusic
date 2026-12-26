@@ -24,22 +24,25 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.taste.TasteException
 import com.maxrave.domain.data.model.taste.TasteInput
 import com.maxrave.domain.data.model.taste.TasteReading
+import com.maxrave.domain.fork.AiTranslationException // fork
+import com.maxrave.domain.fork.AiTranslationFailure // fork
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
 class AiClient {
     private var aiService: AiService? = null
-    var host = AIHost.GEMINI
+
+    // fork: the provider and its key are one value, so a key never goes to the provider picked after it.
+    // The idea is from Metrolist (f3840ed4d), GPL-3.0.
+    var account: Pair<AIHost, String?> = AIHost.GEMINI to null
         set(value) {
             field = value
             rebuildAiService()
         }
-    var apiKey: String? = null
-        set(value) {
-            field = value
-            rebuildAiService()
-        }
+    private val host: AIHost get() = account.first
+    private val apiKey: String? get() = account.second
+    // end fork
     var customModelId: String? = null
         set(value) {
             field = value
@@ -57,10 +60,10 @@ class AiClient {
         }
 
     private fun rebuildAiService() {
+        val (host, apiKey) = account // fork
         aiService =
             if (host == AIHost.KILO) {
-                // Keyless free tier only. Picking Kilo in Settings clears the shared key and sets its model;
-                // pinning both here also covers a key that comes back with a restored backup.
+                // Keyless free tier only, with its own model: both are pinned here, whatever is stored.
                 AiService(aiHost = host, apiKey = "")
             } else if (apiKey != null) {
                 AiService(
@@ -92,11 +95,11 @@ class AiClient {
 
             // Reject if >80% of translatable lines are unchanged (likely same language or translation failed)
             if (translatableCount > 0 && unchangedCount.toFloat() / translatableCount > 0.8f) {
-                throw IllegalStateException("Translation failed or returned empty lyrics or same language.")
+                throw AiTranslationException(AiTranslationFailure.NOTHING_TO_TRANSLATE) // fork
             }
 
             result
-        }
+        }.recoverCatching { throw translationFailure(it) } // fork
 
     /** The provider's model IDs for the picker in Settings; a failure means the ID is typed by hand. */
     suspend fun listModels(): Result<List<String>> {

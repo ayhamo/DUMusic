@@ -33,6 +33,8 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.taste.TasteException
 import com.maxrave.domain.data.model.taste.TasteInput
 import com.maxrave.domain.data.model.taste.TasteReading
+import com.maxrave.domain.fork.AiTranslationException // fork
+import com.maxrave.domain.fork.AiTranslationFailure // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.ktorext.getEngine
 import io.ktor.client.HttpClient
@@ -112,8 +114,10 @@ class AiService(
             ModelId(customModelId)
         } else {
             when (aiHost) {
-                AIHost.GEMINI -> ModelId("gemini-2.0-flash")
-                AIHost.OPENAI, AIHost.CUSTOM_OPENAI -> ModelId("gpt-4o")
+                AIHost.GEMINI -> ModelId("gemini-3.6-flash") // fork
+                // fork: a custom server gets the same name. Without a base URL that is OpenAI itself, many local
+                // servers ignore the name, and one that refuses it makes the app ask for a model.
+                AIHost.OPENAI, AIHost.CUSTOM_OPENAI -> ModelId("gpt-6-luna") // fork
                 AIHost.KILO -> ModelId(DataStoreManager.AI_KILO_MODEL)
                 else -> throw TasteException(TasteException.Kind.NOT_CONFIGURED, message = "No model ID set for ${aiHost.name}")
             }
@@ -197,7 +201,7 @@ class AiService(
         inputLyrics: Lyrics,
         targetLanguage: String,
     ): Lyrics {
-        val lines = inputLyrics.lines ?: throw IllegalStateException("No lyrics lines to translate")
+        val lines = inputLyrics.lines ?: throw AiTranslationException(AiTranslationFailure.NOTHING_TO_TRANSLATE) // fork
 
         // Build key-value map: index -> words (only non-empty lines)
         val indexToWords = mutableMapOf<String, String>()
@@ -209,7 +213,7 @@ class AiService(
         }
 
         if (indexToWords.isEmpty()) {
-            throw IllegalStateException("No translatable lyrics lines found")
+            throw AiTranslationException(AiTranslationFailure.NOTHING_TO_TRANSLATE) // fork
         }
 
         val inputJson = json.encodeToString(MapSerializer(String.serializer(), String.serializer()), indexToWords)
@@ -259,9 +263,7 @@ class AiService(
         val cleanedJson = jsonData.replace("```json", "").replace("```", "")
         val translatedMap = parseTranslations(cleanedJson)
         if (translatedMap.isEmpty()) {
-            throw IllegalStateException(
-                "Input lyrics are already in the target language ($targetLanguage). Translation aborted.",
-            )
+            throw AiTranslationException(AiTranslationFailure.NOTHING_TO_TRANSLATE) // fork: already in the target language
         }
 
         // Map translated text back to original lines, preserving all timestamps

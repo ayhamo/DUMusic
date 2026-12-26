@@ -63,7 +63,9 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.maxrave.domain.fork.AiTranslationFailure // fork
 import com.maxrave.domain.fork.StationTitles // fork
+import com.maxrave.simpmusic.fork.AiFailureNotice // fork
 import com.maxrave.simpmusic.fork.own.withStationTitle // fork
 import com.maxrave.domain.extension.decodeHtmlEntities
 import com.maxrave.domain.extension.isSong
@@ -342,6 +344,7 @@ class SharedViewModel(
 
     /** The translation running for each song, by video id: one skipped goes on, and is cancelled when its lyrics change. */
     private val lyricsTranslations = mutableMapOf<String, Job>()
+    private val aiFailureNotice = AiFailureNotice() // fork
 
     fun getQueueDataState() = mediaPlayerHandler.queueData
 
@@ -2382,6 +2385,7 @@ class SharedViewModel(
                         when (it) {
                             is Resource.Success if (data != null) -> {
                                 Logger.d(tag, "Get AI Translate Lyrics Success")
+                                aiFailureNotice.worked() // fork
                                 // Lyrics deleted while the AI was translating them are gone from the cache; their
                                 // translation is dropped, or it would be cached and shown under the next lyrics.
                                 if (lyricsCanvasRepository.getSavedLyrics(videoId).first() == null) return@collectLatest
@@ -2405,6 +2409,7 @@ class SharedViewModel(
 
                             else -> {
                                 Logger.w(tag, "Get AI Translate Lyrics Error: ${it.message}")
+                                aiFailureNotice.textFor(AiTranslationFailure.of(it.message), dataStoreManager)?.let(::makeToast) // fork
                             }
                         }
                     }

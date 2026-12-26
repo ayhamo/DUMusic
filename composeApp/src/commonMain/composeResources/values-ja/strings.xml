@@ -559,7 +559,7 @@
     <string name="ai_api_key">AI の API キー</string>
     <string name="invalid_api_key">API キーが無効です</string>
     <string name="custom_ai_model_id">AI のモデル ID を指定</string>
-    <string name="default_models">デフォルトのモデルは "gemini-2.0-flash" と "gpt-4o"</string>
+    <string name="default_models">デフォルトのモデルは "gemini-3.6-flash" と "gpt-6-luna"</string>
     <string name="invalid">無効です</string>
     <string name="ai_model_id_required">このプロバイダーでは必須です</string>
     <string name="default_model_kilo">デフォルトのモデルは「kilo-auto/free」です</string>
