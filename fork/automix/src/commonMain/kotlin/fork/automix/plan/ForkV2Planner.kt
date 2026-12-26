@@ -1555,7 +1555,7 @@ object ForkV2Planner {
             val stab = max(steady(pt[i] - ANCHOR_SIDE_SEC), steady(pt[i]))
             cands.add(AnchorCand("change", end, end, clamp(pn[i] * 0.65 + grid * 0.2 + stab * 0.15, 0.0, 1.0), stab))
         }
-        // the outro (follows Prism's SongShape.outroStartMs, GPL-3.0, changed for DUMusic, 2026): energy over 3 s under 0.6 of the body's median to the end, 6 s or
+        // the outro (its start adapted from Prism's SongShape.outroStartMs, GPL-3.0): energy over 3 s under 0.6 of the body's median to the end, 6 s or
         // more; the blend ENDS on the phrase that opens it (else the first beat in it), so the next song
         // is in by the time the playing one drops. Its music doesn't count as cut.
         // the seconds up to the audible end, from the song's whole walk ([wholeOf]: the same [ampMean] of each)
