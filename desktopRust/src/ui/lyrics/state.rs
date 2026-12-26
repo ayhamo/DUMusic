@@ -32,6 +32,7 @@ use crate::{
     },
     t,
     ui::{
+        fork::{self, lyrics::Own}, // fork
         home::promo::LyricsPromo,
         player::{NowPlaying, state::Tick},
         session,
@@ -78,15 +79,14 @@ pub struct PlayerLyrics {
     settings: Option<Task<()>>,
     pub(super) promo: Option<LyricsPromo>,
     pub(super) promo_task: Option<Task<()>>,
-    /// The offset the server has, and the task that is telling it another.
-    offset_stored: i64,
-    offset_write: Option<Task<()>>,
+    pub(crate) own: Own, // fork: SimpMusic's one offset is one of several
     _changes: [Subscription; 2],
 }
 
 impl PlayerLyrics {
     pub fn new(now: Entity<NowPlaying>, cx: &mut Context<Self>) -> Self {
         session::on_ready(cx, Self::settings_changed);
+        fork::on_change("lyrics", cx, Self::read_sides); // fork
         Self {
             _changes: [
                 cx.observe(&now, |lyrics, _, cx| lyrics.follow(cx)),
@@ -107,8 +107,7 @@ impl PlayerLyrics {
             settings: None,
             promo: None,
             promo_task: None,
-            offset_stored: 0,
-            offset_write: None,
+            own: Own::default(), // fork
         }
     }
 
@@ -178,6 +177,7 @@ impl PlayerLyrics {
             self.reading = None;
             self.stale = timeline;
             self.sheet = Sheet::Waiting;
+            self.own.song_over(); // fork
             cx.notify();
         }
         if live {
@@ -453,48 +453,6 @@ impl PlayerLyrics {
             });
         })
         .detach();
-    }
-
-    /// The server says how much later the lyrics are to run.
-    pub(crate) fn offset_changed(&mut self, offset: i32, cx: &mut Context<Self>) {
-        self.offset_stored = i64::from(offset);
-        if self.offset_write.is_none() && self.offset_ms != self.offset_stored {
-            self.offset_ms = self.offset_stored;
-            cx.notify();
-        }
-    }
-
-    /// Moves the lyrics by `step`, or back to where they were made to run.
-    pub fn adjust_offset(&mut self, step: Option<i32>, cx: &mut Context<Self>) {
-        self.offset_ms = step.map_or(0, |step| self.offset_ms + i64::from(step));
-        cx.notify();
-        if self.offset_write.is_none() {
-            self.store_offset(cx);
-        }
-    }
-
-    fn store_offset(&mut self, cx: &mut Context<Self>) {
-        let value = self.offset_ms;
-        let Some(client) = session::client(cx) else {
-            return;
-        };
-        let stored = api::settings::set(&client, "lyrics_offset_ms", &value.into());
-        self.offset_write = Some(cx.spawn(async move |lyrics, cx| {
-            let stored = stored.await;
-            let _ = lyrics.update(cx, |lyrics, cx| {
-                lyrics.offset_write = None;
-                match stored {
-                    // Pressed again meanwhile.
-                    Ok(()) if lyrics.offset_ms != value => lyrics.store_offset(cx),
-                    Ok(()) => lyrics.offset_stored = value,
-                    Err(error) => {
-                        lyrics.offset_ms = lyrics.offset_stored;
-                        session::fail(error, cx);
-                    }
-                }
-                cx.notify();
-            });
-        }));
     }
 
     pub fn set_full_window(&mut self, open: bool, cx: &mut Context<Self>) {

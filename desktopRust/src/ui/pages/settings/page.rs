@@ -64,6 +64,11 @@ impl Page for SettingsPage {
 
 impl SettingsPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        // fork: the rows about updates come and go
+        let updates = fork::updates::updates(cx);
+        cx.observe(&updates, |page, _, cx| page.search(page.query.clone(), cx))
+            .detach();
+        // end fork
         Self {
             frame: Frame::new("settings", || t!(settings), ITEMS, cx),
             equalizer: equalizer::Menus::new(cx),
@@ -159,7 +164,7 @@ impl SettingsPage {
             8 => services::scrobbling(rows).into_any_element(),
             9 => services::sponsor_block(rows, cx).into_any_element(),
             10 => services::backup(rows, cx).into_any_element(),
-            11 => services::about(rows, self.checking).into_any_element(),
+            11 => services::about(rows, self.checking, cx).into_any_element(),
             12 => services::developer(rows).into_any_element(),
             _ => end_of_page().into_any_element(),
         }

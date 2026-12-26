@@ -23,7 +23,13 @@
 use super::Choose;
 use crate::{
     components::{
-        Act, icon_button::IconButton, pad_inline, slider::Slider, take_click, text::Text,
+        Act,
+        fork::lyrics::{OffsetTarget, offset_of}, // fork
+        icon_button::IconButton,
+        pad_inline,
+        slider::Slider,
+        take_click,
+        text::Text,
         window_bar,
     },
     effects::{ControlInteraction, Glass, glass},
@@ -147,6 +153,7 @@ type Step = Choose<Option<i32>>;
 #[derive(IntoElement)]
 pub struct OffsetBar {
     pub offset_ms: i64,
+    pub target: Option<OffsetTarget>, // fork
     pub step: Step,
     pub ink: Hsla,
 }
@@ -184,7 +191,8 @@ impl RenderOnce for OffsetBar {
                 "Show the lyrics earlier",
                 Some(-OFFSET_STEP),
             ))
-            .child(
+            // fork: what the offset is for goes under it
+            .child(offset_of(
                 div().min_w(px(72.)).flex().justify_center().child(
                     Text::new(t!(lyrics_offset_value, signed.as_str()))
                         .role(Role::LabelSmall)
@@ -192,7 +200,9 @@ impl RenderOnce for OffsetBar {
                         .align(TextAlign::Center)
                         .lines(1),
                 ),
-            )
+                self.target,
+                self.ink,
+            ))
             .child(button(
                 "lyrics-offset-more",
                 Icon::Add,
@@ -215,13 +225,15 @@ impl RenderOnce for OffsetBar {
 }
 
 /// [`OffsetBar`] on the white the Apple Music pages put their controls on.
-pub fn flat_offset_bar(offset_ms: i64, step: Step) -> Div {
+pub fn flat_offset_bar(offset_ms: i64, target: Option<OffsetTarget>, step: Step) -> Div {
+    // fork: target
     div()
         .occlude()
         .rounded_full()
         .bg(white().opacity(FLAT))
         .child(OffsetBar {
             offset_ms,
+            target, // fork
             step,
             ink: white(),
         })
@@ -231,6 +243,7 @@ pub fn flat_offset_bar(offset_ms: i64, step: Step) -> Div {
 #[derive(IntoElement)]
 pub struct OffsetControl {
     pub offset_ms: i64,
+    pub target: Option<OffsetTarget>, // fork
     pub open: bool,
     /// Of glass, for the page that has the whole window.
     pub glass: bool,
@@ -265,11 +278,12 @@ impl RenderOnce for OffsetControl {
             let bar = if self.glass {
                 pill(&theme).px(px(4.)).child(OffsetBar {
                     offset_ms: self.offset_ms,
+                    target: self.target, // fork
                     step: self.step,
                     ink: white(),
                 })
             } else {
-                flat_offset_bar(self.offset_ms, self.step)
+                flat_offset_bar(self.offset_ms, self.target, self.step) // fork
             };
             pad_inline(div(), 0., 8., rtl)
                 .when(shown < 1., |el| el.layer_opacity(shown))

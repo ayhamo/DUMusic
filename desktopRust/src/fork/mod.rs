@@ -7,7 +7,10 @@
  */
 //! What DUMusic adds to the window that is neither a page nor a component.
 
+pub mod awake;
 pub mod folder;
+pub mod logins;
+pub mod starter;
 
 /// Whether SimpMusic's requests for a review or a star, its blog, its banners and its releases are shown.
 pub const SIMPMUSIC_MESSAGES: bool = false;

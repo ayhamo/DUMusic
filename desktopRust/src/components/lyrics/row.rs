@@ -74,6 +74,7 @@ pub struct LyricRow {
     translation: Option<SharedString>,
     lag: f32,
     still: bool,
+    side: Option<TextAlign>, // fork
     click: Option<Click>,
 }
 
@@ -91,6 +92,7 @@ impl LyricRow {
             translation: None,
             lag: 0.,
             still: false,
+            side: None, // fork
             click: None,
         }
     }
@@ -125,6 +127,14 @@ impl LyricRow {
         self
     }
 
+    // fork
+    /// Stands there, whichever way it is read.
+    pub fn side(mut self, side: Option<TextAlign>) -> Self {
+        self.side = side;
+        self
+    }
+    // end fork
+
     pub fn on_click(
         mut self,
         click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -151,7 +161,9 @@ impl LyricRow {
 
     /// What is under a line stands on the line's own side, whichever way it is read itself.
     fn edge(&self) -> TextAlign {
-        if is_rtl(&self.text, false) {
+        if let Some(side) = self.side {
+            side // fork
+        } else if is_rtl(&self.text, false) {
             TextAlign::Right
         } else {
             TextAlign::Left
@@ -189,6 +201,7 @@ impl LyricRow {
                 since: self.since,
                 now: self.now.filter(|_| is_sung),
                 still: self.still,
+                side: self.side, // fork
             })
             .children(self.below(&self.reading, 0., reading))
             .children(self.below(&self.translation, 0., translation))

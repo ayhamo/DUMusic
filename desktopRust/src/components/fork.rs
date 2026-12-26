@@ -15,5 +15,6 @@
 // queue
 // addons
 // lyrics
+pub mod lyrics;
 // links
 // updates

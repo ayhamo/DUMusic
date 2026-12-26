@@ -16,8 +16,11 @@ mod settings;
 // queue
 // addons
 // lyrics
+pub(crate) mod awake;
+pub(crate) mod lyrics;
 // links
 // updates
+pub(crate) mod updates;
 
 use super::session;
 use gpui_kit::*;

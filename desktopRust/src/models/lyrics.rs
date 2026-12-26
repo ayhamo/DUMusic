@@ -65,10 +65,14 @@ pub enum Source {
     KuGou,
     NetEase,
     YouTube,
+    Musixmatch, // fork
+    Paxsenix,   // fork
+    Own,        // fork
 }
 
 impl Source {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 11] = [
+        // fork
         Self::SimpMusic,
         Self::Spotify,
         Self::Lrclib,
@@ -77,6 +81,9 @@ impl Source {
         Self::KuGou,
         Self::NetEase,
         Self::YouTube,
+        Self::Musixmatch, // fork
+        Self::Paxsenix,   // fork
+        Self::Own,        // fork
     ];
 
     pub fn id(self) -> &'static str {
@@ -89,6 +96,9 @@ impl Source {
             Self::KuGou => "kugou",
             Self::NetEase => "netease",
             Self::YouTube => "youtube",
+            Self::Musixmatch => "musixmatch", // fork
+            Self::Paxsenix => "paxsenix",     // fork
+            Self::Own => "own",               // fork
         }
     }
 
@@ -127,7 +137,22 @@ pub struct Line {
     pub start_time_ms: String,
     pub end_time_ms: String,
     pub words: String,
+    // fork
+    /// Where a duet's singer stands. None is where the line stands anyway.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
+    // end fork
 }
+
+// fork
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Side {
+    Left,
+    Right,
+    Center,
+}
+// end fork
 
 impl Line {
     /// When it starts, 0 for a time that is not one.
@@ -145,6 +170,6 @@ mod tests {
         for source in Source::ALL {
             assert_eq!(Source::named(source.id()), Some(source));
         }
-        assert_eq!(Source::named("musixmatch"), None);
+        assert_eq!(Source::named("genius"), None);
     }
 }

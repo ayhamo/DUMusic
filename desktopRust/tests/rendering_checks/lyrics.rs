@@ -29,7 +29,7 @@ use gpui_kit::{
 };
 use serde_json::json;
 use simpmusic_desktop::ui::player;
-use world::{Stage, look};
+use world::{Stage, look, offset}; // fork: offset
 
 /// The page over the whole window: its own chrome, following the song, letting go of it, and its timing.
 pub fn page() -> Result<()> {
@@ -91,15 +91,15 @@ pub fn page() -> Result<()> {
     );
     stage.screen.click("lyrics-offset-more")?;
     stage.sent(
-        "/settings",
-        json!({ "key": "lyrics_offset_ms", "value": 100 }),
+        "/fork/lyrics/offset", // fork
+        offset("all", "", "", 100),
     )?;
     for _ in 0..2 {
         stage.screen.click("lyrics-offset-more")?;
     }
     stage.sent(
-        "/settings",
-        json!({ "key": "lyrics_offset_ms", "value": 300 }),
+        "/fork/lyrics/offset", // fork
+        offset("all", "", "", 300),
     )?;
     stage.settle()?;
     stage.capture("page-offset")?;
@@ -111,10 +111,19 @@ pub fn page() -> Result<()> {
     in_the_middle(&mut stage, 10)?;
     stage.screen.click("lyrics-offset-reset")?;
     stage.sent(
-        "/settings",
-        json!({ "key": "lyrics_offset_ms", "value": 0 }),
+        "/fork/lyrics/offset", // fork
+        offset("all", "", "", 0),
     )?;
     stage.gone("lyrics-offset-reset")?;
+    // fork: the song has an offset of its own
+    stage.screen.click("lyrics-offset-next")?;
+    stage.screen.click("lyrics-offset-less")?;
+    stage.sent("/fork/lyrics/offset", offset("song", "long", "", -100))?;
+    stage.settle()?;
+    stage.capture("page-offset-song")?;
+    stage.screen.click("lyrics-offset-reset")?;
+    stage.sent("/fork/lyrics/offset", offset("song", "long", "", 0))?;
+    // end fork
     stage.screen.click("lyrics-offset-open")?;
     stage.gone("lyrics-offset-bar")?;
 
@@ -226,6 +235,27 @@ fn classic() -> Result<()> {
 
 /// The Apple Music style: the line being sung stands under a glimpse of the one before it, and the further a line is
 /// from it the less of it is in focus.
+// fork
+/// Each singer of a duet on their own side.
+pub fn duet() -> Result<()> {
+    for style in ["CLASSIC", "APPLE_MUSIC"] {
+        let mut stage = Stage::new()?;
+        stage.choose(json!({ "style": style }))?;
+        stage.play("duet", 32_500)?;
+        stage.open_page()?;
+        stage.capture(&format!("duet-{style}"))?;
+        let there = stage.picture()?;
+        stage.duet_sides(false)?;
+        ensure!(stage.picture()? != there, "the switch changes nothing");
+        stage.capture(&format!("duet-off-{style}"))?;
+        stage.duet_sides(true)?;
+        stage.play("duet-lines", 32_500)?;
+        stage.capture(&format!("duet-lines-{style}"))?;
+    }
+    Ok(())
+}
+// end fork
+
 fn apple() -> Result<()> {
     let mut stage = Stage::new()?;
     stage.choose(json!({ "style": "APPLE_MUSIC" }))?;
@@ -520,8 +550,8 @@ fn tab() -> Result<()> {
     stage.settle()?;
     stage.screen.click("lyrics-offset-less")?;
     stage.sent(
-        "/settings",
-        json!({ "key": "lyrics_offset_ms", "value": -100 }),
+        "/fork/lyrics/offset", // fork
+        offset("all", "", "", -100),
     )?;
     stage.capture("tab-offset")?;
     stage.screen.click("lyrics-promo-close")?;

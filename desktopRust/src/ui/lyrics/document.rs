@@ -23,7 +23,7 @@ use super::{
     read::{Timing, decode_entities},
     timing::{LineIndex, interlude_times, plain, word_end, words},
 };
-use crate::models::lyrics::Lyrics;
+use crate::models::lyrics::{Lyrics, Side}; // fork: Side
 use gpui_kit::SharedString;
 use std::ops::Range;
 
@@ -45,6 +45,7 @@ pub struct Line {
     pub reading: Option<String>,
     /// Its place among the song's own lines; None for the dots of a silence, which have nothing to translate.
     pub original: Option<usize>,
+    pub side: Option<Side>, // fork
 }
 
 pub struct Span {
@@ -67,6 +68,7 @@ impl Line {
             words: Vec::new(),
             translation: None,
             reading: None,
+            side: None, // fork
         }
     }
 
@@ -129,6 +131,7 @@ impl Document {
             let end = valid_time(&raw.end_time_ms).filter(|&ms| ms > 0);
             let mut line = Line::plain(text, start, end, Some(i));
             line.words = words;
+            line.side = raw.side; // fork
             lines.push(line);
             let next = source.get(i + 1).filter(|_| rich);
             if let Some(next) = next.and_then(|next| valid_time(&next.start_time_ms))

@@ -129,7 +129,10 @@ pub fn run() {
             },
         );
         cx.spawn(async move |cx| match opening.await {
-            Ok(_) => cx.update(platform::integrate),
+            Ok(_) => cx.update(|cx| {
+                platform::integrate(cx);
+                crate::fork::starter::follow(cx); // fork
+            }),
             Err(error) => {
                 eprintln!("Couldn't open the DUMusic window: {error:#}");
                 cx.update(|cx| cx.quit());
@@ -185,6 +188,7 @@ impl Shell {
         let sidebar = cx.new(|_| Sidebar::new(artwork.clone()));
         let player = cx.new(|_| PlayerBar::new(artwork.clone()));
         let now = player::install(cx);
+        super::fork::awake::install(cx); // fork
         let bar = cx.new(|cx| {
             WindowBar::new(
                 home.clone(),
@@ -369,6 +373,7 @@ impl Shell {
                 self.now.update(cx, NowPlaying::connected);
                 self.open_urls(cx);
                 platform::server_ready(cx);
+                super::fork::updates::started(&client, cx); // fork
                 if let Some(work) = cx.global_mut::<Session>().waiting.take() {
                     cx.defer(work);
                 }

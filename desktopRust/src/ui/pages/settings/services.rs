@@ -351,26 +351,30 @@ fn clock(ms: i64) -> String {
         .to_string()
 }
 
-pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
+pub fn about(rows: &Rows, checking: bool, cx: &App) -> SettingGroup {
+    // fork: cx
     let settings = &rows.settings;
     let link = |id: &'static str, title, subtitle: &'static str, url: &'static str| {
         SettingItem::new(id, title, subtitle).on_click(move |_, _, cx| super::open_link(url, cx))
     };
-    let mut group = rows
-        .group(t!(about_us))
-        .row(
-            SettingItem::new(
-                "version",
-                t!(version),
-                t!(version_format, env!("SIMPMUSIC_VERSION")),
-            )
-            .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
+    let mut group = rows.group(t!(about_us)).row(
+        SettingItem::new(
+            "version",
+            t!(version),
+            t!(version_format, env!("SIMPMUSIC_VERSION")),
         )
-        .row(rows.switch(
+        .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
+    );
+    // fork: SimpMusic's releases are not ours
+    group = crate::ui::fork::updates::rows(group, rows, cx);
+    if crate::fork::SIMPMUSIC_MESSAGES {
+        group = group.row(rows.switch(
             keys::AUTO_CHECK_FOR_UPDATES,
             t!(auto_check_for_update),
             t!(auto_check_for_update_description),
         ));
+    }
+    // end fork
     // Only a build that can report has the switch.
     if settings.usage_statistics_available {
         group = group.row(rows.switch(
@@ -379,9 +383,9 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
             t!(usage_statistics_description),
         ));
     }
-    group
-        .row(channel(rows))
-        .row(
+    // fork
+    if crate::fork::SIMPMUSIC_MESSAGES {
+        group = group.row(channel(rows)).row(
             SettingItem::new(
                 "check-update",
                 t!(check_for_update),
@@ -392,7 +396,10 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
                 },
             )
             .on_click(rows.page(|page, _, cx| check_for_update(page, cx))),
-        )
+        );
+    }
+    // end fork
+    group
         .row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
         .row(link("follow-x", t!(follow_me_on_x), words::X_HANDLE, X))
         .row(link(

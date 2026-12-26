@@ -59,6 +59,7 @@ pub(super) struct Words {
     pub now: Option<i64>,
     /// Nothing glows, rises or swells.
     pub still: bool,
+    pub side: Option<TextAlign>, // fork
 }
 
 /// A line of its own in a small place, its words lighting up in letters of this size (RichSyncLyricsLineItem).
@@ -81,6 +82,7 @@ impl RenderOnce for SungLine {
             since: self.since,
             now: Some(self.now),
             still: cx.reduce_motion(),
+            side: None, // fork
         })
     }
 }
@@ -124,7 +126,21 @@ impl Words {
         } else {
             0.
         });
-        let mut words = Vec::with_capacity(self.words.len());
+        let mut words: Vec<Placed> = Vec::with_capacity(self.words.len());
+        // fork: moves a row of words, this wide, to the line's side
+        let aside = |words: &mut [Placed], wide: Pixels| {
+            let left = if rtl { width - wide } else { px(0.) };
+            let by = match self.side {
+                None => return,
+                Some(TextAlign::Left) => px(0.) - left,
+                Some(TextAlign::Center) => (width - wide) / 2. - left,
+                Some(TextAlign::Right) => width - wide - left,
+            };
+            for word in words {
+                word.bounds.origin.x += by;
+            }
+        };
+        let mut from = 0; // fork
         let (mut x, mut y, mut row) = (px(0.), px(0.), px(0.));
         for word in self.words.iter() {
             let height = style.line_height(&word.text, window, cx);
@@ -154,6 +170,8 @@ impl Words {
                 });
             }
             if x > px(0.) && x + px(GAP) + size.width > width {
+                aside(&mut words[from..], x); // fork
+                from = words.len(); // fork
                 (x, y, row) = (px(0.), y + row + row_gap, px(0.));
             }
             if x > px(0.) {
@@ -168,6 +186,7 @@ impl Words {
             x += size.width;
             row = row.max(size.height);
         }
+        aside(&mut words[from..], x); // fork
         Laid {
             style,
             height: y + row,

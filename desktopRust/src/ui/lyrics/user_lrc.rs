@@ -282,6 +282,7 @@ pub fn check(text: &str) -> Check<'_> {
                 start_time_ms: shift(line.start_ms).to_string(),
                 end_time_ms: line.end_ms.map_or(0, shift).to_string(),
                 words,
+                side: None, // fork
             }
         })
         .collect();

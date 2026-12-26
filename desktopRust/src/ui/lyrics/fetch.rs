@@ -376,7 +376,7 @@ fn show<H: Host>(host: &H, id: &str, lyrics: &Lyrics, provider: Provider, picked
 
 /// Lyrics that are not the community's own go to its database, if the user lets them and their song still plays.
 fn contribute<H: Host>(host: &H, song: &Song, lyrics: &Lyrics, provider: Provider) {
-    let wanted = host.preferences().contributes && provider != Provider::SIMPMUSIC;
+    let wanted = host.preferences().contributes && provider.may_be_shared(); // fork
     if wanted && host.board(|board| board.plays(&song.id)) {
         host.send(Write::Contribute(song.clone(), lyrics.clone().decoded()));
     }
@@ -449,7 +449,8 @@ fn show_translation<H: Host>(host: &H, id: &str, translation: Lyrics, provider: 
         true
     });
     let settings = host.preferences();
-    if plays && settings.contributes && provider != Provider::SIMPMUSIC {
+    if plays && settings.contributes && provider.may_be_shared() {
+        // fork
         let language = settings.language.clone();
         host.send(Write::ContributeTranslation(
             id.into(),

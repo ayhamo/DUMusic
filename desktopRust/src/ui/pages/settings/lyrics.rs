@@ -52,6 +52,9 @@ pub fn source_name(id: &str) -> &'static str {
         "kugou" => t!(kugou),
         "netease" => t!(netease),
         "youtube" => t!(youtube_transcript),
+        "musixmatch" => t!(musixmatch), // fork
+        "paxsenix" => t!(paxsenix),     // fork
+        "own" => t!(own_music),         // fork
         _ => "",
     }
 }
@@ -158,6 +161,13 @@ pub fn lyrics(rows: &Rows) -> SettingGroup {
             )
             .on_click(rows.page(|page, _, cx| page.open(|_| Panel::Sheet(Sheet::Sources), cx))),
         )
+        // fork
+        .row(rows.switch(
+            keys::DUET_SIDES,
+            t!(lyrics_duet_sides),
+            t!(lyrics_duet_sides_description),
+        ))
+        // end fork
         .row(offset(rows))
         .row(language(
             rows,

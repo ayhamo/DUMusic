@@ -33,6 +33,7 @@ use crate::{
     t,
     theme::typography::Role,
     ui::{
+        fork::lyrics::{offset_target, watch_offsets}, // fork
         player::{self, NowPlaying},
         share,
     },
@@ -45,6 +46,7 @@ pub struct Card {
     lyrics: Entity<PlayerLyrics>,
     lines: Entity<Lines>,
     offset_open: bool,
+    offsets: Option<Task<()>>, // fork: reads them while the bar is there
     /// Whether some of the card is in view: it stands under the fold.
     seen: bool,
     _changes: [Subscription; 2],
@@ -65,6 +67,7 @@ impl Card {
             player,
             lyrics,
             offset_open: false,
+            offsets: None, // fork
             seen: false,
         }
     }
@@ -77,6 +80,12 @@ impl Card {
             && !self.lyrics.read(cx).full_window;
         let seen = shown && self.seen;
         self.lines.update(cx, |lines, cx| lines.show(seen, cx));
+        watch_offsets(
+            &mut self.offsets,
+            seen && self.offset_open,
+            &self.lyrics,
+            cx,
+        ); // fork
         if shown {
             cx.notify();
         }
@@ -128,7 +137,8 @@ impl Render for Card {
             ai: shown.is_some_and(credit::is_ai_translated),
             lines: self.lines.clone().cached(whole).into_any_element(),
             credit,
-            offset_ms: lyrics.offset_ms,
+            offset_ms: lyrics.picked_offset(), // fork
+            offset_target: offset_target(&self.lyrics, None, cx), // fork
             offset_open: self.offset_open,
             step: Rc::new(move |step, _, cx| {
                 stepping.update(cx, |lyrics, cx| lyrics.adjust_offset(step, cx));
@@ -138,7 +148,7 @@ impl Render for Card {
                 Rc::new(move |_: &mut Window, cx: &mut App| {
                     let _ = view.update(cx, |card, cx| {
                         card.offset_open = !card.offset_open;
-                        cx.notify();
+                        card.changed(cx); // fork: was notify
                     });
                 }) as _
             }),

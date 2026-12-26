@@ -246,6 +246,7 @@ mod tests {
             start_time_ms: start.to_string(),
             end_time_ms: end.to_string(),
             words: (*words).into(),
+            side: None, // fork
         });
         Document::new(&Lyrics {
             error: false,

@@ -118,6 +118,23 @@ fn lyrics_of(id: &str) -> Option<Value> {
     Some(match id {
         "words" => answer(sheet("RICH_SYNCED", words), sheet("LINE_SYNCED", under)),
         "lines" => answer(by_line(words), Value::Null),
+        // fork
+        "duet" | "duet-lines" => {
+            let mut lyrics = if id == "duet" {
+                sheet("RICH_SYNCED", words)
+            } else {
+                by_line(words)
+            };
+            let lines = lyrics["lines"].as_array_mut()?;
+            for (line, side) in lines
+                .iter_mut()
+                .zip(["LEFT", "RIGHT", "CENTER"].iter().cycle())
+            {
+                line["side"] = json!(side);
+            }
+            answer(lyrics, sheet("LINE_SYNCED", under))
+        }
+        // end fork
         // Every five seconds one, for a page that has to move.
         "long" => {
             let said = plain(words);
@@ -184,11 +201,19 @@ fn reading(text: &str) -> Option<&'static str> {
     .find_map(|(line, reading)| (line == text).then_some(reading))
 }
 
+// fork
+pub fn offset(of: &str, key: &str, name: &str, offset_ms: i32) -> Value {
+    json!({ "of": of, "key": key, "name": name, "output": "", "offsetMs": offset_ms })
+}
+// end fork
+
 /// What the user has chosen, and what the server keeps for them.
 struct World {
     settings: Mutex<Value>,
     promos: Mutex<Value>,
     saved: Mutex<Option<Value>>,
+    offsets: Mutex<Vec<Value>>, // fork
+    duets: Mutex<bool>,         // fork
 }
 
 impl World {
@@ -197,6 +222,16 @@ impl World {
         let done = Some(("204 No Content", Value::Null));
         let answer = match route {
             "/lyrics/preferences" => self.settings.lock().unwrap().clone(),
+            // fork
+            "/fork/lyrics/sides" => json!({ "duets": *self.duets.lock().unwrap() }),
+            "/fork/lyrics/offsets" => json!(*self.offsets.lock().unwrap()),
+            "/fork/lyrics/offset" => {
+                let mut offsets = self.offsets.lock().unwrap();
+                let changed = offsets.iter_mut().find(|it| it["of"] == body["of"]);
+                *changed? = body.clone();
+                return done;
+            }
+            // end fork
             "/home/promos" => self.promos.lock().unwrap().clone(),
             "/lyrics/saved" if body.is_null() => {
                 let saved = self.saved.lock().unwrap().clone();
@@ -289,6 +324,11 @@ impl Stage {
                 json!({ "promos": null, "shown": null, "signedIn": false, "localTracking": false }),
             ),
             saved: Mutex::default(),
+            offsets: Mutex::new(vec![
+                offset("all", "", "", 0),
+                offset("song", "long", "", 0),
+            ]), // fork
+            duets: Mutex::new(true), // fork
         });
         let served = world.clone();
         let (screen, requests, port) =
@@ -315,6 +355,21 @@ impl Stage {
         })?;
         self.settle()
     }
+
+    // fork
+    pub fn duet_sides(&mut self, on: bool) -> Result<()> {
+        *self.world.duets.lock().unwrap() = on;
+        let asked = self.requests.count("/fork/lyrics/sides");
+        self.screen.event(serde_json::from_value(
+            json!({ "type": "fork", "part": "lyrics" }),
+        )?);
+        let requests = self.requests.clone();
+        self.screen.wait("the sides to be read", |_| {
+            Ok(requests.count("/fork/lyrics/sides") > asked)
+        })?;
+        self.settle()
+    }
+    // end fork
 
     /// Another server takes the place of the first, as after a restored backup: its settings may be others, and no event
     /// tells of them.

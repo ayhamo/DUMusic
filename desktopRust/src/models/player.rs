@@ -168,7 +168,8 @@ pub enum ToastKind {
     Explicit,
     NotDownloaded,
     PlayerError,
-    OwnSong, // fork
+    OwnSong,       // fork
+    AiTranslation, // fork
     SponsorblockSkip,
     /// Words the client gave the server to say once something is done.
     Message,
@@ -185,6 +186,14 @@ impl ToastKind {
         match self {
             // fork
             Self::OwnSong => detail.unwrap_or_else(|| crate::t!(own_song_undecodable).into()),
+            Self::AiTranslation => match detail.as_deref() {
+                Some("REJECTED") => crate::t!(ai_translation_rejected),
+                Some("LIMIT") => crate::t!(ai_translation_limit),
+                Some("UNREACHABLE") => crate::t!(ai_translation_unreachable),
+                _ => crate::t!(ai_translation_failed),
+            }
+            .into(),
+            // end fork
             Self::Explicit => crate::t!(explicit_content_blocked).into(),
             Self::NotDownloaded => crate::t!(offline_only_not_downloaded).into(),
             Self::SponsorblockSkip => detail.map_or_else(

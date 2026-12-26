@@ -41,6 +41,16 @@ impl Provider {
             _ => None,
         }
     }
+
+    // fork
+    /// Whether they may go to the community's database: not its own, and none that are not ours to publish.
+    pub fn may_be_shared(self) -> bool {
+        !matches!(
+            self,
+            Self::Source(Source::SimpMusic | Source::Musixmatch | Source::Paxsenix)
+        )
+    }
+    // end fork
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -189,6 +199,7 @@ pub(super) mod tests {
             start_time_ms: start.to_string(),
             end_time_ms: "0".into(),
             words: words.into(),
+            side: None, // fork
         }
     }
 
