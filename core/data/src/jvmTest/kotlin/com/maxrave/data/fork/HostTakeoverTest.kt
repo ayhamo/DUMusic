@@ -22,11 +22,10 @@ import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.repository.ListenTogetherRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.simpmusic.listentogether.PlaybackActions
 import org.simpmusic.listentogether.RoomCommands
 import org.simpmusic.listentogether.TrackInfo
@@ -46,6 +45,7 @@ class HostTakeoverTest {
     private val player = FakePlayer()
     private val sent = mutableListOf<String>()
     private var clockKnown = true
+    private var commandTimed = true
 
     @Test
     fun `the room's song comes first and isn't sent as a new one`() =
@@ -97,6 +97,19 @@ class HostTakeoverTest {
             player.starts("a")
             player.position = 90_000L
             // The last command, long ago: the room itself is near this player by now.
+            promote(currentTrack = songA, isPlaying = true, position = 10_000L)
+            settle()
+            assertEquals(90_000L, player.position)
+            assertEquals(emptyList(), sent)
+            assertFalse(room.value.takingOver)
+        }
+
+    @Test
+    fun `a last command without a time doesn't set the room back`() =
+        inRoom {
+            commandTimed = false
+            player.starts("a")
+            player.position = 90_000L
             promote(currentTrack = songA, isPlaying = true, position = 10_000L)
             settle()
             assertEquals(90_000L, player.position)
@@ -246,21 +259,16 @@ class HostTakeoverTest {
         }
 
     private fun inRoom(test: suspend CoroutineScope.() -> Unit) =
-        runBlocking {
-            // The bridge's collectors never end by themselves, so they get a job of their own.
-            val scope = CoroutineScope(coroutineContext + Job())
-            ListenTogetherPlaybackBridge(repository(), commands, player.handler, scope, EmptyCoroutineContext, LOAD_TIMEOUT_MS).start()
-            try {
-                settle()
-                follow(currentTrack = null)
-                settle()
-                test()
-            } finally {
-                scope.cancel()
-            }
+        runTest {
+            // The bridge's collectors never end by themselves; the background scope ends them with the test.
+            ListenTogetherPlaybackBridge(repository(), commands, player.handler, backgroundScope, EmptyCoroutineContext, LOAD_TIMEOUT_MS).start()
+            settle()
+            follow(currentTrack = null)
+            settle()
+            test()
         }
 
-    /** Longer than the load timeout and the bridge's polls together. */
+    /** Virtual time: longer than the load timeout and the bridge's polls together. */
     private suspend fun settle() = delay(500)
 
     private fun follow(
@@ -310,11 +318,12 @@ class HostTakeoverTest {
     private val commands =
         object : RoomCommands {
             override val clockKnown get() = this@HostTakeoverTest.clockKnown
+            override val positionKnown get() = clockKnown && commandTimed
 
             override fun positionAt(
                 position: Long,
                 isPlaying: Boolean,
-            ) = if (isPlaying && clockKnown) position + ON_THE_WAY else position
+            ) = if (isPlaying && positionKnown) position + ON_THE_WAY else position
 
             override fun sendPlaybackAction(
                 action: String,

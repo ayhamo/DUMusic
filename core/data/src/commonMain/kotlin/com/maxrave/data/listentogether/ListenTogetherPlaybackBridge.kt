@@ -425,9 +425,9 @@ class ListenTogetherPlaybackBridge(
         }
     }
 
-    /** fork: without the server's clock a playing room's position is that of its last command, so we stay where we are. */
+    /** fork: without the time gone by, a playing room's position is that of its last command, so we stay where we are. */
     private suspend fun lineUp(room: ListenTogetherRoom) {
-        val known = !room.isPlaying || session.clockKnown
+        val known = !room.isPlaying || session.positionKnown
         applyTransport(room.isPlaying, if (known) room.position else handler.player.currentPosition)
     }
 

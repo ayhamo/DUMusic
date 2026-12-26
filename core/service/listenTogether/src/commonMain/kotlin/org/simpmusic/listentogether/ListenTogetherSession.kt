@@ -289,6 +289,8 @@ class ListenTogetherSession(
 
     override val clockKnown: Boolean get() = client.serverNow() != null // fork
 
+    override val positionKnown: Boolean get() = clockKnown && _state.value.lastActionServerTime > 0L // fork
+
     /** fork: the new host plays the room's song, or started one of their own. A later [entry] has its own takeover. */
     override fun finishTakeover(entry: Int) = _state.update { if (it.entry == entry) it.copy(takingOver = false) else it }
 

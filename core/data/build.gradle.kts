@@ -123,6 +123,13 @@ kotlin {
             }
         }
 
+        // fork: virtual time for HostTakeoverTest
+        jvmTest {
+            dependencies {
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.coroutines.android.get()}")
+            }
+        }
+
         androidMain {
             dependencies {
                 // Add Android-specific dependencies here. Note that this source set depends on

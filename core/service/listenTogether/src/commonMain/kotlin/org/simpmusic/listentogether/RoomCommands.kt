@@ -11,8 +11,14 @@ import kotlinx.coroutines.Job
 
 /** What the playback bridge asks of [ListenTogetherSession]. An interface, so the bridge can be tested without a socket. */
 interface RoomCommands {
-    /** False until the server's clock is known; [positionAt] then can't add the time gone by. */
+    /** False until the server's clock is known. */
     val clockKnown: Boolean
+
+    /**
+     * Whether [positionAt] can add the time gone by while the room plays. That needs the clock and the
+     * time of the last command, which is missing when its sender had no clock yet.
+     */
+    val positionKnown: Boolean
 
     fun positionAt(
         position: Long,
