@@ -40,6 +40,7 @@ class ModuleTest {
         try {
             app.koin.get<SpotifyOptions>()
             app.koin.get<SpotifyLists>()
+            app.koin.get<MusicLinks>()
             app.koin.get<SpotifyHistory>()
             app.koin.get<SpotifySync>()
             assertSame<Any>(app.koin.get<Jobs>(), app.koin.get<JobScheduler>())

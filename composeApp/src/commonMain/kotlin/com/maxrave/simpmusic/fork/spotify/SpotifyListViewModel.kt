@@ -17,14 +17,20 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.simpmusic.fork.spotifyapp.Found
+import org.simpmusic.fork.spotifyapp.LinkedSongs
+import org.simpmusic.fork.spotifyapp.MusicLinks
 import org.simpmusic.fork.spotifyapp.SpotifyLists
 import org.simpmusic.fork.spotifyapp.SpotifyRow
 import org.simpmusic.fork.spotifyapp.SpotifyTrouble
+import org.simpmusic.fork.spotifyapp.readMusicLink
 
 internal data class SpotifyListState(
     val rows: List<SpotifyRow> = emptyList(),
@@ -32,6 +38,8 @@ internal data class SpotifyListState(
     val working: Boolean = true,
     /** What ended the loading early. The rows until then stay. */
     val trouble: SpotifyTrouble.Kind? = null,
+    /** False when a public link shows only the beginning of the list. */
+    val complete: Boolean = true,
 ) {
     val playable: Int get() = rows.count { it.track != null }
 }
@@ -39,6 +47,7 @@ internal data class SpotifyListState(
 class SpotifyListViewModel(
     private val list: SpotifyListDestination,
     private val lists: SpotifyLists,
+    private val links: MusicLinks,
 ) : BaseViewModel() {
     private val _state = MutableStateFlow(SpotifyListState())
     internal val state: StateFlow<SpotifyListState> = _state
@@ -54,7 +63,7 @@ class SpotifyListViewModel(
         loading =
             viewModelScope.launch {
                 try {
-                    lists.open(list.id).collect { rows -> _state.update { it.copy(rows = rows) } }
+                    rows().collect { songs -> _state.update { it.copy(rows = songs.rows, complete = songs.complete) } }
                     _state.update { it.copy(working = false) }
                 } catch (e: CancellationException) {
                     throw e
@@ -62,6 +71,12 @@ class SpotifyListViewModel(
                     _state.update { it.copy(working = false, trouble = (e as? SpotifyTrouble)?.kind ?: SpotifyTrouble.Kind.Other) }
                 }
             }
+    }
+
+    private fun rows(): Flow<LinkedSongs> {
+        if (!list.isLink) return lists.open(list.id).map { LinkedSongs(it, complete = true) }
+        val link = readMusicLink(list.id) ?: return flowOf(LinkedSongs(emptyList(), complete = true))
+        return links.songs(link)
     }
 
     /** Plays the found songs, from [row] on. */

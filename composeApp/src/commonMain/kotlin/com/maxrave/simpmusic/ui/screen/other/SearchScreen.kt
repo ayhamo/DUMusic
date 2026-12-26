@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.eygraber.uri.Uri // fork
+import com.maxrave.simpmusic.fork.links.musicLinkDestination // fork
 import com.maxrave.simpmusic.fork.own.ownSearchOnly // fork
 import com.maxrave.simpmusic.fork.own.OwnSearchResults // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
@@ -1127,7 +1129,7 @@ fun SearchScreen(
                         // the app's own deep link hands it to the same intent flow that handles
                         // shared links, so it plays or opens straight away instead of being
                         // searched for as text. Anything else falls through to a normal search.
-                        val deepLink = query.toAppDeepLinkOrNull()
+                        val deepLink = query.toAppDeepLinkOrNull() ?: musicLinkDestination(query)?.let { Uri.parse(it.address) } // fork: Spotify and Apple Music
                         if (deepLink != null) {
                             focusManager.clearFocus()
                             sharedViewModel.setIntent(GenericIntent(data = deepLink))

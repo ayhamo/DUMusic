@@ -39,6 +39,7 @@ kotlin {
                 implementation(projects.spotify)
                 implementation(libs.androidx.sqlite.bundled)
                 implementation(libs.room.runtime)
+                implementation(libs.ktor.client.okhttp)
             }
         }
         androidMain.get().dependsOn(jvmSharedMain)

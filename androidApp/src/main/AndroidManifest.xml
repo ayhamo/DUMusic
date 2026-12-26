@@ -206,6 +206,50 @@
                 <data android:scheme="simpmusic" />
             </intent-filter>
 
+            <!-- fork: Spotify and Apple Music links. Without autoVerify, because these sites aren't ours: Android opens
+                 them here only after the user allows it in the app's "Open by default" settings, or picks the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="open.spotify.com" />
+                <data android:pathPrefix="/track/" />
+                <data android:pathPrefix="/album/" />
+                <data android:pathPrefix="/artist/" />
+                <data android:pathPrefix="/playlist/" />
+                <data android:pathPattern="/intl-.*/track/.*" />
+                <data android:pathPattern="/intl-.*/album/.*" />
+                <data android:pathPattern="/intl-.*/artist/.*" />
+                <data android:pathPattern="/intl-.*/playlist/.*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="spotify.link" />
+                <data android:host="spoti.fi" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="music.apple.com" />
+                <data android:host="geo.music.apple.com" />
+                <data android:pathPattern="/../song/.*" />
+                <data android:pathPattern="/../album/.*" />
+                <data android:pathPattern="/../artist/.*" />
+                <data android:pathPattern="/../playlist/.*" />
+            </intent-filter>
+
             <!-- Last.fm auth callback. The scheme is fixed by the callback URL registered on the
                  Last.fm API account, so it is not "simpmusic". -->
             <intent-filter>

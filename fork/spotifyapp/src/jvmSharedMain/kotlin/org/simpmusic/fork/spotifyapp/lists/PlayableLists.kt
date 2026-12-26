@@ -43,7 +43,7 @@ class PlayableLists(
 
     override suspend fun mixes() = orTrouble { madeForYou.mixes().map(::info) }
 
-    override fun open(id: String): Flow<List<SpotifyRow>> = opened.open(id).map { it.map(::row) }.catch { throw trouble(it) }.flowOn(Dispatchers.Default)
+    override fun open(id: String): Flow<List<SpotifyRow>> = opened.open(id).map { rows -> rows.map { it.toRow() } }.catch { throw trouble(it) }.flowOn(Dispatchers.Default)
 
     override suspend fun suggestions(key: String): List<Track> {
         val match = matcher.get(listOf(key))[key] ?: return emptyList()
@@ -55,18 +55,18 @@ class PlayableLists(
     override suspend fun correct(key: String, track: Track?) = choose(key, track?.toYouTubeSong())
 
     private fun info(list: SpotifyPlaylist) = SpotifyListInfo(list.id, list.name, list.ownerName, list.imageUrl, list.isLikedSongs)
-
-    private fun row(it: MatchedSong) = SpotifyRow(
-        title = it.song.title,
-        artists = it.song.artists.joinToString(", "),
-        imageUrl = it.song.imageUrl,
-        found = when (it.match?.certainty) {
-            Certainty.Sure -> Found.Sure
-            Certainty.Unsure -> Found.Guess
-            Certainty.Pending -> Found.Looking
-            Certainty.None, null -> Found.Missing
-        },
-        track = it.match?.song?.toTrack(),
-        key = it.match?.key,
-    )
 }
+
+internal fun MatchedSong.toRow() = SpotifyRow(
+    title = song.title,
+    artists = song.artists.joinToString(", "),
+    imageUrl = song.imageUrl,
+    found = when (match?.certainty) {
+        Certainty.Sure -> Found.Sure
+        Certainty.Unsure -> Found.Guess
+        Certainty.Pending -> Found.Looking
+        Certainty.None, null -> Found.Missing
+    },
+    track = match?.song?.toTrack(),
+    key = match?.key,
+)

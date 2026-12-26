@@ -34,6 +34,9 @@ import org.simpmusic.fork.spotify.web.WebSignIn
 import org.simpmusic.fork.spotifyapp.history.HistoryKeeper
 import org.simpmusic.fork.spotifyapp.history.Statistics
 import org.simpmusic.fork.spotifyapp.jobs.Jobs
+import org.simpmusic.fork.spotifyapp.links.PublicLinks
+import org.simpmusic.fork.spotifyapp.links.PublicPages
+import org.simpmusic.fork.spotifyapp.links.PublicWeb
 import org.simpmusic.fork.spotifyapp.lists.PlayableLists
 import org.simpmusic.fork.spotifyapp.signin.SavedConnection
 import org.simpmusic.fork.spotifyapp.signin.SavedWebSignIn
@@ -44,6 +47,7 @@ import org.simpmusic.fork.spotifyapp.store.SavedSync
 import org.simpmusic.fork.spotifyapp.store.SpotifyDatabase
 import org.simpmusic.fork.spotifyapp.sync.SyncKeeper
 import org.simpmusic.fork.spotifyapp.youtube.LibraryAccount
+import org.simpmusic.fork.spotifyapp.youtube.MusicPageSearch
 import org.simpmusic.fork.spotifyapp.youtube.MusicSearch
 import org.simpmusic.fork.spotifyapp.youtube.SignedInYouTube
 
@@ -69,6 +73,11 @@ actual val spotifyAppModule: Module = module {
     single<YouTubeSearch> { MusicSearch(get()) }
     single { SongMatcher(get(), get()) }
     single<SpotifyLists> { PlayableLists(get(), get(), get(), get(), get<HistoryKeeper>()::choose) }
+    single<MusicLinks> {
+        PublicLinks(PublicPages(PublicWeb()::ask), get(), MusicPageSearch(get())) { id ->
+            if (get<SpotifyOptions>().signedIn.first()) get<SpotifyLibrary>().songs(id) else null
+        }
+    }
 
     single(SpotifyScope) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {

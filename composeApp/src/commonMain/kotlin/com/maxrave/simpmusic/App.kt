@@ -148,6 +148,7 @@ import com.maxrave.simpmusic.utils.isAppLinkAvailable
 import com.maxrave.simpmusic.utils.libraryTabOf
 import com.maxrave.simpmusic.utils.normalizedRoomCode
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.fork.links.musicLinkDestination // fork
 import com.maxrave.simpmusic.fork.own.OwnContinueOffer // fork
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -297,7 +298,11 @@ fun App(
             // set its graph, and navigating then throws. Wait here, before any setIntent(null):
             // clearing the intent changes this effect's key and would cancel the wait.
             navController.currentBackStackEntryFlow.first()
-            if (data.scheme == "simpmusic" && data.host == "notification") {
+            val musicLink = musicLinkDestination(data.toString()) // fork
+            if (musicLink != null) { // fork: a Spotify or Apple Music link, maybe with text around it
+                viewModel.setIntent(null) // fork
+                navController.navigate(musicLink) // fork
+            } else if (data.scheme == "simpmusic" && data.host == "notification") { // fork: else
                 viewModel.setIntent(null)
                 navController.navigate(
                     NotificationDestination,

@@ -51,6 +51,7 @@ import org.koin.core.parameter.parametersOf
 import org.simpmusic.fork.spotifyapp.Found
 import org.simpmusic.fork.spotifyapp.SpotifyRow
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.link_list_cut
 import simpmusic.composeapp.generated.resources.retry
 import simpmusic.composeapp.generated.resources.spotify_check_match
 import simpmusic.composeapp.generated.resources.spotify_find_match
@@ -101,6 +102,7 @@ internal fun SpotifyListScreen(
                                     TextButton(onClick = viewModel::load) { Text(stringResource(Res.string.retry)) }
                                 }
                             }
+                            if (!state.complete) Text(text = stringResource(Res.string.link_list_cut, state.rows.size), style = typo().bodySmall)
                             Text(text = stringResource(Res.string.spotify_list_hint), style = typo().bodySmall)
                         }
                     }

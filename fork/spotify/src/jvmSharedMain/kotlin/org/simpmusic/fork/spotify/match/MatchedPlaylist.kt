@@ -17,30 +17,30 @@ data class MatchedSong(val song: SpotifySong, val match: SongMatch?)
 
 /** Opens Spotify playlists, Liked Songs and mixes as lists the app can play. */
 class MatchedPlaylist(private val library: SpotifyLibrary, private val matcher: SongMatcher) {
-    /** First the rows as their pages arrive, with the matches already known; then again every few matches found. */
-    fun open(playlistId: String): Flow<List<MatchedSong>> = flow {
-        val songs = ArrayList<SpotifySong>()
-        val matches = HashMap<String, SongMatch>()
-        fun rows() = songs.map { MatchedSong(it, matches[SongKey.of(it)]) }
+    fun open(playlistId: String): Flow<List<MatchedSong>> = matcher.matched(library.songs(playlistId))
+}
 
-        library.songs(playlistId).collect { page ->
-            songs += page
-            matcher.remember(page)
-            matches += matcher.get(page.map(SongKey::of))
+/** First the rows as their [pages] arrive, with the matches already known; then again every few matches found. */
+fun SongMatcher.matched(pages: Flow<List<SpotifySong>>): Flow<List<MatchedSong>> = flow {
+    val songs = ArrayList<SpotifySong>()
+    val matches = HashMap<String, SongMatch>()
+    fun rows() = songs.map { MatchedSong(it, matches[SongKey.of(it)]) }
+
+    pages.collect { page ->
+        songs += page
+        remember(page)
+        matches += get(page.map(SongKey::of))
+        emit(rows())
+    }
+    var unseen = 0
+    findDue(songs.map(SongKey::of), limit = Int.MAX_VALUE) { found ->
+        matches[found.key] = found
+        if (++unseen >= SHOW_EVERY) {
+            unseen = 0
             emit(rows())
         }
-        var unseen = 0
-        matcher.findDue(songs.map(SongKey::of), limit = Int.MAX_VALUE) { found ->
-            matches[found.key] = found
-            if (++unseen >= SHOW_EVERY) {
-                unseen = 0
-                emit(rows())
-            }
-        }
-        if (unseen > 0) emit(rows())
     }
-
-    private companion object {
-        const val SHOW_EVERY = 5
-    }
+    if (unseen > 0) emit(rows())
 }
+
+private const val SHOW_EVERY = 5

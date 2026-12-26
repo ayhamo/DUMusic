@@ -23,6 +23,8 @@ data object SpotifyListsDestination
 data class SpotifyListDestination(
     val id: String,
     val name: String,
+    /** [id] is the address of a public link, which may also be Apple Music's. */
+    val isLink: Boolean = false,
 )
 
 /** Import of the listening history. */
