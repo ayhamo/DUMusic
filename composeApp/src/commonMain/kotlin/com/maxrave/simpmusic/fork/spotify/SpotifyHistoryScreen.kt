@@ -74,8 +74,8 @@ internal fun SpotifyHistoryScreen(
     navController: NavController,
     viewModel: SpotifyHistoryViewModel = koinViewModel(),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val unmatched by viewModel.unmatched.collectAsStateWithLifecycle()
+    val page by viewModel.page.collectAsStateWithLifecycle()
+    val (state, unmatched) = page
     var undoing by remember { mutableStateOf<HistoryImportInfo?>(null) }
     var correcting by remember { mutableStateOf<UnmatchedSong?>(null) }
     val pickFiles = historyFilePicker(viewModel::import)

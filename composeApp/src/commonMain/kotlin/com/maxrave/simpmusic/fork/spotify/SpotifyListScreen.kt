@@ -50,6 +50,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.simpmusic.fork.spotifyapp.Found
 import org.simpmusic.fork.spotifyapp.SpotifyRow
+import org.simpmusic.fork.spotifyapp.shown
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.link_list_cut
 import simpmusic.composeapp.generated.resources.retry

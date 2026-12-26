@@ -52,8 +52,8 @@ class SpotifySyncViewModel(
 
     fun connect(
         clientId: String,
-        page: String,
-    ) = sync.connect(clientId, page, ::openUrl)
+        thanks: String,
+    ) = sync.connect(clientId, thanks, ::openUrl)
 
     fun stopConnecting() = sync.stopConnecting()
 

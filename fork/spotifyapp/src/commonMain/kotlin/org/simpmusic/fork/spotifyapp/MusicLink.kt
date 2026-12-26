@@ -69,6 +69,9 @@ interface MusicLinks {
     fun songs(link: MusicLink): Flow<LinkedSongs>
 }
 
+/** What the link with this [address] opens. */
+suspend fun MusicLinks.open(address: String): LinkTarget = readMusicLink(address)?.let { open(it) } ?: LinkTarget.Unsupported
+
 /**
  * The first Spotify or Apple Music link in [text], which other apps may share with words around it.
  *

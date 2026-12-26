@@ -9,6 +9,7 @@ package com.maxrave.simpmusic.fork.spotify
 
 import kotlinx.coroutines.CancellationException
 import org.simpmusic.fork.spotifyapp.SpotifyTrouble
+import org.simpmusic.fork.spotifyapp.trouble
 
 /** Something a page asks for. */
 internal sealed interface Loaded<out T> {
@@ -29,5 +30,5 @@ internal suspend fun <T> load(ask: suspend () -> T): Loaded<T> =
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Loaded.Failed((e as? SpotifyTrouble)?.kind ?: SpotifyTrouble.Kind.Other)
+        Loaded.Failed(e.trouble)
     }

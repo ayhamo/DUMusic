@@ -56,3 +56,6 @@ interface SpotifyLists {
 class SpotifyTrouble(val kind: Kind) : Exception(kind.name) {
     enum class Kind { SignedOut, TooManyRequests, Offline, Other }
 }
+
+/** What to tell the user of a failure. */
+val Exception.trouble: SpotifyTrouble.Kind get() = (this as? SpotifyTrouble)?.kind ?: SpotifyTrouble.Kind.Other
