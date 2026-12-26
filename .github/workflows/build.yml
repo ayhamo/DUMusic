@@ -3,6 +3,8 @@
 # It runs by hand (Actions > Build apps > Run workflow) and on version tags, not on every push.
 # The files are under the run's "Artifacts". A tag such as v2.9.0 also publishes them as a release, once every job has
 # passed, with the notes in fork/releases/v2.9.0.md.
+# To release: run it by hand on `fork` with the new version number, then tag that same commit. The release takes the
+# files of that run and builds nothing. Without such a run (or after 14 days) the tag builds them itself.
 # Secrets: SIGNING_KEYSTORE (the keystore as base64) and SIGNING_PASSWORD.
 name: Build apps
 
@@ -13,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -24,10 +27,12 @@ env:
   GRADLE: ./gradlew --no-daemon --console=plain --build-cache --continue -Pkotlin.compiler.execution.strategy=in-process
 
 jobs:
-  android:
-    name: Android
+  find:
+    name: Files built before
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.run.outputs.id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -38,13 +43,36 @@ jobs:
           [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, the app is v$version"; exit 1; }
           [ -s "fork/releases/$GITHUB_REF_NAME.md" ] || { echo "::error::fork/releases/$GITHUB_REF_NAME.md has no notes"; exit 1; }
 
+      # Only a run by hand of this very commit, with every job passed and both sets of files still there.
+      - name: Look for a run of this commit
+        id: run
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=workflow_dispatch&status=success" --jq '.workflow_runs[].id'); do
+            files=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '[.artifacts[] | select(.expired == false and (.name | startswith("DUMusic-")))] | length')
+            if [ "$files" = 2 ]; then echo "id=$id" >> "$GITHUB_OUTPUT"; echo "Takes the files of run $id"; exit 0; fi
+          done
+          echo "No run of this commit, so it is built now"
+
+  android:
+    name: Android
+    needs: find
+    if: needs.find.outputs.run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
 
-      # What Gradle downloaded, and the results of tasks whose inputs did not change.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # What Gradle downloaded, and the results of tasks whose inputs did not change. Only runs on `fork` save it: the
+      # other branches and the tags can read what `fork` saved, but nobody could read theirs, and there is room for 10 GB.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/wrapper
@@ -61,6 +89,16 @@ jobs:
 
       - name: Build and test
         run: $GRADLE :androidApp:assembleRelease :media3:testDebugUnitTest
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/fork'
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/journal-1
+          key: gradle-${{ github.job }}-${{ github.run_id }}
 
       - name: Sign the phone apps
         env:
@@ -87,10 +125,12 @@ jobs:
           path: apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 14
 
   pc:
     name: PC server and shared tests
+    needs: find
+    if: needs.find.outputs.run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -101,8 +141,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # What Gradle downloaded, and the results of tasks whose inputs did not change.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # What Gradle downloaded, and the results of tasks whose inputs did not change. Only runs on `fork` save it: the
+      # other branches and the tags can read what `fork` saved, but nobody could read theirs, and there is room for 10 GB.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/wrapper
@@ -128,6 +169,16 @@ jobs:
       - name: Test the song analysis
         run: $GRADLE :fork-analysis:jvmTest
 
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/fork'
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/journal-1
+          key: gradle-${{ github.job }}-${{ github.run_id }}
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pc-server
@@ -138,6 +189,8 @@ jobs:
 
   window:
     name: PC window
+    needs: find
+    if: needs.find.outputs.run == ''
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -152,7 +205,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # What cargo downloaded and compiled of the libraries. rust-toolchain.toml names the version of Rust.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -165,6 +219,15 @@ jobs:
 
       - name: Build
         run: cargo build --locked --release --target "$TARGET" --bin simpmusic-desktop-rust
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/fork' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktopRust/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -224,15 +287,19 @@ jobs:
           path: out
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 14
 
   release:
     name: Release
-    if: github.ref_type == 'tag'
-    needs: [android, windows]
+    needs: [find, android, windows]
+    # Either the run found, or every job of this one.
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.find.result == 'success' &&
+      (needs.find.outputs.run != '' || (needs.android.result == 'success' && needs.windows.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -241,6 +308,16 @@ jobs:
           pattern: DUMusic-*
           merge-multiple: true
           path: files
+          run-id: ${{ needs.find.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      # The files are the ones of this version, whichever run they come from.
+      - name: Check the files
+        run: |
+          ls -l files
+          [ "$(ls files | wc -l)" = 6 ]
+          [ "v$(jq -r .version files/update.json)" = "$GITHUB_REF_NAME" ]
+          echo "$(jq -r .sha256 files/update.json)  files/$(jq -r .file files/update.json)" | sha256sum -c -
 
       - name: Publish
         env:
