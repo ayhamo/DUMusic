@@ -20,6 +20,7 @@
 package com.maxrave.data.mediaservice
 
 import com.simpmusic.media_jvm.fork.own.openableCover // fork
+import com.maxrave.data.fork.isNearTheEnd // fork
 import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.fork.OwnSongFailures // fork
 import com.maxrave.domain.fork.OwnSongFailure // fork
@@ -3014,8 +3015,7 @@ class JvmMediaPlayerHandlerImpl(
     private fun loadMoreNearTheEnd() {
         queueData.value.data.listTracks.let { list ->
             if ((list.size > 3 || runBlocking { dataStoreManager.endlessQueue.first() == TRUE }) &&
-                list.size - player.currentMediaItemIndex < 3 &&
-                list.size - player.currentMediaItemIndex >= 0 &&
+                queueData.value.data.isNearTheEnd(player) && // fork: was the place in the playlist, also with shuffle on
                 queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZED
             ) {
                 Logger.d("Check loadMore", "loadMore")

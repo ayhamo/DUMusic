@@ -285,3 +285,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 |---|---|
 | `core/` `data/.../SongRepositoryImpl.kt`, `MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `domain/.../SongRepository.kt`, `composeApp/.../PlaylistViewModel.kt` | A failed request for the next songs counted as the end: the queue lost the rest of its playlist, and the playlist page stored, downloaded and copied its first part as the whole. A queue started on a playlist's page asked for the rest in the wrong place (`fork/NextSongsRetry.kt`, `fork/PageToken.kt`) |
 | `core/` `data/.../PlaylistRepositoryImpl.kt` | When a later page of the library's playlists failed, the first ones replaced the offline list. A page token YouTube repeats loaded forever |
+| `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | With shuffle on, Endless queue added its radio whenever a song from the end of the playlist played (`fork/QueueEnd.kt`) |
