@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.domain.fork.QueueTransition
 import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.fork.TransitionPicture
 import com.maxrave.simpmusic.ui.component.Chip
@@ -123,7 +124,7 @@ fun TransitionSheet(
 
 @Composable
 private fun Songs(
-    pair: TransitionViewModel.Shown,
+    pair: QueueTransition,
     onStep: (Int) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

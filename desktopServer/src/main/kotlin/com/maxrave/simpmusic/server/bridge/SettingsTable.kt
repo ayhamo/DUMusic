@@ -27,6 +27,9 @@ import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.ModulationType
 import com.maxrave.domain.data.player.NightLevel
 import com.maxrave.domain.data.player.ReverbPreset
+import com.maxrave.domain.fork.ForkPrefs // fork
+import com.maxrave.domain.fork.forkSwitch // fork
+import com.maxrave.domain.fork.setForkSwitch // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -167,6 +170,11 @@ internal val settingsTable: List<Setting> =
         // spotify
         // canvas
         // mix
+        flag("automix_v2", { automixV2 }, { setAutomixV2(it) }),
+        flag("automix_apple_beats", { automixAppleBeats }, { setAutomixAppleBeats(it) }),
+        switch("normalize_volume", { normalizeVolume }, { setNormalizeVolume(it) }),
+        flag("fork_surround_passthrough", { forkSwitch(ForkPrefs.SURROUND_PASSTHROUGH) }, { setForkSwitch(ForkPrefs.SURROUND_PASSTHROUGH, it) }),
+        flag("fork_crossfade_on_skip", { forkSwitch(ForkPrefs.CROSSFADE_ON_SKIP) }, { setForkSwitch(ForkPrefs.CROSSFADE_ON_SKIP, it) }),
         // queue
         // addons
         // lyrics
