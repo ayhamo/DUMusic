@@ -1970,4 +1970,7 @@
     <string name="ai_translation_limit">The AI service's limit is reached, so lyrics can't be translated right now.</string>
     <string name="ai_translation_unreachable">The AI service can't be reached, so lyrics aren't translated.</string>
     <string name="ai_translation_failed">The AI couldn't translate these lyrics.</string>
+    <string name="import_search_paused">YouTube limits searches at the moment. It goes on after a pause of %1$d seconds.</string>
+    <string name="import_result_limited">YouTube limited the search: %1$d songs were not searched and were left out.</string>
+    <string name="import_result_not_searched">%1$d songs could not be searched and were left out.</string>
 </resources>

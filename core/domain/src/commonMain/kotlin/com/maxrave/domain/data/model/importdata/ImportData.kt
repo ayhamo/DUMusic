@@ -127,4 +127,8 @@ data class ImportResult(
     val songsImported: Int,
     val skippedEntries: Int,
     val notFound: Int = 0,
+    /** fork: songs of a link file whose search never got an answer; left out like [notFound]. */
+    val notSearched: Int = 0,
+    /** fork: YouTube refused searches because there were too many. */
+    val searchLimited: Boolean = false,
 )

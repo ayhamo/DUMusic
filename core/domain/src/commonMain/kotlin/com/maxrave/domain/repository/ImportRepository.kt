@@ -62,6 +62,8 @@ sealed interface ImportProgress {
     data class Matching(
         val processed: Int,
         val total: Int,
+        /** fork: how long the search now waits because YouTube refused it; null while it runs. */
+        val pauseSeconds: Int? = null,
     ) : ImportProgress
 
     /** [processed] of [total] songs written. Emitted once per batch, not once per song. */

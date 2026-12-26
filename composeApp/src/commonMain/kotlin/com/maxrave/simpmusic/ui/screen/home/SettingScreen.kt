@@ -431,8 +431,11 @@ import simpmusic.composeapp.generated.resources.import_progress_matching
 import simpmusic.composeapp.generated.resources.import_progress_songs
 import simpmusic.composeapp.generated.resources.import_reading_file
 import simpmusic.composeapp.generated.resources.import_result
+import simpmusic.composeapp.generated.resources.import_result_limited // fork
 import simpmusic.composeapp.generated.resources.import_result_not_found
+import simpmusic.composeapp.generated.resources.import_result_not_searched // fork
 import simpmusic.composeapp.generated.resources.import_result_skipped
+import simpmusic.composeapp.generated.resources.import_search_paused // fork
 import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
 import simpmusic.composeapp.generated.resources.intro_login_to_spotify
@@ -4078,6 +4081,12 @@ private fun ImportProgressDialog(
                             text = stringResource(Res.string.import_progress_matching, progress.processed, progress.total),
                             style = typo().bodyMedium,
                         )
+                        // fork: YouTube limits searches
+                        progress.pauseSeconds?.let { seconds ->
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = stringResource(Res.string.import_search_paused, seconds), style = typo().bodySmall)
+                        }
+                        // end fork
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
                             progress = {
@@ -4118,6 +4127,19 @@ private fun ImportProgressDialog(
                                 style = typo().bodySmall,
                             )
                         }
+                        // fork: songs whose search was refused or failed
+                        if (progress.result.notSearched > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text =
+                                    stringResource(
+                                        if (progress.result.searchLimited) Res.string.import_result_limited else Res.string.import_result_not_searched,
+                                        progress.result.notSearched,
+                                    ),
+                                style = typo().bodySmall,
+                            )
+                        }
+                        // end fork
                         if (progress.result.skippedEntries > 0) {
                             Spacer(Modifier.height(8.dp))
                             Text(

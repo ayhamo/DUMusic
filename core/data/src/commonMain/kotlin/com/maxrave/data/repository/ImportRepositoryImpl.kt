@@ -20,6 +20,7 @@
 package com.maxrave.data.repository
 
 import com.maxrave.data.db.datasource.LocalDataSource
+import com.maxrave.data.fork.searchPatiently // fork
 import com.maxrave.data.parser.search.parseSearchSong
 import com.maxrave.data.parser.search.parseSearchVideo
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
@@ -41,9 +42,6 @@ import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
@@ -159,37 +157,21 @@ internal class ImportRepositoryImpl(
             return
         }
 
-        val matches = HashMap<String, Track>(songs.size)
-        var searched = 0
-        var failed = 0
-        var lastFailure: Throwable? = null
         emit(ImportProgress.Matching(processed = 0, total = songs.size))
-        // Each group is searched in parallel and progress is emitted between groups: a flow may only
-        // emit from its own coroutine, so the searches cannot report progress themselves.
-        songs.chunked(MATCH_PARALLELISM).forEach { group ->
-            val results = coroutineScope { group.map { song -> async { song to findOnYouTubeMusic(song) } }.awaitAll() }
-            results.forEach { (song, result) ->
-                result
-                    .onSuccess { track ->
-                        if (track != null) {
-                            matches[song.key] = track
-                        } else {
-                            Logger.d(TAG, "import: not found on YouTube Music: ${song.title}")
-                        }
-                    }.onFailure { throwable ->
-                        failed++
-                        lastFailure = throwable
-                    }
+        // fork: a refused search is asked again after a pause, and never counts as "not found"
+        val searched =
+            searchPatiently(items = songs, together = MATCH_PARALLELISM, search = { findOnYouTubeMusic(it) }) { done, pause ->
+                emit(ImportProgress.Matching(processed = done, total = songs.size, pauseSeconds = pause?.inWholeSeconds?.toInt()))
             }
-            searched += group.size
-            emit(ImportProgress.Matching(processed = searched, total = songs.size))
-        }
-        Logger.i(TAG, "import: link file, ${matches.size} of ${songs.size} tracks found, $failed searches failed")
+        val matches = searched.found.entries.associate { (song, track) -> song.key to track }
+        val notSearched = songs.size - matches.size - searched.missing.size
+        Logger.i(TAG, "import: link file, ${matches.size} of ${songs.size} tracks found, $notSearched not searched")
+        // end fork
 
         // Every search failing means YouTube Music could not be reached, not that nothing exists
         // there; saying "N songs not found" would send the user looking in the wrong place.
-        if (failed == songs.size) {
-            emit(ImportProgress.Error(lastFailure?.message ?: invalidFileMessage))
+        if (notSearched == songs.size && !searched.limited) { // fork
+            emit(ImportProgress.Error(searched.failure?.message ?: invalidFileMessage)) // fork
             return
         }
 
@@ -205,8 +187,10 @@ internal class ImportRepositoryImpl(
                         ImportPlaylist(title = playlist.title, thumbnail = playlist.thumbnail, videoIds = videoIds)
                     }
                 },
-            notFound = songs.size - matches.size,
+            notFound = searched.missing.size, // fork
             invalidFileMessage = invalidFileMessage,
+            notSearched = notSearched, // fork
+            searchLimited = searched.limited, // fork
         )
     }
 
@@ -239,6 +223,8 @@ internal class ImportRepositoryImpl(
         playlists: List<ImportPlaylist>,
         notFound: Int,
         invalidFileMessage: String,
+        notSearched: Int = 0, // fork
+        searchLimited: Boolean = false, // fork
     ) {
         runCatching {
             val songIds = songs.mapTo(HashSet()) { it.videoId }
@@ -272,6 +258,8 @@ internal class ImportRepositoryImpl(
                 songsImported = written,
                 skippedEntries = skippedEntries,
                 notFound = notFound,
+                notSearched = notSearched, // fork
+                searchLimited = searchLimited, // fork
             )
         }.onSuccess { result ->
             Logger.i(TAG, "import: $result")
