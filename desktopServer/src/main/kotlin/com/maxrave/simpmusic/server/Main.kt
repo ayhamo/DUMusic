@@ -23,6 +23,7 @@ import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.databaseCacheKb
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.domain.fork.ForkUpdater // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.notification.DesktopNotificationManager
@@ -34,6 +35,7 @@ import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.PodcastRepository
 import com.maxrave.domain.repository.SongRepository
@@ -47,6 +49,7 @@ import com.maxrave.simpmusic.server.bridge.PlayerBridge
 import com.maxrave.simpmusic.server.bridge.SettingsAudio
 import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
+import com.maxrave.simpmusic.server.bridge.fork.AiFailures // fork
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -60,6 +63,9 @@ import com.maxrave.simpmusic.server.route.account.roomRoutes
 import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
+import com.maxrave.simpmusic.server.route.fork.forkLyricsRoutes // fork
+import com.maxrave.simpmusic.server.route.fork.tells // fork
+import com.maxrave.simpmusic.server.route.fork.updateRoutes // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
 import com.maxrave.simpmusic.server.route.page.artistRoutes
@@ -108,6 +114,7 @@ import java.security.SecureRandom
 import java.util.Locale
 import java.util.Properties
 import org.simpmusic.fork.portable.PortableFolder // fork
+import org.simpmusic.fork.portable.desktopUpdater // fork
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -118,6 +125,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow // fork
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -197,6 +205,10 @@ fun main() {
             loadAllModules(identity)
             loadKoinModules(module { single<DesktopNotificationManager> { notifications } })
         }.koin
+    // fork
+    desktopUpdater(services.getProperty("UPDATE_ADDRESS", ""), services.getProperty("VERSION_CODE", "0").toInt())
+        ?.let { updater -> koin.loadModules(listOf(module { single { updater } })) }
+    // end fork
     startReporting(services.getProperty("SENTRY_DSN", ""), identity)
     val dataStore = koin.get<DataStoreManager>()
     // As DesktopApp.kt does before anything asks for the language: YouTube is, and numbers are written with it.
@@ -265,11 +277,13 @@ private fun Application.serverRoutes(
     val songs = koin.get<SongRepository>()
     val analytics = koin.get<AnalyticsRepository>()
     val taste = koin.get<TasteRepository>()
-    val preferences = dataStore.uiPreferences()
+    val preferences = dataStore.uiPreferences(koin.get<LyricsOffsetRepository>().totalMs) // fork
     val laterMessages = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
     val room = koin.get<ListenTogetherRepository>()
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
+    val aiFailures = AiFailures(dataStore) // fork
+    val updater = koin.getOrNull<ForkUpdater>() // fork
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get(), koin.get(), dataStore),
@@ -292,8 +306,11 @@ private fun Application.serverRoutes(
             // queue
             // addons
             // lyrics
+            dataStore.duetSides.tells("lyrics"),
+            aiFailures.toasts,
             // links
             // updates
+            (updater?.state ?: emptyFlow()).tells("updates"),
             // end fork
         )
     val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room)
@@ -315,7 +332,7 @@ private fun Application.serverRoutes(
         accountRoutes(accounts)
         syncRoutes(this@serverRoutes, koin.get(), koin.get())
         roomRoutes(dataStore, room, koin.inject())
-        lyricsRoutes(dataStore, koin.get(), koin.get(), handler)
+        lyricsRoutes(dataStore, koin.get(), koin.get(), handler, aiFailures) // fork
         songRoutes(songs, koin.get(), handler, dataStore)
         videoRoutes(this@serverRoutes, koin.get(), songs, artists, koin.get(), dataStore)
         menuRoutes(menus)
@@ -340,8 +357,10 @@ private fun Application.serverRoutes(
         // queue
         // addons
         // lyrics
+        forkLyricsRoutes(dataStore, koin.get())
         // links
         // updates
+        updateRoutes(this@serverRoutes, updater, dataStore)
         // end fork
         eventRoutes(bridge, preferences, libraryEvents, menus)
     }

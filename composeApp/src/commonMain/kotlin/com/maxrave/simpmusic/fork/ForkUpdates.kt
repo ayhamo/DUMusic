@@ -12,8 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.fork.ForkPrefs
+import com.maxrave.domain.fork.ForkUpdateState
+import com.maxrave.domain.fork.ForkUpdater
 import com.maxrave.simpmusic.ui.component.SettingItem
-import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import simpmusic.composeapp.generated.resources.Res
@@ -32,33 +33,6 @@ const val OFFERS_SIMPMUSIC_RELEASES = false
 
 /** The popups in which SimpMusic's developer speaks to the user: their blog, a review, a star for another project. */
 const val SHOWS_SIMPMUSIC_MESSAGES = false
-
-/** Our updates. Only the portable PC app has one, and only once the build knows where our releases are. */
-interface ForkUpdater {
-    val state: StateFlow<ForkUpdateState>
-
-    /** Looks for a newer version and downloads it. It is put in place at the next start. */
-    fun check()
-}
-
-sealed interface ForkUpdateState {
-    data object Idle : ForkUpdateState
-
-    data object Checking : ForkUpdateState
-
-    data object Newest : ForkUpdateState
-
-    data class Downloading(
-        val version: String,
-        val percent: Int,
-    ) : ForkUpdateState
-
-    data class Ready(
-        val version: String,
-    ) : ForkUpdateState
-
-    data object Failed : ForkUpdateState
-}
 
 /** Two rows in Settings > About, where there is an updater. */
 @Composable

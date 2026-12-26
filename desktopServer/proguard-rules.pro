@@ -56,3 +56,8 @@
     *;
 }
 -dontnote **$$serializer
+
+# fork
+# The launcher of 2.10.0 starts it by name (fork/portable/windows/starter.args).
+-keep class org.simpmusic.fork.portable.WindowStarter { public static void main(java.lang.String[]); }
+# end fork

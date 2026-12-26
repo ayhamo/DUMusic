@@ -22,6 +22,7 @@ package com.maxrave.simpmusic.server.bridge
 import com.maxrave.common.QUALITY
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.VIDEO_QUALITY
+import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.data.player.CrossfeedLevel
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.ModulationType
@@ -170,8 +171,10 @@ internal val settingsTable: List<Setting> =
         // queue
         // addons
         // lyrics
+        flag("lyrics_duet_sides", { duetSides }, { setDuetSides(it) }),
         // links
         // updates
+        stored(ForkPrefs.AUTO_UPDATE),
         // end fork
     )
 

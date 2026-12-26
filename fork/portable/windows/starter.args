@@ -1,0 +1,6 @@
+-XX:+UseSerialGC
+-XX:TieredStopAtLevel=1
+-Xmx32m
+-XX:ErrorFile=data/hs_err_%p.log
+-cp app/lib/*
+org.simpmusic.fork.portable.WindowStarter

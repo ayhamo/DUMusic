@@ -5,9 +5,8 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork
+package com.maxrave.domain.fork
 
-import com.maxrave.domain.fork.AiTranslationFailure
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

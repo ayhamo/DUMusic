@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.map
 
 internal const val MINI_WINDOW_BOUNDS = "desktop_mini_window_bounds"
 
-internal fun DataStoreManager.uiPreferences(): Flow<PreferencesDto> =
+internal fun DataStoreManager.uiPreferences(lyricsOffset: Flow<Int>): Flow<PreferencesDto> = // fork: every lyrics offset together
     combine<String?, PreferencesDto>(
         themeMode,
         themeColorSource,
@@ -56,7 +56,7 @@ internal fun DataStoreManager.uiPreferences(): Flow<PreferencesDto> =
         getString("liquid_glass_tint"),
         language,
         getString(NetworkPrefs.OFFLINE_ONLY),
-        lyricsOffsetMs.map(Int::toString),
+        lyricsOffset.map(Int::toString), // fork
         getString(MINI_WINDOW_BOUNDS),
         localTrackingEnabled,
         loggedIn,

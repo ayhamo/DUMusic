@@ -32,6 +32,7 @@ import com.maxrave.domain.repository.LyricsRomanizerRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toLyrics
 import com.maxrave.domain.utils.toLyricsEntity
+import com.maxrave.simpmusic.server.bridge.fork.AiFailures // fork
 import com.maxrave.simpmusic.server.http.HttpFailure
 import com.maxrave.simpmusic.server.http.LyricsSettingsDto
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow // fork
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
@@ -178,6 +180,7 @@ internal fun Route.lyricsRoutes(
     lyrics: LyricsCanvasRepository,
     romanizer: LyricsRomanizerRepository,
     handler: MediaPlayerHandler,
+    aiFailures: AiFailures, // fork
 ) {
     route("/lyrics") {
         install(HttpRequestLifecycle) { cancelCallOnClose = true }
@@ -250,7 +253,11 @@ internal fun Route.lyricsRoutes(
         }
         post("/translation/ai") {
             val request = call.receiveText().decodeBody<TranslateLyricsDto>()
-            call.respondJson(lyrics.getAITranslationLyrics(request.lyrics, request.language).firstOrNull { it is Resource.Success }?.data)
+            // fork
+            val answer = lyrics.getAITranslationLyrics(request.lyrics, request.language).firstOrNull()
+            aiFailures.hear(answer)
+            call.respondJson(answer?.data)
+            // end fork
         }
         get("/translation/saved") {
             call.respondJson(lyrics.getSavedTranslatedLyrics(call.query("videoId"), call.query("language")).first()?.toLyrics())
@@ -349,7 +356,8 @@ private suspend fun loadLyrics(
                 lyrics.getSpotifyLyrics(settings, "${request.title} ${request.artist}", request.duration, request.title, request.artists)
             LyricsSource.LRCLIB -> lyrics.getLrclibLyricsData(request.artist, request.title, request.duration)
             LyricsSource.BETTER_LYRICS -> lyrics.getBetterLyrics(request.artist, request.title, request.duration)
-            else -> lyrics.getLyricsFrom(source, request.title, request.artist, request.duration)
+            LyricsSource.OWN -> flow { lyrics.getOwnLyrics(request.videoId)?.let { emit(Resource.Success(it)) } } // fork
+            else -> lyrics.getLyricsFrom(source, request.title, request.artist, request.duration, request.videoId) // fork: videoId
         }
     return asked.firstOrNull { it is Resource.Success }?.data?.let { LyricsLookupAnswer(it) }
 }

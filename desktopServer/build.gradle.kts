@@ -45,8 +45,13 @@ val prepareServiceSettings = tasks.register("prepareServiceSettings") {
     inputs.property("fullBuild", fullBuild)
     if (source != null) inputs.file(source)
     outputs.file(output)
+    // fork: what the updater goes by
+    val update = mapOf("UPDATE_ADDRESS" to providers.gradleProperty("fork.updateAddress").getOrElse(""), "VERSION_CODE" to libs.versions.version.code.get())
+    inputs.property("update", update)
+    // end fork
     doLast {
         val services = Properties()
+        services.putAll(update) // fork
         if (source != null) {
             val settings = Properties().apply { source.inputStream().use { load(it) } }
             for (key in listOf("LASTFM_API_KEY", "LASTFM_SECRET", "DISCORD_CLIENT_ID", "SENTRY_DSN")) {

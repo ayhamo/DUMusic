@@ -113,7 +113,7 @@ internal class SettingsJobs(
         scope.launch {
             dataStore.aiProvider.collect { provider ->
                 if (provider == AI_PROVIDER_KILO) {
-                    if (dataStore.aiApiKey.first().isNotEmpty()) dataStore.setAIApiKey("")
+                    // fork: keys are kept per provider, so Kilo has none to clear
                     if (dataStore.customModelId.first() != AI_KILO_MODEL) dataStore.setCustomModelId(AI_KILO_MODEL)
                 }
             }

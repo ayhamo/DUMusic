@@ -5,13 +5,15 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork
+package org.simpmusic.fork.portable
 
 import com.maxrave.domain.fork.ForkPrefs
+import com.maxrave.domain.fork.ForkUpdateState
+import com.maxrave.domain.fork.ForkUpdater
 import com.maxrave.domain.fork.forkSwitch
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.logger.Logger
-import com.maxrave.simpmusic.BuildKonfig
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,11 +23,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.koin.dsl.module
-import org.simpmusic.fork.portable.PortableFolder
-import org.simpmusic.fork.portable.PortableUpdater
+import kotlinx.coroutines.withContext
 
-class DesktopUpdater(
+private class DesktopUpdater(
     private val updater: PortableUpdater,
 ) : ForkUpdater {
     override val state = MutableStateFlow<ForkUpdateState>(ForkUpdateState.Idle)
@@ -58,14 +58,11 @@ class DesktopUpdater(
     }
 }
 
-/** Empty when this is not the portable app, or the build has no update address. */
-val updaterModule =
-    module {
-        val folder = PortableFolder.current
-        if (folder != null && BuildKonfig.forkUpdateAddress.isNotBlank()) {
-            single<ForkUpdater> { DesktopUpdater(PortableUpdater(folder, BuildKonfig.forkUpdateAddress, BuildKonfig.versionCode)) }
-        }
-    }
+/** Null when this is not the portable app, or the build has no update [address]. */
+fun desktopUpdater(
+    address: String,
+    build: Int,
+): ForkUpdater? = PortableFolder.current?.takeIf { address.isNotBlank() }?.let { DesktopUpdater(PortableUpdater(it, address, build)) }
 
 /** Runs once the window is there: a new version that stays up this long has started. */
 suspend fun afterPortableStart(
@@ -76,6 +73,17 @@ suspend fun afterPortableStart(
     delay(STARTED_AFTER_MS)
     folder.confirmStarted()
     if (updater != null && dataStoreManager.forkSwitch(ForkPrefs.AUTO_UPDATE).first()) updater.check()
+    // The launcher that watches a new version removes the old one first. Without one, the next start does.
+    repeat(LAUNCHER_LOOKS) { if (folder.isOnTrial) delay(LAUNCHER_LOOK_MS) }
+    withContext(Dispatchers.IO) {
+        try {
+            folder.exchangeLauncher()
+        } catch (e: IOException) {
+            Logger.w("DesktopUpdater", "The launcher stays the old one: ${e.message}")
+        }
+    }
 }
 
 private const val STARTED_AFTER_MS = 5_000L
+private const val LAUNCHER_LOOKS = 60
+private const val LAUNCHER_LOOK_MS = 500L
