@@ -26,6 +26,7 @@ import com.maxrave.domain.data.model.browse.artist.isFresh
 import com.maxrave.domain.data.model.browse.artist.toEntity
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.extension.now
+import com.maxrave.domain.fork.knownTitles // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.AnalyticsRepository
@@ -48,6 +49,7 @@ import io.ktor.server.routing.post
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.Serializable
+import java.util.concurrent.ConcurrentHashMap // fork
 
 /** An album, a playlist or an artist on a shelf. [detail] is its year, its author or its subscribers. */
 @Serializable
@@ -108,22 +110,25 @@ internal fun Route.artistRoutes(
     lyricsCanvas: LyricsCanvasRepository,
     dataStore: DataStoreManager,
 ) {
+    val titles = ConcurrentHashMap<String, List<String>>() // fork: of the pages whose logo was not asked for yet
     get("/artist") {
         val found = artists.getArtistData(call.listId()).firstOrNull()
         val artist =
             found?.data?.takeIf { found is Resource.Success }
                 ?: throw HttpFailure(HttpStatusCode.BadGateway, found?.message ?: "Error")
+        titles[call.listId()] = artist.knownTitles() // fork
         call.respondJson(artist.toPage(artist.channelId?.let { artists.remember(it, artist) }))
     }
     // ArtistViewModel.fetchAndCacheArtistEditorial. The row about the artist's video says whether anyone has asked yet.
     get("/artist/logo") {
         val id = call.listId()
         val name = call.request.queryParameters["name"].orEmpty()
+        val known = titles.remove(id).orEmpty() // fork
         if (artists.getArtistMotion(id)?.isFresh() != true) {
-            val found = lyricsCanvas.getArtistEditorial(name).firstOrNull()
+            val found = lyricsCanvas.getArtistEditorial(name, known).firstOrNull() // fork
             val editorial = found?.data?.takeIf { found is Resource.Success }
             if (editorial != null) {
-                editorial.logo?.let { artists.updateArtistNameLogo(id, it.logoUrl, it.bgColorHex) }
+                artists.updateArtistNameLogo(id, editorial.logo?.logoUrl, editorial.logo?.bgColorHex) // fork: "no logo" is an answer too
                 artists.upsertArtistMotion(editorial.motion.toEntity(id))
             }
         }
@@ -161,6 +166,7 @@ private suspend fun ArtistRepository.remember(
     artist: ArtistBrowse,
 ): ArtistEntity? {
     val image = artist.thumbnails?.lastOrNull()?.url
+    forgetUncheckedArtwork() // fork
     insertArtist(ArtistEntity(id, artist.name, image))
     updateArtistInLibrary(now(), id)
     val stored = getArtistById(id).first()
