@@ -2405,8 +2405,7 @@ class SharedViewModel(
 
                             else -> {
                                 Logger.w(tag, "Get AI Translate Lyrics Error: ${it.message}")
-                                val failure = AiTranslationFailure.of(it.message) // fork
-                                if (aiFailureNotice.isNew(failure, dataStoreManager)) failure.text()?.let(::makeToast) // fork
+                                aiFailureNotice.textFor(AiTranslationFailure.of(it.message), dataStoreManager)?.let(::makeToast) // fork
                             }
                         }
                     }
