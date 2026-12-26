@@ -38,6 +38,8 @@ import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.fork.LatestRequest // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CoroutineScope // fork
+import kotlinx.coroutines.coroutineScope // fork
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Duration // fork
 import kotlin.time.Duration.Companion.milliseconds // fork
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
@@ -208,9 +211,37 @@ class SearchViewModel(
         }
     }
 
-    fun searchSongs(query: String) {
+    // fork
+    private val searches = LatestRequest(viewModelScope, Duration.ZERO)
+
+    /** One search at a time: the next one cancels it, and nothing of an older one stays on the screen. */
+    private fun startSearch(search: suspend CoroutineScope.() -> Unit) {
         _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        _searchScreenState.update { SearchScreenState(searchType = it.searchType, suggestQueries = it.suggestQueries, suggestYTItems = it.suggestYTItems) }
+        searches.start {
+            coroutineScope(search)
+            // An answer that can't be read comes back as no answer at all.
+            if (_searchScreenUIState.value == SearchScreenUIState.Loading) _searchScreenUIState.value = SearchScreenUIState.Error
+        }
+    }
+
+    /** Searches with the chosen filter. */
+    fun search(query: String) {
+        when (searchScreenState.value.searchType) {
+            SearchType.ALL -> searchAll(query)
+            SearchType.SONGS -> searchSongs(query)
+            SearchType.VIDEOS -> searchVideos(query)
+            SearchType.ALBUMS -> searchAlbums(query)
+            SearchType.ARTISTS -> searchArtists(query)
+            SearchType.PLAYLISTS -> searchPlaylists(query)
+            SearchType.FEATURED_PLAYLISTS -> searchFeaturedPlaylist(query)
+            SearchType.PODCASTS -> searchPodcast(query)
+        }
+    }
+    // end fork
+
+    fun searchSongs(query: String) {
+        startSearch { // fork
             searchRepository.getSearchDataSong(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -231,8 +262,8 @@ class SearchViewModel(
     }
 
     fun searchAll(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
+            var answered = false // fork: whether any kind was answered
             var song = ArrayList<SongsResult>()
             val video = ArrayList<VideosResult>()
             var album = ArrayList<AlbumsResult>()
@@ -246,7 +277,7 @@ class SearchViewModel(
                 launch {
                     searchRepository.getSearchDataSong(query).collect { values ->
                         when (values) {
-                            is Resource.Success -> values.data?.let { song = it }
+                            is Resource.Success -> values.data?.let { song = it }.also { answered = true } // fork
                             is Resource.Error -> {}
                         }
                     }
@@ -255,7 +286,7 @@ class SearchViewModel(
                 launch {
                     searchRepository.getSearchDataArtist(query).collect { values ->
                         when (values) {
-                            is Resource.Success -> values.data?.let { artist = it }
+                            is Resource.Success -> values.data?.let { artist = it }.also { answered = true } // fork
                             is Resource.Error -> {}
                         }
                     }
@@ -266,7 +297,7 @@ class SearchViewModel(
                         .getSearchDataAlbum(query)
                         .collect { values ->
                             when (values) {
-                                is Resource.Success -> values.data?.let { album = it }
+                                is Resource.Success -> values.data?.let { album = it }.also { answered = true } // fork
                                 is Resource.Error -> {}
                             }
                         }
@@ -275,7 +306,7 @@ class SearchViewModel(
                 launch {
                     searchRepository.getSearchDataPlaylist(query).collect { values ->
                         when (values) {
-                            is Resource.Success -> values.data?.let { playlist = it }
+                            is Resource.Success -> values.data?.let { playlist = it }.also { answered = true } // fork
                             is Resource.Error -> {}
                         }
                     }
@@ -284,7 +315,7 @@ class SearchViewModel(
                 launch {
                     searchRepository.getSearchDataVideo(query).collect { values ->
                         when (values) {
-                            is Resource.Success -> values.data?.let { video.addAll(it) }
+                            is Resource.Success -> values.data?.let { video.addAll(it) }.also { answered = true } // fork
                             is Resource.Error -> {}
                         }
                     }
@@ -293,7 +324,7 @@ class SearchViewModel(
                 launch {
                     searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
                         when (values) {
-                            is Resource.Success -> values.data?.let { featuredPlaylist = it }
+                            is Resource.Success -> values.data?.let { featuredPlaylist = it }.also { answered = true } // fork
                             is Resource.Error -> {}
                         }
                     }
@@ -302,7 +333,7 @@ class SearchViewModel(
                 launch {
                     searchRepository.getSearchDataPodcast(query).collect { values ->
                         when (values) {
-                            is Resource.Success -> values.data?.let { podcast = it }
+                            is Resource.Success -> values.data?.let { podcast = it }.also { answered = true } // fork
                             is Resource.Error -> {}
                         }
                     }
@@ -349,7 +380,7 @@ class SearchViewModel(
                         searchPodcastsResult = podcast,
                     )
                 }
-                _searchScreenUIState.value = SearchScreenUIState.Success
+                _searchScreenUIState.value = if (answered) SearchScreenUIState.Success else SearchScreenUIState.Error // fork
             } catch (e: Exception) {
                 e.printStackTrace()
                 _searchScreenUIState.value = SearchScreenUIState.Error
@@ -390,8 +421,7 @@ class SearchViewModel(
     }
 
     fun searchAlbums(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
             searchRepository.getSearchDataAlbum(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -415,8 +445,7 @@ class SearchViewModel(
     }
 
     fun searchFeaturedPlaylist(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
             searchRepository.getSearchDataFeaturedPlaylist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -440,8 +469,7 @@ class SearchViewModel(
     }
 
     fun searchPodcast(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
             searchRepository.getSearchDataPodcast(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -465,8 +493,7 @@ class SearchViewModel(
     }
 
     fun searchArtists(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
             searchRepository.getSearchDataArtist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -490,8 +517,7 @@ class SearchViewModel(
     }
 
     fun searchPlaylists(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
             searchRepository.getSearchDataPlaylist(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -515,8 +541,7 @@ class SearchViewModel(
     }
 
     fun searchVideos(query: String) {
-        _searchScreenUIState.value = SearchScreenUIState.Loading
-        viewModelScope.launch {
+        startSearch { // fork
             searchRepository.getSearchDataVideo(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
