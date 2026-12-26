@@ -471,6 +471,7 @@ impl Render for Rows {
             )
             .child(heading)
             .child(crate::ui::fork::queue::AboveQueue) // fork
+            .child(crate::ui::fork::mix::QueueButtons) // fork
             .child(div().mt(px(10.)).flex_1().min_h_0().child(self.rows(cx)))
             .into_any_element()
     }

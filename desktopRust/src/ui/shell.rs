@@ -836,6 +836,7 @@ impl Render for Shell {
             )
             .child(player::fullscreen_lyrics(cx))
             .children(player::sheets(cx))
+            .children(super::fork::sheets(cx)) // fork
             .child(self.menus.clone().cached(player.clone()))
             .child(share::host(cx).cached(player.clone()))
             .child(self.dialogs.clone().cached(player.clone()))

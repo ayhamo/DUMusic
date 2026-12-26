@@ -1,0 +1,63 @@
+/*
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
+ *
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
+ */
+//! Best Mix and the transitions of the queue, and the files they come from and go to.
+
+mod buttons;
+mod files;
+mod names;
+mod settings;
+mod sheet;
+
+pub(crate) use buttons::QueueButtons;
+pub(crate) use settings::{CrossfadeRows, with_audio};
+
+use crate::{api::Request, ui::session};
+use gpui_kit::*;
+
+struct Mix {
+    transitions: Entity<sheet::TransitionSheet>,
+    files: Entity<files::MixFiles>,
+}
+impl Global for Mix {}
+
+fn mix(cx: &mut App) -> &Mix {
+    if !cx.has_global::<Mix>() {
+        let transitions = cx.new(sheet::TransitionSheet::new);
+        let files = cx.new(|_| files::MixFiles::default());
+        cx.set_global(Mix { transitions, files });
+    }
+    cx.global::<Mix>()
+}
+
+/// What stands over the whole app.
+pub(super) fn sheets(cx: &mut App) -> [AnyView; 2] {
+    let mix = mix(cx);
+    [mix.transitions.clone().into(), mix.files.clone().into()]
+}
+
+/// The transition into the next song, and from there those after it.
+fn show_transitions(cx: &mut App) {
+    let sheet = mix(cx).transitions.clone();
+    sheet.update(cx, sheet::TransitionSheet::show);
+}
+
+/// Hands the answer to `done`, or says why there is none.
+fn answered<T: 'static>(
+    request: Request<T>,
+    cx: &mut App,
+    done: impl FnOnce(T, &mut App) + 'static,
+) {
+    cx.spawn(async move |cx| {
+        let answer = request.await;
+        cx.update(|cx| match answer {
+            Ok(answer) => done(answer, cx),
+            Err(error) => session::fail(error, cx),
+        });
+    })
+    .detach();
+}

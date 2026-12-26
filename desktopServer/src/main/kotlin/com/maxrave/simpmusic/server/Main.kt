@@ -49,6 +49,7 @@ import com.maxrave.simpmusic.server.bridge.SettingsAudio
 import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
 import com.maxrave.simpmusic.server.bridge.fork.QueueTools // fork
+import com.maxrave.simpmusic.server.bridge.fork.Mix // fork
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -63,6 +64,7 @@ import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
 import com.maxrave.simpmusic.server.route.fork.queueRoutes // fork
+import com.maxrave.simpmusic.server.route.fork.mixRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.tells // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
@@ -276,6 +278,7 @@ private fun Application.serverRoutes(
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
     val undo = koin.get<QueueUndo>() // fork
     val queueTools = QueueTools(undo, koin.get(), dataStore) // fork
+    val mix = Mix(koin.get(), dataStore, koin.get(), songs) // fork
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get(), koin.get(), dataStore),
@@ -295,6 +298,7 @@ private fun Application.serverRoutes(
             // spotify
             // canvas
             // mix
+            mix.changes.tells("mix"),
             // queue
             queueTools.changes.tells("queue"),
             // addons
@@ -344,6 +348,7 @@ private fun Application.serverRoutes(
         // spotify
         // canvas
         // mix
+        mixRoutes(mix) { bridge.playQueue(it, playlists, localPlaylists) }
         // queue
         queueRoutes(queueTools, analytics)
         // addons

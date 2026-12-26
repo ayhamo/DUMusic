@@ -79,6 +79,7 @@ impl Apple {
             .child(pills)
             .child(heading)
             .child(crate::ui::fork::queue::AboveQueue) // fork
+            .child(crate::ui::fork::mix::QueueButtons) // fork
             .child(
                 div()
                     .flex_1()

@@ -307,6 +307,13 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "QueueToolsDto" => models::fork::queue::QueueTools, // fork
         "SortedPageDto" => models::fork::queue::SortedPage, // fork
         "WrappedYearDto" => models::fork::queue::WrappedYear, // fork
+        "MixQueueDto" => models::fork::mix::Queue, // fork
+        "MixSortedDto" => models::fork::mix::Sorted, // fork
+        "MixTransitionDto" => models::fork::mix::Upcoming, // fork
+        "TransitionMovedDto" => models::fork::mix::Moved, // fork
+        "TransitionPreviewDto" => models::fork::mix::Preview, // fork
+        "MixImportDto" => models::fork::mix::Import, // fork
+        "MixExportDto" => models::fork::mix::Exported, // fork
     }
 }
 

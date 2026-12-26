@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eygraber.uri.toKmpUri
+import com.maxrave.domain.fork.MixFiles
 import com.maxrave.domain.fork.MixImport
 import com.maxrave.simpmusic.expect.ui.filePickerResult
 import com.maxrave.simpmusic.expect.ui.fileSaverResult
@@ -62,11 +63,11 @@ fun MixFilesSettings(viewModel: MixFilesViewModel = koinViewModel()) {
 
 @Composable
 private fun ImportedDialog(
-    imported: MixFilesViewModel.Imported,
+    imported: MixFiles.Imported,
     viewModel: MixFilesViewModel,
 ) {
     val file = imported.file
-    val asking = file.refused == null && !imported.saved
+    val asking = imported.state == MixFiles.State.ASKS
     AlertDialog(
         onDismissRequest = viewModel::close,
         title = { Text(file.name ?: stringResource(Res.string.mix_files), style = typo().titleMedium) },

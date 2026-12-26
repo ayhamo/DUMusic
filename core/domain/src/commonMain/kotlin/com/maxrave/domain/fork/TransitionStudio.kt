@@ -7,7 +7,13 @@
  */
 package com.maxrave.domain.fork
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** How one song goes into the next: to look at, to change and to listen to. Set by the player; iOS has none. */
 interface TransitionStudio {
@@ -32,7 +38,17 @@ interface TransitionStudio {
     suspend fun preview(pair: SongPair, at: (Double) -> Unit): Boolean
 
     companion object {
-        var instance: TransitionStudio? = null
+        private val current = MutableStateFlow<TransitionStudio?>(null)
+
+        var instance: TransitionStudio?
+            get() = current.value
+            set(value) {
+                current.value = value
+            }
+
+        /** [TransitionStudio.changes] of the one there is; the player sets it only while Mix on the beat is on. */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val changes: Flow<Any?> = current.flatMapLatest { it?.changes?.map { count -> it to count } ?: flowOf(null) }
     }
 }
 

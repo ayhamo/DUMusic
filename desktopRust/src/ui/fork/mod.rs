@@ -13,6 +13,7 @@ mod settings;
 // spotify
 // canvas
 // mix
+pub(crate) mod mix;
 // queue
 pub(crate) mod queue;
 // addons
@@ -53,6 +54,14 @@ pub(super) fn build(page: &Page, _window: &mut Window, _cx: &mut App) -> Option<
         // links
         // updates
     }
+}
+
+/// Our sheets and dialogs that can stand over every page.
+pub(crate) fn sheets(cx: &mut App) -> Vec<AnyView> {
+    let mut all: Vec<AnyView> = Vec::new();
+    // mix
+    all.extend(mix::sheets(cx));
+    all
 }
 
 /// Says that something of a part is another now.
