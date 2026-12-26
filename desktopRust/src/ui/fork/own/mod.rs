@@ -28,6 +28,7 @@ use gpui_kit::*;
 
 /// One row for each source, the one that adds another, and how their songs play.
 pub(super) fn group(rows: &Rows, _: &SettingsPage, cx: &mut Context<SettingsPage>) -> AnyElement {
+    let (order, order_sheet) = super::own_library::home_order_item(cx);
     let state = state::watch(cx);
     let state = state.read(cx);
     let sources = &state.sources.sources;
@@ -49,6 +50,7 @@ pub(super) fn group(rows: &Rows, _: &SettingsPage, cx: &mut Context<SettingsPage
         )
         .on_click(move |_, _, cx| adding::open(None, folders.clone(), cx)),
     );
+    group = group.row(order);
     if !sources.is_empty() {
         group = group.row(rows.switch(
             keys::OWN_IN_YOUTUBE_HISTORY,
@@ -71,5 +73,16 @@ pub(super) fn group(rows: &Rows, _: &SettingsPage, cx: &mut Context<SettingsPage
             t!(own_continue_info),
         ));
     }
-    group.into_any_element()
+    div()
+        .w_full()
+        .child(group)
+        .child(order_sheet)
+        .into_any_element()
+}
+
+/// Whether an album or playlist is kept on this device: all of it, or as much as has come so far.
+pub(super) fn kept<V: 'static>(id: &str, cx: &mut Context<V>) -> Option<bool> {
+    let state = state::watch(cx);
+    let lists = &state.read(cx).kept.lists;
+    lists.iter().find(|it| it.key == id).map(|it| it.whole)
 }

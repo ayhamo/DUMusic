@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork.home
+package com.maxrave.domain.fork
 
 /** The order of the sources on Home. A part is a source of the user's by its id, or one of the two below. */
 object HomeOrder {

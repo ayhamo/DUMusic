@@ -10,6 +10,7 @@
 // own sources
 pub mod own;
 // own library
+pub mod own_library;
 // spotify
 // canvas
 // mix

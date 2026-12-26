@@ -25,6 +25,7 @@ pub use chip::Chip;
 pub(crate) use yours::route;
 
 use super::super::{
+    fork::own_library::LibraryRow, // fork
     nav::{self, Route},
     selection::{self, Selection},
     session,
@@ -98,6 +99,7 @@ pub struct LibraryPage {
     wrapped: Option<Wrapped>,
     taste: Option<(Entity<TasteSource>, Subscription)>,
     pub selection: Entity<Selection>,
+    own: Entity<LibraryRow>, // fork
     yours: ListState,
     chips: StripScroll,
     canvas_scroll: StripScroll,
@@ -137,6 +139,14 @@ impl LibraryPage {
             }
         });
         let selection = cx.new(|_| Selection::new());
+        // fork
+        let own = cx.new(LibraryRow::new);
+        cx.observe(&own, |page, _, cx| {
+            page.yours.remeasure_items(yours::OWN..yours::OWN + 1);
+            cx.notify();
+        })
+        .detach();
+        // end fork
         let changes = [
             cx.observe(&selection, |_, _, cx| cx.notify()),
             cx.observe(&session::playing(cx), |page, _, cx| {
@@ -170,6 +180,7 @@ impl LibraryPage {
             wrapped: None,
             taste: None,
             selection,
+            own, // fork
             yours: fresh_list(),
             chips: StripScroll::default(),
             canvas_scroll: StripScroll::default(),

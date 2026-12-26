@@ -8122,7 +8122,16 @@
       "scanTotal": 1,
       "problem": "2026-12-25T10:00:00",
       "skippedFolders": 1,
-      "hasQueue": true
+      "hasQueue": true,
+      "lists": [
+        "Songs"
+      ],
+      "songOrders": [
+        "Name"
+      ],
+      "albumOrders": [
+        "Name"
+      ]
     },
     "optional": [],
     "nullable": [
@@ -8380,5 +8389,445 @@
     "nullable": [
       ".source"
     ]
+  },
+  "HomeOrderDto": {
+    "sample": {
+      "order": [
+        "2026-12-25T10:00:00"
+      ]
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "HomePartDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "name": "2026-12-25T10:00:00",
+      "shown": true
+    },
+    "optional": [],
+    "nullable": [
+      ".name"
+    ]
+  },
+  "OwnGenreDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "name": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnHitsDto": {
+    "sample": {
+      "few": [
+        {
+          "type": "album",
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ],
+      "songs": [
+        {
+          "type": "album",
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ],
+      "albums": [
+        {
+          "type": "album",
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ],
+      "artists": [
+        {
+          "type": "album",
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ]
+    },
+    "optional": [],
+    "nullable": [
+      ".few.[].artwork",
+      ".songs.[].artwork",
+      ".albums.[].artwork",
+      ".artists.[].artwork"
+    ]
+  },
+  "OwnIdDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnListDto": {
+    "sample": {
+      "items": [
+        {
+          "type": "album",
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ],
+      "genres": [
+        {
+          "id": "2026-12-25T10:00:00",
+          "name": "2026-12-25T10:00:00"
+        }
+      ],
+      "next": {
+        "offset": 1,
+        "limit": 1
+      }
+    },
+    "optional": [],
+    "nullable": [
+      ".items.[].artwork",
+      ".next"
+    ]
+  },
+  "OwnNextDto": {
+    "sample": {
+      "offset": 1,
+      "limit": 1
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnPageDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "kind": "Song",
+      "title": "2026-12-25T10:00:00",
+      "subtitle": "2026-12-25T10:00:00",
+      "artwork": "2026-12-25T10:00:00",
+      "songs": [
+        {
+          "album": {
+            "id": "2026-12-25T10:00:00",
+            "name": "2026-12-25T10:00:00"
+          },
+          "artists": [
+            {
+              "id": "2026-12-25T10:00:00",
+              "name": "2026-12-25T10:00:00"
+            }
+          ],
+          "duration": "2026-12-25T10:00:00",
+          "durationSeconds": 1,
+          "isAvailable": true,
+          "isExplicit": true,
+          "likeStatus": "2026-12-25T10:00:00",
+          "thumbnails": [
+            {
+              "height": 1,
+              "url": "2026-12-25T10:00:00",
+              "width": 1
+            }
+          ],
+          "title": "2026-12-25T10:00:00",
+          "videoId": "2026-12-25T10:00:00",
+          "videoType": "2026-12-25T10:00:00",
+          "category": "2026-12-25T10:00:00",
+          "feedbackTokens": {
+            "add": "2026-12-25T10:00:00",
+            "remove": "2026-12-25T10:00:00"
+          },
+          "resultType": "2026-12-25T10:00:00",
+          "year": "2026-12-25T10:00:00",
+          "views": "2026-12-25T10:00:00"
+        }
+      ],
+      "albums": [
+        {
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ],
+      "next": {
+        "offset": 1,
+        "limit": 1
+      },
+      "editable": true,
+      "hasRadio": true,
+      "canKeep": true
+    },
+    "optional": [
+      ".songs.[].year",
+      ".songs.[].views"
+    ],
+    "nullable": [
+      ".artwork",
+      ".songs.[].album",
+      ".songs.[].artists",
+      ".songs.[].artists.[].id",
+      ".songs.[].duration",
+      ".songs.[].durationSeconds",
+      ".songs.[].likeStatus",
+      ".songs.[].thumbnails",
+      ".songs.[].videoType",
+      ".songs.[].category",
+      ".songs.[].feedbackTokens",
+      ".songs.[].feedbackTokens.add",
+      ".songs.[].feedbackTokens.remove",
+      ".songs.[].resultType",
+      ".songs.[].year",
+      ".songs.[].views",
+      ".albums.[].artwork",
+      ".next"
+    ]
+  },
+  "OwnRadioDto": {
+    "sample": {
+      "started": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnShelfDto": {
+    "sample": {
+      "source": "2026-12-25T10:00:00",
+      "name": "2026-12-25T10:00:00",
+      "order": "Name",
+      "albums": [
+        {
+          "id": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "artists": [
+            "2026-12-25T10:00:00"
+          ],
+          "year": "2026-12-25T10:00:00",
+          "artwork": "2026-12-25T10:00:00"
+        }
+      ]
+    },
+    "optional": [],
+    "nullable": [
+      ".albums.[].artwork"
+    ]
+  },
+  "OwnSongsDto": {
+    "sample": {
+      "songs": [
+        {
+          "album": {
+            "id": "2026-12-25T10:00:00",
+            "name": "2026-12-25T10:00:00"
+          },
+          "artists": [
+            {
+              "id": "2026-12-25T10:00:00",
+              "name": "2026-12-25T10:00:00"
+            }
+          ],
+          "duration": "2026-12-25T10:00:00",
+          "durationSeconds": 1,
+          "isAvailable": true,
+          "isExplicit": true,
+          "likeStatus": "2026-12-25T10:00:00",
+          "thumbnails": [
+            {
+              "height": 1,
+              "url": "2026-12-25T10:00:00",
+              "width": 1
+            }
+          ],
+          "title": "2026-12-25T10:00:00",
+          "videoId": "2026-12-25T10:00:00",
+          "videoType": "2026-12-25T10:00:00",
+          "category": "2026-12-25T10:00:00",
+          "feedbackTokens": {
+            "add": "2026-12-25T10:00:00",
+            "remove": "2026-12-25T10:00:00"
+          },
+          "resultType": "2026-12-25T10:00:00",
+          "year": "2026-12-25T10:00:00",
+          "views": "2026-12-25T10:00:00"
+        }
+      ],
+      "next": {
+        "offset": 1,
+        "limit": 1
+      }
+    },
+    "optional": [
+      ".songs.[].year",
+      ".songs.[].views"
+    ],
+    "nullable": [
+      ".songs.[].album",
+      ".songs.[].artists",
+      ".songs.[].artists.[].id",
+      ".songs.[].duration",
+      ".songs.[].durationSeconds",
+      ".songs.[].likeStatus",
+      ".songs.[].thumbnails",
+      ".songs.[].videoType",
+      ".songs.[].category",
+      ".songs.[].feedbackTokens",
+      ".songs.[].feedbackTokens.add",
+      ".songs.[].feedbackTokens.remove",
+      ".songs.[].resultType",
+      ".songs.[].year",
+      ".songs.[].views",
+      ".next"
+    ]
+  },
+  "OwnLibrarySourcesDto": {
+    "sample": {
+      "version": 1,
+      "sources": [
+        {
+          "id": "2026-12-25T10:00:00",
+          "name": "2026-12-25T10:00:00",
+          "lists": [
+            "Songs"
+          ],
+          "songOrders": [
+            "Name"
+          ],
+          "albumOrders": [
+            "Name"
+          ],
+          "needsLogin": true,
+          "scanning": true
+        }
+      ]
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "PlayOwnDto": {
+    "sample": {
+      "tracks": [
+        {
+          "album": {
+            "id": "2026-12-25T10:00:00",
+            "name": "2026-12-25T10:00:00"
+          },
+          "artists": [
+            {
+              "id": "2026-12-25T10:00:00",
+              "name": "2026-12-25T10:00:00"
+            }
+          ],
+          "duration": "2026-12-25T10:00:00",
+          "durationSeconds": 1,
+          "isAvailable": true,
+          "isExplicit": true,
+          "likeStatus": "2026-12-25T10:00:00",
+          "thumbnails": [
+            {
+              "height": 1,
+              "url": "2026-12-25T10:00:00",
+              "width": 1
+            }
+          ],
+          "title": "2026-12-25T10:00:00",
+          "videoId": "2026-12-25T10:00:00",
+          "videoType": "2026-12-25T10:00:00",
+          "category": "2026-12-25T10:00:00",
+          "feedbackTokens": {
+            "add": "2026-12-25T10:00:00",
+            "remove": "2026-12-25T10:00:00"
+          },
+          "resultType": "2026-12-25T10:00:00",
+          "year": "2026-12-25T10:00:00",
+          "views": "2026-12-25T10:00:00"
+        }
+      ],
+      "index": 1,
+      "name": "2026-12-25T10:00:00",
+      "from": "2026-12-25T10:00:00"
+    },
+    "optional": [
+      ".tracks.[].year",
+      ".tracks.[].views"
+    ],
+    "nullable": [
+      ".tracks.[].album",
+      ".tracks.[].artists",
+      ".tracks.[].artists.[].id",
+      ".tracks.[].duration",
+      ".tracks.[].durationSeconds",
+      ".tracks.[].likeStatus",
+      ".tracks.[].thumbnails",
+      ".tracks.[].videoType",
+      ".tracks.[].category",
+      ".tracks.[].feedbackTokens",
+      ".tracks.[].feedbackTokens.add",
+      ".tracks.[].feedbackTokens.remove",
+      ".tracks.[].resultType",
+      ".tracks.[].year",
+      ".tracks.[].views",
+      ".from"
+    ]
+  },
+  "PlayOwnPageDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "shuffled": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "RemoveOwnDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "seen": [
+        "2026-12-25T10:00:00"
+      ],
+      "isWhole": true,
+      "index": 1
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "ReorderOwnDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "seen": [
+        "2026-12-25T10:00:00"
+      ],
+      "wanted": [
+        "2026-12-25T10:00:00"
+      ]
+    },
+    "optional": [],
+    "nullable": []
   }
 }

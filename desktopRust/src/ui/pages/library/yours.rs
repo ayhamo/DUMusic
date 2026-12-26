@@ -60,6 +60,8 @@ use std::{rc::Rc, time::Duration};
 const MAX_WIDTH: f32 = 842.;
 /// The bar's row, collections, taste, canvases, what was used lately and the credit.
 pub(super) const ROWS: usize = 6;
+/// The one of them that the way to the user's own music stands in, over the taste.
+pub(super) const OWN: usize = 2; // fork
 /// What marks YouTube's own playlist of liked songs, which stands on top of the list.
 const PINNED: &str = "PIN";
 
@@ -183,6 +185,7 @@ impl LibraryPage {
                         .as_ref()
                         .filter(|(source, _)| source.read(cx).is_shown());
                     div()
+                        .child(page.own.clone()) // fork
                         .children(taste.map(|(source, _)| {
                             let card = div().px(px(10.)).pb(px(8.)).child(taste_card(source, cx));
                             Tipped::new("library_taste", card)

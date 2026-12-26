@@ -215,6 +215,11 @@ pub fn build(route: &Route, window: &mut Window, cx: &mut App) -> Option<AnyView
         return Some(page);
     }
     match route {
+        // fork: the user's own albums and artists have pages of their own
+        Route::Album(id) | Route::Artist(id) if id.starts_with("own:") => {
+            super::fork::build(&super::fork::Page::Own(id.clone()), window, cx)
+        }
+        // end fork
         Route::Home => {
             let session = cx.global::<Session>();
             let (preferences, offline, stopped) = (

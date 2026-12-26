@@ -11,6 +11,7 @@ mod settings;
 // own sources
 pub(crate) mod own;
 // own library
+pub(crate) mod own_library;
 // spotify
 pub mod spotify;
 // canvas
@@ -35,6 +36,9 @@ pub(crate) use settings::{GROUPS, group};
 pub enum Page {
     // own sources
     // own library
+    OwnLibrary,
+    /// An album, artist, playlist or genre by its key.
+    Own(String),
     // spotify
     SpotifyLists,
     /// `link` when `id` is the address of a public list.
@@ -60,6 +64,8 @@ pub(super) fn build(page: &Page, _window: &mut Window, cx: &mut App) -> Option<A
     match page {
         // own sources
         // own library
+        Page::OwnLibrary => Some(cx.new(own_library::OwnLibraryPage::new).into()),
+        Page::Own(id) => Some(cx.new(|cx| own_library::OwnPageView::new(id, cx)).into()),
         // spotify
         Page::SpotifyLists => Some(cx.new(spotify::SpotifyLists::new).into()),
         Page::SpotifyList { id, name, link } => {

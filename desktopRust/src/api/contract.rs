@@ -339,6 +339,14 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "AddonAnswerDto" => models::fork::addons::Answer, // fork
         "SongSourceDto" => models::fork::addons::SongSource, // fork
         "SavingDto" => models::fork::addons::Saving, // fork
+        "OwnLibrarySourcesDto" => models::fork::own_library::Sources, // fork
+        "OwnListDto" => models::fork::own_library::ListPart, // fork
+        "OwnPageDto" => models::fork::own_library::OwnPage, // fork
+        "OwnSongsDto" => models::fork::own_library::Songs, // fork
+        "OwnShelfDto" => models::fork::own_library::Shelf, // fork
+        "OwnHitsDto" => models::fork::own_library::Hits, // fork
+        "HomePartDto" => models::fork::own_library::HomePart, // fork
+        "OwnRadioDto" => models::fork::own_library::Radio, // fork
     }
 }
 
@@ -622,6 +630,14 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
     let endpoint = models::home::Endpoint::default();
     let patience = std::time::Duration::from_secs(3);
     let choice = models::fork::spotify::Choice::default(); // fork
+    // fork
+    let own = models::fork::own_library::Play {
+        tracks: vec![track()],
+        index: 0,
+        name: "name".into(),
+        from: Some("id".into()),
+    };
+    // end fork
     vec![
         told(|server| server.song(&card, "name".into())),
         told(|server| server.endpoint(endpoint, "name".into())),
@@ -651,6 +667,7 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
         told(|server| super::fork::spotify::preview(server, &choice)),
         told(|server| super::fork::spotify::turn_on(server, &choice)),
         // end fork
+        told(|server| super::fork::own_library::play(server, own)), // fork
     ]
 }
 

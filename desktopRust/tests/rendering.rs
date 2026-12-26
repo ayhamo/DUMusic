@@ -75,6 +75,7 @@ fn main() -> anyhow::Result<()> {
         ("artist", rendering_checks::library::an_artist),
         ("library-layout", rendering_checks::library::other_windows),
         ("library-page", rendering_checks::library_page::run),
+        ("own-library", rendering_checks::own_library::run), // fork
         ("settings", rendering_checks::settings::run),
         ("notifications", rendering_checks::notifications::run),
         ("app-log", rendering_checks::app_log::run),

@@ -87,6 +87,10 @@ data class OwnPage(
 /** A row of albums on Home. */
 data class OwnShelf(val source: String, val order: AlbumOrder, val albums: List<SourceAlbum>)
 
+/** A few of each, to stand above everything YouTube finds. */
+fun SearchHits.few(): List<OwnItem> =
+    artists.take(1).map { OwnItem.Artist(it) } + songs.take(4).map { OwnItem.Song(it) } + albums.take(2).map { OwnItem.Album(it) }
+
 /** Reads the user's sources the way the screens show them. Throws a [SourceException] when a source fails. */
 class OwnLibrary(
     /** What is kept offline of a source, and which of both to show now. */
@@ -139,9 +143,12 @@ class OwnLibrary(
             ItemKind.Song, ItemKind.Cover, ItemKind.Radio -> throw gone()
         }
 
+    /** A part of the songs of a playlist or a genre. */
+    suspend fun songs(key: SourceKey, page: Page): Listing<SourceSong> = songs(source(key), key, page)
+
     /** [page] with the next part of its songs. */
     suspend fun more(page: OwnPage): OwnPage {
-        val songs = songs(source(page.key), page.key, page.next ?: return page)
+        val songs = songs(page.key, page.next ?: return page)
         return page.copy(songs = page.songs + songs.items, next = songs.next)
     }
 

@@ -106,6 +106,16 @@ impl SearchPage {
         let data = kept(cx);
         let field = field(window, cx);
         let selection = cx.new(|_| Selection::new());
+        // fork
+        let own = data.read(cx).own.clone();
+        cx.observe(&own, |page: &mut Self, _, cx| {
+            if page.results.list.item_count() > 0 {
+                page.results.list.remeasure_items(0..1);
+            }
+            cx.notify();
+        })
+        .detach();
+        // end fork
         let changes = [
             cx.observe(&data, |_, _, cx| cx.notify()),
             cx.observe(&selection, |_, _, cx| cx.notify()),

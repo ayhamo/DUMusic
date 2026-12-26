@@ -100,6 +100,14 @@ impl CollectionHeader {
         self.subtitle = t!(your_playlist).into();
         self.meta(made)
     }
+    // fork
+    /// `text` under the title, which opens nothing.
+    pub fn plain(mut self, text: impl Into<SharedString>) -> Self {
+        self.yours = true;
+        self.subtitle = text.into();
+        self
+    }
+    // end fork
     pub fn on_back(mut self, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.back = Some(back_button(click));
         self

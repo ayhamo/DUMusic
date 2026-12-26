@@ -38,6 +38,10 @@ impl MadeForYou {
         shelf
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.mixes.is_empty()
+    }
+
     /// Asks again, for a Home that is loaded anew.
     pub fn read(&mut self, cx: &mut Context<Self>) {
         let Some(client) = session::client(cx) else {
@@ -45,9 +49,12 @@ impl MadeForYou {
         };
         let mixes = api::fork::spotify::mixes(&client);
         self.asking = cx.spawn(async move |shelf, cx| {
-            let mixes = mixes.await.map(|mixes| mixes.lists).unwrap_or_default();
+            // Without an answer the ones from before stay.
+            let Ok(mixes) = mixes.await else {
+                return;
+            };
             let _ = shelf.update(cx, |shelf, cx| {
-                shelf.mixes = mixes;
+                shelf.mixes = mixes.lists;
                 cx.notify();
             });
         });
@@ -63,7 +70,6 @@ impl Render for MadeForYou {
         let cards = mixes.map(|(at, mix)| card(("spotify-mix", at), mix, cx));
         div()
             .w_full()
-            .px(px(15.))
             .pb(px(8.))
             .child(SectionHeader::new(
                 "spotify-mixes-title",
