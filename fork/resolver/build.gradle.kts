@@ -24,7 +24,8 @@ kotlin {
             implementation(libs.okio)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
-            implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+            // The commit Metrolist 14.2.1 ships; there is no release after v0.14.0.
+            implementation("com.github.MetrolistGroup.innertubex:innertubex:c49be6d7f7e00763bbe2879e0e16c0ef01ab3b2e")
         }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)

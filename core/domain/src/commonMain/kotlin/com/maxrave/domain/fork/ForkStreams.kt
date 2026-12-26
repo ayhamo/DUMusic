@@ -32,6 +32,8 @@ data class ForkStream(
     val mimeType: String,
     val bitrate: Int,
     val loudnessDb: Double?,
+    /** When the link stops working, on this device's clock even when that is wrong. Null when not known. */
+    val expiresAtSeconds: Long? = null,
 )
 
 fun interface ForkStreamSource {

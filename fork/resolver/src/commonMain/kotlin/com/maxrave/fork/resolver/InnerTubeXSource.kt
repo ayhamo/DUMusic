@@ -166,6 +166,7 @@ object InnerTubeXSource : ForkStreamSource {
                             .joinToString("; "),
                     bitrate = found.bitrate ?: 0,
                     loudnessDb = found.loudnessDb,
+                    expiresAtSeconds = found.expiresAt?.epochSeconds,
                 )
             }
             Logger.w(TAG, "${request.videoId}: ${found.profileId} gave a link that does not serve")
@@ -200,8 +201,8 @@ object InnerTubeXSource : ForkStreamSource {
 
     /**
      * Whether [url] serves bytes past its first megabyte. Some clients' links stop there with a 403,
-     * about a minute into the song, and look fine until then. Asked without that client's headers,
-     * because the players send none.
+     * about a minute into the song, and look fine until then. InnerTubeX checks this for SABR only,
+     * which we don't use. Asked without that client's headers, because the players send none.
      */
     private suspend fun serves(url: String): Boolean =
         try {

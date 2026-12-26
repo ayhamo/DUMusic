@@ -77,7 +77,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 
 ## YouTube playback (`fork/resolver`)
 
-- `fork/resolver`: InnerTubeX 0.14.0 from JitPack (Android and JVM; iOS keeps SimpMusic's own way). Raise that version when YouTube changes something.
+- `fork/resolver`: InnerTubeX at commit c49be6d7 (after 0.14.0, the one Metrolist 14.2.1 ships) from JitPack (Android and JVM; iOS keeps SimpMusic's own way). Raise that version when YouTube changes something.
 - `core/domain/.../fork/`: the rules, with tests. `ForkWays` remembers what failed for a song, `ForkRecovery` counts retries, `ForkSkipLimit` limits skips. The last two follow Metrolist (GPL-3.0).
 - `core/service/kotlinYtmusicScraper/.../ForkPlayer.kt`: puts our link into SimpMusic's player response.
 - Order for one song: one InnerTubeX client (two when signed in), then PipePipe on the device, pipepipe.dev, BravePipe. Video pictures, casting and iOS go straight to SimpMusic's own way.

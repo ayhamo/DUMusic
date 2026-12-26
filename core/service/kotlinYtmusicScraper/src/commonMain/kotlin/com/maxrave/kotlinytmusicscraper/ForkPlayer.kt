@@ -114,7 +114,8 @@ internal fun forkResponse(
             }
         }
     val formats = if (listed.any { it.itag == stream.itag }) listed else listed + stream.asFormat(length)
-    val expires = Regex("[?&]expire=(\\d+)").find(stream.url)?.groupValues?.get(1)?.toLongOrNull()
+    // The link itself names YouTube's time, which a wrong device clock would misread.
+    val expires = stream.expiresAtSeconds ?: Regex("[?&]expire=(\\d+)").find(stream.url)?.groupValues?.get(1)?.toLongOrNull()
     return response.copy(
         playabilityStatus = PlayerResponse.PlayabilityStatus(status = "OK", reason = null),
         playerConfig =

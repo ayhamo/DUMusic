@@ -85,6 +85,9 @@ class ForkPlayerTest {
         val format = answer.streamingData!!.adaptiveFormats.single()
         assertEquals("OK", answer.playabilityStatus.status)
         assertEquals(600, answer.streamingData.expiresInSeconds)
+        // A device clock a day ahead: the link's own time looks long past, the resolver's does not.
+        val ahead = forkResponse(refused, stream.copy(expiresAtSeconds = 88_000), nowSeconds = 87_400)
+        assertEquals(600, ahead.streamingData!!.expiresInSeconds)
         assertEquals(4000L, format.contentLength)
         assertTrue(format.isAudio)
         assertEquals(-7.5, answer.playerConfig?.audioConfig?.loudnessDb)

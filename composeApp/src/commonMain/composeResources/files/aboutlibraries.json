@@ -3754,7 +3754,7 @@
         },
         {
             "uniqueId": "com.github.MetrolistGroup.innertubex:innertubex",
-            "artifactVersion": "v0.14.0",
+            "artifactVersion": "c49be6d7f7e00763bbe2879e0e16c0ef01ab3b2e",
             "name": "InnerTubeX",
             "description": "Extended Android and JVM Kotlin Multiplatform client for YouTube's InnerTube APIs, SABR audio/video, and player cipher deobfuscation.",
             "website": "https://github.com/MetrolistGroup/innertubex",
