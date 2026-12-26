@@ -14,15 +14,17 @@ SimpMusic's own credits stay where SimpMusic has them: in its source files, in t
 
 | Work | Licence | Used for |
 |---|---|---|
-| [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTubeX, the library that finds YouTube's audio. Adapted code: shrinking small covers on the PC, matching a song with its Spotify canvas, the sides of singers in lyrics, the limit on skipped songs, and waiting when YouTube limits an import |
+| [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTubeX, the library that finds YouTube's audio. Adapted code: matching a song with its Spotify canvas, the sides of singers in lyrics, the limit on skipped songs, and waiting when YouTube limits an import |
 | [AutoMix](https://github.com/heydavidf/automix) by heydavidf | AGPL-3.0 | The base of "Mix on the beat" |
 | [Beat This!](https://github.com/CPJKU/beat_this) | MIT, `licenses/beat_this-MIT.txt` | The model that finds a song's beats; ships in the app |
 | [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD) by FireRedTeam | Apache-2.0, `licenses/fireredvad-Apache-2.0.txt` | The model that finds a song's vocals (`pretrained_models/onnx_models/fireredvad_aed.onnx`, unchanged); ships in the app |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT, `licenses/onnxruntime-MIT.txt` | Runs both models |
 | [Essentia](https://github.com/MTG/essentia) | AGPL-3.0 | The method that finds a song's key |
 | [Prism](https://github.com/Yigder/Prism) | GPL-3.0 | Adapted code: canvas from music videos, checking word times in lyrics, matching Spotify songs, and closing the database safely |
+| [YouLyPlus](https://github.com/ibratabian17/YouLyPlus) by Ibra Al Tabian, its versions before 2026-11-23 | MIT, `licenses/YouLyPlus-MIT.txt` | Adapted code: the sides of singers in lyrics |
+| [Coil](https://github.com/coil-kt/coil) | Apache-2.0, `licenses/coil-Apache-2.0.txt` | Adapted code: shrinking small covers on the PC |
 | [smbj](https://github.com/hierynomus/smbj) | Apache-2.0, `licenses/smbj-Apache-2.0.txt` | Reads Windows shares |
 | [mbassador](https://github.com/bennidi/mbassador) by Benjamin Diedrichsen | MIT, `licenses/mbassador-MIT.txt` | Used by smbj |
 | [Jellyfin Kotlin SDK](https://github.com/jellyfin/jellyfin-sdk-kotlin) | LGPL-3.0, `licenses/jellyfin-sdk-LGPL-3.0.txt` | Talks to Jellyfin servers |
 
-Our files with code adapted from Metrolist or Prism say so beside that code.
+Our files with code adapted from Metrolist, Prism, YouLyPlus or Coil say so beside that code.

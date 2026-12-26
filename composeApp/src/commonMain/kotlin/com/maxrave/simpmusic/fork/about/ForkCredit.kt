@@ -24,9 +24,11 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.fork_added
 import simpmusic.composeapp.generated.resources.fork_added_analysis
 import simpmusic.composeapp.generated.resources.fork_added_automix
+import simpmusic.composeapp.generated.resources.fork_added_coil
 import simpmusic.composeapp.generated.resources.fork_added_metrolist
 import simpmusic.composeapp.generated.resources.fork_added_prism
 import simpmusic.composeapp.generated.resources.fork_added_sources
+import simpmusic.composeapp.generated.resources.fork_added_youlyplus
 import simpmusic.composeapp.generated.resources.fork_based_on
 import simpmusic.composeapp.generated.resources.fork_modified
 
@@ -58,6 +60,8 @@ private val ADDED =
         Work("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime", Res.string.fork_added_analysis),
         Work("Essentia", "AGPL-3.0", "https://github.com/MTG/essentia", Res.string.fork_added_analysis),
         Work("Prism", "GPL-3.0", "https://github.com/Yigder/Prism", Res.string.fork_added_prism),
+        Work("YouLyPlus", "MIT", "https://github.com/ibratabian17/YouLyPlus", Res.string.fork_added_youlyplus),
+        Work("Coil", "Apache-2.0", "https://github.com/coil-kt/coil", Res.string.fork_added_coil),
         Work("smbj", "Apache-2.0", "https://github.com/hierynomus/smbj", Res.string.fork_added_sources),
         Work("mbassador", "MIT", "https://github.com/bennidi/mbassador", Res.string.fork_added_sources),
         Work("Jellyfin Kotlin SDK", "LGPL-3.0", "https://github.com/jellyfin/jellyfin-sdk-kotlin", Res.string.fork_added_sources),

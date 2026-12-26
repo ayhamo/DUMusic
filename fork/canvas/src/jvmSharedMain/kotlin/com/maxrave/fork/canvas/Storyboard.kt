@@ -7,7 +7,7 @@
  */
 package com.maxrave.fork.canvas
 
-/** YouTube's preview pictures: sheets of small frames, one every [intervalMs]. Follows Prism's Storyboard (GPL-3.0), changed for DUMusic, 2026. */
+/** YouTube's preview pictures: sheets of small frames, one every [intervalMs]. */
 internal data class Storyboard(
     private val url: String,
     private val level: Int,

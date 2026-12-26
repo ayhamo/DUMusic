@@ -31,7 +31,8 @@ internal data class Singer(
 /**
  * A side per line, null without a singer. The first singer stands on the left and the side changes each time
  * the singer does; a group is centred.
- * Follows Metrolist's LyricsUtils (GPL-3.0), changed for DUMusic, 2026.
+ * Follows Metrolist's LyricsUtils (GPL-3.0) and YouLyPlus, where the sides come from (https://github.com/ibratabian17/YouLyPlus,
+ * © 2025 Ibra Al Tabian, MIT: its versions before 2026-11-23, see licenses/YouLyPlus-MIT.txt), changed for DUMusic, 2026.
  */
 internal fun assignSides(singers: List<Singer?>): List<LineSide?> {
     var last: Singer? = null
