@@ -139,6 +139,8 @@ private fun ListenTogetherState.toDomain() =
         isPlaying = isPlaying,
         position = position,
         waitingFor = waitingFor,
+        entry = entry, // fork
+        takingOver = takingOver, // fork
         pendingJoinCode = pendingJoinCode,
         error = error,
     )

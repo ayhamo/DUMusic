@@ -69,7 +69,7 @@ val listenTogetherModule =
         single(createdAtStart = true) {
             ListenTogetherPlaybackBridge(
                 repository = get(),
-                session = get(),
+                session = get<ListenTogetherSession>(), // fork: the bridge asks for RoomCommands
                 handler = get(),
                 scope = get<CoroutineScope>(named(Config.SERVICE_SCOPE)),
             ).also { it.start() }

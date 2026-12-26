@@ -83,12 +83,19 @@ data class ListenTogetherRoom(
     val position: Long = 0L,
     /** Non-empty while the room is held at the buffer barrier. */
     val waitingFor: List<String> = emptyList(),
+    /** fork: goes up whenever the room has to be taken in anew: entered, back after a drop, or our role changed. */
+    val entry: Int = 0, // fork
+    /** fork: we were made host and don't play the room's song yet, so nothing of ours may go out. */
+    val takingOver: Boolean = false, // fork
     /** The code we asked to join and have not heard back about. */
     val pendingJoinCode: String? = null,
     val error: String? = null,
 ) {
     val inRoom: Boolean get() = roomCode != null
     val isConnected: Boolean get() = connection is RoomConnection.Connected
+
+    /** fork: what this device plays is what the room plays. */
+    val leads: Boolean get() = inRoom && isHost && !takingOver // fork
 
     /** Names, not ids — "Waiting for Long" is the only useful phrasing of the barrier. */
     val waitingForNames: List<String>

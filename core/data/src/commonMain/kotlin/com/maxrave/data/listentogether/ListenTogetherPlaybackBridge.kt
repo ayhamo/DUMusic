@@ -20,7 +20,12 @@
 package com.maxrave.data.listentogether
 
 import com.maxrave.common.MERGING_DATA_TYPE
+import com.maxrave.data.fork.HostTakeover // fork
+import com.maxrave.data.fork.holds // fork
+import com.maxrave.data.fork.songs // fork
+import com.maxrave.data.fork.toTrack // fork
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.listentogether.ListenTogetherRoom // fork
 import com.maxrave.domain.data.model.listentogether.RoomTrack
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericMediaMetadata
@@ -31,19 +36,24 @@ import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.logger.Logger
 import kotlin.math.abs
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException // fork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest // fork
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex // fork
+import kotlinx.coroutines.sync.withLock // fork
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.simpmusic.listentogether.ListenTogetherSession
 import org.simpmusic.listentogether.PlaybackActions
+import org.simpmusic.listentogether.RoomCommands // fork
 import org.simpmusic.listentogether.TrackInfo
+import kotlin.coroutines.CoroutineContext // fork
 
 private const val PLAY_SETTLE_TIMEOUT_MS = 2_000L
 
@@ -57,6 +67,7 @@ private data class RoomSnapshot(
     val isPlaying: Boolean,
     val position: Long,
     val queueIds: List<String>,
+    val entry: Int, // fork: the same state counts again after a drop
 )
 
 /**
@@ -84,10 +95,23 @@ class ListenTogetherPlaybackBridge(
      * `sendPlaybackAction` on the domain interface would drag Metrolist's schema into domain.
      */
     private val repository: ListenTogetherRepository,
-    private val session: ListenTogetherSession,
+    private val session: RoomCommands, // fork: was ListenTogetherSession
     private val handler: MediaPlayerHandler,
     private val scope: CoroutineScope,
+    private val main: CoroutineContext = Dispatchers.Main, // fork: tests have no main thread
+    loadTimeoutMs: Long = 10_000L, // fork
 ) {
+    private val takeover = HostTakeover(handler, session, main, loadTimeoutMs) // fork
+
+    /** fork: a guest's last load and the new host's first one must not mix. */
+    private val playerLock = Mutex() // fork
+
+    /** fork: the last room entry a guest applied. */
+    private var appliedEntry = 0 // fork
+
+    /** fork: this guest paused while the room plays on; coming back after a drop doesn't start them again. */
+    private var pausedHere = false // fork
+
     private var started = false
     private var applyingRemote = false
     private var lastPublishedTrackId: String? = null
@@ -129,9 +153,10 @@ class ListenTogetherPlaybackBridge(
             .map { it.inRoom }
             .distinctUntilChanged()
             .collect { inRoom ->
-                withContext(Dispatchers.Main) { handler.player.crossfadeSuppressed = inRoom }
+                withContext(main) { handler.player.crossfadeSuppressed = inRoom } // fork: main
                 if (!inRoom) {
                     lastRoomPlaying = false
+                    pausedHere = false // fork
                 } else if (!repository.room.value.isHost) {
                     // Ask for the live position the moment we are in. The state pushed on join
                     // carries the position as of the host's LAST command, which can be minutes old
@@ -161,9 +186,11 @@ class ListenTogetherPlaybackBridge(
                 val room = repository.room.value
                 if (!room.inRoom || room.isHost || applyingRemote) return@collect
                 if (!locallyPlaying) {
+                    pausedHere = room.isPlaying && !handler.player.playWhenReady // fork
                     Logger.i(TAG, "Guest paused locally — leaving the room running")
                     return@collect
                 }
+                pausedHere = false // fork
                 Logger.i(TAG, "Guest resumed — asking the server where the room is")
                 repository.requestSync()
             }
@@ -181,15 +208,28 @@ class ListenTogetherPlaybackBridge(
                     isPlaying = it.isPlaying,
                     position = it.position,
                     queueIds = it.queue.map { t -> t.id },
+                    entry = it.entry, // fork
                 ) to (it.inRoom && !it.isHost)
             }
             .distinctUntilChanged()
             .collect { (snapshot, shouldFollow) ->
                 if (!shouldFollow) return@collect
-                val (track, isPlaying, position, queueIds) = snapshot
+                val (track, isPlaying, position, queueIds, entry) = snapshot // fork: entry
                 Logger.i(TAG, "Room says: track=${track?.id} playing=$isPlaying pos=$position queue=${queueIds.size}")
+                playerLock.lock() // fork: until the finally below
                 applyingRemote = true
                 try {
+                    // fork: made host, or left, while waiting for the lock
+                    val room = repository.room.value
+                    if (!room.inRoom || room.isHost || room.entry != entry) return@collect
+                    // fork: after a change of role or a drop the player may hold anything
+                    val fresh = entry != appliedEntry
+                    appliedEntry = entry
+                    if (fresh) {
+                        val held = withContext(main) { handler.player.holds(room.songs()) }
+                        lastAppliedTrackId = if (held) track?.id else null
+                        if (held) lastAppliedQueueIds = queueIds
+                    }
                     // Rebuild when the track changes OR when the queue behind it does — the queue
                     // can legitimately arrive while the same track keeps playing.
                     val queueChanged = queueIds != lastAppliedQueueIds
@@ -200,8 +240,11 @@ class ListenTogetherPlaybackBridge(
                     // the guest sat silent on next, prev AND end-of-song alike. Carry the room's
                     // previous intent across the change; a real pause arrives as its own command,
                     // with the track unchanged, and is applied normally.
-                    val playing = if (trackChanged && !isPlaying) lastRoomPlaying else isPlaying
-                    lastRoomPlaying = playing
+                    // fork: a state taken in anew means what it says
+                    val roomPlaying = if (trackChanged && !isPlaying && !fresh) lastRoomPlaying else isPlaying
+                    lastRoomPlaying = roomPlaying
+                    val playing = roomPlaying && !(fresh && pausedHere)
+                    if (playing) pausedHere = false
                     if (trackChanged && track != null) {
                         val sameTrack = track.id == lastAppliedTrackId
                         lastAppliedTrackId = track.id
@@ -228,6 +271,7 @@ class ListenTogetherPlaybackBridge(
                     Logger.e(TAG, "Failed to apply remote state: ${e.message}")
                 } finally {
                     applyingRemote = false
+                    playerLock.unlock() // fork
                 }
             }
     }
@@ -235,7 +279,7 @@ class ListenTogetherPlaybackBridge(
     private suspend fun applyTransport(
         isPlaying: Boolean,
         position: Long,
-    ) = withContext(Dispatchers.Main) {
+    ) = withContext(main) { // fork: main
         // Correct the position for however long the command spent in flight; ServerClock falls back
         // to the raw value whenever it is not calibrated yet.
         val corrected = session.positionAt(position, isPlaying)
@@ -282,17 +326,13 @@ class ListenTogetherPlaybackBridge(
         keepPosition: Long = 0L,
         playWhenReady: Boolean,
     ) {
-        val roomQueue = repository.room.value.queue
         // Metrolist's canonicalPlaybackQueue: the current track leads, upcoming follows, no dupes.
-        val ordered =
-            (listOf(info) + roomQueue.filter { it.id != info.id })
-                .filter { it.id.isNotBlank() }
-                .distinctBy { it.id }
+        val ordered = repository.room.value.copy(currentTrack = info).songs() // fork: moved to songs()
         Logger.i(TAG, "Guest loading ${info.id} (${info.title}) + ${ordered.size - 1} upcoming")
 
         // Dispatchers.Main is mandatory, not tidiness: Media3 throws if the player is touched off
         // the main thread, and the bridge runs on the service scope (Default).
-        withContext(Dispatchers.Main) {
+        withContext(main) { // fork: main
             handler.clearMediaItems()
             handler.addMediaItem(ordered.first().toRoomMediaItem(), playWhenReady = playWhenReady)
             val rest = ordered.drop(1)
@@ -336,9 +376,95 @@ class ListenTogetherPlaybackBridge(
      */
     private suspend fun publishCurrentStateOnJoin() {
         repository.room
-            .map { it.inRoom && it.isHost }
+            // fork: was only whether we host. A new entry as host is a room just made, a drop that
+            // swallowed what we sent, or a room somebody else led until now.
+            .map { if (it.inRoom && it.isHost) it.entry else null }
             .distinctUntilChanged()
-            .collect { isHosting -> if (isHosting) publishSnapshot() }
+            .collectLatest { entry ->
+                val room = repository.room.value
+                when {
+                    entry == null -> Unit
+                    room.leads -> publishToRoom(room)
+                    else ->
+                        repository.room
+                            .map { it.currentTrack?.id }
+                            .distinctUntilChanged()
+                            .collectLatest { takeOver() }
+                }
+            }
+    }
+
+    /**
+     * fork: a new host takes in the room's song and position first and only then leads, so the room
+     * doesn't jump to what this device played before. The idea is Metrolist's (GPL-3.0).
+     *
+     * No song is sent when that works: the room already is where we are. A host who did something
+     * else meanwhile (another song, pause) meant it, and that is published.
+     */
+    private suspend fun takeOver() {
+        val room = repository.room.value
+        if (!room.isHost || !room.takingOver) return
+        pausedHere = false
+        lastPublishedTrackId = room.currentTrack?.id
+        takeover.awaitSong(room) { playerLock.withLock { loadRoomAsHost(room) } }
+
+        val now = repository.room.value
+        val asLoaded = withContext(main) { handler.player.playWhenReady } == room.isPlaying
+        if (now.currentTrack != null && handler.nowPlaying.value?.mediaId == now.currentTrack?.id && asLoaded) {
+            try {
+                lineUp(now)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e(TAG, "Failed to line up with the room: ${e.message}")
+            }
+            session.finishTakeover(room.entry)
+        } else {
+            session.finishTakeover(room.entry)
+            publishToRoom(now)
+        }
+    }
+
+    /** fork: without the server's clock a playing room's position is that of its last command, so we stay where we are. */
+    private suspend fun lineUp(room: ListenTogetherRoom) {
+        val known = !room.isPlaying || session.clockKnown
+        applyTransport(room.isPlaying, if (known) room.position else handler.player.currentPosition)
+    }
+
+    /** fork: also makes the room's queue the player's own, which a guest's isn't. */
+    private suspend fun loadRoomAsHost(room: ListenTogetherRoom) {
+        val track = room.currentTrack ?: return
+        val songs = room.songs()
+        val held =
+            withContext(main) {
+                val held = handler.player.holds(songs)
+                val order =
+                    if (held) {
+                        val byId = songs.associateBy { it.id }
+                        handler.player.getCurrentMediaTimeLine().mapNotNull { byId[it.mediaId] }
+                    } else {
+                        songs
+                    }
+                handler.setQueueData(QueueData.Data(listTracks = order.map { it.toTrack() }, firstPlayedTrack = track.toTrack()))
+                held
+            }
+        if (held) {
+            lineUp(room)
+        } else {
+            playTrack(track, keepPosition = session.positionAt(room.position, room.isPlaying), playWhenReady = room.isPlaying)
+        }
+    }
+
+    /** fork: a song the room already has isn't sent as a new one, which would start it over for everybody. */
+    private fun publishToRoom(room: ListenTogetherRoom) {
+        val playing = handler.nowPlaying.value?.mediaId
+        if (playing != null && playing == room.currentTrack?.id) {
+            lastPublishedTrackId = playing
+            publishTransport()
+            publishQueue()
+        } else {
+            publishSnapshot()
+        }
     }
 
     /**
@@ -353,7 +479,7 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { count ->
                 val state = repository.room.value
-                if (state.inRoom && state.isHost && count > 1) publishSnapshot()
+                if (state.leads && count > 1) publishSnapshot() // fork: leads
             }
     }
 
@@ -364,7 +490,7 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { ids ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote || ids.isEmpty()) return@collect
+                if (!state.leads || applyingRemote || ids.isEmpty()) return@collect // fork: leads
                 publishQueue()
             }
     }
@@ -392,13 +518,17 @@ class ListenTogetherPlaybackBridge(
         )
         // A second command, because change_track alone does not say whether it is running —
         // the server explicitly sets IsPlaying=false on a track change.
+        publishTransport() // fork: its own function
+        Logger.i(TAG, "Published current state to the room: ${item.mediaId}")
+    }
+
+    private fun publishTransport() { // fork
         session.sendPlaybackAction(
             action = if (handler.player.playWhenReady) PlaybackActions.PLAY else PlaybackActions.PAUSE,
             trackId = "",
             position = handler.player.currentPosition,
             trackInfo = null,
         )
-        Logger.i(TAG, "Published current state to the room: ${item.mediaId}")
     }
 
     private suspend fun publishTrackChangesAsHost() {
@@ -407,7 +537,7 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged { old, new -> old.mediaId == new.mediaId }
             .collect { item ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+                if (!state.leads || applyingRemote) return@collect // fork: leads
                 if (item.mediaId == lastPublishedTrackId) return@collect
                 lastPublishedTrackId = item.mediaId
                 Logger.i(TAG, "Host publishing track change: ${item.mediaId}")
@@ -459,7 +589,7 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { isPlaying ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+                if (!state.leads || applyingRemote) return@collect // fork: leads
                 // A host that merely buffers reports isPlaying=false, indistinguishable from a
                 // user pause — and publishing it stops the WHOLE room on one device's hiccup.
                 // playWhenReady carries the intent, so a dip where the two disagree is not news.
@@ -501,7 +631,7 @@ class ListenTogetherPlaybackBridge(
             lastAt = now
 
             val state = repository.room.value
-            if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+            if (!state.leads || applyingRemote) return@collect // fork: leads
             if (previousAt == 0L) return@collect
 
             val elapsed = now - previousAt

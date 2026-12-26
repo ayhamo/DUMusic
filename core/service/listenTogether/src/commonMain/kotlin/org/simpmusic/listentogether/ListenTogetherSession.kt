@@ -91,6 +91,10 @@ data class ListenTogetherState(
     val waitingFor: List<String> = emptyList(),
     /** Server time the last transport command was captured at; 0 when unknown. */
     val lastActionServerTime: Long = 0L,
+    /** fork: goes up whenever the room has to be taken in anew: entered, back after a drop, or our role changed. */
+    val entry: Int = 0, // fork
+    /** fork: we were made host and don't play the room's song yet, so nothing of ours may go out. */
+    val takingOver: Boolean = false, // fork
     /**
      * The code we asked to join and have not heard back about.
      *
@@ -122,13 +126,16 @@ data class ListenTogetherState(
 class ListenTogetherSession(
     private val client: ListenTogetherClient,
     dispatcher: CoroutineContext = Dispatchers.Default,
-) : CoroutineScope {
+) : CoroutineScope, RoomCommands { // fork: RoomCommands
     override val coroutineContext: CoroutineContext = SupervisorJob() + dispatcher
 
     private val _state = MutableStateFlow(ListenTogetherState())
     val state: StateFlow<ListenTogetherState> = _state.asStateFlow()
 
     private var pump: Job? = null
+
+    /** fork: the last [ListenTogetherState.entry] given out. Kept here, because leaving resets the state. */
+    private var entries = 0 // fork
 
     /** Host-side conveniences from settings; both default off, matching the design's toggles. */
     var autoApproveJoins: Boolean = false
@@ -229,17 +236,16 @@ class ListenTogetherSession(
      * SERVER's clock rather than its own. Sending 0 (an uncalibrated clock) is safe — the receiver
      * treats it as "unknown" and uses the raw position.
      */
-    fun sendPlaybackAction(
+    override fun sendPlaybackAction( // fork: override
         action: String,
         trackId: String,
         position: Long,
         trackInfo: TrackInfo?,
-        queue: List<TrackInfo> = emptyList(),
-        queueTitle: String = "",
+        queue: List<TrackInfo>, // fork: the defaults are in RoomCommands
+        queueTitle: String, // fork
     ) = launch {
         if (isOwnSong(trackId)) return@launch // fork: nobody else in the room has it
-        client.send(
-            MessageTypes.PLAYBACK_ACTION,
+        sendAsHost( // fork: was client.send(MessageTypes.PLAYBACK_ACTION, …)
             PlaybackActionPayload(
                 action = action,
                 trackId = trackId,
@@ -257,12 +263,11 @@ class ListenTogetherSession(
     }
 
     /** Publishes the whole queue. Host only; guests take the host's order verbatim. */
-    fun sendQueue(
+    override fun sendQueue( // fork: override
         tracks: List<TrackInfo>,
         queueTitle: String,
     ) = launch {
-        client.send(
-            MessageTypes.PLAYBACK_ACTION,
+        sendAsHost( // fork: was client.send(MessageTypes.PLAYBACK_ACTION, …)
             PlaybackActionPayload(
                 action = PlaybackActions.SYNC_QUEUE,
                 queue = tracks.filterNot { isOwnSong(it.id) }, // fork
@@ -272,8 +277,23 @@ class ListenTogetherSession(
         )
     }
 
+    /**
+     * fork: sends a command and remembers it as the room's state. Nothing promises that the server
+     * repeats our own commands to us, and a host who hands the room over would then follow a song
+     * from before their own time as host.
+     */
+    private suspend fun sendAsHost(command: PlaybackActionPayload) {
+        _state.update { if (it.inRoom && it.isHost) it.after(command) else it }
+        client.send(MessageTypes.PLAYBACK_ACTION, command)
+    }
+
+    override val clockKnown: Boolean get() = client.serverNow() != null // fork
+
+    /** fork: the new host plays the room's song, or started one of their own. A later [entry] has its own takeover. */
+    override fun finishTakeover(entry: Int) = _state.update { if (it.entry == entry) it.copy(takingOver = false) else it }
+
     /** See `ServerClock.positionAt` — corrects a room position for time spent in flight. */
-    fun positionAt(
+    override fun positionAt( // fork: override
         position: Long,
         isPlaying: Boolean,
     ): Long = client.positionAt(position, _state.value.lastActionServerTime, isPlaying)
@@ -291,7 +311,7 @@ class ListenTogetherSession(
         }
 
     /** Answers the buffer barrier for [trackId]; until every member does, nobody hears anything. */
-    fun reportBufferReady(trackId: String) =
+    override fun reportBufferReady(trackId: String) = // fork: override
         launch { client.send(MessageTypes.BUFFER_READY, BufferReadyPayload(trackId = trackId)) }
 
     fun clearError() = _state.update { it.copy(error = null) }
@@ -304,12 +324,16 @@ class ListenTogetherSession(
     private fun dropSuggestion(id: String) =
         _state.update { s -> s.copy(suggestions = s.suggestions.filterNot { it.suggestionId == id }) }
 
-    private fun onEvent(event: ListenTogetherEvent) {
+    internal fun onEvent(event: ListenTogetherEvent) {
         when (event) {
             is ListenTogetherEvent.Connected ->
                 _state.update { it.copy(connection = ConnectionState.Connected(event.serverVersion)) }
 
-            is ListenTogetherEvent.ClockReady -> Unit
+            // fork: a guest who came in before this was placed without the time gone by since the last command.
+            is ListenTogetherEvent.ClockReady -> {
+                val entry = ++entries
+                _state.update { if (it.inRoom && !it.isHost) it.copy(entry = entry) else it }
+            }
 
             is ListenTogetherEvent.Disconnected ->
                 _state.update {
@@ -333,11 +357,14 @@ class ListenTogetherSession(
         when (type) {
             MessageTypes.ROOM_CREATED -> {
                 val p = payload as? RoomCreatedPayload ?: return
+                val entry = ++entries // fork
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
                         selfUserId = p.userId,
                         isHost = true,
+                        entry = entry, // fork
+                        takingOver = false, // fork
                         // The server sends no member list for a brand-new room: the host is alone
                         // in it, and USER_JOINED carries everyone who arrives afterwards.
                         members = listOf(RoomMember(p.userId, pendingUsername, isHost = true, isConnected = true)),
@@ -350,6 +377,7 @@ class ListenTogetherSession(
                 // Ask for the current state explicitly: JoinApproved carries whatever the server
                 // last heard, which is nothing at all if the host has not issued a command yet.
                 launch { client.send(MessageTypes.REQUEST_SYNC, null) }
+                val entry = ++entries // fork
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
@@ -361,6 +389,9 @@ class ListenTogetherSession(
                         currentTrack = p.state?.currentTrack,
                         isPlaying = p.state?.isPlaying ?: false,
                         position = p.state?.position ?: 0L,
+                        lastActionServerTime = p.state?.lastUpdate ?: 0L, // fork
+                        entry = entry, // fork
+                        takingOver = false, // fork
                     )
                 }
             }
@@ -416,13 +447,22 @@ class ListenTogetherSession(
 
             MessageTypes.HOST_CHANGED -> {
                 val p = payload as? HostChangedPayload ?: return
+                val wasHost = _state.value.isHost // fork
+                val entry = ++entries // fork
                 _state.update { s ->
+                    val isHost = p.newHostId == s.selfUserId // fork
+                    val changed = isHost != s.isHost // fork
                     s.copy(
-                        isHost = p.newHostId == s.selfUserId,
+                        isHost = isHost, // fork
                         members = s.members.map { it.copy(isHost = it.userId == p.newHostId) },
+                        entry = if (changed) entry else s.entry, // fork
+                        takingOver = if (changed) isHost else s.takingOver, // fork
                     )
                 }
+                if (wasHost && !_state.value.isHost) requestSync() // fork
             }
+
+            MessageTypes.RECONNECTED -> onReconnected(payload as? ReconnectedPayload ?: return) // fork
 
             MessageTypes.KICKED ->
                 _state.value =
@@ -454,26 +494,15 @@ class ListenTogetherSession(
                         // Only replace the queue when the server actually sent one — sync_state
                         // with an empty queue means "nothing to say", not "the queue is empty".
                         queue = p.queue.ifEmpty { it.queue },
+                        // fork: belongs to the position; with the last command's time a guest landed too far on
+                        lastActionServerTime = p.lastUpdate,
                     )
                 }
             }
 
             MessageTypes.SYNC_PLAYBACK, MessageTypes.PLAYBACK_ACTION -> {
                 val p = payload as? PlaybackActionPayload ?: return
-                _state.update {
-                    it.copy(
-                        currentTrack = p.trackInfo ?: it.currentTrack,
-                        isPlaying =
-                            when (p.action) {
-                                PlaybackActions.PAUSE -> false
-                                PlaybackActions.PLAY -> true
-                                else -> it.isPlaying
-                            },
-                        position = if (p.action == PlaybackActions.SYNC_QUEUE) it.position else p.position,
-                        queue = p.queue.ifEmpty { it.queue },
-                        lastActionServerTime = p.capturedAtServerTime,
-                    )
-                }
+                _state.update { it.after(p) } // fork: the copy moved to after(), a host's own commands use it too
             }
 
             MessageTypes.SUGGESTION_RECEIVED -> {
@@ -508,12 +537,81 @@ class ListenTogetherSession(
     }
 
     /**
+     * fork: back in the room after a drop. Everything sent meanwhile was missed, so the state that
+     * comes along replaces ours, and so does our role: the server may have picked another host.
+     *
+     * A host who still is host keeps leading, one who wasn't takes the room over first. Without a
+     * state (older servers) what we knew stays, and a guest asks for the rest. The rule that a host
+     * keeps the lead only in this case follows Metrolist (GPL-3.0).
+     */
+    private fun onReconnected(p: ReconnectedPayload) {
+        if (!_state.value.inRoom) {
+            // Left while the connection was down: the server never heard of it.
+            launch { client.send(MessageTypes.LEAVE_ROOM, LeaveRoomPayload()) }
+            return
+        }
+        val room = p.state
+        // An answer without any content says nothing about our role either.
+        val tellsRole = p.roomCode.isNotBlank() || room != null
+        val entry = ++entries
+        _state.update { s ->
+            if (!s.inRoom) return@update s
+            val self = p.userId.ifBlank { s.selfUserId }
+            val isHost = if (tellsRole) p.isHost else s.isHost
+            val back =
+                s.copy(
+                    roomCode = p.roomCode.ifBlank { s.roomCode },
+                    selfUserId = self,
+                    isHost = isHost,
+                    members = s.members.map { if (it.userId == self) it.copy(isHost = isHost) else it },
+                    joinRequests = if (isHost) s.joinRequests else emptyList(),
+                    suggestions = if (isHost) s.suggestions else emptyList(),
+                    // The end of a wait may be among what was missed.
+                    waitingFor = emptyList(),
+                    entry = entry,
+                    takingOver = isHost && (!s.isHost || s.takingOver),
+                )
+            if (room == null) {
+                back
+            } else {
+                back.copy(
+                    members = room.users.map { it.toMember() },
+                    currentTrack = room.currentTrack,
+                    isPlaying = room.isPlaying,
+                    position = room.position,
+                    lastActionServerTime = room.lastUpdate,
+                    queue = room.queue,
+                )
+            }
+        }
+        if (room == null) requestSync()
+    }
+
+    /**
      * The name the user typed, kept so ROOM_CREATED can name the host.
      *
      * The server echoes the room code and user id back but not the username it was given, and the
      * host has to appear in their own member list like everyone else.
      */
     private var pendingUsername: String = ""
+}
+
+/** fork: the room after [p], from the host or our own as host. */
+private fun ListenTogetherState.after(p: PlaybackActionPayload): ListenTogetherState {
+    // A queue has no position, so the time of the last one stays with it.
+    val queueOnly = p.action == PlaybackActions.SYNC_QUEUE
+    return copy(
+        currentTrack = p.trackInfo ?: currentTrack,
+        isPlaying =
+            when (p.action) {
+                PlaybackActions.PAUSE -> false
+                PlaybackActions.PLAY -> true
+                else -> isPlaying
+            },
+        position = if (queueOnly) position else p.position,
+        queue = p.queue.ifEmpty { queue },
+        lastActionServerTime = if (queueOnly) lastActionServerTime else p.capturedAtServerTime,
+    )
 }
 
 private fun UserInfo.toMember() =
