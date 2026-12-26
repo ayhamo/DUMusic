@@ -20,9 +20,11 @@
 package com.maxrave.simpmusic.extension
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect // fork
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.maxrave.domain.data.model.ui.ScreenSizeInfo
+import com.maxrave.simpmusic.fork.ScreenAwake // fork
 import kotlin.math.roundToInt
 
 @Composable
@@ -45,7 +47,11 @@ actual fun getScreenSizeInfo(): ScreenSizeInfo {
 
 @Composable
 actual fun KeepScreenOn() {
-    // TODO: Implement if needed
+    // fork
+    DisposableEffect(Unit) {
+        ScreenAwake.hold.add()
+        onDispose { ScreenAwake.hold.remove() }
+    }
 }
 
 @Composable

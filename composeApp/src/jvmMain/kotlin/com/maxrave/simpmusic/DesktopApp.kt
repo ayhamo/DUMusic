@@ -60,6 +60,7 @@ import com.maxrave.domain.notification.DesktopNotificationManager
 import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.simpmusic.fork.LoginLinks // fork
+import com.maxrave.simpmusic.fork.ScreenAwake // fork
 import com.maxrave.simpmusic.fork.afterPortableStart // fork
 import com.maxrave.simpmusic.fork.updaterModule // fork
 import org.simpmusic.fork.portable.PortableFolder // fork
@@ -488,6 +489,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             },
         ) {
             LaunchedEffect(Unit) { afterPortableStart(getKoin().getOrNull(), getKoin().get()) } // fork
+            DisposableEffect(window) { // fork
+                val unfollow = ScreenAwake.follow(window)
+                onDispose { unfollow() }
+            }
             DisposableEffect(window, windowState) {
                 DesktopFullscreen.attach(window, windowState)
                 onDispose { DesktopFullscreen.detach() }

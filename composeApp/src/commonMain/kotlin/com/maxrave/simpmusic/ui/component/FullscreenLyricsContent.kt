@@ -241,7 +241,7 @@ fun FullscreenLyricsContent(
             }
     }
 
-    if (screenDataState.lyricsData != null) {
+    if (screenDataState.lyricsData != null && controllerState.isPlaying) { // fork: isPlaying
         KeepScreenOn()
     }
 
