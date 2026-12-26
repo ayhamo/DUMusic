@@ -34,6 +34,7 @@ import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADING
+import com.maxrave.domain.data.entities.DownloadState.STATE_NOT_DOWNLOADED // fork
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.playlist.Author
@@ -62,6 +63,7 @@ import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel // fork
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
@@ -397,12 +399,16 @@ class PlaylistViewModel(
                         // fork: the request failed. That was taken for the end, and the songs so far for the whole playlist.
                         if (res?.first == null) {
                             if (_continuation.value != continuation) return@launch
-                            _tracksListState.value = ListState.ERROR
-                            nextSongsRetry.onFailed(continuation) {
-                                if (_continuation.value == continuation) getContinuationTrack(playlistId, continuation)
+                            // After the third time it is asked again only when the user scrolls down or wants all songs.
+                            if (!nextSongsRetry.isThirdFailure(continuation)) {
+                                nextSongsRetry.onFailed(continuation) {
+                                    if (_continuation.value == continuation) getContinuationTrack(playlistId, continuation)
+                                }
                             }
+                            _tracksListState.value = ListState.ERROR
                             return@launch
                         }
+                        nextSongsRetry.onLoaded()
                         // end fork
                         res.first?.forEach { track ->
                             songRepository
@@ -713,7 +719,13 @@ class PlaylistViewModel(
         }
     }
 
-    fun getFullTracks(callback: (List<Track>) -> Unit) {
+    fun tellNotLoaded() = makeToast(getString(Res.string.error)) // fork
+
+    /** [onFailed] instead of [callback]: the rest of the songs didn't come, three times in a row. */ // fork
+    fun getFullTracks(
+        onFailed: () -> Unit = {}, // fork
+        callback: (List<Track>) -> Unit,
+    ) {
         viewModelScope.launch {
             if (tracksListState.value == ListState.PAGINATION_EXHAUST) {
                 _playlistEntity.value
@@ -726,6 +738,7 @@ class PlaylistViewModel(
                 callback(tracks.value)
             } else {
                 val id = uiState.value.data?.id ?: return@launch
+                var asked = false // fork
                 tracksListState.collectLatest { state ->
                     if (state == ListState.PAGINATION_EXHAUST) {
                         _playlistEntity.value
@@ -737,7 +750,18 @@ class PlaylistViewModel(
                             }
                         callback(tracks.value)
                     } else if (state == ListState.IDLE) { // fork: was != PAGINATING; a failed request is asked again after a pause
+                        asked = true // fork
                         getContinuationTrack(id, continuation.value)
+                        // fork
+                    } else if (state == ListState.ERROR && !nextSongsRetry.isWaiting(continuation.value.orEmpty())) {
+                        if (asked) {
+                            onFailed()
+                            this@launch.cancel()
+                        } else {
+                            asked = true
+                            getContinuationTrack(id, continuation.value)
+                        }
+                        // end fork
                     }
                 }
             }
@@ -772,7 +796,12 @@ class PlaylistViewModel(
             val id = playlistEntity.value?.id ?: return@launch
             makeToast(getString(Res.string.downloading))
             updatePlaylistDownloadState(id, STATE_DOWNLOADING)
-            getFullTracks { tracks ->
+            // fork
+            val notLoaded = {
+                updatePlaylistDownloadState(id, STATE_NOT_DOWNLOADED)
+                tellNotLoaded()
+            }
+            getFullTracks(notLoaded) { tracks -> // end fork
                 tracks.forEach {
                     viewModelScope.launch {
                         downloadUtils.downloadTrack(it.videoId, it.title, it.thumbnails?.lastOrNull()?.url ?: "")
