@@ -82,7 +82,7 @@ You need JDK 21 and the Android SDK.
 - [Metrolist](https://github.com/MetrolistGroup/Metrolist): the library that finds YouTube's audio, and some smaller pieces of code
 - [AutoMix](https://github.com/heydavidf/automix) by heydavidf: the base of "Mix on the beat"
 - [Beat This!](https://github.com/CPJKU/beat_this) and [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD): the models for beats and vocals
-- [Prism](https://github.com/Yigder/Prism): parts of the canvas, lyrics, mixing, Spotify matching and database code
+- [Prism](https://github.com/Yigder/Prism): parts of the canvas, lyrics, Spotify matching and database code, and finding where a song's outro starts
 
 The full list with licences is in [NOTICES.md](NOTICES.md).
 
