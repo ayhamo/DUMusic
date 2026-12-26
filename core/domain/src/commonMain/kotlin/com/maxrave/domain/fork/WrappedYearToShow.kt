@@ -23,9 +23,9 @@ fun wrappedRange(year: Int): Pair<LocalDateTime, LocalDateTime> =
  * until then last year. When neither has enough it is this year, whose progress the page then shows.
  * [activeDays] is asked for last year only when this year falls short.
  */
-inline fun wrappedYearToShow(
+suspend fun wrappedYearToShow(
     today: LocalDate,
-    activeDays: (year: Int) -> Int,
+    activeDays: suspend (year: Int) -> Int,
 ): Int {
     val thisYear = today.year
     val lastYear = thisYear - 1

@@ -7,6 +7,7 @@
  */
 package com.maxrave.domain.fork
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -18,7 +19,7 @@ class WrappedYearToShowTest {
     private fun shown(
         today: LocalDate,
         vararg days: Pair<Int, Int>,
-    ) = wrappedYearToShow(today) { year -> days.toMap()[year] ?: 0 }
+    ) = runBlocking { wrappedYearToShow(today) { year -> days.toMap()[year] ?: 0 } }
 
     @Test
     fun lastYearStaysInJanuary() {
@@ -59,7 +60,7 @@ class WrappedYearToShowTest {
     }
 
     @Test
-    fun lastYearIsNotCountedWhenThisYearIsEnough() {
+    fun lastYearIsNotCountedWhenThisYearIsEnough() = runBlocking {
         val asked = mutableListOf<Int>()
         wrappedYearToShow(LocalDate(2026, 12, 26)) { year ->
             asked += year
