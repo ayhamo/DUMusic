@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork.canvas
+package com.maxrave.fork.canvas
 
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.canvas.CanvasResult
@@ -14,9 +14,6 @@ import com.maxrave.domain.extension.isSong
 import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.utils.toSongEntity
-import com.maxrave.simpmusic.Platform
-import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
-import com.maxrave.simpmusic.getPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,6 +26,8 @@ class PlayingCanvas(
     private val player: MediaPlayerHandler,
     private val canvas: SongCanvas,
     private val bestParts: BestParts,
+    /** Whether loops may be made ahead: only where data costs nothing. */
+    private val mayPrepare: () -> Boolean,
 ) {
     private var scope: CoroutineScope? = null
     private var show: (songId: String, CanvasResult?) -> Unit = { _, _ -> }
@@ -77,12 +76,12 @@ class PlayingCanvas(
         bestParts.clear()
     }
 
-    /** The next two songs, one after the other, and only where data costs nothing. */
+    /** The next two songs, one after the other. */
     private suspend fun prepareNext() {
         for (step in 1..SONGS_AHEAD) {
             delay(WAIT_MS)
             AppOnScreen.onScreen.first { it }
-            if (getPlatform() != Platform.Desktop && !isOnUnmeteredNetwork()) return
+            if (!mayPrepare()) return
             // Read again each time: the queue may have changed while the last loop was made.
             val tracks = player.queueData.value?.data?.listTracks.orEmpty()
             val track = tracks.getOrNull(player.currentOrderIndex() + step) ?: return

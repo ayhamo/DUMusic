@@ -30,12 +30,17 @@ object BestPart {
         return if (starts.isEmpty()) raw else snap(raw, starts)
     }
 
-    /** Whether the button shows: while the part is still 3 s ahead, and only early in the song or soon after it was found. */
+    /** The button shows until here: while the part is still 3 s ahead, and only early in the song or soon after it was found. */
+    fun buttonUntilMs(
+        startMs: Long,
+        knownAtMs: Long,
+    ): Long = minOf(startMs - 3_000, maxOf(30_000L, knownAtMs + 15_000).coerceAtMost(45_000))
+
     fun showButton(
         atMs: Long,
         startMs: Long,
         knownAtMs: Long,
-    ): Boolean = startMs - atMs > 3_000 && atMs < maxOf(30_000L, knownAtMs + 15_000).coerceAtMost(45_000)
+    ): Boolean = atMs < buttonUntilMs(startMs, knownAtMs)
 
     /** Where the seek bar's mark sits (0..1). None at the very edges. */
     fun markAt(

@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.fork.canvas.CanvasSettings
 import com.maxrave.fork.canvas.CanvasSource
 import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.ui.component.SettingGroup

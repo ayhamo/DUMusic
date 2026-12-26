@@ -5,10 +5,8 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork.canvas
+package com.maxrave.fork.canvas
 
-import com.maxrave.fork.canvas.BestPart
-import com.maxrave.fork.canvas.VideoLoops
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow

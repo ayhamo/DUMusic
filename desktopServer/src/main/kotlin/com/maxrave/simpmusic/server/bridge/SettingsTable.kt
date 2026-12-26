@@ -166,6 +166,8 @@ internal val settingsTable: List<Setting> =
         // own library
         // spotify
         // canvas
+        stored("fork_canvas_video", byDefault = true),
+        stored("fork_best_part", byDefault = true),
         // mix
         // queue
         // addons

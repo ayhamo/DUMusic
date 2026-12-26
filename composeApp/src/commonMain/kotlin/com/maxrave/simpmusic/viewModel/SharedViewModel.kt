@@ -117,7 +117,7 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
-import com.maxrave.simpmusic.fork.canvas.PlayingCanvas // fork
+import com.maxrave.fork.canvas.PlayingCanvas // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.theme.TEXT_SIZE_KEY
 import com.maxrave.simpmusic.ui.theme.TextSize

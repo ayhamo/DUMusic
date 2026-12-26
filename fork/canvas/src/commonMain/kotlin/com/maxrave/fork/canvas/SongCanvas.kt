@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork.canvas
+package com.maxrave.fork.canvas
 
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
@@ -16,12 +16,6 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.utils.Resource
-import com.maxrave.fork.canvas.CanvasSource
-import com.maxrave.fork.canvas.LoopSong
-import com.maxrave.fork.canvas.SongChoice
-import com.maxrave.fork.canvas.VideoHit
-import com.maxrave.fork.canvas.VideoLoop
-import com.maxrave.fork.canvas.VideoLoops
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow

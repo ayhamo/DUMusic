@@ -11,7 +11,6 @@ import com.maxrave.ktorext.network.applyAppNetwork
 import okhttp3.OkHttpClient
 import java.io.File
 
-fun desktopVideoLoops(
-    folder: File,
-    reader: PictureReader,
-): VideoLoops = LoopMaker(folder, OkHttpClient.Builder().applyAppNetwork().build(), reader)
+/** Both PC apps keep their loops in one place under [appFolder]. */
+fun desktopVideoLoops(appFolder: File): VideoLoops =
+    LoopMaker(File(appFolder, "video-loops"), OkHttpClient.Builder().applyAppNetwork().build(), DesktopPictureReader)

@@ -10,7 +10,11 @@ package com.maxrave.simpmusic.fork.canvas
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.fork.canvas.BestParts
 import com.maxrave.fork.canvas.CanvasSource
+import com.maxrave.fork.canvas.PlayingCanvas
+import com.maxrave.fork.canvas.ShownCanvas
+import com.maxrave.fork.canvas.SongCanvas
 import com.maxrave.fork.canvas.SongChoice
 import com.maxrave.fork.canvas.VideoHit
 import com.maxrave.logger.Logger
