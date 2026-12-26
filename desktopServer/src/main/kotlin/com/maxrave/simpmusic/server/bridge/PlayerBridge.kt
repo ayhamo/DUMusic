@@ -199,6 +199,7 @@ internal class PlayerBridge(
                     ToastType.ExplicitContent -> ToastDto("explicit")
                     ToastType.NotDownloaded -> ToastDto("not_downloaded")
                     is ToastType.PlayerError -> ToastDto("player_error", type.error)
+                    is ToastType.OwnSong -> ToastDto("own_song", type.reason) // fork
                     is ToastType.SponsorBlockSkip -> ToastDto("sponsorblock_skip", type.category)
                 },
             )
