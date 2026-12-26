@@ -13,6 +13,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.simpmusic.fork.ownmusic.kept.KeptProgress
 import org.simpmusic.fork.ownmusic.kept.KeptState
 import org.simpmusic.fork.ownmusic.kept.KeptWait
+import org.simpmusic.fork.ownmusic.kept.sizeText
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.own_kept
 import simpmusic.composeapp.generated.resources.own_kept_count
@@ -55,8 +56,3 @@ private fun KeptWait.text(): String = stringResource(
 suspend fun keptTitle(): String = getString(Res.string.own_kept)
 
 suspend fun KeptState.keptNotificationText(): String = getString(Res.string.own_kept_count, have, wanted, sizeText(bytes))
-
-internal fun sizeText(bytes: Long): String {
-    val mb = bytes / 1_000_000
-    return if (mb < 1000) "$mb MB" else "${mb / 1000}.${mb % 1000 / 100} GB"
-}

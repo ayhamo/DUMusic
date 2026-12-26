@@ -50,3 +50,9 @@ data class KeptState(
     val wanted: Int get() = lists.sumOf { it.wanted }
     val whole: Boolean get() = lists.all { it.whole }
 }
+
+/** `340 MB`, `1.2 GB` */
+fun sizeText(bytes: Long): String {
+    val mb = bytes / 1_000_000
+    return if (mb < 1000) "$mb MB" else "${mb / 1000}.${mb % 1000 / 100} GB"
+}

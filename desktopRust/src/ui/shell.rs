@@ -349,6 +349,8 @@ impl Shell {
                 cx.global_mut::<Session>().client = Some(client.clone());
                 self.client = Some(client.clone());
                 dialogs::crash::connected(client.clone());
+                self.artwork
+                    .update(cx, |artwork, cx| artwork.set_server(client.clone(), cx)); // fork
                 if !reconnected {
                     self.tips.update(cx, Tips::connected);
                     usage::screen(cx);

@@ -45,6 +45,8 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.simpmusic.fork.ownmusic.AddSource
+import org.simpmusic.fork.ownmusic.SourceForm
 import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.account.SourceAccount
 import simpmusic.composeapp.generated.resources.Res
@@ -76,22 +78,23 @@ internal fun AddSourceSheet(
     onDismiss: () -> Unit,
     viewModel: AddSourceViewModel = koinViewModel(),
 ) {
-    val form by viewModel.form.collectAsStateWithLifecycle()
+    val adding = viewModel.adding
+    val form by adding.form.collectAsStateWithLifecycle()
     val device = rememberDeviceMusic()
     val close = {
-        viewModel.close()
+        adding.close()
         onDismiss()
     }
-    LaunchedEffect(account?.id) { viewModel.open(account) }
+    LaunchedEffect(account?.id) { adding.open(account) }
     LaunchedEffect(form.done) { if (form.done) close() }
 
     CanvasSheet(title = account?.name ?: stringResource(Res.string.own_add_source), onDismiss = close) { colors ->
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).imePadding()) {
             when (form.kind) {
-                null -> if (account == null) KindList(colors) { kind, name -> viewModel.choose(kind, name, device.startFolders.orEmpty()) }
-                SourceKind.Device -> DeviceForm(form, viewModel, device, colors)
-                SourceKind.Plex -> PlexForm(form, viewModel, colors)
-                else -> ServerForm(form, viewModel, colors)
+                null -> if (account == null) KindList(colors) { kind, name -> adding.choose(kind, name, device.startFolders.orEmpty()) }
+                SourceKind.Device -> DeviceForm(form, adding, device, colors)
+                SourceKind.Plex -> PlexForm(form, adding, colors)
+                else -> ServerForm(form, adding, colors)
             }
             form.problem?.let {
                 Text(
@@ -120,13 +123,13 @@ private fun KindList(
 @Composable
 private fun DeviceForm(
     form: SourceForm,
-    viewModel: AddSourceViewModel,
+    adding: AddSource,
     device: DeviceMusic,
     colors: SurfaceDarkColors,
 ) {
     val noPermission = stringResource(Res.string.own_permission)
     val noFolders = stringResource(Res.string.own_no_folders)
-    Field(form.name, stringResource(Res.string.own_name), colors) { name -> viewModel.edit { it.copy(name = name) } }
+    Field(form.name, stringResource(Res.string.own_name), colors) { name -> adding.edit { it.copy(name = name) } }
     if (device.startFolders != null) {
         Text(
             text = stringResource(Res.string.own_folders),
@@ -137,20 +140,20 @@ private fun DeviceForm(
         form.folders.forEach { folder ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp)) {
                 Text(text = folder, style = typo().bodyMedium, color = colors.subtitle, modifier = Modifier.weight(1f))
-                IconButton(onClick = { viewModel.edit { it.copy(folders = it.folders - folder) } }) {
+                IconButton(onClick = { adding.edit { it.copy(folders = it.folders - folder) } }) {
                     Icon(imageVector = SimpIcons.Close, contentDescription = null, tint = colors.subtitle)
                 }
             }
         }
         TextRow(stringResource(Res.string.own_add_folder), colors) {
-            device.chooseFolder { folder -> viewModel.edit { it.copy(folders = (it.folders + folder).distinct()) } }
+            device.chooseFolder { folder -> adding.edit { it.copy(folders = (it.folders + folder).distinct()) } }
         }
     }
     SaveButton(form) {
         if (device.startFolders != null && form.folders.isEmpty()) {
-            viewModel.save(problemWithout = noFolders)
+            adding.save(problemWithout = noFolders)
         } else {
-            device.askPermission { granted -> viewModel.save(problemWithout = noPermission.takeUnless { granted }) }
+            device.askPermission { granted -> adding.save(problemWithout = noPermission.takeUnless { granted }) }
         }
     }
 }
@@ -158,44 +161,45 @@ private fun DeviceForm(
 @Composable
 private fun ServerForm(
     form: SourceForm,
-    viewModel: AddSourceViewModel,
+    adding: AddSource,
     colors: SurfaceDarkColors,
 ) {
-    Field(form.name, stringResource(Res.string.own_name), colors) { name -> viewModel.edit { it.copy(name = name) } }
+    Field(form.name, stringResource(Res.string.own_name), colors) { name -> adding.edit { it.copy(name = name) } }
     Field(form.address, stringResource(Res.string.own_address), colors, example = form.kind?.example(), type = KeyboardType.Uri) { address ->
-        viewModel.edit { it.copy(address = address) }
+        adding.edit { it.copy(address = address) }
     }
-    Field(form.username, stringResource(Res.string.own_user), colors) { user -> viewModel.edit { it.copy(username = user) } }
+    Field(form.username, stringResource(Res.string.own_user), colors) { user -> adding.edit { it.copy(username = user) } }
     val passwordLabel = if (form.replaces == null) Res.string.password else Res.string.own_password_again
     Field(form.password, stringResource(passwordLabel), colors, type = KeyboardType.Password) { password ->
-        viewModel.edit { it.copy(password = password) }
+        adding.edit { it.copy(password = password) }
     }
-    SaveButton(form, enabled = form.address.isNotBlank()) { viewModel.save() }
+    SaveButton(form, enabled = form.address.isNotBlank()) { adding.save() }
 }
 
 /** Plex wants its users to sign in on its own page, so there is no password here. */
 @Composable
 private fun PlexForm(
     form: SourceForm,
-    viewModel: AddSourceViewModel,
+    adding: AddSource,
     colors: SurfaceDarkColors,
 ) {
     val browser = LocalUriHandler.current
     val servers = form.plexServers
-    Field(form.name, stringResource(Res.string.own_name), colors) { name -> viewModel.edit { it.copy(name = name) } }
+    LaunchedEffect(form.plexPage) { form.plexPage?.let(browser::openUri) }
+    Field(form.name, stringResource(Res.string.own_name), colors) { name -> adding.edit { it.copy(name = name) } }
     when {
-        form.waitingForPlex -> Note(stringResource(Res.string.own_plex_waiting), colors)
+        form.plexPage != null -> Note(stringResource(Res.string.own_plex_waiting), colors)
         servers == null -> Unit
         servers.isEmpty() -> Note(stringResource(Res.string.own_plex_none), colors)
         else -> {
             Note(stringResource(Res.string.own_plex_pick), colors)
-            servers.forEach { server -> TextRow(server.name, colors) { if (!form.busy) viewModel.choosePlexServer(server) } }
+            servers.forEach { server -> TextRow(server.name, colors) { if (!form.busy) adding.choosePlexServer(server) } }
         }
     }
     if (form.busy) {
         Waiting()
     } else if (servers.isNullOrEmpty()) {
-        TextButton(onClick = { viewModel.signInToPlex(browser::openUri) }, modifier = Modifier.padding(horizontal = 12.dp)) {
+        TextButton(onClick = { adding.signInToPlex() }, modifier = Modifier.padding(horizontal = 12.dp)) {
             Text(text = stringResource(Res.string.own_plex_sign_in), style = typo().labelMedium)
         }
     }

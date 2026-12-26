@@ -8,6 +8,7 @@
 //! The addresses under /fork, a file for each part.
 
 // own sources
+pub mod own;
 // own library
 // spotify
 // canvas
