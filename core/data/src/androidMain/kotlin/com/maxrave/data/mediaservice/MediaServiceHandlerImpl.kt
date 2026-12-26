@@ -3047,7 +3047,7 @@ internal class MediaServiceHandlerImpl(
                     song = song,
                     progressMs = getProgress(),
                     durationMs = getPlayerDuration(),
-                    speed = dataStoreManager.playbackSpeed.first(),
+                    speed = player.playbackParameters.speed, // fork: was the saved one, which a room doesn't play at
                     seq = seq,
                 )
             // Compare-and-keep-newest: the playbackSpeed.first() suspend above means two calls to
