@@ -48,6 +48,7 @@ internal class Platform(val folder: File, val cipher: SecretCipher, val device: 
 internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     includes(ownServerModule)
     single { platform() }
+    single { get<Platform>().connection }
     // No logging on this one: its requests hold logins.
     single { OwnHttp(OkHttpClient.Builder().applyAppNetwork().build()) }
     single {

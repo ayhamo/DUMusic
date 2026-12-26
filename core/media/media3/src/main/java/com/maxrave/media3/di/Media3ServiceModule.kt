@@ -21,6 +21,8 @@ package com.maxrave.media3.di
 
 import org.simpmusic.fork.ownmusic.ownMusicModule // fork
 import org.koin.core.context.GlobalContext // fork
+import com.maxrave.media3.fork.AroundDownloads // fork
+import com.maxrave.media3.fork.AroundDownloadsDataSource // fork
 import com.maxrave.media3.fork.DamagedSongs // fork
 import com.maxrave.media3.fork.own.OwnSongExtractors // fork
 import com.maxrave.media3.fork.own.OwnSongDataSource // fork
@@ -250,6 +252,7 @@ private val mediaServiceModule =
                 waveformReader = get(),
                 copies = get(), // fork
                 damaged = DamagedSongs(androidContext(), get(named(PLAYER_CACHE)), get(named(DOWNLOAD_CACHE)), get<DownloadHandler>() as DownloadUtils), // fork
+                connection = get(), // fork
             )
         }
 
@@ -301,7 +304,7 @@ private val mediaServiceModule =
 // fork: the user's own songs don't go through YouTube's resolver
 @UnstableApi
 private fun provideResolvingDataSourceFactory(
-    cacheDataSourceFactory: CacheDataSource.Factory,
+    cacheDataSourceFactory: DataSource.Factory, // fork: was CacheDataSource.Factory
     downloadCache: SimpleCache,
     playerCache: SimpleCache,
     dataStoreManager: DataStoreManager,
@@ -318,7 +321,7 @@ private fun provideResolvingDataSourceFactory(
 
 @UnstableApi
 private fun provideYouTubeDataSourceFactory( // fork: was provideResolvingDataSourceFactory
-    cacheDataSourceFactory: CacheDataSource.Factory,
+    cacheDataSourceFactory: DataSource.Factory, // fork: was CacheDataSource.Factory
     downloadCache: SimpleCache,
     playerCache: SimpleCache,
     dataStoreManager: DataStoreManager,
@@ -336,7 +339,8 @@ private fun provideYouTubeDataSourceFactory( // fork: was provideResolvingDataSo
         AutomixTest.uri(videoId)?.let { return@Factory dataSpec.buildUpon().setUri(it).setKey("test:$mediaId").build() } // fork
         Logger.d("Stream", mediaId)
         Logger.d("Stream", mediaId.startsWith(MERGING_DATA_TYPE.VIDEO).toString())
-        if (downloadCache.isFullyCached(mediaId, dataSpec.position)) {
+        val aroundDownload = AroundDownloads.skips(mediaId, dataSpec.position) // fork
+        if (!aroundDownload && downloadCache.isFullyCached(mediaId, dataSpec.position)) { // fork: aroundDownload
             // Only on the first chunk: the subrange below makes the resolver run once per
             // chunk, and updateFormat is a fire-and-forget youTube.player() call with no
             // in-flight dedup, so leaving it ungated would fan out one request per 5 MiB.
@@ -391,7 +395,7 @@ private fun provideYouTubeDataSourceFactory( // fork: was provideResolvingDataSo
             // cache file must not hold two qualities, whatever the network is now.
             // Bytes of a paused or unfinished download count too: the download cache is read first, ahead
             // of the player cache, so its stream (recorded in its own metadata) is the one to continue.
-            val partlyDownloaded = downloadCache.getCachedSpans(mediaId).isNotEmpty()
+            val partlyDownloaded = !aroundDownload && downloadCache.getCachedSpans(mediaId).isNotEmpty() // fork: aroundDownload
             val partlyCached = partlyDownloaded || playerCache.getCachedSpans(mediaId).isNotEmpty()
             val itagSource = if (partlyDownloaded) downloadCache else playerCache
             if (mediaId.contains(MERGING_DATA_TYPE.VIDEO)) {
@@ -620,17 +624,21 @@ private fun provideCacheDataSource(
     downloadCache: SimpleCache,
     playerCache: SimpleCache,
     context: Context,
-): CacheDataSource.Factory =
-    CacheDataSource
-        .Factory()
-        .setCache(downloadCache)
-        .setUpstreamDataSourceFactory(
-            CacheDataSource
-                .Factory()
-                .setCache(playerCache)
-                .setUpstreamDataSourceFactory(provideHttpDataSourceFactory(context)),
-        ).setCacheWriteDataSinkFactory(null)
-        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+): DataSource.Factory { // fork: was one CacheDataSource.Factory
+    val streamed = // fork
+        CacheDataSource
+            .Factory()
+            .setCache(playerCache)
+            .setUpstreamDataSourceFactory(provideHttpDataSourceFactory(context))
+    val usual = // fork
+        CacheDataSource
+            .Factory()
+            .setCache(downloadCache)
+            .setUpstreamDataSourceFactory(streamed)
+            .setCacheWriteDataSinkFactory(null)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    return DataSource.Factory { AroundDownloadsDataSource(usual.createDataSource(), streamed.createDataSource()) } // fork
+}
 
 /**
  * The network underneath every player source: OkHttp with the app's network settings, with header

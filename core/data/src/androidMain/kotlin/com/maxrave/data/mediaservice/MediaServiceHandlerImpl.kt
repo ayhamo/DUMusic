@@ -1462,6 +1462,16 @@ internal class MediaServiceHandlerImpl(
         if (player.shuffleModeEnabled) player.moveShuffledItem(from, to) else moveMediaItem(from, to)
     }
 
+    // fork
+    override suspend fun moveForMix(
+        from: Int,
+        to: Int,
+    ) {
+        player.moveForMix(from, to)
+        _currentSongIndex.value = player.currentMediaItemIndex
+    }
+    // end fork
+
     override fun resetCrossfade() {
         _controlState.update {
             it.copy(

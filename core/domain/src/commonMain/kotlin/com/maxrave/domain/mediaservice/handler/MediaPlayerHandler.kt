@@ -110,6 +110,14 @@ interface MediaPlayerHandler {
         to: Int,
     )
 
+    // fork
+    /** [swap] for Best Mix: the song does not count as one the user put next. */
+    suspend fun moveForMix(
+        from: Int,
+        to: Int,
+    ) = swap(from, to)
+    // end fork
+
     fun resetCrossfade()
 
     // Queue management

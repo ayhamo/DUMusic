@@ -76,12 +76,13 @@ class AddedNext<T : Any> {
 
     /**
      * A song was moved to place [to]. Right after the current one, or between two of these songs, it becomes one
-     * of them. One of them stays one as long as it is not moved away from the others.
+     * of them, if the user moved it ([byHand]). One of them stays one as long as it is not moved away from the others.
      */
     fun moved(
         order: List<T>,
         current: Int,
         to: Int,
+        byHand: Boolean = true,
     ) {
         val song = order.getOrNull(to) ?: return
         val before = order.getOrNull(to - 1)
@@ -91,9 +92,9 @@ class AddedNext<T : Any> {
             current >= 0 &&
                 when {
                     to <= current -> false
-                    to == current + 1 -> true
+                    to == current + 1 -> was || byHand
                     before == null || !isAdded(before) -> false
-                    else -> was || (after != null && isAdded(after))
+                    else -> was || (byHand && after != null && isAdded(after))
                 }
         if (!joins) remove(song) else if (!was) songs.update { it + song }
         settle(order, current)

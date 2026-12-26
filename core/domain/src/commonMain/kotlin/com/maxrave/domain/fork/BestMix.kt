@@ -56,7 +56,7 @@ object BestMix {
 
     private suspend fun MediaPlayerHandler.reorderComing(order: List<Int>) {
         val first = currentOrderIndex() + 1
-        for ((from, to) in moves(order)) swap(first + from, first + to)
+        for ((from, to) in moves(order)) moveForMix(first + from, first + to)
     }
 
     /** Whether [now] is still the queue [old] was, songs a radio added aside, and stands in another order. */

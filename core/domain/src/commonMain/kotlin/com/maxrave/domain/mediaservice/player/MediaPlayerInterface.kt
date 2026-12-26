@@ -122,6 +122,14 @@ interface MediaPlayerInterface {
         toShuffledIndex: Int,
     ) {}
 
+    // fork
+    /** Moves a track for Best Mix, by its places in the order the queue shows. It does not count as put next by the user. */
+    fun moveForMix(
+        from: Int,
+        to: Int,
+    ) = if (shuffleModeEnabled) moveShuffledItem(from, to) else moveMediaItem(from, to)
+    // end fork
+
     fun clearMediaItems()
 
     fun replaceMediaItem(

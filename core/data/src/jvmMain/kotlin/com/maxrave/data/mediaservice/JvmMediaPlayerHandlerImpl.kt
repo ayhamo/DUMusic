@@ -1554,6 +1554,13 @@ class JvmMediaPlayerHandlerImpl(
         moveQueueItem(from, to) // fork: one move instead of one for every row between
     }
 
+    // fork
+    override suspend fun moveForMix(
+        from: Int,
+        to: Int,
+    ) = moveQueueItem(from, to, byHand = false)
+    // end fork
+
     override fun resetCrossfade() {
         _controlState.update {
             it.copy(
@@ -1969,12 +1976,19 @@ class JvmMediaPlayerHandlerImpl(
     private fun moveQueueItem(
         from: Int,
         to: Int,
+        byHand: Boolean = true, // fork
     ) {
         val tracks = queueData.value.data.listTracks
         // Checked against the queue as it is now, for the reason in removeMediaItem.
         if (from !in tracks.indices || to !in tracks.indices || from == to) return
         val movedId = tracks[from].videoId
-        if (player.shuffleModeEnabled) player.moveShuffledItem(from, to) else moveMediaItem(from, to)
+        if (!byHand) { // fork
+            player.moveForMix(from, to) // fork
+        } else if (player.shuffleModeEnabled) { // fork: braces
+            player.moveShuffledItem(from, to)
+        } else {
+            moveMediaItem(from, to)
+        }
         _queueData.update {
             val list = it.data.listTracks.toMutableList()
             // The player reports the move from its own thread, and its timeline event rebuilds the

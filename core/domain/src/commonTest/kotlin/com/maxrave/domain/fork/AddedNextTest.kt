@@ -57,6 +57,7 @@ class AddedNextTest {
         fun move(
             from: Int,
             to: Int,
+            byHand: Boolean = true,
         ) {
             val shuffled = order
             if (shuffled != null) {
@@ -66,7 +67,7 @@ class AddedNextTest {
                 songs.add(to, songs.removeAt(from))
                 current = songs.indexOfFirst { it === now }
             }
-            added.moved(played(), place(), to)
+            added.moved(played(), place(), to, byHand)
         }
 
         fun remove(name: String) {
@@ -219,6 +220,35 @@ class AddedNextTest {
         assertEquals("axycbd", queue.names())
         queue.addAfterAdded("z")
         assertEquals("axyzcbd", queue.names())
+    }
+
+    @Test
+    fun aSongBestMixPutsNextDoesNotJoin() {
+        val queue = Queue("abcd")
+        queue.move(3, 1, byHand = false)
+        assertEquals("adbc", queue.names())
+        queue.addAfterAdded("z")
+        assertEquals("azdbc", queue.names())
+    }
+
+    @Test
+    fun aSongBestMixPutsBetweenThemDoesNotJoinEither() {
+        val queue = Queue("abc")
+        "xy".forEach { queue.addAfterAdded(it.toString()) }
+        queue.move(3, 2, byHand = false)
+        assertEquals("axbyc", queue.names())
+        queue.addAfterAdded("z")
+        assertEquals("axzbyc", queue.names())
+    }
+
+    @Test
+    fun oneThatBestMixLeavesNextStaysOne() {
+        val queue = Queue("abc")
+        "xy".forEach { queue.addAfterAdded(it.toString()) }
+        queue.move(2, 1, byHand = false)
+        assertEquals("ayxbc", queue.names())
+        queue.addAfterAdded("z")
+        assertEquals("ayxzbc", queue.names())
     }
 
     @Test

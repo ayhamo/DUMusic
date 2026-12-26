@@ -56,6 +56,8 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.utils.isLive
 import com.maxrave.logger.Logger
 import com.maxrave.media3.extension.isFullyCached
+import com.maxrave.media3.fork.AroundDownloads // fork
+import kotlinx.coroutines.CancellationException // fork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
@@ -292,6 +294,7 @@ internal class DownloadUtils(
         videoFailed: Boolean = false,
     ) {
         if (isOwnSong(videoId)) return // fork: YouTube doesn't have it
+        AroundDownloads.downloadedAnew(videoId) // fork
         // Every download path ends here, so this is where a broadcast already known to be live
         // is turned away. One not known yet is refused when its stream resolves.
         if (songRepository.getSongById(videoId).lastOrNull()?.isLive == true) {
@@ -427,17 +430,46 @@ internal class DownloadUtils(
     }
 
     // fork
-    /** The bytes of a finished download turned out to be damaged: they go at once, and Media3 is then asked for them afresh. */
+    fun isDownloaded(videoId: String): Boolean {
+        val (audio, video) = _downloads.value[videoId] ?: return false
+        return audio != null && listOfNotNull(audio, video).all { it.state == DownloadHandler.STATE_COMPLETED }
+    }
+
+    /**
+     * Replaces a finished download whose bytes are damaged. They stay until YouTube has given a working address for
+     * every part, and while Pause all holds: the new download would not start.
+     */
     fun downloadAgain(videoId: String) {
-        val (audio, video) = _downloads.value[videoId] ?: return
-        // One still running, paused or failed is not touched: Media3 may be writing it.
-        if (listOfNotNull(audio, video).any { it.state != DownloadHandler.STATE_COMPLETED }) return
-        listOf(videoId, MERGING_DATA_TYPE.VIDEO + videoId).forEach(downloadCache::removeResource)
         coroutineScope.launch {
+            val hasVideo = _downloads.value[videoId]?.second != null
+            val replaceable =
+                songRepository.getPendingDownloads(PendingDownloadEntity.PAUSED).isEmpty() &&
+                    hasAddress(videoId, isVideo = false) &&
+                    (!hasVideo || hasAddress(videoId, isVideo = true))
+            if (!replaceable) {
+                Logger.w("Download", "$videoId is damaged but can't be downloaded again now, keeping it")
+                return@launch
+            }
             val song = songRepository.getSongById(videoId).lastOrNull()
-            startDownload(videoId, song?.title.orEmpty(), song?.thumbnails.orEmpty(), honourPause = true, videoFailed = video != null)
+            if (!isDownloaded(videoId)) return@launch // removed meanwhile
+            listOf(videoId, MERGING_DATA_TYPE.VIDEO + videoId).forEach(downloadCache::removeResource)
+            startDownload(videoId, song?.title.orEmpty(), song?.thumbnails.orEmpty(), honourPause = true, videoFailed = hasVideo)
         }
     }
+
+    private suspend fun hasAddress(
+        videoId: String,
+        isVideo: Boolean,
+    ): Boolean =
+        try {
+            val url = streamRepository.getStream(dataStoreManager, videoId, isDownloading = true, isVideo = isVideo).lastOrNull()
+            url != null && streamRepository.is403Url(url).firstOrNull() == false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("Download", "No address for $videoId: ${e.message}")
+            false
+        }
     // end fork
 
     override fun removeDownload(videoId: String) {

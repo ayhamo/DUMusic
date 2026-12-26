@@ -19,10 +19,13 @@
 
 package com.maxrave.media3.exoplayer
 
+import com.maxrave.ktorext.network.AppNetwork // fork
 import com.maxrave.media3.fork.DamagedSongs // fork
 import com.maxrave.media3.fork.HeadphonesGone // fork
 import com.maxrave.media3.fork.isOnline // fork
 import com.maxrave.media3.fork.isUnreadable // fork
+import org.simpmusic.fork.ownmusic.kept.Connection // fork
+import org.simpmusic.fork.ownmusic.kept.Link // fork
 import com.maxrave.media3.fork.own.undecodable // fork
 import com.maxrave.media3.fork.own.soundCannotBeDecoded // fork
 import com.maxrave.common.fork.isOwnSong // fork
@@ -44,6 +47,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlaybackException // fork
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -107,7 +111,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine // fork
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map // fork
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.WeakHashMap // fork
@@ -151,6 +157,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val waveformReader: WaveformReader,
     private val copies: PhoneCopies, // fork
     private val damaged: DamagedSongs, // fork
+    private val connection: Connection, // fork
 ) : MediaPlayerInterface {
     // ========== Internal State Enum (same as GstreamerPlayerAdapter) ==========
 
@@ -588,7 +595,7 @@ internal class CrossfadeExoPlayerAdapter(
     /**
      * Tracks that keep their place right after the current one: those put there with Play next, and
      * the one a crossfade has picked.
-     */
+     */ // fork
     private val addedNext = AddedNext<GenericMediaItem>() // fork: was pinnedNextItems, which shuffle on or off emptied
 
     // Loading management
@@ -610,6 +617,12 @@ internal class CrossfadeExoPlayerAdapter(
         currentPlayer = initialPlayerWithFilter.player
         currentPlayerFilter = initialPlayerWithFilter.filter
         AutomixTest.install(context, ::playAutomixTest) // fork
+        // fork: a next song that ran out of tries without a connection gets new ones with it
+        coroutineScope.launch { // fork
+            combine(connection.link(), AppNetwork.settings.map { it.offlineOnly }) { link, offline -> link != Link.None && !offline }.collect { online -> // fork
+                if (online && precachedPlayers.values.any { it.player.playerError != null }) triggerPrecachingInternal() // fork
+            } // fork
+        } // fork
 
         // Wire up playlist navigation so ForwardingPlayer (and thus MediaSession)
         // can see the full playlist state instead of the single-item ExoPlayer state.
@@ -1445,6 +1458,19 @@ internal class CrossfadeExoPlayerAdapter(
     override fun moveMediaItem(
         fromIndex: Int,
         toIndex: Int,
+    ): Unit = moveMediaItem(fromIndex, toIndex, byHand = true) // fork
+
+    // fork
+    override fun moveForMix(
+        from: Int,
+        to: Int,
+    ): Unit = if (internalShuffleModeEnabled) moveShuffledItem(from, to, byHand = false) else moveMediaItem(from, to, byHand = false)
+    // end fork
+
+    private fun moveMediaItem( // fork: byHand
+        fromIndex: Int,
+        toIndex: Int,
+        byHand: Boolean, // fork
     ) {
         coroutineScope.launch {
             // Same reason as removeMediaItem (issue #2156).
@@ -1472,7 +1498,7 @@ internal class CrossfadeExoPlayerAdapter(
             if (internalShuffleModeEnabled) {
                 createShuffleOrder()
             } else { // fork
-                addedNext.moved(playlist.toList(), localCurrentMediaItemIndex, toIndex) // fork
+                addedNext.moved(playlist.toList(), localCurrentMediaItemIndex, toIndex, byHand) // fork
             }
 
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
@@ -1485,6 +1511,12 @@ internal class CrossfadeExoPlayerAdapter(
     override fun moveShuffledItem(
         fromShuffledIndex: Int,
         toShuffledIndex: Int,
+    ): Unit = moveShuffledItem(fromShuffledIndex, toShuffledIndex, byHand = true) // fork
+
+    private fun moveShuffledItem( // fork: byHand
+        fromShuffledIndex: Int,
+        toShuffledIndex: Int,
+        byHand: Boolean, // fork
     ) {
         coroutineScope.launch {
             // Same reason as removeMediaItem (issue #2156): checked against the order as it is now.
@@ -1496,7 +1528,7 @@ internal class CrossfadeExoPlayerAdapter(
             rebuildShuffleIndices()
             // Put right after the current track (Move to play next, or a drag), it keeps that slot
             // the way a Play next track does; moved anywhere else, it no longer holds one.
-            addedNext.moved(getShuffledMediaItemList(), playPosition(), toShuffledIndex) // fork: also between two such tracks
+            addedNext.moved(getShuffledMediaItemList(), playPosition(), toShuffledIndex, byHand) // fork: also between two such tracks
 
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
 
@@ -2262,7 +2294,10 @@ internal class CrossfadeExoPlayerAdapter(
                                 "as a fully cached bare media id. Retrying to resolve a real URL.",
                         )
                     }
-                    val fetchAgain = currentVideoId != null && damaged.mayFetchAgain(currentVideoId, error) // fork
+                    val pictureFailed = player.pictureFailed(error) // fork
+                    if (pictureFailed && currentVideoId != null && playsWithoutPicture(currentVideoId, error, pictureFailed = true)) return // fork: before any retry
+                    val wasOnline = context.isOnline() // fork
+                    val fetchAgain = currentVideoId != null && damaged.mayFetchAgain(currentVideoId, error.errorCode, pictureFailed) // fork
                     val isRetryableSourceError = error.isRetryableSourceError() || error.isConnectionError() || fetchAgain // fork: + connection errors and damaged bytes
                     if (isRetryableSourceError && currentVideoId != null) {
                         // Snapshot the current position so the retry resumes where playback
@@ -2272,7 +2307,7 @@ internal class CrossfadeExoPlayerAdapter(
                             Logger.w(TAG, "Retryable source error for $currentVideoId at $resumePositionMs ms: ${error.errorCodeName}") // fork
                             coroutineScope.launch {
                                 try {
-                                    dropAndBlame(currentVideoId, error, fetchAgain) // fork
+                                    dropAndBlame(currentVideoId, error, pictureFailed, fetchAgain, wasOnline) // fork
                                     // Invalidate cached format so ResolvingDataSource fetches a fresh URL
                                     streamRepository.invalidateFormat(currentVideoId)
                                     streamRepository.invalidateFormat("${com.maxrave.common.MERGING_DATA_TYPE.VIDEO}$currentVideoId")
@@ -2291,7 +2326,7 @@ internal class CrossfadeExoPlayerAdapter(
                         }
                         Logger.e(TAG, "Retries exhausted for $currentVideoId") // fork
                     }
-                    if (currentVideoId != null && playsWithoutPicture(currentVideoId, error)) return // fork
+                    if (currentVideoId != null && playsWithoutPicture(currentVideoId, error, pictureFailed)) return // fork
 
                     propagatePlayerError(error)
                 }
@@ -2377,14 +2412,17 @@ internal class CrossfadeExoPlayerAdapter(
     private fun playsWithoutPicture(
         videoId: String,
         error: PlaybackException,
+        pictureFailed: Boolean,
     ): Boolean {
         if (!isCurrentTrackVideo() || isCurrentTrackLive()) return false
-        // Not the picture's fault: no connection at all, or the sound output.
-        if (!context.isOnline() || error.errorCode in AUDIO_OUTPUT_ERRORS) return false
+        // Not the picture's fault: the sound output, or a missing connection the sound needs too.
+        if (error.errorCode in AUDIO_OUTPUT_ERRORS) return false
+        if (error.errorCode in LOADING_ERRORS && !context.isOnline() && !damaged.hasWholeSound(videoId)) return false
         if (!mediaSourceFactory.leaveOutPicture(videoId)) return false
         Logger.w(TAG, "$videoId fails with its picture (${error.errorCodeName}), playing the sound only")
         val positionMs = cachedPosition
         coroutineScope.launch {
+            if (pictureFailed) damaged.drop(videoId, error.errorCode, picture = true, downloadToo = false)
             if (currentMediaItem?.mediaId != videoId) return@launch
             precachedPlayers.remove(videoId)?.player?.release()
             loadAndPlayTrackInternal(localCurrentMediaItemIndex, positionMs, shouldPlay = internalPlayWhenReady)
@@ -2615,13 +2653,13 @@ internal class CrossfadeExoPlayerAdapter(
 
         // Pinned now, not inside the launch: the target is already chosen, and an append that runs
         // before the fade makes it current must not take its slot.
-        addedNext.fadesTo(playlist[nextIndex]) // fork: was pinned, and only under shuffle
+        val nextMediaItem = playlist[nextIndex] // fork: was read inside the launch
+        addedNext.fadesTo(nextMediaItem) // fork: was pinned, and only under shuffle
 
         coroutineScope.launch {
             try {
                 if (skip) automix.cancel() // fork: a mix waiting for the song's end
                 setCrossfading(true)
-                val nextMediaItem = playlist[nextIndex]
                 val nextVideoId = nextMediaItem.mediaId
 
                 Logger.d(TAG, "Starting crossfade to track $nextIndex")
@@ -2717,7 +2755,7 @@ internal class CrossfadeExoPlayerAdapter(
                 // Update now playing IMMEDIATELY (store from-index for cancel scenarios)
                 crossfadeFromIndex = localCurrentMediaItemIndex
                 // fork: where that song is now, the queue may have changed while it was prepared
-                localCurrentMediaItemIndex = playlist.indexOfFirst { it === nextMediaItem }.takeIf { it >= 0 } ?: nextIndex // fork
+                localCurrentMediaItemIndex = placeNow(nextMediaItem, nextIndex) // fork
                 unpinCurrent()
 
                 // Notify our custom listeners IMMEDIATELY (UI updates to new track)
@@ -2768,10 +2806,18 @@ internal class CrossfadeExoPlayerAdapter(
                 Logger.e(TAG, "Crossfade error: ${e.message}", e)
                 setCrossfading(false)
                 // Fallback to normal transition
-                seekTo(nextIndex, 0)
+                seekTo(placeNow(nextMediaItem, nextIndex), 0) // fork: placeNow
             }
         }
     }
+
+    // fork
+    /** Where [item] is in the queue now, which was at [index] when the fade began. */
+    private fun placeNow(
+        item: GenericMediaItem,
+        index: Int,
+    ): Int = playlist.indexOfFirst { it === item }.takeIf { it >= 0 } ?: index
+    // end fork
 
     /**
      * S-curve (sigmoid) function for DJ filter crossfade timing.
@@ -3430,6 +3476,7 @@ internal class CrossfadeExoPlayerAdapter(
     companion object {
         private const val PRECACHE_RETRY_WAIT_MS = 5_000L // fork
         private val AUDIO_OUTPUT_ERRORS = PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED until PlaybackException.ERROR_CODE_DRM_UNSPECIFIED // fork
+        private val LOADING_ERRORS = PlaybackException.ERROR_CODE_IO_UNSPECIFIED until PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED // fork
 
         /** How often, and how long apart, a start without focus asks for it again. */
         private const val FOCUS_RETRY_ATTEMPTS = 5
@@ -3772,6 +3819,7 @@ internal class CrossfadeExoPlayerAdapter(
                     for (mediaItem in targets) {
                         if (!isActive) break
 
+                        if (precachedPlayers[mediaItem.mediaId]?.player?.playerError != null) takePrecached(mediaItem.mediaId) // fork: releases it, a new one follows
                         // Checked here, not when the targets were picked: one track can be both targets
                         // (a radio repeats songs), and a second insert would overwrite the first player
                         // without releasing it. A live broadcast is not precached: buffered ahead, it
@@ -3837,8 +3885,11 @@ internal class CrossfadeExoPlayerAdapter(
                 if (addons.nextTookOver(player, videoId, error)) return // fork
                 if (isOwnSong(videoId) || attempts >= maxRetryCount) return // fork
                 if (precachedPlayers[videoId]?.player !== player) return
-                val fetchAgain = damaged.mayFetchAgain(videoId, error) // fork
-                if (!fetchAgain && !error.isRetryableSourceError() && !error.isConnectionError()) return // fork
+                val wasOnline = context.isOnline() // fork
+                val pictureFailed = player.pictureFailed(error) // fork
+                val soundOnly = pictureFailed && mediaSourceFactory.leaveOutPicture(videoId) // fork
+                val fetchAgain = !soundOnly && damaged.mayFetchAgain(videoId, error.errorCode, pictureFailed) // fork
+                if (!soundOnly && !fetchAgain && !error.isRetryableSourceError() && !error.isConnectionError()) return // fork
                 attempts++
                 Logger.w(TAG, "Precache source error (attempt $attempts/$maxRetryCount) for $videoId: ${error.errorCodeName}")
                 coroutineScope.launch {
@@ -3846,11 +3897,14 @@ internal class CrossfadeExoPlayerAdapter(
                         // fork: a lost connection needs a moment, and there is time before this song's turn
                         if (error.isConnectionError()) delay(PRECACHE_RETRY_WAIT_MS * attempts) // fork
                         if (precachedPlayers[videoId]?.player !== player) return@launch // fork
-                        dropAndBlame(videoId, error, fetchAgain) // fork
+                        dropAndBlame(videoId, error, pictureFailed, fetchAgain, wasOnline) // fork
                         streamRepository.invalidateFormat(videoId)
                         streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
                         // Promoted or released while the format was being dropped: nothing left to retry.
-                        if (precachedPlayers[videoId]?.player === player) player.prepare()
+                        if (precachedPlayers[videoId]?.player === player) { // fork: braces
+                            if (soundOnly) player.currentMediaItem?.let { player.setMediaItem(it) } // fork: builds the source anew
+                            player.prepare()
+                        } // fork
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         Logger.e(TAG, "Precache retry failed for $videoId: ${e.message}")
@@ -3860,17 +3914,29 @@ internal class CrossfadeExoPlayerAdapter(
         }
 
     // fork
-    /** Before a new try: drops bytes that can't be played, and leaves out the way they came from unless the cache or the missing connection was at fault. */
+    /** Before a new try: drops bytes that can't be played, and leaves out the way they came from unless the cache, a decoder or the missing connection was at fault. */
     private suspend fun dropAndBlame(
         videoId: String,
         error: PlaybackException,
+        pictureFailed: Boolean,
         fetchAgain: Boolean,
+        wasOnline: Boolean,
     ) {
-        val wasWhole = isUnreadable(error.errorCode) && damaged.drop(videoId, downloadToo = fetchAgain)
-        val cacheOnly = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND || (wasWhole && fetchAgain)
-        val offline = error.isConnectionError() && !context.isOnline()
-        if (!cacheOnly && !offline) ForkWays.failed(videoId)
+        val wasWhole = isUnreadable(error.errorCode) && damaged.drop(videoId, error.errorCode, pictureFailed, downloadToo = fetchAgain)
+        val blameless =
+            error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                (wasWhole && fetchAgain) ||
+                (error.isConnectionError() && !wasOnline)
+        if (!blameless) ForkWays.failed(videoId)
     }
+
+    /** Whether the picture of a music video could not be decoded. */
+    private fun ExoPlayer.pictureFailed(error: PlaybackException): Boolean =
+        error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED &&
+            error is ExoPlaybackException &&
+            error.type == ExoPlaybackException.TYPE_RENDERER &&
+            getRendererType(error.rendererIndex) == C.TRACK_TYPE_VIDEO
     // end fork
 
     /** Source errors a fresh stream URL can fix; the codes are explained in [setupPlayerListenerInternal]. */
@@ -4013,7 +4079,7 @@ internal class CrossfadeExoPlayerAdapter(
      * The full rebuild stays as the fallback for an order that no longer covers the playlist. Appends
      * can run on another thread than the one editing the order, and rebuilding is what used to repair
      * such an order on the next append.
-     */
+     */ // fork: [addedNext]
     private fun insertAppendedIntoShuffleOrder() {
         val appendedIndex = playlist.lastIndex
         if (!shuffleOrderCovers(appendedIndex)) {
@@ -4042,7 +4108,7 @@ internal class CrossfadeExoPlayerAdapter(
     /**
      * Releases the track that just became current from [addedNext], and those that were passed over. They
      * have had their turn: still held, they would hold every later append back once the queue wraps around.
-     */
+     */ // fork
     private fun unpinCurrent() {
         addedNext.currentChanged(getShuffledMediaItemList(), playPosition()) // fork
     }

@@ -12,9 +12,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.maxrave.ktorext.network.AppNetwork
 
-/** Whether a song could be fetched now: "Downloaded music only" counts as offline. */
+/** Whether a song could be fetched now. "Downloaded music only" counts as offline, and so does a Wi-Fi that still wants a login. */
 internal fun Context.isOnline(): Boolean {
     if (AppNetwork.current.offlineOnly) return false
     val manager = getSystemService(ConnectivityManager::class.java) ?: return true
-    return manager.getNetworkCapabilities(manager.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    val network = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+    return network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }

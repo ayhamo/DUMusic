@@ -451,7 +451,7 @@ class MpvPlayerAdapter(
     /**
      * Tracks that keep their place right after the current one: those put there with Play next, and
      * the one a crossfade has picked.
-     */
+     */ // fork
     private val addedNext = AddedNext<GenericMediaItem>() // fork: was pinnedNextItems, which shuffle on or off emptied
 
     // Loading management
@@ -1018,6 +1018,19 @@ class MpvPlayerAdapter(
     override fun moveMediaItem(
         fromIndex: Int,
         toIndex: Int,
+    ): Unit = moveMediaItem(fromIndex, toIndex, byHand = true) // fork
+
+    // fork
+    override fun moveForMix(
+        from: Int,
+        to: Int,
+    ): Unit = if (internalShuffleModeEnabled) moveShuffledItem(from, to, byHand = false) else moveMediaItem(from, to, byHand = false)
+    // end fork
+
+    private fun moveMediaItem( // fork: byHand
+        fromIndex: Int,
+        toIndex: Int,
+        byHand: Boolean, // fork
     ) {
         coroutineScope.launch {
             // Same reason as removeMediaItem (issue #2156): re-check bounds inside the launch, since the
@@ -1045,7 +1058,7 @@ class MpvPlayerAdapter(
             if (internalShuffleModeEnabled) {
                 createShuffleOrder()
             } else { // fork
-                addedNext.moved(playlist.toList(), localCurrentMediaItemIndex, toIndex) // fork
+                addedNext.moved(playlist.toList(), localCurrentMediaItemIndex, toIndex, byHand) // fork
             }
 
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
@@ -1058,6 +1071,12 @@ class MpvPlayerAdapter(
     override fun moveShuffledItem(
         fromShuffledIndex: Int,
         toShuffledIndex: Int,
+    ): Unit = moveShuffledItem(fromShuffledIndex, toShuffledIndex, byHand = true) // fork
+
+    private fun moveShuffledItem( // fork: byHand
+        fromShuffledIndex: Int,
+        toShuffledIndex: Int,
+        byHand: Boolean, // fork
     ) {
         coroutineScope.launch {
             // Same reason as removeMediaItem (issue #2156): checked against the order as it is now.
@@ -1069,7 +1088,7 @@ class MpvPlayerAdapter(
             rebuildShuffleIndices()
             // Put right after the current track (Move to play next, or a drag), it keeps that slot
             // the way a Play next track does; moved anywhere else, it no longer holds one.
-            addedNext.moved(getShuffledMediaItemList(), playPosition(), toShuffledIndex) // fork: also between two such tracks
+            addedNext.moved(getShuffledMediaItemList(), playPosition(), toShuffledIndex, byHand) // fork: also between two such tracks
 
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
 
@@ -2591,14 +2610,14 @@ class MpvPlayerAdapter(
 
         // Pinned now, not inside the launch: the target is already chosen, and an append that runs
         // before the fade makes it current must not take its slot.
-        addedNext.fadesTo(playlist[nextIndex]) // fork: was pinned, and only under shuffle
+        val nextMediaItem = playlist[nextIndex] // fork: was read inside the launch
+        addedNext.fadesTo(nextMediaItem) // fork: was pinned, and only under shuffle
 
         crossfadeJob =
             coroutineScope.launch {
                 try {
                     if (skip) automix.cancel() // fork: a mix waiting for the song's end
                     setCrossfading(true)
-                    val nextMediaItem = playlist[nextIndex]
                     mixedItem = nextMediaItem to nextIndex // fork
                     val nextVideoId = nextMediaItem.mediaId
 
@@ -2665,7 +2684,7 @@ class MpvPlayerAdapter(
                                         secondaryPlayer?.release()
                                         secondaryPlayer = null
                                         setCrossfading(false)
-                                        seekTo(nextIndex, 0)
+                                        seekTo(placeNow(nextMediaItem, nextIndex), 0) // fork: placeNow
                                     }
                                 }
                             },
@@ -2772,7 +2791,7 @@ class MpvPlayerAdapter(
                     if (e !is CancellationException) {
                         Logger.e(TAG, "Crossfade error: ${e.message}", e)
                         setCrossfading(false)
-                        seekTo(nextIndex, 0)
+                        seekTo(placeNow(nextMediaItem, nextIndex), 0) // fork: placeNow
                     }
                 }
             }
@@ -2787,6 +2806,9 @@ class MpvPlayerAdapter(
     private var mixedItem: Pair<GenericMediaItem, Int>? = null
 
     private fun placeInQueue(item: GenericMediaItem, index: Int) = playlist.placeOf(item, index) { a, b -> a.mediaId == b.mediaId }
+
+    /** The same, or [index] when it is gone. */
+    private fun placeNow(item: GenericMediaItem, index: Int) = placeInQueue(item, index).takeIf { it >= 0 } ?: index
 
     /** Where the song heard in the mix is now, or the next one when it was taken out of the queue. */
     private fun mixedIndex(): Int = mixedItem?.let { placeInQueue(it.first, it.second) }?.takeIf { it >= 0 } ?: getNextMediaItemIndex()
@@ -3132,7 +3154,7 @@ class MpvPlayerAdapter(
 
         // Trigger next precache
         triggerPrecachingInternal()
-        if (nextPlayer.isHeldBack) seekTo(nextIndex, 0) // fork: a Dolby song nobody knew of before the fade, silent until loaded on its own
+        if (nextPlayer.isHeldBack) seekTo(localCurrentMediaItemIndex, 0) // fork: a Dolby song nobody knew of before the fade, silent until loaded on its own
     }
 
     // ========== AutoMix / DJ metadata ==========
@@ -3937,7 +3959,7 @@ class MpvPlayerAdapter(
      * The full rebuild stays as the fallback for an order that no longer covers the playlist. Appends
      * arrive on the caller's thread while the player thread edits the order, and rebuilding is what
      * used to repair such an order on the next append.
-     */
+     */ // fork: [addedNext]
     private fun insertAppendedIntoShuffleOrder() {
         val appendedIndex = playlist.lastIndex
         if (!shuffleOrderCovers(appendedIndex)) {
@@ -3966,7 +3988,7 @@ class MpvPlayerAdapter(
     /**
      * Releases the track that just became current from [addedNext], and those that were passed over. They
      * have had their turn: still held, they would hold every later append back once the queue wraps around.
-     */
+     */ // fork
     private fun unpinCurrent() {
         addedNext.currentChanged(getShuffledMediaItemList(), playPosition()) // fork
     }
