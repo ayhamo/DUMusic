@@ -290,3 +290,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `composeApp/.../FullWidthItems.kt` | A cancelled swipe left the row moved, its limit was in pixels, and it went the wrong way from right to left |
 | `composeApp/.../App.kt`, `androidApp/.../AndroidManifest.xml` | `/embed/` and `/v/` links opened the app and nothing happened; `/live/` was not taken (`fork/links/VideoLink.kt`) |
 | `composeApp/.../ArtistScreen.kt`, `ArtistViewModel.kt` | Shuffle and Radio only said "Error" for artists YouTube gives none |
+| `composeApp/.../SongSelectionViewModel.kt`, `strings.xml` | Adding or removing several songs stopped when the page was left, and said it was done even if some failed (`fork/Worked.kt`) |
