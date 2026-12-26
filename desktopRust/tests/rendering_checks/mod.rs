@@ -37,6 +37,7 @@ mod navigation;
 pub mod notifications;
 pub mod oauth;
 pub mod overlays;
+pub mod own_library; // fork
 pub mod player;
 pub mod radio_builder;
 pub mod raised;

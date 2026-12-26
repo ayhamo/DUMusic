@@ -22,7 +22,11 @@ use crate::{
     t,
     theme::{Theme, typography::Role},
 };
-use gpui_kit::{base::LayoutDirection, prelude::*, *};
+use gpui_kit::{
+    base::{LayoutDirection, TestSupportExt as _},
+    prelude::*,
+    *,
+};
 use std::rc::Rc;
 
 /// Leads from the library to the user's own.
@@ -312,6 +316,8 @@ impl RenderOnce for OrderSheet {
                     }))
                     .child(
                         div()
+                            .id("order-rows")
+                            .test_support()
                             .relative()
                             .w_full()
                             .h(px(height))
