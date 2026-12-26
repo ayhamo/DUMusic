@@ -353,10 +353,10 @@ private fun Own.account(id: String?) =
             ?.account ?: throw HttpFailure(HttpStatusCode.NotFound, "This source was removed")
     }
 
-private fun String.toKey(): SourceKey = SourceKey.parse(this) ?: throw HttpFailure(HttpStatusCode.BadRequest, "Not a key of own music")
+internal fun String.toKey(): SourceKey = SourceKey.parse(this) ?: throw HttpFailure(HttpStatusCode.BadRequest, "Not a key of own music")
 
 /** What goes wrong with a source is told in its own words. */
-private inline fun <T> asked(work: () -> T): T =
+internal inline fun <T> asked(work: () -> T): T =
     try {
         work()
     } catch (error: SourceException) {

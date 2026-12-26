@@ -25,6 +25,10 @@ pub enum List {
     Radio,
 }
 
+impl List {
+    pub const COUNT: usize = Self::Radio as usize + 1;
+}
+
 /// Songs and albums each know some of these.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 pub enum Order {

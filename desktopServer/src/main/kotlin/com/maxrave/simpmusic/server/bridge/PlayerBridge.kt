@@ -58,6 +58,7 @@ import com.maxrave.domain.utils.isRadioQueueId
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.server.bridge.fork.changed // fork
 import com.maxrave.simpmusic.server.http.CardDto
 import com.maxrave.simpmusic.server.http.DownloadDto
 import com.maxrave.simpmusic.server.http.EndpointDto
@@ -100,7 +101,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.simpmusic.fork.ownmusic.OwnQueue // fork
-import org.simpmusic.fork.portable.PortableFolder // fork
 
 @Serializable
 internal enum class QueueKind { PLAYLIST, ALBUM, LOCAL_PLAYLIST, RADIO }
@@ -523,18 +523,11 @@ internal class PlayerBridge(
     }
 
     // fork: a change that can be undone
-    private suspend fun changeRow(index: Int, videoId: String, edit: suspend () -> Unit) {
-        var refused: HttpFailure? = null
-        undo.change {
-            try {
-                requireRow(index, videoId)
-                edit()
-            } catch (changed: HttpFailure) {
-                refused = changed
-            }
-        }.join()
-        refused?.let { throw it }
-    }
+    private suspend fun changeRow(index: Int, videoId: String, edit: suspend () -> Unit) =
+        undo.changed {
+            requireRow(index, videoId)
+            edit()
+        }
 
     fun loadMoreOfQueue() {
         scope.launch {

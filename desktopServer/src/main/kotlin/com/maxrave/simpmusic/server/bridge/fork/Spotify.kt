@@ -13,17 +13,25 @@ import com.maxrave.simpmusic.server.bridge.QueueKind
 import com.maxrave.simpmusic.server.http.HttpFailure
 import io.ktor.http.HttpStatusCode
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import org.simpmusic.fork.spotifyapp.Found
@@ -49,7 +57,7 @@ import org.simpmusic.fork.spotifyapp.shown
 
 /** What of Spotify the app shows outside its own pages. */
 @Serializable
-internal data class SpotifyShownDto(val playlists: Boolean, val mixes: Boolean)
+internal data class SpotifyShownDto(val playlists: Boolean)
 
 @Serializable
 internal data class SpotifyListsDto(val lists: List<SpotifyCardDto>)
@@ -188,7 +196,10 @@ internal class Spotify(
     private val opened = CopyOnWriteArrayList<OpenedList>()
     private val corrections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    val shown: Flow<SpotifyShownDto> = combine(options.playlists, options.mixes, ::SpotifyShownDto)
+    private val previewing = AtomicReference<Job?>(null)
+
+    val shown: Flow<SpotifyShownDto> = options.playlists.map(::SpotifyShownDto)
+    val mixesShown: Flow<Boolean> = options.mixes
 
     suspend fun playlists() = asked { lists.playlists() }.toDto()
 
@@ -197,7 +208,8 @@ internal class Spotify(
     /** The list while its page is open. */
     fun list(id: String, isLink: Boolean): Flow<SpotifyListDto> =
         channelFlow {
-            val list = OpenedList(id, isLink, lists, links)
+            // Loaded again, it can be played on while the songs come anew.
+            val list = OpenedList(id, isLink, lists, links, before = lastOpened(id)?.state?.value?.rows.orEmpty())
             opened += list
             try {
                 launch { list.load() }
@@ -207,8 +219,10 @@ internal class Spotify(
             }
         }.conflate().changes()
 
+    private fun lastOpened(id: String) = opened.lastOrNull { it.id == id }
+
     fun queue(request: SpotifyPlayDto): PlayQueueDto {
-        val tracks = opened.lastOrNull { it.id == request.id }?.state?.value?.tracks().orEmpty()
+        val tracks = lastOpened(request.id)?.state?.value?.tracks().orEmpty()
         if (tracks.isEmpty()) throw HttpFailure(HttpStatusCode.Conflict, "No song of this list was found")
         val index = tracks.indexOfFirst { it.videoId == request.videoId }.coerceAtLeast(0)
         return PlayQueueDto(tracks, index, playlistId = null, request.name, QueueKind.PLAYLIST, continuation = null, request.shuffle)
@@ -255,10 +269,21 @@ internal class Spotify(
         return SpotifyChoicesDto(playlists.onSpotify.map { SpotifyNamedDto(it.id, it.name) }, playlists.onYouTube.map { SpotifyNamedDto(it.id, it.name) })
     }
 
-    suspend fun preview(choice: SpotifyChoiceDto) = asked { sync.preview(choice.toChoice()) }.toDto()
+    /** Only the last one asked for counts: an older one that ended later would be the one that can be turned on. */
+    suspend fun preview(choice: SpotifyChoiceDto): SpotifyForecastDto =
+        supervisorScope {
+            val forecast = async(start = CoroutineStart.LAZY) { sync.preview(choice.toChoice()) }
+            previewing.getAndSet(forecast)?.cancelAndJoin()
+            try {
+                asked { forecast.await() }.toDto()
+            } catch (_: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                throw HttpFailure(HttpStatusCode.Conflict, "Another choice is previewed now")
+            }
+        }
 
     suspend fun turnOn(choice: SpotifyChoiceDto) {
-        asked { sync.turnOn(choice.toChoice()) }
+        if (!asked { sync.turnOn(choice.toChoice()) }) throw HttpFailure(HttpStatusCode.Conflict, "Preview this choice again before you turn it on")
     }
 
     fun turnOff() = sync.turnOff()

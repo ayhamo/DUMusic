@@ -35,7 +35,7 @@ struct Book {
     saving: Saving,
     reading: Option<Task<()>>,
     /// The page of Settings that is told of changes.
-    page: Option<EntityId>,
+    page: Option<WeakEntity<SettingsPage>>,
 }
 
 struct Shared(Entity<Book>);
@@ -48,6 +48,12 @@ fn book(cx: &mut App) -> Entity<Book> {
     let book = cx.new(|cx| {
         super::on_change("addons", cx, Book::read);
         session::on_ready(cx, Book::read);
+        cx.observe_self(|book, cx| {
+            if let Some(page) = &book.page {
+                let _ = page.update(cx, |_, cx| cx.notify());
+            }
+        })
+        .detach();
         let mut book = Book::default();
         book.read(cx);
         book
@@ -124,11 +130,8 @@ pub(super) fn settings(
     cx: &mut Context<SettingsPage>,
 ) -> AnyElement {
     let book = book(cx);
-    let page = cx.entity_id();
-    if book.read(cx).page != Some(page) {
-        book.update(cx, |book, _| book.page = Some(page));
-        cx.observe(&book, |_, _, cx| cx.notify()).detach();
-    }
+    let page = cx.weak_entity();
+    book.update(cx, |book, _| book.page = Some(page));
     let addons = book.read(cx).list();
     let on: Vec<_> = addons.iter().filter(|addon| addon.on()).collect();
     let subtitle: SharedString = if addons.is_empty() {

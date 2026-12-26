@@ -8,7 +8,7 @@
 //! Spotify's playlists and mixes, corrected matches, the imported history and the two-way sync.
 
 use crate::{
-    api::{Client, Lines, Request, RequestFailure},
+    api::{Client, Lines, Request},
     models::{
         fork::spotify::{
             Cards, Choice, Choices, ClientId, Forecast, History, ListOutcome, Opened, Shown,
@@ -20,12 +20,12 @@ use crate::{
 use serde_json::json;
 use std::path::PathBuf;
 
-/// How the server says what it failed of.
+/// The server says what it failed of by its name.
 pub fn trouble(error: &anyhow::Error) -> Trouble {
-    match error.downcast_ref() {
-        Some(RequestFailure::Status(403)) => Trouble::SignedOut,
-        Some(RequestFailure::Status(429)) => Trouble::TooManyRequests,
-        Some(RequestFailure::Status(503)) => Trouble::Offline,
+    match error.to_string().as_str() {
+        "SignedOut" => Trouble::SignedOut,
+        "TooManyRequests" => Trouble::TooManyRequests,
+        "Offline" => Trouble::Offline,
         _ => Trouble::Other,
     }
 }
@@ -142,4 +142,28 @@ pub fn allow_removals(client: &Client, list: &ListOutcome) -> Request<()> {
 
 pub fn start_over(client: &Client) -> Request<()> {
     client.post("/fork/spotify/sync/start-over", &json!({}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Trouble, trouble};
+    use crate::api::checked;
+    use ureq::{Body, http::Response};
+
+    #[test]
+    fn a_trouble_is_known_from_the_servers_answer() {
+        let of = |status: u16, body: &str| {
+            let body = Body::builder().data(body.to_owned());
+            let answer = Response::builder().status(status).body(body).unwrap();
+            trouble(&checked(answer).unwrap_err())
+        };
+        assert_eq!(of(403, r#"{"error":"SignedOut"}"#), Trouble::SignedOut);
+        assert_eq!(
+            of(429, r#"{"error":"TooManyRequests"}"#),
+            Trouble::TooManyRequests
+        );
+        assert_eq!(of(503, r#"{"error":"Offline"}"#), Trouble::Offline);
+        assert_eq!(of(500, r#"{"error":"Internal error"}"#), Trouble::Other);
+        assert_eq!(of(403, ""), Trouble::Other);
+    }
 }

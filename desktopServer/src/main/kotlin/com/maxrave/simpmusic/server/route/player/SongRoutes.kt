@@ -30,6 +30,7 @@ import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.PlaybackPositionRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.isLive
+import com.maxrave.simpmusic.server.bridge.fork.changed // fork
 import com.maxrave.simpmusic.server.http.AddToQueueDto
 import com.maxrave.simpmusic.server.http.HttpFailure
 import com.maxrave.simpmusic.server.http.PositionsDto
@@ -110,8 +111,8 @@ internal fun Route.songRoutes(
             withContext(Dispatchers.Main) {
                 val endless = dataStore.endlessQueue.first() == TRUE
                 val next = tracks.size == 1 && handler.queueData.value.addToQueueBlock(endless) != null
-                // fork: in change, afterAdded
-                undo.change { if (next) handler.playNext(tracks.first(), afterAdded = true) else handler.loadMoreCatalog(ArrayList(tracks)) }.join()
+                // fork: in changed, afterAdded
+                undo.changed { if (next) handler.playNext(tracks.first(), afterAdded = true) else handler.loadMoreCatalog(ArrayList(tracks)) }
                 next
             }
         call.respondJson(AddToQueueDto(playsNext))

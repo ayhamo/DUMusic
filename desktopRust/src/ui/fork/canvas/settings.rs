@@ -38,6 +38,9 @@ impl Global for Shared {}
 
 impl Known {
     fn read(&mut self, cx: &mut Context<Self>) {
+        if self.page.upgrade().is_none() {
+            return;
+        }
         let Some(client) = session::client(cx) else {
             return;
         };

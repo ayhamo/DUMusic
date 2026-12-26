@@ -20,7 +20,7 @@
 //! What the window shows before the server answers: the library and the look the app had last. The server reads the real
 //! ones, which take these off the screen again, but it is a Java program and needs a moment to start.
 
-use crate::artwork::cache_folder;
+use crate::fork::folder::quick_start; // fork
 use serde::de::DeserializeOwned;
 use std::{fs, path::PathBuf, sync::OnceLock};
 
@@ -31,8 +31,8 @@ pub const PREFERENCES: &str = "preferences";
 static FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn install() {
-    if let Some(folder) = cache_folder() {
-        let _ = FOLDER.set(folder.join("dumusic-last-start")); // fork
+    if let Some(folder) = quick_start() {
+        let _ = FOLDER.set(folder.join("last-start")); // fork
     }
 }
 

@@ -47,6 +47,7 @@ import com.maxrave.domain.utils.isLive
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.server.bridge.fork.changed // fork
 import com.maxrave.simpmusic.server.http.AlbumDto
 import com.maxrave.simpmusic.server.http.ArtistDto
 import com.maxrave.simpmusic.server.http.HttpFailure
@@ -302,7 +303,7 @@ internal class Menus(
     suspend fun playNext(ids: List<String>): Int =
         withContext(Dispatchers.Main) {
             val picked = songsOf(ids)
-            undo.change { picked.asReversed().forEach { handler.playNext(it.toTrack()) } }.join() // fork: in change
+            undo.changed { picked.asReversed().forEach { handler.playNext(it.toTrack()) } } // fork: in changed
             picked.size
         }
 
@@ -310,13 +311,13 @@ internal class Menus(
         withContext(Dispatchers.Main) {
             val picked = songsOf(ids)
             if (picked.isNotEmpty()) {
-                undo.change { handler.loadMoreCatalog(ArrayList(picked.map { it.toTrack() }), isAddToQueue = true) }.join() // fork: in change
+                undo.changed { handler.loadMoreCatalog(ArrayList(picked.map { it.toTrack() }), isAddToQueue = true) } // fork: in changed
             }
             picked.size
         }
 
     suspend fun changeRow(row: MenuQueueRowDto) {
-        undo.change { // fork: was withContext(Dispatchers.Main)
+        undo.changed { // fork: was withContext(Dispatchers.Main)
             // The queue may have moved on since the menu opened: act only while the row still holds that song.
             if (handler.queueData.value?.data?.listTracks?.getOrNull(row.index)?.videoId == row.videoId) {
                 when (row.action) {
@@ -326,7 +327,7 @@ internal class Menus(
                     MenuQueueRowAction.DELETE -> handler.removeMediaItem(row.index)
                 }
             }
-        }.join() // fork
+        }
     }
 
     suspend fun dislike(request: MenuDislikeDto): Boolean {

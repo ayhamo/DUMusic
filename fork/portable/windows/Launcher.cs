@@ -19,6 +19,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -47,6 +48,9 @@ static class Launcher
     static readonly string Kept = Path.Combine(Update, "data-before");
     static readonly string Restored = Path.Combine(Update, "data-restored");
     static readonly string Data = Path.Combine(Root, "data", ".simpmusic");
+    // Held by the window until it ends, and what it says there once it only has to finish (platform/instance.rs).
+    static readonly string Lock = Path.Combine(Data, "desktop.lock");
+    static readonly string Instance = Path.Combine(Data, "desktop.instance");
 
     [STAThread]
     static int Main(string[] args)
@@ -58,15 +62,25 @@ static class Launcher
                 Say(Name + " can't write to its folder:\n" + Root + "\n\nMove the folder to a place you can write to, such as your Documents, and start it again.");
                 return 1;
             }
+            if (!JavaCanRead(Root))
+            {
+                Say(Name + " can't start from this folder:\n" + Root + "\n\nIts name has letters that Java can't read on this computer. Rename the folder, or move it to one with plain letters, and start it again.");
+                return 1;
+            }
             // A second click while the app runs: it only comes to the front.
-            if (IsRunning(Window) || IsRunning(Java)) { Start(args); return 0; }
+            if (IsOpen()) { Start(args); return 0; }
             // And a double click too many is not a second start.
             bool first;
             using (new Mutex(true, Name + Root.ToLowerInvariant().Replace('\\', '/'), out first))
             {
-                if (!first) return 0;
-                // Nothing is moved while a server still saves.
-                if (!HasEnded(Server)) { Start(args); return 0; }
+                if (!first)
+                {
+                    // The launcher that watches a new version ends with it. The window waits for the one before it.
+                    if (Directory.Exists(Old) && IsLeaving()) Start(args);
+                    return 0;
+                }
+                // Nothing is moved while the app that was just closed still saves.
+                if (!HasEnded(Lock, Java, Server)) { Start(args); return 0; }
                 PutUpdateInPlace();
                 Process app = null;
                 try { app = Start(args); }
@@ -93,6 +107,8 @@ static class Launcher
         Remove(Failed);
         Remove(Restored);
         if (!Directory.Exists(New) || Directory.Exists(Old)) return;
+        // Someone has put a newer version in place by hand since this one was downloaded.
+        if (Build(New) <= Build(App)) { Remove(New); return; }
         try
         {
             KeepData();
@@ -195,7 +211,36 @@ static class Launcher
         return Process.Start(info);
     }
 
-    // Windows lets nobody write to a program that is running.
+    static int Build(string app)
+    {
+        int build;
+        string file = Path.Combine(app, "build.txt");
+        return File.Exists(file) && int.TryParse(File.ReadAllText(file), out build) ? build : 0;
+    }
+
+    static bool IsOpen() { return (IsRunning(Window) || IsRunning(Java)) && !IsLeaving(); }
+
+    // It stays written there after the app has ended.
+    static bool IsLeaving()
+    {
+        try { return File.ReadAllText(Instance) == "leaving"; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    // Java takes its own place in the letters of the system's code page. The window gives it the short name of the
+    // folder, which has only plain ones, where Windows keeps one.
+    static bool JavaCanRead(string folder)
+    {
+        StringBuilder name = new StringBuilder(32768);
+        string read = GetShortPathName(folder, name, name.Capacity) == 0 ? folder : name.ToString();
+        return Encoding.Default.GetString(Encoding.Default.GetBytes(read)) == read;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetShortPathName(string path, StringBuilder name, int size);
+
+    // Windows lets nobody write to a program that is running, and the window keeps its lock open.
     static bool IsRunning(string program)
     {
         if (!File.Exists(program)) return false;
@@ -204,10 +249,10 @@ static class Launcher
         catch (UnauthorizedAccessException) { return false; }
     }
 
-    static bool HasEnded(string program)
+    static bool HasEnded(params string[] programs)
     {
         Stopwatch time = Stopwatch.StartNew();
-        while (IsRunning(program))
+        while (Array.Exists(programs, IsRunning))
         {
             if (time.Elapsed.TotalSeconds > ServerSeconds) return false;
             Thread.Sleep(100);
@@ -222,7 +267,8 @@ static class Launcher
         {
             try
             {
-                if (!string.Equals(server.MainModule.FileName, Server, StringComparison.OrdinalIgnoreCase)) continue;
+                // The window starts it by its short name, which this makes long again.
+                if (!string.Equals(Path.GetFullPath(server.MainModule.FileName), Server, StringComparison.OrdinalIgnoreCase)) continue;
                 server.Kill();
                 server.WaitForExit();
             }

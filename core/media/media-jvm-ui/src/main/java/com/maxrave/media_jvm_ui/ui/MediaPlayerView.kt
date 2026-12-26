@@ -64,6 +64,7 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.fork.ClipFraming // fork
+import com.simpmusic.media_jvm.fork.localPath // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import com.simpmusic.media_jvm.mpv.MpvPlayerAdapter
@@ -114,7 +115,7 @@ fun MediaPlayerViewWithUrl(
         mpvPlayer?.setPanscan(if (cropToBounds && framing == null) 1.0 else 0.0) // fork
     }
     var boxSize by remember { mutableStateOf(IntSize.Zero) } // fork
-    if (framing != null) FramedLoop(framing, mpvPlayer, frameSource, boxSize) // fork
+    if (framing != null) FramedLoop(framing, mpvPlayer, boxSize) // fork
 
     // No window on screen: pause the loop instead of decoding frames nobody sees. A canvas has no
     // audio, so MpvPlayer.setVideoSuspended would leave mpv nothing to play and it would end the file.

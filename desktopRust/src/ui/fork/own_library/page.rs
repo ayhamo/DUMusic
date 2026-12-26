@@ -400,7 +400,11 @@ impl OwnPageView {
         let mut header = CollectionHeader::new(page.title.clone(), cover, cluster)
             .plain(page.subtitle.clone())
             .on_back(|_, _, cx| nav::back(cx));
-        if page.has_radio {
+        let empty = self.songs.is_empty() && self.albums.is_empty();
+        if empty {
+            header = header.nothing_to_play();
+        }
+        if page.has_radio && !empty {
             header = header.button(
                 "own-radio",
                 Icon::Sensors,

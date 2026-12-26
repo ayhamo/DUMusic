@@ -29,6 +29,10 @@ pub(crate) struct Own {
     /// The newest value of each that was changed and is not on its way to the server yet.
     unsent: Vec<LyricsOffset>,
     writing: Option<Task<()>>,
+    /// Counts the songs: an answer about the one before is not for this one.
+    song: usize,
+    /// Held by each that keeps reading the offsets.
+    watched: Rc<()>,
 }
 
 impl Default for Own {
@@ -39,6 +43,8 @@ impl Default for Own {
             picked: 0,
             unsent: Vec::new(),
             writing: None,
+            song: 0,
+            watched: Rc::default(),
         }
     }
 }
@@ -50,9 +56,10 @@ impl Own {
         Some(if self.picked > last { 0 } else { self.picked })
     }
 
-    /// Its offset is not to be changed any more, however soon the next one's is read.
-    pub fn song_over(&mut self) {
-        self.offsets.retain(|it| it.of != "song");
+    /// The offsets are not to be changed any more: the next song has its own, and another whole.
+    fn song_over(&mut self) {
+        self.song += 1;
+        self.offsets.clear();
     }
 
     fn total(&self) -> i64 {
@@ -85,6 +92,26 @@ impl PlayerLyrics {
             });
         })
         .detach();
+    }
+
+    /// Another song plays. Its offsets are read at once where they are looked at.
+    pub(crate) fn song_over(&mut self, cx: &mut Context<Self>) {
+        self.own.song_over();
+        if Rc::strong_count(&self.own.watched) > 1
+            && let Some(reading) = self.read_offsets(cx)
+        {
+            reading.detach();
+        }
+    }
+
+    fn read_offsets(&self, cx: &mut Context<Self>) -> Option<Task<()>> {
+        let client = session::client(cx).filter(|_| platform::is_on_screen(cx))?;
+        let (offsets, song) = (api::offsets(&client), self.own.song);
+        Some(cx.spawn(async move |lyrics, cx| {
+            if let Ok(offsets) = offsets.await {
+                let _ = lyrics.update(cx, |lyrics, cx| lyrics.take_offsets(offsets, song, cx));
+            }
+        }))
     }
 
     /// The server says how much later the lyrics are to run in all.
@@ -122,17 +149,20 @@ impl PlayerLyrics {
             loop {
                 let next = lyrics.update(cx, |lyrics, _| {
                     let unsent = &mut lyrics.own.unsent;
-                    (!unsent.is_empty()).then(|| unsent.remove(0))
+                    let next = (!unsent.is_empty()).then(|| unsent.remove(0));
+                    (next, lyrics.own.song)
                 });
-                let Ok(next) = next else { return };
+                let Ok((next, song)) = next else { return };
                 let Some(next) = next else {
                     let offsets = api::offsets(&client).await;
                     let _ = lyrics.update(cx, |lyrics, cx| {
                         lyrics.own.writing = None;
-                        if lyrics.own.unsent.is_empty() {
-                            lyrics.take_offsets(offsets.unwrap_or_default(), cx);
-                        } else {
+                        if !lyrics.own.unsent.is_empty() {
                             lyrics.write_offsets(cx);
+                        } else if lyrics.own.song == song {
+                            lyrics.take_offsets(offsets.unwrap_or_default(), song, cx);
+                        } else if let Some(reading) = lyrics.read_offsets(cx) {
+                            reading.detach();
                         }
                     });
                     return;
@@ -147,9 +177,12 @@ impl PlayerLyrics {
         }));
     }
 
-    /// Never while a change is on its way, which these may not know of yet.
-    fn take_offsets(&mut self, offsets: Vec<LyricsOffset>, cx: &mut Context<Self>) {
-        if offsets.is_empty() || self.own.writing.is_some() || self.own.offsets == offsets {
+    /// Those asked for while the song numbered `song` played. Never while a change is on its way, which these may not
+    /// know of yet.
+    fn take_offsets(&mut self, offsets: Vec<LyricsOffset>, song: usize, cx: &mut Context<Self>) {
+        let own = &self.own;
+        if offsets.is_empty() || own.song != song || own.writing.is_some() || own.offsets == offsets
+        {
             return;
         }
         self.own.offsets = offsets;
@@ -168,21 +201,17 @@ pub(crate) fn watch_offsets(
     if reading.is_some() == on {
         return;
     }
-    let lyrics = lyrics.downgrade();
     *reading = on.then(|| {
+        let watched = lyrics.read(cx).own.watched.clone();
+        let lyrics = lyrics.downgrade();
         cx.spawn(async move |cx| {
+            let _watched = watched;
             loop {
-                let asked = cx.update(|cx| {
-                    let client = session::client(cx).filter(|_| platform::is_on_screen(cx));
-                    client.map(|client| api::offsets(&client))
-                });
-                if let Some(asked) = asked
-                    && let Ok(offsets) = asked.await
-                    && lyrics
-                        .update(cx, |lyrics, cx| lyrics.take_offsets(offsets, cx))
-                        .is_err()
-                {
+                let Ok(asked) = lyrics.update(cx, |lyrics, cx| lyrics.read_offsets(cx)) else {
                     return;
+                };
+                if let Some(asked) = asked {
+                    asked.await;
                 }
                 cx.background_executor().timer(AGAIN).await;
             }
@@ -263,5 +292,23 @@ mod tests {
         assert_eq!((own.shown(), own.total()), (None, 0));
         own.offsets = vec![offset("all", 0), offset("song", 0)];
         assert_eq!(own.shown(), Some(0));
+    }
+
+    #[test]
+    fn the_next_song_takes_no_step_until_its_offsets_are_read() {
+        let mut own = Own {
+            offsets: vec![offset("all", 100), offset("song", -300)],
+            picked: 1,
+            ..Own::default()
+        };
+        own.step(Some(100));
+        own.song_over();
+        own.step(Some(100));
+        assert_eq!(
+            own.unsent,
+            [offset("song", -200)],
+            "the last song keeps its own"
+        );
+        assert_eq!((own.shown(), own.song), (None, 1));
     }
 }

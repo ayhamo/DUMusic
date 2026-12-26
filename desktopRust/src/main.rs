@@ -25,5 +25,15 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--prepare") {
         return simpmusic_desktop::server::prepare();
     }
+    // fork
+    if let Some(launcher) = simpmusic_desktop::fork::folder::skipped_launcher() {
+        let start = std::process::Command::new(launcher)
+            .args(std::env::args_os().skip(1))
+            .spawn();
+        if start.is_ok() {
+            return;
+        }
+    }
+    // end fork
     simpmusic_desktop::ui::shell::run();
 }

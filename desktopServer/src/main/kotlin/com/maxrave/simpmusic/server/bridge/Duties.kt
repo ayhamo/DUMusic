@@ -24,6 +24,7 @@ import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.model.update.UpdateData
+import com.maxrave.domain.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.notification.DesktopNotificationManager
@@ -64,8 +65,6 @@ import kotlinx.serialization.Serializable
 
 private const val TAG = "Duties"
 
-/** SimpMusic's releases are not ours. */
-private const val OFFERS_SIMPMUSIC_RELEASES = false // fork
 private const val PLAYLIST_UPDATES_LAST_RUN_KEY = "downloaded_playlists_last_check"
 private val PLAYLIST_UPDATES_EVERY = 6.hours
 

@@ -28,8 +28,7 @@ import simpmusic.composeapp.generated.resources.fork_update_idle
 import simpmusic.composeapp.generated.resources.fork_update_newest
 import simpmusic.composeapp.generated.resources.fork_update_ready
 
-/** SimpMusic's own update check offers SimpMusic's releases, which are not ours. */
-const val OFFERS_SIMPMUSIC_RELEASES = false
+const val OFFERS_SIMPMUSIC_RELEASES = com.maxrave.domain.fork.OFFERS_SIMPMUSIC_RELEASES
 
 /** The popups in which SimpMusic's developer speaks to the user: their blog, a review, a star for another project. */
 const val SHOWS_SIMPMUSIC_MESSAGES = false

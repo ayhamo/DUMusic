@@ -137,6 +137,8 @@ class SongCanvasTest {
             parts.setOwn("song", 30_000)
             parts.follow("song", 200_000) { 4_000 }
             assertEquals(SongPart("song", 30_000, own = true, knownAtMs = 4_000), parts.part.value)
+            parts.setOwn("the song before", 10_000)
+            assertEquals("song", parts.part.value?.songId)
         }
 
     @Test

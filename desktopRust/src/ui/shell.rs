@@ -70,6 +70,7 @@ pub fn run() {
         return;
     };
     let server = Arc::new(Server::default());
+    crate::fork::starter::follow(server.clone()); // fork
     // It takes longer than the window does.
     server.start(inbox.clone());
     last_start::install();
@@ -88,6 +89,10 @@ pub fn run() {
             cx.hide();
             platform::leave();
             on_quit.stop();
+            // fork: the launcher takes a new version back when it ends with an error
+            if crate::fork::starter::has_failed(cx) {
+                std::process::exit(1);
+            }
             ready(())
         })
         .detach();
@@ -130,10 +135,7 @@ pub fn run() {
             },
         );
         cx.spawn(async move |cx| match opening.await {
-            Ok(_) => cx.update(|cx| {
-                platform::integrate(cx);
-                crate::fork::starter::follow(cx); // fork
-            }),
+            Ok(_) => cx.update(platform::integrate),
             Err(error) => {
                 eprintln!("Couldn't open the DUMusic window: {error:#}");
                 cx.update(|cx| cx.quit());

@@ -278,6 +278,41 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `service/kotlinYtmusicScraper/.../Ytmusic.kt`, `YouTube.kt`, `data/.../SearchRepositoryImpl.kt` | Signed in, songs are searched without the account too (`fork/PublicSongs.kt`) |
 | `composeApp/.../App.kt`, `SearchScreen.kt`, `AppNavigationGraph.kt`, `strings.xml`, `androidApp/.../AndroidManifest.xml` | Opens Spotify and Apple Music links (`fork/spotifyapp/.../links/`, `composeApp/.../fork/links/`) |
 
+## The PC app (`desktopRust`, `desktopServer`)
+
+SimpMusic's new PC app is a window in Rust and a Kotlin server behind it. Ours is in `desktopRust/src/{api,models,components,ui}/fork`, `desktopRust/src/fork`, `desktopServer/.../server/{bridge,route}/fork`, `core/domain/fork` and `fork/`. A rule is written once, in core or `fork/`, and the phone uses the same one. Lines in SimpMusic's files carry `// fork`; the plain name change below doesn't.
+
+In the server (`desktopServer/src/main/kotlin/.../server`):
+
+| File | What we changed |
+|---|---|
+| `Main.kt` | Builds our parts, sends their events, keeps its data in the app's own folder |
+| `bridge/PlayerBridge.kt`, `Menus.kt`, `route/player/SongRoutes.kt`, `route/page/LocalPlaylistRoutes.kt` | Own songs, station titles, undo for queue changes; a queue change that fails answers with an error and no longer ends the server |
+| `bridge/SettingsTable.kt`, `SettingsPages.kt`, `SettingsJobs.kt`, `UiPreferences.kt`, `route/settings/SettingsRoutes.kt` | Our settings, every lyrics service's own key, what the restore says |
+| `bridge/Duties.kt`, `route/page/HomeRoutes.kt` | No releases, messages or banners of SimpMusic |
+| `platform/VideoFrames.kt`, `route/player/VideoRoutes.kt` | Moving covers and music video loops with their framing |
+| `route/player/LyricsRoutes.kt` | Lyrics sources, offsets, and why a translation failed |
+| `route/page/CollectionRoutes.kt`, `LibraryRoutes.kt`, `PlaylistRoutes.kt`, `SearchRoutes.kt` | Own songs, Wrapped's year, a page that failed is not the end, square pictures |
+| `http/Dto.kt`, `test/resources/wire.json`, `build.gradle.kts`, `proguard-rules.pro` | Our answers, our modules, `forkServer` for the package |
+
+In the window (`desktopRust/src`):
+
+| File | What we changed |
+|---|---|
+| `main.rs`, `lib.rs`, `server.rs`, `server/runtime.rs`, `last_start.rs`, `artwork.rs`, `ui/shell.rs`, `ui/session.rs`, `ui/usage.rs` | Start from the portable folder, an exit code the launcher can go by, our parts in the window |
+| `platform/{instance,mod,tray,windows}.rs`, `Cargo.toml` | Beside an installed SimpMusic, links, screen awake |
+| `api/{contract,mod,services,video}.rs`, `models/{lyrics,mod,player,settings}.rs` | Our answers and settings |
+| `ui/home.rs`, `ui/home/{launch,links,shelves}.rs`, `ui/dialogs/update.rs`, `ui/pages/settings/{credits,interface}.rs`, `ui/menus/simple.rs` | Our shelves and their order, tips, our updates, no requests or bug links of SimpMusic |
+| `ui/pages/settings/*.rs`, `components/text_field.rs` | Our groups and rows |
+| `ui/pages/{album,playlist,mod}.rs`, `ui/pages/library/*.rs`, `components/collection.rs`, `components/sheet_lists.rs` | Sort, duration, Spotify and own lists, the next page is asked for again when it fails |
+| `ui/pages/search.rs`, `ui/pages/search/*.rs` | Own results, says when a search failed, another filter searches again |
+| `ui/pages/wrapped/*.rs`, `ui/pages/analytics/load.rs` | The year comes from the server |
+| `ui/lyrics/*.rs`, `components/lyrics/*.rs` | Offsets, sources, duets, sides |
+| `ui/menus/{cover,mod,song}.rs` | Our rows, and only what fits for own songs |
+| `ui/player/**`, `ui/player_bar.rs`, `components/{capsule,glow,hero_carousel,playback,swipe}.rs`, `components/{apple,expressive,soundcloud}/*.rs`, `ui/video/*.rs`, `artwork/tile.rs` | Best part, transitions, song quality, moving covers |
+| `ui/mini_window/mod.rs` | A held key skips one song |
+| `components/{crash,states}.rs`, `components/{room,share,wrapped}/*.rs`, `ui/notify.rs`, `ui/share/*.rs`, `ui/pages/app_log/tail.rs`, `ui/pages/room/link.rs`, `assets/{mono,playlist-monochrome}.svg`, server `platform/CrashReports.kt` | The app's name and picture |
+
 ## Faults of SimpMusic we fixed; take theirs once they fix it
 
 Look here first at every merge. Theirs is in: ours goes out. Theirs covers only a part: take theirs and keep the missing part.

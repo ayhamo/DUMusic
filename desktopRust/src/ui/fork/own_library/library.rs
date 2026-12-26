@@ -92,8 +92,8 @@ pub(crate) struct OwnLibraryPage {
     /// The id of the source on show.
     source: String,
     list: List,
-    /// The source's own order until one is picked.
-    order: Option<Order>,
+    /// For each list the source's own order until one is picked.
+    orders: [Option<Order>; List::COUNT],
     items: Vec<Item>,
     next: Option<Next>,
     /// The next answer takes the place of what is on show, which stands for older music.
@@ -118,7 +118,7 @@ impl OwnLibraryPage {
             sources: None,
             source: String::new(),
             list: List::Songs,
-            order: None,
+            orders: Default::default(),
             items: Vec::new(),
             next: None,
             anew: false,
@@ -170,17 +170,18 @@ impl OwnLibraryPage {
         if self.shown().is_none() {
             self.pick_source(first.unwrap_or_default(), cx);
         } else if before != (Some(version), state(self)) {
-            let list = self.shown().map(|it| it.list(self.list));
-            if list != Some(self.list) {
-                self.order = None;
+            let list = self.shown().map_or(self.list, |it| it.list(self.list));
+            if list == self.list {
+                self.load(true, cx);
+            } else {
+                self.pick_list(list, cx);
             }
-            self.list = list.unwrap_or(self.list);
-            self.load(true, cx);
         }
     }
 
     fn pick_source(&mut self, id: String, cx: &mut Context<Self>) {
         self.source = id;
+        self.orders = Default::default();
         if let Some(source) = self.shown() {
             self.list = source.list(self.list);
         }
@@ -196,15 +197,17 @@ impl OwnLibraryPage {
 
     /// Shows another list from its top.
     fn start(&mut self, cx: &mut Context<Self>) {
-        self.order = None;
         self.clear();
         self.load(true, cx);
     }
 
+    fn order(&self) -> Option<Order> {
+        self.orders[self.list as usize]
+    }
+
     fn sort_by(&mut self, order: Order, cx: &mut Context<Self>) {
-        self.order = Some(order);
-        self.clear();
-        self.load(true, cx);
+        self.orders[self.list as usize] = Some(order);
+        self.start(cx);
     }
 
     fn clear(&mut self) {
@@ -230,13 +233,15 @@ impl OwnLibraryPage {
         let Some(client) = session::client(cx).filter(|_| readable) else {
             return self.clear();
         };
-        let request = api::list(&client, &self.source, self.list, self.order, part);
+        let request = api::list(&client, &self.source, self.list, self.order(), part);
         self.loading = Some(cx.spawn(async move |page, cx| {
             let answer = request.await;
             let _ = page.update(cx, |page, cx| {
                 page.loading = None;
                 match answer {
                     Ok(part) => {
+                        // The same list with other music in it stays where the user has scrolled to.
+                        let top = page.anew.then(|| page.scroll.logical_scroll_top());
                         if page.anew {
                             page.clear();
                         }
@@ -245,6 +250,9 @@ impl OwnLibraryPage {
                         append(&mut page.items, part);
                         page.scroll
                             .splice(before..before, page.items.len() - before);
+                        if let Some(top) = top {
+                            page.scroll.scroll_to(top);
+                        }
                     }
                     Err(error) => page.problem = Some(request_message(error).into()),
                 }
@@ -410,7 +418,7 @@ impl OwnLibraryPage {
     fn sort_button(&self, cx: &mut Context<Self>) -> Option<Div> {
         let orders = self.shown()?.orders(self.list);
         let first = orders.first()?;
-        let picked = self.order.unwrap_or(*first);
+        let picked = self.order().unwrap_or(*first);
         let page = cx.weak_entity();
         let closing = page.clone();
         let mut menu = Menu::new("own-sort-menu", self.sort.clone())

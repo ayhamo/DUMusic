@@ -92,7 +92,7 @@ impl HomeState {
 
     /// For a Home that is loaded anew.
     pub fn reload(&self, cx: &mut Context<Self>) {
-        self.made_for_you.update(cx, MadeForYou::read);
+        self.made_for_you.update(cx, MadeForYou::read_missing);
     }
 
     fn read_parts(&mut self, cx: &mut Context<Self>) {

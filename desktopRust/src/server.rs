@@ -152,7 +152,7 @@ fn class_archive(java: &Path, lib: &Path) -> Option<PathBuf> {
     let mut hasher = DefaultHasher::new();
     parts.hash(&mut hasher);
     let stem = format!("{NAME}-{:016x}", hasher.finish());
-    let folder = crate::artwork::cache_folder()?;
+    let folder = crate::fork::folder::quick_start()?; // fork
     std::fs::create_dir_all(&folder).ok()?;
     #[cfg(windows)]
     let folder = short_path(folder);
@@ -331,7 +331,7 @@ fn command(archived: bool) -> (Command, Option<PathBuf>) {
         }
     }
     cmd.arg("-cp")
-        .arg(lib.join("*"))
+        .arg(lib.join("desktopServer.jar")) // fork: a jar left behind by another version is not ours to load
         .arg("com.maxrave.simpmusic.server.MainKt");
     (cmd, archive)
 }
@@ -522,6 +522,17 @@ impl Server {
         self.stopping.store(true, Ordering::Release);
         self.finish_child();
     }
+
+    // fork
+    /// Ends the server at once, with nothing saved.
+    pub(crate) fn kill(&self) {
+        self.stopping.store(true, Ordering::Release);
+        if let Some(mut child) = self.child.lock().unwrap().take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+    // end fork
 
     fn finish_child(&self) -> Option<ExitStatus> {
         let mut child = self.child.lock().unwrap().take()?;

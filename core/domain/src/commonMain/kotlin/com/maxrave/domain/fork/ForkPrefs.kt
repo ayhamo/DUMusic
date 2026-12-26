@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+/** SimpMusic's own update check offers SimpMusic's releases, which are not ours. */
+const val OFFERS_SIMPMUSIC_RELEASES = false
+
 /** Our switches, stored beside SimpMusic's settings. All are off until the user turns them on. */
 object ForkPrefs {
     /** PC: 5.1 and 7.1 go to the system as they are, Dolby and DTS untouched. */

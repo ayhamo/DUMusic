@@ -160,6 +160,7 @@ impl SpotifySync {
     fn typed(&mut self, text: SharedString, cx: &mut Context<Self>) {
         self.client_id = text.trim().to_owned().into();
         self.valid = None;
+        self.checking = Task::ready(());
         if let Some(client) = session::client(cx).filter(|_| !self.client_id.is_empty()) {
             let answer = api::fork::spotify::is_client_id(&client, &self.client_id);
             self.checking = cx.spawn(async move |page, cx| {
@@ -231,13 +232,12 @@ impl SpotifySync {
                 column = column.children(self.choosing(sync, cx));
             }
             column = column.child(self.account(account, sync, cx));
-            if sync.running {
-                column =
-                    column.child(line().child(Progress::linear("spotify-syncing", t!(loading))));
-            }
-            if let Some(report) = &sync.report {
-                column = column.child(self.report(report, !sync.running));
-            }
+        }
+        if sync.running {
+            column = column.child(line().child(Progress::linear("spotify-syncing", t!(loading))));
+        }
+        if let Some(report) = &sync.report {
+            column = column.child(self.report(report, !sync.running));
         }
         column.into_any_element()
     }

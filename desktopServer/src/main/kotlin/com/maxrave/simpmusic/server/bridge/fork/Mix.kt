@@ -19,7 +19,6 @@ import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.repository.SongRepository
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -66,16 +65,9 @@ internal class Mix(
     suspend fun canRestore(): Boolean = withContext(Dispatchers.Main) { BestMix.canRestore(handler).first() }
 
     /** False when too few of the coming songs are analysed. */
-    suspend fun sort(): Boolean = inQueue { BestMix.sort(handler) }
+    suspend fun sort(): Boolean = undo.changed { BestMix.sort(handler) }
 
-    suspend fun restore() = inQueue { BestMix.restore(handler) }
-
-    /** Every new order of the queue goes through its undo here. */
-    private suspend fun <T> inQueue(edit: suspend () -> T): T {
-        val result = CompletableDeferred<Result<T>>()
-        undo.change { result.complete(runCatching { edit() }) }
-        return result.await().getOrThrow()
-    }
+    suspend fun restore() = undo.changed { BestMix.restore(handler) }
 
     suspend fun look(ahead: Int): QueueTransition? = withContext(Dispatchers.Main) { transitions.look(ahead) }
 

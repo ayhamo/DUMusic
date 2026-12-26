@@ -532,12 +532,6 @@ mod tests {
             (70, None),
             (75, None),
         ] {
-            // fork: only lyrics are asked for while SimpMusic's own messages are off, at start 30 too
-            let due = match due {
-                _ if SIMPMUSIC_MESSAGES => due,
-                _ if opened == 30 => Some(Request::ShareLyrics),
-                due => due.filter(|due| *due == Request::ShareLyrics),
-            };
             assert_eq!(first(opened), due, "start {opened}");
         }
     }

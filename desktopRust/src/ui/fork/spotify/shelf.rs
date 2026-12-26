@@ -22,19 +22,19 @@ use gpui_kit::*;
 pub struct MadeForYou {
     mixes: Vec<Card>,
     strip: StripScroll,
-    asking: Task<()>,
+    asking: Option<Task<()>>,
 }
 
 impl MadeForYou {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        session::on_ready(cx, Self::read);
-        on_change("spotify", cx, Self::read);
+        session::on_ready(cx, Self::read_missing);
+        on_change("spotify-mixes", cx, Self::read);
         let mut shelf = Self {
             mixes: Vec::new(),
             strip: StripScroll::default(),
-            asking: Task::ready(()),
+            asking: None,
         };
-        shelf.read(cx);
+        shelf.read_missing(cx);
         shelf
     }
 
@@ -42,22 +42,29 @@ impl MadeForYou {
         self.mixes.is_empty()
     }
 
-    /// Asks again, for a Home that is loaded anew.
-    pub fn read(&mut self, cx: &mut Context<Self>) {
+    /// For a start, or a Home that is loaded anew: what is there or on its way isn't asked for twice.
+    pub fn read_missing(&mut self, cx: &mut Context<Self>) {
+        if self.mixes.is_empty() && self.asking.is_none() {
+            self.read(cx);
+        }
+    }
+
+    fn read(&mut self, cx: &mut Context<Self>) {
         let Some(client) = session::client(cx) else {
             return;
         };
         let mixes = api::fork::spotify::mixes(&client);
-        self.asking = cx.spawn(async move |shelf, cx| {
-            // Without an answer the ones from before stay.
-            let Ok(mixes) = mixes.await else {
-                return;
-            };
+        self.asking = Some(cx.spawn(async move |shelf, cx| {
+            let mixes = mixes.await;
             let _ = shelf.update(cx, |shelf, cx| {
-                shelf.mixes = mixes.lists;
-                cx.notify();
+                shelf.asking = None;
+                // Without an answer the ones from before stay.
+                if let Ok(mixes) = mixes {
+                    shelf.mixes = mixes.lists;
+                    cx.notify();
+                }
             });
-        });
+        }));
     }
 }
 

@@ -20,6 +20,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.simpmusic.server.http.HttpFailure
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -52,6 +53,13 @@ internal data class SortedPageDto(val sort: PageSort, val order: List<Int>)
 internal data class WrappedYearDto(val year: Int)
 
 internal fun SavedQueueEntity.toDto() = SavedQueueDto(id, name, trackIndex, listTrack.size, positionMs)
+
+/** Changes the queue and waits for it. What goes wrong is thrown here: in the undo's own scope it would end the server. */
+internal suspend fun <T> QueueUndo.changed(edit: suspend () -> T): T {
+    val result = CompletableDeferred<Result<T>>()
+    change { result.complete(runCatching { edit() }) }
+    return result.await().getOrThrow()
+}
 
 internal class QueueTools(
     private val undo: QueueUndo,

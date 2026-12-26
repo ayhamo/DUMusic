@@ -7934,8 +7934,7 @@
     },
     "SpotifyShownDto": {
         "sample": {
-            "playlists": true,
-            "mixes": true
+            "playlists": true
         },
         "optional": [],
         "nullable": []

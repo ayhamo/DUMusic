@@ -149,6 +149,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.drop // fork
 import kotlinx.coroutines.flow.emptyFlow // fork
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map // fork
@@ -341,6 +342,8 @@ private fun Application.serverRoutes(
             ownLibraryEvents(koin.get(), dataStore, SpotifyOptions(dataStore)),
             // spotify
             spotify.shown.tells("spotify"),
+            // Its shelf reads them at the start by itself, and each time costs requests to Spotify.
+            spotify.mixesShown.drop(1).tells("spotify-mixes"),
             // canvas
             canvas.changes.tells("canvas"),
             // mix

@@ -143,7 +143,7 @@ impl SearchData {
         let mut data = Self {
             kind: Kind::All,
             status: Status::Empty,
-            own: cx.new(|_| OwnSearch::default()), // fork
+            own: cx.new(OwnSearch::new), // fork
             results: Default::default(),
             // fork
             query: String::new(),

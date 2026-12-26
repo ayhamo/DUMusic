@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlin.concurrent.Volatile
 
 /** Where the playing song's best part begins. [own]: the listener set it. [knownAtMs]: how far the song was when it was found. */
 data class SongPart(
@@ -31,7 +32,12 @@ class BestParts(
     private val _part = MutableStateFlow<SongPart?>(null)
     val part: StateFlow<SongPart?> = _part.asStateFlow()
 
+    /** The song playing: only its part is shown. */
+    @Volatile
+    private var followed: String? = null
+
     fun clear() {
+        followed = null
         _part.value = null
     }
 
@@ -41,6 +47,7 @@ class BestParts(
         durationMs: Long,
         positionMs: () -> Long,
     ) {
+        followed = songId
         _part.value = null
         if (!settings.bestPart.first()) return
         settings.ownPartMs(songId)?.let {
@@ -62,7 +69,7 @@ class BestParts(
         startMs: Long,
     ) {
         settings.setOwnPartMs(songId, startMs)
-        _part.value = SongPart(songId, startMs, own = true, knownAtMs = 0)
+        if (songId == followed) _part.value = SongPart(songId, startMs, own = true, knownAtMs = 0)
     }
 
     /** Back to the part that is found; [follow] has to run again for it. */

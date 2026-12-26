@@ -177,7 +177,7 @@ impl PlayerLyrics {
             self.reading = None;
             self.stale = timeline;
             self.sheet = Sheet::Waiting;
-            self.own.song_over(); // fork
+            self.song_over(cx); // fork
             cx.notify();
         }
         if live {

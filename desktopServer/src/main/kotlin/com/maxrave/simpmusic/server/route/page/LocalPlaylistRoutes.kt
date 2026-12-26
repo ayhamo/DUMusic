@@ -38,6 +38,7 @@ import com.maxrave.domain.utils.toArrayListTrack
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.ktorext.network.AppNetwork
+import com.maxrave.simpmusic.server.bridge.fork.changed // fork
 import com.maxrave.simpmusic.server.http.DownloadStateDto
 import com.maxrave.simpmusic.server.http.DownloadsDto
 import com.maxrave.simpmusic.server.http.EMPTY_RESPONSE
@@ -276,7 +277,7 @@ internal fun Route.localRoutes(
     // LocalPlaylistViewModel.addAllToQueue. False: there is nothing to add.
     post("/local/queue") {
         val tracks = local.getFullPlaylistTracks(call.receiveText().decodeBody<LocalIdDto>().id).toArrayListTrack()
-        if (tracks.isNotEmpty()) undo.change { handler.loadMoreCatalog(tracks, true) }.join() // fork: was withContext(Dispatchers.Main)
+        if (tracks.isNotEmpty()) undo.changed { handler.loadMoreCatalog(tracks, true) } // fork: was withContext(Dispatchers.Main)
         call.respondJson(DoneDto(tracks.isNotEmpty()))
     }
     // LocalPlaylistViewModel.downloadFullPlaylist. NOT_DOWNLOADED: there is nothing to download.

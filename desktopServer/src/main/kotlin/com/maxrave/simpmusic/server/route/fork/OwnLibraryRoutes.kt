@@ -53,14 +53,12 @@ import org.simpmusic.fork.ownmusic.ownCoverText
 import org.simpmusic.fork.ownmusic.ownQueue
 import org.simpmusic.fork.ownmusic.toQueue
 import org.simpmusic.fork.ownmusic.toTrack
-import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.model.AlbumOrder
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.Page
 import org.simpmusic.fork.sources.model.SearchHits
 import org.simpmusic.fork.sources.model.SongOrder
 import org.simpmusic.fork.sources.model.SourceAlbum
-import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.spotifyapp.SpotifyOptions
 
 @Serializable
@@ -200,18 +198,8 @@ internal fun ownLibraryEvents(own: OwnSources, dataStore: DataStoreManager, spot
         )
     }
 
-private fun String.toKey(): SourceKey = SourceKey.parse(this) ?: throw HttpFailure(HttpStatusCode.BadRequest, "Not a key of the user's own music")
-
 private fun ApplicationCall.number(value: String?): Int =
     value?.toIntOrNull() ?: throw HttpFailure(HttpStatusCode.BadRequest, "A list is read in parts")
-
-/** What a source has to say goes to the app as it is. */
-private suspend fun <T> asked(work: suspend () -> T): T =
-    try {
-        work()
-    } catch (error: SourceException) {
-        throw HttpFailure(HttpStatusCode.BadGateway, error.message.orEmpty())
-    }
 
 internal fun Route.ownLibraryRoutes(
     own: OwnSources,

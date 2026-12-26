@@ -35,9 +35,29 @@ fn home_for(portable: Option<OsString>, person: Option<&Path>) -> Option<PathBuf
     }
 }
 
+/// Where what makes a start quick is kept, all of which can be made again. Not in the system's folder for temporary
+/// files: a portable app takes it along. In a folder of its own, which the launcher leaves out of its copy of the data.
+pub fn quick_start() -> Option<PathBuf> {
+    Some(home()?.join(".simpmusic").join("quick-start"))
+}
+
+/// The launcher that has to start the portable app's window, when the window was started without it: only the launcher
+/// says where the data is, and puts updates in place.
+pub fn skipped_launcher() -> Option<PathBuf> {
+    launcher_above(portable(), &env::current_exe().ok()?)
+}
+
+fn launcher_above(portable: Option<PathBuf>, exe: &Path) -> Option<PathBuf> {
+    let app = exe.parent()?;
+    let launcher = app.parent()?.join("DUMusic.exe");
+    let skipped = portable.is_none() && app.join("build.txt").is_file() && launcher.is_file();
+    skipped.then_some(launcher)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn the_data_is_in_the_portable_folder_or_in_our_own_one() {
@@ -50,5 +70,20 @@ mod tests {
             assert_eq!(home_for(unset, Some(person)), Some(person.join(".dumusic")));
         }
         assert_eq!(home_for(None, None), None);
+    }
+
+    #[test]
+    fn only_a_portable_window_without_its_launcher_goes_back_to_it() {
+        let root = env::temp_dir().join(format!("dumusic-launcher-{}", std::process::id()));
+        let (app, launcher) = (root.join("app"), root.join("DUMusic.exe"));
+        let window = app.join("DUMusic.exe");
+        fs::create_dir_all(&app).unwrap();
+        fs::write(&launcher, "").unwrap();
+        // Any other folder with a program of this name above it.
+        assert_eq!(launcher_above(None, &window), None);
+        fs::write(app.join("build.txt"), "1").unwrap();
+        assert_eq!(launcher_above(None, &window), Some(launcher));
+        assert_eq!(launcher_above(Some(root.clone()), &window), None);
+        fs::remove_dir_all(root).unwrap();
     }
 }

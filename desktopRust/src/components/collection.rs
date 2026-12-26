@@ -65,7 +65,7 @@ pub struct CollectionHeader {
     subtitle_click: Option<Click>,
     back: Option<IconButton>,
     actions: Vec<AnyElement>,
-    cluster: PlayCluster,
+    cluster: Option<PlayCluster>, // fork: Option
 }
 impl CollectionHeader {
     pub fn new(title: impl Into<SharedString>, picture: Picture, cluster: PlayCluster) -> Self {
@@ -78,7 +78,7 @@ impl CollectionHeader {
             subtitle_click: None,
             back: None,
             actions: Vec::new(),
-            cluster,
+            cluster: Some(cluster), // fork: Some
         }
     }
     pub fn subtitle(
@@ -105,6 +105,11 @@ impl CollectionHeader {
     pub fn plain(mut self, text: impl Into<SharedString>) -> Self {
         self.yours = true;
         self.subtitle = text.into();
+        self
+    }
+    /// Without the row of buttons that play or download.
+    pub fn nothing_to_play(mut self) -> Self {
+        self.cluster = None;
         self
     }
     // end fork
@@ -209,7 +214,7 @@ impl RenderOnce for CollectionHeader {
                         .color(white().opacity(0.77)),
                 ),
             )
-            .child(div().mt(px(20.)).child(self.cluster));
+            .child(div().mt(px(20.)).children(self.cluster)); // fork: was child
         let pill = effects::glass_control(
             "header-actions",
             div()

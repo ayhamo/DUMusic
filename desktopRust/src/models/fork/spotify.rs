@@ -22,7 +22,6 @@ pub enum Trouble {
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
 pub struct Shown {
     pub playlists: bool,
-    pub mixes: bool,
 }
 
 #[derive(Debug, Deserialize)]

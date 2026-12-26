@@ -33,14 +33,15 @@ data class OpenedListState(
     fun tracks(): List<Track> = rows.mapNotNull { it.track }.distinctBy { it.videoId }
 }
 
-/** A list on a page of its own: the Spotify playlist [id], or the songs of a public link when [isLink]. */
+/** A list on a page of its own: the Spotify playlist [id], or the songs of a public link when [isLink]. [before] stays until songs come. */
 class OpenedList(
     val id: String,
     private val isLink: Boolean,
     private val lists: SpotifyLists,
     private val links: MusicLinks,
+    before: List<SpotifyRow> = emptyList(),
 ) {
-    private val _state = MutableStateFlow(OpenedListState())
+    private val _state = MutableStateFlow(OpenedListState(before))
     val state: StateFlow<OpenedListState> = _state
 
     /** Returns when every song was looked up, or after a trouble. */

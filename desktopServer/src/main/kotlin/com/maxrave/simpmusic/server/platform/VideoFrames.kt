@@ -20,7 +20,10 @@
 package com.maxrave.simpmusic.server.platform
 
 import com.maxrave.domain.data.player.AppOnScreen
+import com.maxrave.domain.fork.ClipFraming // fork
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.fill // fork
+import com.simpmusic.media_jvm.fork.localPath // fork
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import com.simpmusic.media_jvm.mpv.MpvPlayerAdapter
 import com.simpmusic.media_jvm.mpv.MpvVideoFrameSource
@@ -127,10 +130,12 @@ internal suspend fun loop(
     val player = MpvPlayer.create(audioOnly = false) ?: return
     try {
         player.setLooping(true)
-        player.setPanscan(if (crop) 1.0 else 0.0)
-        player.loadFile(url, startPaused = !AppOnScreen.onScreen.value)
+        val framing = ClipFraming.of(url) // fork: a loop fills every place without its black bars
+        player.setPanscan(if (crop && framing == null) 1.0 else 0.0) // fork
+        player.loadFile(localPath(url), startPaused = !AppOnScreen.onScreen.value) // fork
         coroutineScope {
             launch { AppOnScreen.onScreen.collect { onScreen -> if (onScreen) player.play() else player.pause() } }
+            if (framing != null) launch { size.collectLatest { player.fill(framing, it.width, it.height) } } // fork
             player.videoFrames?.show(size, file, out)
         }
     } finally {

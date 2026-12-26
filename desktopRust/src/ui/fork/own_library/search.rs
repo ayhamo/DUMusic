@@ -16,7 +16,7 @@ use crate::{
         fork::own_library::{HitKind, Hits, key},
         search::Found,
     },
-    ui::{menus::Act, session},
+    ui::{fork::on_change, menus::Act, session},
 };
 use gpui_kit::*;
 use std::rc::Rc;
@@ -27,26 +27,41 @@ pub(crate) struct OwnSearch {
     hits: Hits,
     kind: HitKind,
     searching: Option<Task<()>>,
+    /// `hits` are what was found for `text`.
+    answered: bool,
 }
 
 impl OwnSearch {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        // With other music in the sources the same words can be searched for again.
+        on_change("own-library", cx, |own, _| own.answered = false);
+        Self::default()
+    }
+
     pub fn search(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.text != text {
             self.text = text.to_owned();
             self.hits = Hits::default();
+            self.searching = None;
+            self.answered = false;
             cx.notify();
+        } else if self.answered || self.searching.is_some() {
+            return;
         }
         let Some(client) = session::client(cx) else {
             return;
         };
         let request = api::search(&client, text);
         self.searching = Some(cx.spawn(async move |own, cx| {
-            if let Ok(hits) = request.await {
-                let _ = own.update(cx, |own, cx| {
+            let answer = request.await;
+            let _ = own.update(cx, |own, cx| {
+                own.searching = None;
+                if let Ok(hits) = answer {
                     own.hits = hits;
+                    own.answered = true;
                     cx.notify();
-                });
-            }
+                }
+            });
         }));
     }
 
