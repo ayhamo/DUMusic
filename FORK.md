@@ -289,3 +289,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `composeApp/.../ui/screen/MiniPlayer.kt` | A cancelled swipe changed the song, swipe limits were in pixels, the row went against the finger from right to left, and the spinner didn't take the pause tap |
 | `composeApp/.../FullWidthItems.kt` | A cancelled swipe left the row moved, its limit was in pixels, and it went the wrong way from right to left |
 | `composeApp/.../App.kt`, `androidApp/.../AndroidManifest.xml` | `/embed/` and `/v/` links opened the app and nothing happened; `/live/` was not taken (`fork/links/VideoLink.kt`) |
+| `composeApp/.../ArtistScreen.kt`, `ArtistViewModel.kt` | Shuffle and Radio only said "Error" for artists YouTube gives none |
