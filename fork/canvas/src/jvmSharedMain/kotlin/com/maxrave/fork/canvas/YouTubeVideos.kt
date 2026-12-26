@@ -111,8 +111,8 @@ internal class YouTubeVideos(
     }
 
     /**
-     * The video with links that can be read. About one new visitor id in four has all its links refused, for good, as
-     * Prism found out (GPL-3.0): then it is asked again as another visitor, as long as [again] allows it.
+     * The video with links that can be read. About one new visitor id in four has all its links refused, for good:
+     * then it is asked again as another visitor, as long as [again] allows it.
      */
     fun open(
         videoId: String,

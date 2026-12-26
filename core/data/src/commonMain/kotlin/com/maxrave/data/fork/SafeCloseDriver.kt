@@ -27,7 +27,7 @@ import kotlin.time.TimeSource
  *
  * Here a connection does one thing at a time. Closing waits for the call that is running, and what that query asks for
  * next fails. All connections together wait [longest] at most; one still busy then stays open.
- * The solution is Prism's (GPL-3.0).
+ * Follows Prism's solution (GPL-3.0), changed for DUMusic, 2026.
  */
 internal class SafeCloseDriver(
     private val driver: SQLiteDriver,

@@ -11,8 +11,8 @@ import kotlin.math.abs
 
 /**
  * Whether a search hit is the very song, for the moving picture behind the player. Stricter than the lyrics' match:
- * wrong lyrics can be changed by hand, but a wrong picture just plays. The Spotify rule follows Metrolist's
- * DirectCanvasProvider (GPL-3.0).
+ * wrong lyrics can be changed by hand, but a wrong picture just plays.
+ * The Spotify rule follows Metrolist's DirectCanvasProvider (GPL-3.0), changed for DUMusic, 2026.
  */
 object CanvasMatch {
     private const val SPOTIFY_SLACK_MS = 10_000L

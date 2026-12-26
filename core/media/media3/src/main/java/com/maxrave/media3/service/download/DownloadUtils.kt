@@ -434,7 +434,7 @@ internal class DownloadUtils(
     /**
      * Media3's downloads are paused in every new process until its service first comes up, so what a force stop left
      * unfinished stood still until something else was downloaded. What Pause all holds has a stop reason and stays
-     * stopped. From Prism (GPL-3.0).
+     * stopped.
      */
     override fun resumeUnfinished() {
         coroutineScope.launch {

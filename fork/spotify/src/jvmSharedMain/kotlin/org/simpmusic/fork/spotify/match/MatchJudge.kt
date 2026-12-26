@@ -30,7 +30,7 @@ internal class Verdict(val certainty: Certainty, val best: Recording? = null, va
  *
  * Sure means: same artist, same name, same version, and a length within 3 seconds (2 for a remaster against the
  * original). Without a known length, the first result that fits everything else. A wrong like is visible on the
- * user's account, so anything less is unsure. The rules come from Prism (GPL-3.0).
+ * user's account, so anything less is unsure. Follows Prism's TrackMatcher (GPL-3.0), changed for DUMusic, 2026.
  */
 internal object MatchJudge {
     const val SAME_LENGTH_MS = 3_000L

@@ -20,7 +20,6 @@ internal data class ArtistCandidate(
  * Several artists can share a name. Then the one whose songs and albums overlap most with [knownTitles], the titles on
  * the artist's YouTube Music page, is taken; without any overlap, or with a tie, none is. [titlesOf] reads the titles
  * of one candidate; what it throws is passed on, because "couldn't look" must not be stored as "has no picture".
- * Comparing names and titles comes from Metrolist's artist pictures (GPL-3.0).
  */
 internal suspend fun chooseArtist(
     name: String,

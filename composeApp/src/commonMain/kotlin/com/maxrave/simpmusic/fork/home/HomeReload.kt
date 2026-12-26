@@ -26,7 +26,7 @@ internal data class HomeAccount(
     override fun toString() = "HomeAccount" // the cookie stays out of logs
 }
 
-/** The pauses between tries. Trying again with growing pauses is Metrolist's idea (GPL-3.0, 21bae2d45). */
+/** The pauses between tries, each longer than the one before. */
 internal val HOME_RETRY_PAUSES = listOf(2.seconds, 5.seconds, 15.seconds, 30.seconds)
 
 /** Runs [load] until it returns true or the pauses are used up; cancelling the coroutine ends it. */

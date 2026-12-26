@@ -15,7 +15,7 @@ private val AFTER_HIEUT = mapOf(0 to "k", 3 to "t", 12 to "ch", 9 to "s", 11 to 
 
 /**
  * How a syllable's final ㅎ and the first consonant of the next one are written: 좋다 is "jota", 좋아 "joa" and 좋습니다
- * "joseumnida". Null when [final] has no ㅎ, or before another consonant. The rule is Prism's (GPL-3.0).
+ * "joseumnida". Null when [final] has no ㅎ, or before another consonant.
  */
 internal fun finalHieut(
     final: Int,

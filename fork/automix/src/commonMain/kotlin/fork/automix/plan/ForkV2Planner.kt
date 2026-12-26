@@ -1397,7 +1397,7 @@ object ForkV2Planner {
         if (t != null && t.outDb <= DROP_IN_OUT_DB) t else Trim(t?.diffDb ?: Double.NaN, DROP_IN_OUT_DB, t?.inDb ?: 0.0)
 
     // ───────── Automix v2: where the blend sits (versions.md "Where the blend sits") ─────────
-    // Prism SongShape.outroStartMs; automix.js anchoredMixOut.
+    // automix.js anchoredMixOut.
 
     class Anchor internal constructor(val kind: String, val sec: Double, val mixOut: Double, val score: Double)
 
@@ -1555,7 +1555,7 @@ object ForkV2Planner {
             val stab = max(steady(pt[i] - ANCHOR_SIDE_SEC), steady(pt[i]))
             cands.add(AnchorCand("change", end, end, clamp(pn[i] * 0.65 + grid * 0.2 + stab * 0.15, 0.0, 1.0), stab))
         }
-        // the outro (Prism's finding): energy over 3 s under 0.6 of the body's median to the end, 6 s or
+        // the outro (follows Prism's SongShape.outroStartMs, GPL-3.0, changed for DUMusic, 2026): energy over 3 s under 0.6 of the body's median to the end, 6 s or
         // more; the blend ENDS on the phrase that opens it (else the first beat in it), so the next song
         // is in by the time the playing one drops. Its music doesn't count as cut.
         // the seconds up to the audible end, from the song's whole walk ([wholeOf]: the same [ampMean] of each)
@@ -1732,7 +1732,7 @@ object ForkV2Planner {
     internal const val ECHO_FIRST_BEAT_MAX_SEC = 10.0
 
     /**
-     * Echo out (Prism MixMoves ECHO_OUT; editor.md §5): the beat before the catch (a bar line, at an
+     * Echo out (editor.md §5): the beat before the catch (a bar line, at an
      * anchor) is fed to a 1-beat delay with feedback 0.53; the playing song's dry sound is cut on the
      * catch in 10 ms and the next song comes in there at full level on its first downbeat (its first
      * 10 s; else from its start), at its own speed, under 8 beats of echo. The repeated beat may not be

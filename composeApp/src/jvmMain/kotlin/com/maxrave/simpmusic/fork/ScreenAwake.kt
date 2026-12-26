@@ -20,8 +20,7 @@ import java.util.concurrent.Executors
 
 /**
  * Keeps the screen on for the pages that ask for it, only while the main window can be seen. Windows only;
- * other systems keep their own timeout. The way to do it is from Metrolist's DisplayWakeLock.kt
- * (4b1b3e0be, 21d82f323), GPL-3.0.
+ * other systems keep their own timeout.
  */
 object ScreenAwake {
     // Windows ties the request to the thread that made it, so one thread makes and ends it. It also

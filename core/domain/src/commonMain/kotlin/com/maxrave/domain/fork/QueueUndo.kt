@@ -23,9 +23,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Takes back what the user last did to the queue: songs added, removed or moved.
  *
- * The rule is Metrolist's (QueueUndo, https://github.com/MetrolistGroup/Metrolist, GPL-3.0): an undo is
- * offered only while the queue is still as that change left it. A radio dropping played songs or adding
- * new ones does not count against it. The code is ours.
+ * An undo is offered only while the queue is still as that change left it. A radio dropping played songs
+ * or adding new ones does not count against it.
  *
  * [scope] runs on one thread, the one the queue is used from.
  */

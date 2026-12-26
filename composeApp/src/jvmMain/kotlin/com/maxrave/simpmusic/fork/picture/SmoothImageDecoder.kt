@@ -31,7 +31,8 @@ import kotlin.math.roundToInt
 
 /**
  * Shrinks a cover smoothly. Coil's own desktop decoder takes single pixels of the big picture, which leaves
- * small covers jagged. After Metrolist's FilteredSkiaImageDecoder (GPL-3.0, 60ba471fb).
+ * small covers jagged. Follows Metrolist's FilteredSkiaImageDecoder (GPL-3.0),
+ * changed for DUMusic, 2026.
  */
 class SmoothImageDecoder(
     private val source: ImageSource,

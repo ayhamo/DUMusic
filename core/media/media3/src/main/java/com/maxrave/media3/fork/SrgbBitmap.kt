@@ -14,8 +14,6 @@ import android.graphics.Rect
 /**
  * The same picture in sRGB. Some covers carry a colour profile Android has no ColorSpace for, and System UI crashes
  * when it scales such a bitmap. One that is in sRGB already is returned as it is.
- *
- * The finding is Metrolist's (MediaArtworkProvider, https://github.com/MetrolistGroup/Metrolist, GPL-3.0). The code is ours.
  */
 internal fun Bitmap.inSrgb(): Bitmap {
     if (colorSpace?.isSrgb == true) return this

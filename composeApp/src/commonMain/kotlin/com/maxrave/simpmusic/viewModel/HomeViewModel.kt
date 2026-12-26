@@ -257,7 +257,6 @@ class HomeViewModel(
     }
 
     // fork: a failed load keeps what is on screen for the same account and chip, and is tried again a few times.
-    // The idea is Metrolist's (GPL-3.0, 21bae2d45).
     fun getHomeItemList(params: String? = null) {
         moreJob?.cancel()
         loading.value = true

@@ -11,9 +11,8 @@ package org.simpmusic.fork.addons.resolve
 data class SetAside(val why: String, val untilMs: Long)
 
 /**
- * Leaves a failing addon alone for a while, so it doesn't cost every song its time. The five minutes
- * per source are the idea of Stash's LosslessSourceHealthGate (GPL-3.0, © 2026 Rawnald Clark,
- * github.com/rawnaldclark/Stash); no code of it is used.
+ * Leaves a failing addon alone for a while, so it doesn't cost every song its time. Each source
+ * has its own five minutes.
  *
  * A song it doesn't have and a reached request limit are not faults.
  */

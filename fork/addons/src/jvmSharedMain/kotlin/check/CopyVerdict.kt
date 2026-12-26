@@ -21,9 +21,8 @@ data class Refusal(
 )
 
 /**
- * What really came, against what was promised. The three wrong files (a lossy one sold as lossless, a
- * video, a cut) are the idea of Stash's AddonStreamCheck (GPL-3.0, © 2026 Rawnald Clark,
- * github.com/rawnaldclark/Stash); no code of it is used.
+ * What really came, against what was promised. The three wrong files are a lossy one sold as lossless,
+ * a video and a cut.
  *
  * Players can ask again with what their decoder reports: `refusal(copy.format, decoded, …)`.
  */

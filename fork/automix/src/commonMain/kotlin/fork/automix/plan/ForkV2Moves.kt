@@ -10,7 +10,7 @@ import kotlin.concurrent.Volatile
 
 /**
  * The moves Automix v2's mixes were heard as, for "No effect three times in a row" (the extension's
- * versions.md, spec; automix.js `heard`, `avoidedMove`; Prism `MixMoves.pick`). The same
+ * versions.md, spec; automix.js `heard`, `avoidedMove`). The same
  * effect three mixes running sounds like a trick, so when the last two mixes were the same effect
  * move (a filter mix, an echo out, a drop-in, a muffle) the planner skips it for the next one and
  * takes the next rung of its ladder: a filter mix falls to the echo out, an echo out to the

@@ -400,7 +400,7 @@ class ListenTogetherPlaybackBridge(
 
     /**
      * fork: a new host takes in the room's song and position first and only then leads, so the room
-     * doesn't jump to what this device played before. The idea is Metrolist's (GPL-3.0).
+     * doesn't jump to what this device played before.
      *
      * No song is sent when that works: the room already is where we are. A host who did something
      * else meanwhile (another song, pause) meant it, and that is published.

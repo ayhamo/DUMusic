@@ -44,8 +44,7 @@ internal interface PageSearch {
 
 /**
  * Reads what a link shows to everyone and finds it on YouTube Music.
- *
- * Opening Spotify and Apple Music links comes from Metrolist (GPL-3.0); the matching is the one of the Spotify playlists.
+ * The matching is the one of the Spotify playlists.
  */
 internal class PublicLinks(
     private val pages: PublicPages,
