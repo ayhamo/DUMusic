@@ -254,6 +254,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `service/lyricsService/.../LrcTextParser.kt` | Reads other ways to write a time, and lines with several times (`fork/LrcTimes.kt`) |
 | `core/` `domain/.../utils/TrackMatch.kt` | "Remastered 2011" doesn't count when titles are compared (`fork/RemasterWords.kt`) |
 | `core/` `data/.../di/RepositoryModule.kt` | A finished download gets its lyrics right away (`fork/DownloadLyrics.kt`) |
+| `desktopServer/.../PlayerBridge.kt`, `ArtistRoutes.kt` | Knows the message for an own song that can't be played, and tells artists of the same name apart |
 
 ## Fixes that follow Metrolist
 
