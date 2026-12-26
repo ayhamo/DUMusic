@@ -198,6 +198,24 @@ pub fn close(window: &mut Window, cx: &mut App) {
     refresh(cx);
 }
 
+// fork
+/// A page to log in on is about to open: the link it comes back with is ours, even if another app has it now.
+pub fn take_over_links(page: &str) {
+    #[cfg(windows)]
+    if let Some(scheme) = crate::fork::logins::scheme_of(page) {
+        native::take_over(scheme);
+    }
+    #[cfg(not(windows))]
+    let _ = page;
+}
+
+/// Whether any window of the app can be seen. Always without a desktop, as in the checks.
+pub fn is_on_screen(cx: &App) -> bool {
+    cx.try_global::<Desktop>()
+        .is_none_or(|desktop| desktop.on_screen)
+}
+// end fork
+
 /// Whether the window is where the user left it, not closed.
 pub fn is_shown(cx: &App) -> bool {
     cx.try_global::<Desktop>()
@@ -339,7 +357,9 @@ fn refresh(cx: &mut App) {
                 .update(cx, |_, window, _| window.is_visible())
                 .unwrap_or(false)
         };
-        let on_screen = shown && drawn(main) || mini.is_some_and(drawn);
+        let main_seen = shown && drawn(main); // fork: apart
+        let on_screen = main_seen || mini.is_some_and(drawn);
+        crate::ui::fork::awake::window_seen(main_seen, cx); // fork
         let contents = Contents::new(
             session::playing(cx).read(cx).player.as_ref(),
             &cx.global::<Desktop>().lately,

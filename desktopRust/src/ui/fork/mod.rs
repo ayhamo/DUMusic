@@ -22,9 +22,12 @@ pub(crate) mod queue;
 // addons
 pub(super) mod addons;
 // lyrics
+pub(crate) mod awake;
+pub(crate) mod lyrics;
 // links
 pub(crate) mod links;
 // updates
+pub(crate) mod updates;
 
 use super::session;
 use gpui_kit::*;

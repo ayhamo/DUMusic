@@ -64,6 +64,7 @@ pub struct Outside {
 impl Global for Outside {}
 
 pub(crate) fn open_link(url: &str, cx: &mut App) {
+    crate::platform::take_over_links(url); // fork
     #[cfg(feature = "capture")]
     cx.default_global::<Outside>().links.push(url.to_owned());
     #[cfg(not(feature = "capture"))]

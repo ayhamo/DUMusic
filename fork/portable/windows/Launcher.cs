@@ -12,7 +12,11 @@
 //   app missing, old there    the exchange, or going back, was cut off: old goes back
 //   old there, started there  the new version works: old is removed
 //   old there, no started     the new version is still on trial
+//
+// The app is a window, DUMusic.exe, and its server, which ends by itself soon after the window. A version before the
+// window came is one Java program.
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -24,12 +28,17 @@ static class Launcher
     const string Name = "DUMusic";
 #if TEST
     const int TrialSeconds = 4;
+    const int ServerSeconds = 3;
 #else
     const int TrialSeconds = 180;
+    const int ServerSeconds = 25;
 #endif
 
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static readonly string App = Path.Combine(Root, "app");
+    static readonly string Window = Path.Combine(App, Name + ".exe");
+    static readonly string Server = Path.Combine(App, "runtime", "bin", Name + " Server.exe");
+    static readonly string Java = Path.Combine(App, "runtime", "bin", "javaw.exe");
     static readonly string Update = Path.Combine(Root, "update");
     static readonly string New = Path.Combine(Update, "new");
     static readonly string Old = Path.Combine(Update, "old");
@@ -50,14 +59,18 @@ static class Launcher
                 return 1;
             }
             // A second click while the app runs: it only comes to the front.
-            if (IsRunning()) { Start(args); return 0; }
+            if (IsRunning(Window) || IsRunning(Java)) { Start(args); return 0; }
             // And a double click too many is not a second start.
             bool first;
             using (new Mutex(true, Name + Root.ToLowerInvariant().Replace('\\', '/'), out first))
             {
                 if (!first) return 0;
+                // Nothing is moved while a server still saves.
+                if (!HasEnded(Server)) { Start(args); return 0; }
                 PutUpdateInPlace();
-                Process app = Start(args);
+                Process app = null;
+                try { app = Start(args); }
+                catch (Win32Exception) { if (!Directory.Exists(Old)) throw; }
                 if (Directory.Exists(Old)) Watch(app, args);
             }
             return 0;
@@ -99,7 +112,7 @@ static class Launcher
     static void Watch(Process app, string[] args)
     {
         Stopwatch time = Stopwatch.StartNew();
-        while (time.Elapsed.TotalSeconds < TrialSeconds)
+        while (app != null && time.Elapsed.TotalSeconds < TrialSeconds)
         {
             bool stopped = app.WaitForExit(250);
             if (File.Exists(Started)) { FinishTrial(); return; }
@@ -107,7 +120,8 @@ static class Launcher
             if (stopped && app.ExitCode == 0) return;
             if (stopped) break;
         }
-        if (!app.HasExited) { app.Kill(); app.WaitForExit(); }
+        if (app != null && !app.HasExited) { app.Kill(); app.WaitForExit(); }
+        if (!HasEnded(Server)) KillServer();
         GoBack();
         Start(args);
         Say("The new version did not start, so the version before it is back. Your music and settings are as they were.");
@@ -171,24 +185,50 @@ static class Launcher
 
     static Process Start(string[] args)
     {
-        StringBuilder line = new StringBuilder("@app\\java.args");
+        bool window = File.Exists(Window);
+        StringBuilder line = new StringBuilder(window ? "" : "@app\\java.args");
         foreach (string arg in args) line.Append(" \"").Append(arg.Replace("\"", "")).Append('"');
-        ProcessStartInfo info = new ProcessStartInfo(Java(), line.ToString());
+        ProcessStartInfo info = new ProcessStartInfo(window ? Window : Java, line.ToString());
         info.WorkingDirectory = Root;
         info.UseShellExecute = false;
         info.EnvironmentVariables["SIMPMUSIC_PORTABLE"] = Root;
         return Process.Start(info);
     }
 
-    static string Java() { return Path.Combine(App, "runtime", "bin", "javaw.exe"); }
-
     // Windows lets nobody write to a program that is running.
-    static bool IsRunning()
+    static bool IsRunning(string program)
     {
-        if (!File.Exists(Java())) return false;
-        try { using (File.Open(Java(), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false; }
+        if (!File.Exists(program)) return false;
+        try { using (File.Open(program, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false; }
         catch (IOException) { return true; }
         catch (UnauthorizedAccessException) { return false; }
+    }
+
+    static bool HasEnded(string program)
+    {
+        Stopwatch time = Stopwatch.StartNew();
+        while (IsRunning(program))
+        {
+            if (time.Elapsed.TotalSeconds > ServerSeconds) return false;
+            Thread.Sleep(100);
+        }
+        return true;
+    }
+
+    // Only this folder's: another copy of the app may run as well.
+    static void KillServer()
+    {
+        foreach (Process server in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Server)))
+        {
+            try
+            {
+                if (!string.Equals(server.MainModule.FileName, Server, StringComparison.OrdinalIgnoreCase)) continue;
+                server.Kill();
+                server.WaitForExit();
+            }
+            catch (Win32Exception) { }
+            catch (InvalidOperationException) { }
+        }
     }
 
     static bool CanWrite()

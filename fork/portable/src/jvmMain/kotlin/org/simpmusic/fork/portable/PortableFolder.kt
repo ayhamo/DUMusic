@@ -31,9 +31,13 @@ class PortableFolder(
     val failedBuild: Int?
         get() = File(update, "failed.txt").takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()
 
+    /** The version before this one is still there, because this one has not started well yet. */
+    val isOnTrial: Boolean
+        get() = File(update, "old").isDirectory
+
     /** Tells the launcher, which is waiting for it after an update, that this version works. */
     fun confirmStarted() {
-        if (File(update, "old").isDirectory) File(update, "started").writeText("")
+        if (isOnTrial) File(update, "started").writeText("")
     }
 
     companion object {

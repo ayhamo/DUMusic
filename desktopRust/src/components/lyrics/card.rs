@@ -29,6 +29,7 @@ use crate::{
         Act,
         badge::Badge,
         button::{Button, ButtonKind},
+        fork::lyrics::OffsetTarget, // fork
         icon_button::IconButton,
         reveal::Reveal,
         song_cards::CardLook,
@@ -59,6 +60,7 @@ pub struct LyricsCard {
     /// How the lyrics are timed and who they are from.
     pub credit: [SharedString; 2],
     pub offset_ms: i64,
+    pub offset_target: Option<OffsetTarget>, // fork
     pub offset_open: bool,
     pub step: Choose<Option<i32>>,
     pub vote: Option<Act>,
@@ -135,11 +137,12 @@ impl RenderOnce for LyricsCard {
                 .bg(scheme.surface_container_highest)
                 .child(OffsetBar {
                     offset_ms: self.offset_ms,
+                    target: self.offset_target, // fork
                     step: self.step,
                     ink: scheme.on_surface,
                 })
         } else {
-            flat_offset_bar(self.offset_ms, self.step)
+            flat_offset_bar(self.offset_ms, self.offset_target, self.step) // fork
         };
         let offset = Reveal::new(
             "lyrics-card-offset",

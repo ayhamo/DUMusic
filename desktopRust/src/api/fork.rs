@@ -21,6 +21,8 @@ pub mod queue;
 // addons
 pub mod addons;
 // lyrics
+pub mod lyrics;
 // links
 pub mod links;
 // updates
+pub mod updates;

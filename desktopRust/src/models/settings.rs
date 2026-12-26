@@ -169,8 +169,10 @@ pub mod keys {
         // queue
         // addons
         // lyrics
+        DUET_SIDES: Switch = "lyrics_duet_sides",
         // links
         // updates
+        AUTO_UPDATE: Switch = "fork_auto_update",
         // end fork
     }
 

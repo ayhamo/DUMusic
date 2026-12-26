@@ -184,8 +184,10 @@ internal val settingsTable: List<Setting> =
         // queue
         // addons
         // lyrics
+        flag("lyrics_duet_sides", { duetSides }, { setDuetSides(it) }),
         // links
         // updates
+        stored("fork_auto_update"), // ForkPrefs.AUTO_UPDATE
         // end fork
     )
 

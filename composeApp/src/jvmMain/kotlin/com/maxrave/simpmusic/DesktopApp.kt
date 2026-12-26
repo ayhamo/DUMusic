@@ -61,10 +61,10 @@ import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.simpmusic.fork.LoginLinks // fork
 import com.maxrave.simpmusic.fork.ScreenAwake // fork
-import com.maxrave.simpmusic.fork.afterPortableStart // fork
 import com.maxrave.simpmusic.fork.picture.SmoothImageDecoder // fork
 import com.maxrave.simpmusic.fork.updaterModule // fork
 import org.simpmusic.fork.portable.PortableFolder // fork
+import org.simpmusic.fork.portable.afterPortableStart // fork
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.expect.DesktopFullscreen

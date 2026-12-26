@@ -184,11 +184,18 @@ fn reading(text: &str) -> Option<&'static str> {
     .find_map(|(line, reading)| (line == text).then_some(reading))
 }
 
+// fork
+pub fn offset(of: &str, key: &str, name: &str, offset_ms: i32) -> Value {
+    json!({ "of": of, "key": key, "name": name, "output": "", "offsetMs": offset_ms })
+}
+// end fork
+
 /// What the user has chosen, and what the server keeps for them.
 struct World {
     settings: Mutex<Value>,
     promos: Mutex<Value>,
     saved: Mutex<Option<Value>>,
+    offsets: Mutex<Vec<Value>>, // fork
 }
 
 impl World {
@@ -197,6 +204,16 @@ impl World {
         let done = Some(("204 No Content", Value::Null));
         let answer = match route {
             "/lyrics/preferences" => self.settings.lock().unwrap().clone(),
+            // fork
+            "/fork/lyrics/sides" => json!({ "duets": true }),
+            "/fork/lyrics/offsets" => json!(*self.offsets.lock().unwrap()),
+            "/fork/lyrics/offset" => {
+                let mut offsets = self.offsets.lock().unwrap();
+                let changed = offsets.iter_mut().find(|it| it["of"] == body["of"]);
+                *changed? = body.clone();
+                return done;
+            }
+            // end fork
             "/home/promos" => self.promos.lock().unwrap().clone(),
             "/lyrics/saved" if body.is_null() => {
                 let saved = self.saved.lock().unwrap().clone();
@@ -289,6 +306,10 @@ impl Stage {
                 json!({ "promos": null, "shown": null, "signedIn": false, "localTracking": false }),
             ),
             saved: Mutex::default(),
+            offsets: Mutex::new(vec![
+                offset("all", "", "", 0),
+                offset("song", "long", "", 0),
+            ]), // fork
         });
         let served = world.clone();
         let (screen, requests, port) =

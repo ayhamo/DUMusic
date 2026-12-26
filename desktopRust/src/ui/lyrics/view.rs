@@ -38,6 +38,7 @@ use crate::{
         motion::{fast_out_slow_in, tween},
     },
     ui::{
+        fork::lyrics::{offset_target, watch_offsets}, // fork
         mini_window,
         player::{self, NowPlaying, state::Tick},
         session,
@@ -65,6 +66,7 @@ pub struct Fullscreen {
     controls: (bool, f32),
     shown: bool,
     offset_open: bool,
+    offsets: Option<Task<()>>, // fork: reads them while the bar is there
     /// The volume to come back to from silence.
     level: f32,
     _changes: [Subscription; 2],
@@ -96,6 +98,7 @@ impl Fullscreen {
             controls: (true, 0.),
             shown: false,
             offset_open: false,
+            offsets: None, // fork
             level: 1.,
         }
     }
@@ -147,6 +150,7 @@ impl Fullscreen {
             }
             cx.notify();
         }
+        watch_offsets(&mut self.offsets, self.offset_open, &self.lyrics, cx); // fork
         let now = self.player.read(cx);
         if now.player.volume > 0. {
             self.level = now.player.volume;
@@ -169,7 +173,7 @@ impl Fullscreen {
             document.is_some_and(|document| document.is_timed()),
         );
         let promo = lyrics.promo().filter(|_| has_lyrics).cloned();
-        let offset_ms = lyrics.offset_ms;
+        let offset_ms = lyrics.picked_offset(); // fork
         let lines = self.lines.clone();
         let whole = div().size_full().style().clone();
         let layers = crossfade("lyrics-there", has_lyrics, 300, window, cx);
@@ -199,15 +203,22 @@ impl Fullscreen {
         let offset = timed.then(|| {
             let (view, lyrics) = (cx.weak_entity(), self.lyrics.clone());
             let touched = view.clone();
+            // fork
+            let next = view.clone();
+            let next = move |cx: &mut App| {
+                let _ = next.update(cx, |_, cx| cx.emit(Touched));
+            };
+            // end fork
             OffsetControl {
                 offset_ms,
+                target: offset_target(&self.lyrics, Some(Rc::new(next)), cx), // fork
                 open: self.offset_open,
                 glass,
                 toggle: Rc::new(move |_, cx| {
                     let _ = view.update(cx, |view, cx| {
                         cx.emit(Touched);
                         view.offset_open = !view.offset_open;
-                        cx.notify();
+                        view.changed(cx); // fork: was notify
                     });
                 }),
                 step: Rc::new(move |step, _, cx| {

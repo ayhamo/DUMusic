@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow // fork
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
@@ -351,7 +352,8 @@ private suspend fun loadLyrics(
                 lyrics.getSpotifyLyrics(settings, "${request.title} ${request.artist}", request.duration, request.title, request.artists)
             LyricsSource.LRCLIB -> lyrics.getLrclibLyricsData(request.artist, request.title, request.duration)
             LyricsSource.BETTER_LYRICS -> lyrics.getBetterLyrics(request.artist, request.title, request.duration)
-            else -> lyrics.getLyricsFrom(source, request.title, request.artist, request.duration)
+            LyricsSource.OWN -> flow { lyrics.getOwnLyrics(request.videoId)?.let { emit(Resource.Success(it)) } } // fork
+            else -> lyrics.getLyricsFrom(source, request.title, request.artist, request.duration, request.videoId) // fork: videoId
         }
     return asked.firstOrNull { it is Resource.Success }?.data?.let { LyricsLookupAnswer(it) }
 }

@@ -7,7 +7,6 @@
  */
 package com.maxrave.domain.fork
 
-import com.maxrave.domain.fork.AiTranslationFailure
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

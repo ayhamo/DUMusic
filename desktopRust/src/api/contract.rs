@@ -347,6 +347,9 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "OwnHitsDto" => models::fork::own_library::Hits, // fork
         "HomePartDto" => models::fork::own_library::HomePart, // fork
         "OwnRadioDto" => models::fork::own_library::Radio, // fork
+        "LyricsSidesDto" => models::fork::lyrics::LyricsSides, // fork
+        "LyricsOffsetDto" => models::fork::lyrics::LyricsOffset, // fork
+        "ForkUpdateDto" => models::fork::updates::Update, // fork
     }
 }
 

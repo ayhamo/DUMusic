@@ -9,6 +9,8 @@ kotlin {
 
     sourceSets {
         jvmMain.dependencies {
+            api(projects.domain)
+            implementation(projects.common)
             implementation(libs.kotlinx.serialization.json)
         }
         jvmTest.dependencies {

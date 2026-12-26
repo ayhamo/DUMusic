@@ -34,6 +34,7 @@ use crate::{
         },
         take_click,
     },
+    models::lyrics::Side, // fork
     theme::{
         Theme,
         motion::{FramePacing, infinite_pacing, infinite_redraw},
@@ -299,6 +300,7 @@ impl Lines {
                 line.translation.clone().map(Into::into),
             )
             .still(cx.reduce_motion())
+            .side(line.side.filter(|_| lyrics.own.duets).map(edge)) // fork
             .lag(lag);
         let Some(start) = line.start_ms else {
             return row.into_any_element();
@@ -316,6 +318,16 @@ impl Lines {
         .into_any_element()
     }
 }
+
+// fork
+fn edge(side: Side) -> TextAlign {
+    match side {
+        Side::Left => TextAlign::Left,
+        Side::Right => TextAlign::Right,
+        Side::Center => TextAlign::Center,
+    }
+}
+// end fork
 
 pub(crate) fn sung_words(line: &super::document::Line) -> Rc<[SungWord]> {
     let words = line.words.iter().enumerate();

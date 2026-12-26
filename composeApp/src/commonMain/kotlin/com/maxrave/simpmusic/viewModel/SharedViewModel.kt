@@ -63,10 +63,10 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.update.UpdateData
 import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.LiveStreamRegistry
+import com.maxrave.domain.fork.AiFailureNotice // fork
 import com.maxrave.domain.fork.AiTranslationFailure // fork
 import com.maxrave.domain.fork.StationTitles // fork
 import com.maxrave.domain.fork.freshForLink // fork
-import com.maxrave.domain.fork.AiFailureNotice // fork
 import com.maxrave.simpmusic.fork.textFor // fork
 import com.maxrave.domain.fork.withStationTitle // fork
 import com.maxrave.domain.extension.decodeHtmlEntities
@@ -2405,7 +2405,8 @@ class SharedViewModel(
 
                             else -> {
                                 Logger.w(tag, "Get AI Translate Lyrics Error: ${it.message}")
-                                aiFailureNotice.textFor(AiTranslationFailure.of(it.message), dataStoreManager)?.let(::makeToast) // fork
+                                val failure = AiTranslationFailure.of(it.message) // fork
+                                if (aiFailureNotice.isNew(failure, dataStoreManager)) failure.text()?.let(::makeToast) // fork
                             }
                         }
                     }
