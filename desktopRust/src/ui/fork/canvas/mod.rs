@@ -109,6 +109,7 @@ impl Known {
     fn redraw(&mut self, cx: &mut Context<Self>) {
         self.shown = self.is_ahead(cx);
         self.now.update(cx, |_, cx| cx.notify());
+        cx.notify();
     }
 }
 
@@ -121,17 +122,28 @@ fn playing(cx: &App) -> Playing {
 }
 
 /// The best part as a player shows it now.
-pub(in crate::ui) fn best_part(now: &Entity<NowPlaying>, cx: &App) -> BestPart {
-    let known = cx.global::<Shared>().0.read(cx);
+pub(in crate::ui) fn best_part(cx: &App) -> BestPart {
+    let Some(known) = cx.try_global::<Shared>().map(|shared| shared.0.read(cx)) else {
+        return BestPart::default();
+    };
     let Some(part) = &known.playing.part else {
         return BestPart::default();
     };
-    let (target, start) = (now.clone(), part.start_ms);
-    let skip: Act = Rc::new(move |_, cx| seek(&target, start, cx));
+    let (now, start) = (known.now.clone(), part.start_ms);
+    let is_live = now.read(cx).player.is_live;
+    let skip: Act = Rc::new(move |_, cx| seek(&now, start, cx));
     BestPart {
-        mark: part.mark_at.filter(|_| !now.read(cx).player.is_live),
+        mark: part.mark_at.filter(|_| !is_live),
         skip: known.is_ahead(cx).then_some(skip),
     }
+}
+
+/// Draws `view` again too once the best part shows or goes.
+pub(in crate::ui) fn redraws<T: 'static>(view: &Entity<T>, cx: &mut App) {
+    let known = cx.global::<Shared>().0.clone();
+    view.update(cx, |_, cx| {
+        cx.observe(&known, |_, _, cx| cx.notify()).detach();
+    });
 }
 
 fn seek(now: &Entity<NowPlaying>, to_ms: i64, cx: &mut App) {

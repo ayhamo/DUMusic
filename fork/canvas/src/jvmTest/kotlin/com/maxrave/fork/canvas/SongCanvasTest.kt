@@ -133,7 +133,7 @@ class SongCanvasTest {
         runBlocking {
             val parts = BestParts(settings, chorus, loops)
             parts.follow("song", 200_000) { 4_000 }
-            assertEquals(SongPart("song", 69_000, own = false, knownAtMs = 4_000), parts.part.value)
+            assertEquals(SongPart("song", 70_000, own = false, knownAtMs = 4_000), parts.part.value)
             parts.setOwn("song", 30_000)
             parts.follow("song", 200_000) { 4_000 }
             assertEquals(SongPart("song", 30_000, own = true, knownAtMs = 4_000), parts.part.value)

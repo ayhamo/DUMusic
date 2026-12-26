@@ -201,6 +201,7 @@ impl Render for PlayerBar {
                 )
             },
             quality: p.quality_label(),
+            best_part: super::fork::canvas::best_part(cx), // fork
             hovering: Rc::new({
                 let weak = weak.clone();
                 move |inside, _, cx| {

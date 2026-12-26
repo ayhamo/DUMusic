@@ -156,6 +156,7 @@ pub struct Track {
     pub elapsed: String,
     pub remaining: String,
     pub quality: Option<String>,
+    pub best_part: super::fork::canvas::BestPart, // fork
     pub hovering: Hover,
     pub hovering_art: Hover,
     /// The full-screen lyrics, which the artwork offers under the pointer.
@@ -278,6 +279,14 @@ impl RenderOnce for Track {
                 .color(ink.opacity(alpha))
                 .lines(1)
         };
+        // fork: the way to the best part takes the place of the quality
+        let quality = self.quality.filter(|_| self.best_part.skip.is_none());
+        let best_part = self.best_part.button(Role::BodySmall, Some(ink));
+        let best_part = best_part.map(|button| {
+            let middle = div().absolute().inset_0().flex();
+            middle.items_center().justify_center().child(button)
+        });
+        // end fork
         let times = div()
             .w_full()
             .relative()
@@ -285,7 +294,7 @@ impl RenderOnce for Track {
             .items_center()
             .justify_between()
             .child(digits(self.elapsed, 0.7))
-            .children(self.quality.map(|value| {
+            .children(quality.map(|value| {
                 div()
                     .absolute()
                     .inset_0()
@@ -296,6 +305,7 @@ impl RenderOnce for Track {
                     .child(icon(Icon::Headphones, 13., ink.opacity(0.45)))
                     .child(digits(value, 0.45))
             }))
+            .children(best_part) // fork
             .child(digits(self.remaining, 0.7));
         let stroke = 2. + amount * 2.;
         let progress = if self.loading {
@@ -353,7 +363,8 @@ impl RenderOnce for Track {
                     .items_center()
                     // Letting go of it is no click on the capsule, wherever that is and whatever plays by then.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(progress),
+                    .child(progress)
+                    .children(self.best_part.dot(TRACK_WIDTH, 0., ink)), // fork
             )
     }
 }

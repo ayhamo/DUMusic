@@ -185,6 +185,7 @@ impl Shell {
         let sidebar = cx.new(|_| Sidebar::new(artwork.clone()));
         let player = cx.new(|_| PlayerBar::new(artwork.clone()));
         let now = player::install(cx);
+        super::fork::canvas::redraws(&player, cx); // fork
         let bar = cx.new(|cx| {
             WindowBar::new(
                 home.clone(),

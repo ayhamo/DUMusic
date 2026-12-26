@@ -9,7 +9,7 @@
 
 use super::source_name;
 use crate::{
-    api,
+    api::{self, Client, Request},
     components::{
         fork::canvas::Note,
         setting::SettingItem,
@@ -20,13 +20,12 @@ use crate::{
     t,
     ui::{
         fork::on_change,
-        menus::{Me, Menu, end, show},
+        menus::{Me, Menu, end, post, show},
         pages::settings::{Alert, Rows, SettingsPage},
         session,
     },
 };
 use gpui_kit::*;
-use std::rc::Rc;
 
 /// What the group shows and the settings themselves do not hold.
 struct Known {
@@ -78,6 +77,14 @@ fn known(page: &WeakEntity<SettingsPage>, cx: &mut App) -> Settings {
     })
 }
 
+/// Changes something the group shows, and reads all of it again.
+fn change(request: impl FnOnce(&Client) -> Request<()>, cx: &mut App) {
+    post(request, cx, |cx| {
+        let known = cx.global::<Shared>().0.clone();
+        known.update(cx, Known::read);
+    });
+}
+
 fn megabytes(count: i64) -> SharedString {
     format!("{count} MB").into()
 }
@@ -89,7 +96,7 @@ pub(in crate::ui::fork) fn group(
 ) -> AnyElement {
     let settings = known(&rows.page, cx);
     let names: Vec<_> = settings.order.iter().map(|id| source_name(id)).collect();
-    let (order, store) = (settings.order.clone(), rows.store.clone());
+    let order = settings.order.clone();
     let limit = if settings.limits_mb.is_empty() {
         SharedString::default()
     } else {
@@ -103,26 +110,13 @@ pub(in crate::ui::fork) fn group(
             t!(music_video_canvas_info),
         ))
         .row(
-            SettingItem::new("canvas-order", t!(canvas_order), names.join(", ")).on_click(
-                move |_, _, cx| {
-                    let store = store.clone();
-                    let write: Reorder = Rc::new(move |order, cx| {
-                        store.update(cx, |store, cx| {
-                            store.write(
-                                move |client| api::fork::canvas::set_order(client, &order),
-                                cx,
-                            )
-                        });
-                    });
-                    open_order(order.clone(), write, cx);
-                },
-            ),
+            SettingItem::new("canvas-order", t!(canvas_order), names.join(", "))
+                .on_click(move |_, _, cx| open_order(order.clone(), cx)),
         )
         .row(rows.switch(keys::BEST_PART, t!(best_part), t!(best_part_info)))
         .row(
             SettingItem::new("canvas-limit", t!(canvas_cache_limit), limit).on_click(rows.asks(
                 move |rows| {
-                    let store = rows.store.clone();
                     let choices: Vec<_> = settings
                         .limits_mb
                         .iter()
@@ -135,12 +129,7 @@ pub(in crate::ui::fork) fn group(
                         &choices,
                         move |limit, _, cx| {
                             let limit = limit.parse().unwrap_or_default();
-                            store.update(cx, |store, cx| {
-                                store.write(
-                                    move |client| api::fork::canvas::set_limit(client, limit),
-                                    cx,
-                                )
-                            });
+                            change(|client| api::fork::canvas::set_limit(client, limit), cx);
                         },
                     )
                 },
@@ -148,12 +137,9 @@ pub(in crate::ui::fork) fn group(
         )
         .row(
             SettingItem::new("canvas-loops", t!(music_video_loops), loops).on_click(rows.asks(
-                |rows| {
-                    let store = rows.store.clone();
-                    Alert::question(t!(clear_music_video_loops), "", t!(clear), move |_, cx| {
-                        store.update(cx, |store, cx| {
-                            store.write(api::fork::canvas::clear_loops, cx)
-                        });
+                |_| {
+                    Alert::question(t!(clear_music_video_loops), "", t!(clear), |_, cx| {
+                        change(api::fork::canvas::clear_loops, cx)
                     })
                 },
             )),
@@ -161,17 +147,14 @@ pub(in crate::ui::fork) fn group(
         .into_any_element()
 }
 
-type Reorder = Rc<dyn Fn(Vec<String>, &mut App)>;
-
 struct OrderSheet {
     me: Me,
     /// Shown at once, ahead of the write.
     order: Vec<String>,
-    write: Reorder,
 }
 
-fn open_order(order: Vec<String>, write: Reorder, cx: &mut App) {
-    show(cx, |me, _| OrderSheet { me, order, write });
+fn open_order(order: Vec<String>, cx: &mut App) {
+    show(cx, |me, _| OrderSheet { me, order });
 }
 
 impl Menu for OrderSheet {
@@ -194,7 +177,10 @@ impl Render for OrderSheet {
             let _ = sheet.update(cx, |sheet, cx| {
                 let row = sheet.order.remove(from);
                 sheet.order.insert(to, row);
-                (sheet.write)(sheet.order.clone(), cx);
+                change(
+                    |client| api::fork::canvas::set_order(client, &sheet.order),
+                    cx,
+                );
                 cx.notify();
             });
         };
