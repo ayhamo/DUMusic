@@ -288,3 +288,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `composeApp/.../SearchViewModel.kt`, `SearchScreen.kt` | A slow old search replaced a newer one, another filter showed old results, no connection said "No results found", and Retry forgot the filter (uses `fork/LatestRequest.kt`) |
 | `composeApp/.../ui/screen/MiniPlayer.kt` | A cancelled swipe changed the song, swipe limits were in pixels, the row went against the finger from right to left, and the spinner didn't take the pause tap |
 | `composeApp/.../FullWidthItems.kt` | A cancelled swipe left the row moved, its limit was in pixels, and it went the wrong way from right to left |
+| `composeApp/.../App.kt`, `androidApp/.../AndroidManifest.xml` | `/embed/` and `/v/` links opened the app and nothing happened; `/live/` was not taken (`fork/links/VideoLink.kt`) |

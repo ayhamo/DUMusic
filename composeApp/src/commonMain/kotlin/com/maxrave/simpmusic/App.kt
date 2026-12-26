@@ -149,6 +149,7 @@ import com.maxrave.simpmusic.utils.libraryTabOf
 import com.maxrave.simpmusic.utils.normalizedRoomCode
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.fork.links.musicLinkDestination // fork
+import com.maxrave.simpmusic.fork.links.videoIdOf // fork
 import com.maxrave.simpmusic.fork.own.OwnContinueOffer // fork
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -524,14 +525,12 @@ fun App(
                     }
 
                     else -> {
-                        when {
-                            path == "watch" -> data.getQueryParameter("v")
-                            data.host == "youtu.be" -> path
-                            else -> null
-                        }?.let { videoId ->
-                            viewModel.setIntent(null) // fork: the same link works again
-                            viewModel.loadSharedMediaItem(videoId)
-                        }
+                        // fork
+                        val videoId = videoIdOf(data)
+                        if (videoId == null) viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
+                        viewModel.setIntent(null) // the same link works again
+                        videoId?.let(viewModel::loadSharedMediaItem)
+                        // end fork
                     }
                 }
             }

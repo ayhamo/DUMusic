@@ -151,6 +151,7 @@
                 <!-- video prefix -->
                 <data android:pathPrefix="/v/" />
                 <data android:pathPrefix="/embed/" />
+                <data android:pathPrefix="/live/" /> <!-- fork -->
                 <data android:pathPrefix="/watch" />
                 <!-- channel prefix -->
                 <data android:pathPrefix="/channel/" />
