@@ -42,6 +42,7 @@ import com.maxrave.domain.data.model.browse.artist.ResultPlaylist
 import com.maxrave.domain.data.model.browse.artist.Singles
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.extension.now
+import com.maxrave.domain.fork.knownTitles // fork
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.ArtistRepository
@@ -172,11 +173,7 @@ class ArtistViewModel(
                                         ?.lastOrNull()
                                         ?.url,
                                 ),
-                                // fork
-                                knownTitles =
-                                    data.songs?.results.orEmpty().map { it.title } +
-                                        data.albums?.results.orEmpty().map { it.title } +
-                                        data.singles?.results.orEmpty().map { it.title },
+                                knownTitles = data.knownTitles(), // fork
                             )
                         }
                         _artistScreenState.value =
