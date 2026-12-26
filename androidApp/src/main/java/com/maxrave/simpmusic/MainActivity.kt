@@ -167,7 +167,12 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onCreate: ")
         val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        if (data != null) {
+        // fork: only a new launch. A restored screen and the recent apps bring the old intent again, which would
+        // restart its song or its recognition. New links to an open app come through onNewIntent.
+        // Leaving out a launch from the recent apps is Metrolist's idea (GPL-3.0, df07a2d8c).
+        val isNewLaunch =
+            savedInstanceState == null && ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+        if (data != null && isNewLaunch) { // fork
             viewModel.setIntent(
                 GenericIntent(
                     action = intent.action,

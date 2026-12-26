@@ -177,6 +177,7 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlin.random.Random // fork
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -199,6 +200,9 @@ import simpmusic.composeapp.generated.resources.search_for_songs_artists_albums_
 import simpmusic.composeapp.generated.resources.song
 import simpmusic.composeapp.generated.resources.videos
 import simpmusic.composeapp.generated.resources.what_do_you_want_to_listen_to
+
+/** Different in every run of the app, see its use below. */
+private val THIS_RUN = Random.nextLong().toString() // fork
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -300,12 +304,14 @@ fun SearchScreen(
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
     var showSelectionSheet by rememberSaveable { mutableStateOf(false) }
     var showSelectionAddToPlaylist by rememberSaveable { mutableStateOf(false) }
-    var showRecognition by rememberSaveable { mutableStateOf(false) }
+    // fork: the sheet listens as soon as it shows, so it survives a rotation but not a restart of the app
+    var recognitionOpenedIn by rememberSaveable { mutableStateOf<String?>(null) }
+    val showRecognition = recognitionOpenedIn == THIS_RUN
     // The sheet asked for by simpmusic://recognize (the Quick Settings tile), opened once and cleared.
     val songRecognitionRequest by sharedViewModel.songRecognitionRequest.collectAsStateWithLifecycle()
     LaunchedEffect(songRecognitionRequest) {
         if (songRecognitionRequest) {
-            showRecognition = true
+            recognitionOpenedIn = THIS_RUN // fork
             sharedViewModel.requestSongRecognition(false)
         }
     }
@@ -437,7 +443,7 @@ fun SearchScreen(
                     SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
                 }
             },
-            onDismiss = { showRecognition = false },
+            onDismiss = { recognitionOpenedIn = null }, // fork
         )
     }
 
@@ -1215,7 +1221,7 @@ fun SearchScreen(
                             FeatureTip("search_recognize") {
                                 IconButton(
                                     modifier = Modifier.clip(CircleShape),
-                                    onClick = { showRecognition = true },
+                                    onClick = { recognitionOpenedIn = THIS_RUN }, // fork
                                 ) {
                                     Icon(
                                         imageVector = SimpIcons.GraphicEq,
