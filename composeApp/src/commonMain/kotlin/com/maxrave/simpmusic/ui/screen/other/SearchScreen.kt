@@ -323,7 +323,9 @@ fun SearchScreen(
             isSearchSubmitted = false
             isExpanded = true
         }
-        if (searchText.isNotEmpty() && isFocused) {
+        if (searchText.isEmpty()) { // fork
+            searchViewModel.clearSuggestions() // fork
+        } else if (isFocused) { // fork
             searchViewModel.suggestQuery(searchText)
         }
     }

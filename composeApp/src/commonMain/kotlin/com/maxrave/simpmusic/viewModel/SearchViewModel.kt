@@ -36,6 +36,7 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.fork.LatestRequest // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Duration.Companion.milliseconds // fork
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.albums
 import simpmusic.composeapp.generated.resources.all
@@ -355,8 +357,16 @@ class SearchViewModel(
         }
     }
 
+    private val suggestions = LatestRequest(viewModelScope, 300.milliseconds) // fork
+
+    // fork
+    fun clearSuggestions() {
+        suggestions.cancel()
+        _searchScreenState.update { it.copy(suggestQueries = emptyList(), suggestYTItems = emptyList()) }
+    }
+
     fun suggestQuery(query: String) {
-        viewModelScope.launch {
+        suggestions.start { // fork
             searchRepository.getSuggestQuery(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
