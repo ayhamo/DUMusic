@@ -16,7 +16,7 @@ mod search;
 pub(crate) use home::{HomeParts, home_order_item, home_state};
 pub(crate) use library::{LibraryRow, OwnLibraryPage};
 pub(crate) use page::OwnPageView;
-pub(crate) use search::OwnSearch;
+pub(crate) use search::{OwnSearch, others_heading};
 
 use crate::{
     api::fork::own_library as api,

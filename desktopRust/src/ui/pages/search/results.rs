@@ -33,6 +33,7 @@ use crate::{
     t,
     theme::typography::Role,
     ui::{
+        fork::own_library::others_heading, // fork
         menus::{self, PlaylistMenu, ShareKind},
         nav::{self, Route},
         selection::Selection,
@@ -146,7 +147,9 @@ impl SearchPage {
         let own = self.data.read(cx).own.clone(); // fork
         let list = list(self.results.list.clone(), move |index, window, cx| {
             if index == 0 {
-                return div().pt(px(bar)).child(own.clone()).into_any_element(); // fork
+                let others = others_heading(own.read(cx)); // fork
+                let top = div().pt(px(bar)).child(own.clone()).children(others); // fork
+                return top.into_any_element();
             }
             let index = index - 1;
             if index >= found.len() {

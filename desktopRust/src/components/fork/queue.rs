@@ -210,6 +210,7 @@ impl RenderOnce for PageSortButton {
         .render(window, cx);
         let mut menu = Menu::new("page-order-menu", anchor.clone())
             .text(Role::BodyMedium)
+            .width(280.) // by itself it leaves no room for the tick
             .open(*open.read(cx))
             .on_dismiss(move |_, cx| dismissed(cx));
         for sort in PageSort::ALL {

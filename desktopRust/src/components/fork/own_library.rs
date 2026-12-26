@@ -136,11 +136,11 @@ impl RenderOnce for GenreRow {
 
 /// Over what a search found in the user's own music.
 #[derive(IntoElement)]
-pub struct OwnHeading;
+pub struct OwnHeading(pub SharedString);
 impl RenderOnce for OwnHeading {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         div().w_full().px(px(20.)).py(px(8.)).child(
-            Text::new(t!(own_music))
+            Text::new(self.0)
                 .role(Role::TitleMedium)
                 .color(Theme::current(cx).scheme.on_background),
         )

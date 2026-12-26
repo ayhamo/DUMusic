@@ -75,6 +75,11 @@ impl OwnSearch {
     }
 }
 
+/// Says that YouTube's results follow, where own ones stand above them.
+pub(crate) fn others_heading(own: &OwnSearch) -> Option<OwnHeading> {
+    (!own.hits.of(own.kind).is_empty()).then(|| OwnHeading(t!(spotify_sync_youtube).into()))
+}
+
 /// One that was found plays by itself.
 fn plays(found: &Found) -> Act {
     let track = found.track().cloned();
@@ -100,7 +105,7 @@ impl Render for OwnSearch {
             .collect();
         div()
             .w_full()
-            .children((!rows.is_empty()).then_some(OwnHeading))
+            .children((!rows.is_empty()).then(|| OwnHeading(t!(own_music).into())))
             .children(rows)
     }
 }

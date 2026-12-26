@@ -192,6 +192,7 @@ impl Shell {
         let player = cx.new(|_| PlayerBar::new(artwork.clone()));
         let now = player::install(cx);
         super::fork::awake::install(cx); // fork
+        fork::on_change("own-kept", cx, |this, _| this.refresh_library()); // fork: they count as downloaded
         super::fork::canvas::redraws(&player, cx); // fork
         let bar = cx.new(|cx| {
             WindowBar::new(
