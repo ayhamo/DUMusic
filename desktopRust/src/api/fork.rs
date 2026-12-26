@@ -18,6 +18,7 @@ pub mod mix;
 // queue
 pub mod queue;
 // addons
+pub mod addons;
 // lyrics
 // links
 pub mod links;

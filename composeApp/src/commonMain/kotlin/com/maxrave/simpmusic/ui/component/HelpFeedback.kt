@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.simpmusic.ui.icon.BugReport
 import com.maxrave.simpmusic.ui.icon.Forum
 import com.maxrave.simpmusic.ui.icon.Groups
@@ -88,7 +89,7 @@ fun HelpFeedbackSheet(onDismiss: () -> Unit) {
                     subtitle = stringResource(Res.string.help_discord_description),
                     onClick = { open(HelpLinks.DISCORD) },
                 )
-                CreateRow(
+                if (OFFERS_SIMPMUSIC_RELEASES) CreateRow( // fork: our bugs are not theirs
                     icon = SimpIcons.BugReport,
                     title = stringResource(Res.string.help_report_bug),
                     subtitle = stringResource(Res.string.help_report_bug_description),

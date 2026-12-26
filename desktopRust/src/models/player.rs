@@ -45,6 +45,8 @@ pub struct Player {
     pub queue_id: Option<String>,
     pub bitrate: Option<u32>,
     pub sample_rate: Option<u32>,
+    #[serde(default)] // fork
+    pub addon: Option<super::fork::addons::PlayingQuality>, // fork
 }
 
 impl Player {
@@ -58,10 +60,12 @@ impl Player {
             .sample_rate
             .filter(|&rate| rate > 0)
             .map(crate::i18n::sample_rate_label);
-        match (bitrate, sample) {
+        // fork: the figures get the badge before them
+        let figures = match (bitrate, sample) {
             (Some(bitrate), Some(sample)) => Some(format!("{bitrate} · {sample}")),
             (bitrate, sample) => bitrate.or(sample),
-        }
+        };
+        self.with_badge(figures) // fork
     }
 }
 
@@ -168,7 +172,11 @@ pub enum ToastKind {
     Explicit,
     NotDownloaded,
     PlayerError,
-    OwnSong, // fork
+    OwnSong,       // fork
+    AiRejected,    // fork
+    AiLimit,       // fork
+    AiUnreachable, // fork
+    AiFailed,      // fork
     SponsorblockSkip,
     /// Words the client gave the server to say once something is done.
     Message,
@@ -185,6 +193,11 @@ impl ToastKind {
         match self {
             // fork
             Self::OwnSong => detail.unwrap_or_else(|| crate::t!(own_song_undecodable).into()),
+            Self::AiRejected => crate::t!(ai_translation_rejected).into(),
+            Self::AiLimit => crate::t!(ai_translation_limit).into(),
+            Self::AiUnreachable => crate::t!(ai_translation_unreachable).into(),
+            Self::AiFailed => crate::t!(ai_translation_failed).into(),
+            // end fork
             Self::Explicit => crate::t!(explicit_content_blocked).into(),
             Self::NotDownloaded => crate::t!(offline_only_not_downloaded).into(),
             Self::SponsorblockSkip => detail.map_or_else(
@@ -330,7 +343,11 @@ mod tests {
             "explicit",
             "not_downloaded",
             "player_error",
-            "own_song", // fork
+            "own_song",       // fork
+            "ai_rejected",    // fork
+            "ai_limit",       // fork
+            "ai_unreachable", // fork
+            "ai_failed",      // fork
             "sponsorblock_skip",
             "error",
             "message",

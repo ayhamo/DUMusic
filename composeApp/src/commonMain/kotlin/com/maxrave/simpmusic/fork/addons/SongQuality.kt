@@ -20,6 +20,7 @@ import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.fork.addons.AddonPlayback
 import com.maxrave.domain.fork.addons.PlayingQuality
 import com.maxrave.domain.fork.addons.QualityBadge
+import com.maxrave.domain.fork.addons.badgeWith
 import com.maxrave.simpmusic.ui.screen.player.content.toAudioQualityLabel
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +35,6 @@ import simpmusic.composeapp.generated.resources.quality_lossless
 
 private val nothing = MutableStateFlow<PlayingQuality?>(null)
 
-/** YouTube's two 256 kbps formats, for Premium accounts. */
-private val HIGH_ITAGS = setOf(141, 774)
-
 /** What is heard, or null while the user has no addon that is on. */
 @Composable
 internal fun playingQuality(): PlayingQuality? {
@@ -50,7 +48,7 @@ internal fun playingQuality(): PlayingQuality? {
 @Composable
 internal fun addonBadge(format: NewFormatEntity?): String? {
     val now = playingQuality() ?: return null
-    val badge = now.badge ?: QualityBadge.HIGH.takeIf { now.addonId == null && format?.videoId == now.videoId && format.itag in HIGH_ITAGS }
+    val badge = now.badgeWith(format)
     return when {
         now.looking -> stringResource(Res.string.addons_looking)
         badge == null -> null

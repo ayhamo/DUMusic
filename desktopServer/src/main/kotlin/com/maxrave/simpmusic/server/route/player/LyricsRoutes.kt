@@ -32,6 +32,7 @@ import com.maxrave.domain.repository.LyricsRomanizerRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toLyrics
 import com.maxrave.domain.utils.toLyricsEntity
+import com.maxrave.simpmusic.server.bridge.fork.AiFailures // fork
 import com.maxrave.simpmusic.server.http.HttpFailure
 import com.maxrave.simpmusic.server.http.LyricsSettingsDto
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -178,6 +179,7 @@ internal fun Route.lyricsRoutes(
     lyrics: LyricsCanvasRepository,
     romanizer: LyricsRomanizerRepository,
     handler: MediaPlayerHandler,
+    aiFailures: AiFailures, // fork
 ) {
     route("/lyrics") {
         install(HttpRequestLifecycle) { cancelCallOnClose = true }
@@ -250,7 +252,7 @@ internal fun Route.lyricsRoutes(
         }
         post("/translation/ai") {
             val request = call.receiveText().decodeBody<TranslateLyricsDto>()
-            call.respondJson(lyrics.getAITranslationLyrics(request.lyrics, request.language).firstOrNull { it is Resource.Success }?.data)
+            call.respondJson(aiFailures.check(lyrics.getAITranslationLyrics(request.lyrics, request.language).firstOrNull())) // fork: says why not
         }
         get("/translation/saved") {
             call.respondJson(lyrics.getSavedTranslatedLyrics(call.query("videoId"), call.query("language")).first()?.toLyrics())

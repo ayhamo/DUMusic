@@ -86,6 +86,7 @@ fn main() -> anyhow::Result<()> {
         ("kept", rendering_checks::kept::run),
         ("keyboard", rendering_checks::kept::by_keyboard),
         ("kept-lists", rendering_checks::kept::lists),
+        ("fork-addons", rendering_checks::fork_addons::run), // fork
     ];
     let named: Vec<String> = std::env::args()
         .skip(1)

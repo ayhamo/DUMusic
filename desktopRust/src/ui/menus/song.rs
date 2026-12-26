@@ -44,7 +44,13 @@ use crate::{
     },
     t,
     theme::{self, Theme, typography::Role},
-    ui::{fork, nav::Route, play::radio_name, session, songs}, // fork
+    ui::{
+        fork::{self, addons::MenuRows}, // fork
+        nav::Route,
+        play::radio_name,
+        session,
+        songs,
+    },
 };
 use gpui_kit::*;
 use std::slice::from_ref;
@@ -59,6 +65,7 @@ pub(super) struct SongSheet {
     me: Me,
     song: Song,
     menu: SongMenu,
+    addons: Option<Entity<MenuRows>>, // fork
     /// The dislike is on its way.
     disliking: bool,
     asking: Option<Asking>,
@@ -98,10 +105,15 @@ pub(super) fn open(track: &Track, menu: SongMenu, cx: &mut App) {
 impl SongSheet {
     fn new(me: Me, song: Song, menu: SongMenu, cx: &mut Context<Self>) -> Self {
         let stored = cx.observe(&songs::store(cx), |this, _, cx| this.read(cx));
+        // fork
+        let playing = menu.now_playing && !song.is_live;
+        let addons = playing.then(|| MenuRows::new(me, song.clone(), cx));
+        // end fork
         Self {
             me,
             song,
             menu,
+            addons, // fork
             disliking: false,
             asking: None,
             asked: Asking::StopSleeping,
@@ -579,6 +591,7 @@ impl Render for SongSheet {
                 )
                 .map(|row| Tipped::new("menu_find_lyrics", row)),
             )
+            .children(self.addons.clone()) // fork
             .children(act_row(
                 "menu-add-lyrics",
                 Icon::Edit,

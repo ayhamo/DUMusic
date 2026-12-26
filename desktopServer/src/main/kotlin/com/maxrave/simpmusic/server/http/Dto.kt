@@ -172,6 +172,7 @@ internal data class PlayerDto(
     val queueId: String?,
     val bitrate: Int?,
     val sampleRate: Int?,
+    val addon: PlayingQualityDto? = null, // fork
 ) : ServerEvent
 
 @Serializable

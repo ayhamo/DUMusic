@@ -4362,16 +4362,29 @@
       "isLive": true,
       "queueId": "2026-12-25T10:00:00",
       "bitrate": 1,
-      "sampleRate": 1
+      "sampleRate": 1,
+      "addon": {
+        "videoId": "2026-12-25T10:00:00",
+        "badge": "ATMOS",
+        "looking": true,
+        "fromAddon": true,
+        "details": "2026-12-25T10:00:00",
+        "changeable": true
+      }
     },
-    "optional": [],
+    "optional": [
+      ".addon"
+    ],
     "nullable": [
       ".videoId",
       ".artworkUrl",
       ".artistId",
       ".queueId",
       ".bitrate",
-      ".sampleRate"
+      ".sampleRate",
+      ".addon",
+      ".addon.badge",
+      ".addon.details"
     ]
   },
   "PlaylistPageDto": {
@@ -8152,6 +8165,220 @@
     "optional": [],
     "nullable": [
       ".sources.[].problem"
+    ]
+  },
+  "AddAddonDto": {
+    "sample": {
+      "address": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "AddonAnswerDto": {
+    "sample": {
+      "why": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".why"
+    ]
+  },
+  "AddonDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "name": "2026-12-25T10:00:00",
+      "host": "2026-12-25T10:00:00",
+      "enabled": true,
+      "quality": "2026-12-25T10:00:00",
+      "qualities": [
+        {
+          "value": "2026-12-25T10:00:00",
+          "label": "2026-12-25T10:00:00"
+        }
+      ],
+      "agent": "FIREFOX",
+      "limits": "AUTOMATIC",
+      "usable": true,
+      "pause": {
+        "why": "2026-12-25T10:00:00",
+        "minutes": 1
+      }
+    },
+    "optional": [],
+    "nullable": [
+      ".quality",
+      ".pause"
+    ]
+  },
+  "AddonIdDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "AddonOrderDto": {
+    "sample": {
+      "ids": [
+        "2026-12-25T10:00:00"
+      ]
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "AddonPauseDto": {
+    "sample": {
+      "why": "2026-12-25T10:00:00",
+      "minutes": 1
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "AddonQualityDto": {
+    "sample": {
+      "value": "2026-12-25T10:00:00",
+      "label": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "AddonSwitchDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "enabled": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "PlayingQualityDto": {
+    "sample": {
+      "videoId": "2026-12-25T10:00:00",
+      "badge": "ATMOS",
+      "looking": true,
+      "fromAddon": true,
+      "details": "2026-12-25T10:00:00",
+      "changeable": true
+    },
+    "optional": [],
+    "nullable": [
+      ".badge",
+      ".details"
+    ]
+  },
+  "SaveLosslessDto": {
+    "sample": {
+      "videoId": "2026-12-25T10:00:00",
+      "title": "2026-12-25T10:00:00",
+      "artists": [
+        "2026-12-25T10:00:00"
+      ],
+      "album": "2026-12-25T10:00:00",
+      "durationSeconds": 1,
+      "coverUrl": "2026-12-25T10:00:00",
+      "lyrics": {
+        "error": true,
+        "lines": [
+          {
+            "endTimeMs": "2026-12-25T10:00:00",
+            "startTimeMs": "2026-12-25T10:00:00",
+            "syllables": [
+              "2026-12-25T10:00:00"
+            ],
+            "words": "2026-12-25T10:00:00",
+            "side": "LEFT"
+          }
+        ],
+        "syncType": "2026-12-25T10:00:00",
+        "simpMusicLyrics": {
+          "id": "2026-12-25T10:00:00",
+          "vote": 1
+        },
+        "id": "2026-12-25T10:00:00"
+      }
+    },
+    "optional": [
+      ".lyrics.error",
+      ".lyrics.lines.[].syllables",
+      ".lyrics.lines.[].side",
+      ".lyrics.simpMusicLyrics",
+      ".lyrics.id"
+    ],
+    "nullable": [
+      ".album",
+      ".durationSeconds",
+      ".coverUrl",
+      ".lyrics",
+      ".lyrics.lines",
+      ".lyrics.lines.[].syllables",
+      ".lyrics.lines.[].side",
+      ".lyrics.syncType",
+      ".lyrics.simpMusicLyrics",
+      ".lyrics.id"
+    ]
+  },
+  "SavingDto": {
+    "sample": {
+      "offered": true,
+      "song": {
+        "videoId": "2026-12-25T10:00:00",
+        "step": "2026-12-25T10:00:00",
+        "percent": 1,
+        "fileName": "2026-12-25T10:00:00"
+      }
+    },
+    "optional": [],
+    "nullable": [
+      ".song",
+      ".song.percent",
+      ".song.fileName"
+    ]
+  },
+  "SavingSongDto": {
+    "sample": {
+      "videoId": "2026-12-25T10:00:00",
+      "step": "2026-12-25T10:00:00",
+      "percent": 1,
+      "fileName": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".percent",
+      ".fileName"
+    ]
+  },
+  "SetAddonAgentDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "agent": "FIREFOX"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "SetAddonLimitsDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "limits": "AUTOMATIC"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "SetAddonQualityDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "quality": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".quality"
+    ]
+  },
+  "SongSourceDto": {
+    "sample": {
+      "source": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".source"
     ]
   }
 }

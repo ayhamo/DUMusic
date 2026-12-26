@@ -19,6 +19,7 @@ pub(crate) mod mix;
 // queue
 pub(crate) mod queue;
 // addons
+pub(super) mod addons;
 // lyrics
 // links
 pub(crate) mod links;

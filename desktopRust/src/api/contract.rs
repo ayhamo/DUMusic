@@ -335,6 +335,10 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "OwnPlaylistChoiceDto" => models::fork::own::Playlist, // fork
         "OwnPlaylistAddedDto" => models::fork::own::Added, // fork
         "OwnContinueDto" => models::fork::own::Elsewhere, // fork
+        "AddonDto" => models::fork::addons::Addon, // fork
+        "AddonAnswerDto" => models::fork::addons::Answer, // fork
+        "SongSourceDto" => models::fork::addons::SongSource, // fork
+        "SavingDto" => models::fork::addons::Saving, // fork
     }
 }
 

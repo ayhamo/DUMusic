@@ -259,7 +259,8 @@ impl Me {
     pub(crate) fn close(self, cx: &mut App) {
         host(cx).update(cx, |host, cx| host.close(self, None, cx));
     }
-    fn close_then(self, then: Act, cx: &mut App) {
+    pub(super) fn close_then(self, then: Act, cx: &mut App) {
+        // fork
         host(cx).update(cx, |host, cx| host.close(self, Some(then), cx));
     }
 }

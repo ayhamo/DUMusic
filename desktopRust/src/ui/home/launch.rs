@@ -517,16 +517,16 @@ mod tests {
             (0, Some(Request::ShareLyrics)),
             (1, Some(Request::ShareLyrics)),
             (2, None),
-            (5, Some(Request::Blog)),
-            (6, Some(Request::Footguns)),
-            (10, Some(Request::Review)),
+            (5, None),  // fork
+            (6, None),  // fork
+            (10, None), // fork
             (15, Some(Request::ShareLyrics)),
-            (16, Some(Request::Footguns)),
-            (30, Some(Request::Review)),
+            (16, None),                       // fork
+            (30, Some(Request::ShareLyrics)), // fork
             (31, None),
             (45, Some(Request::ShareLyrics)),
-            (46, Some(Request::Footguns)),
-            (50, Some(Request::Review)),
+            (46, None), // fork
+            (50, None), // fork
             (56, None),
             (60, Some(Request::ShareLyrics)),
             (70, None),

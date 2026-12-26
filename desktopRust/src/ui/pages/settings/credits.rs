@@ -25,7 +25,9 @@ use super::{
 };
 use crate::{
     components::{
+        Follow, // fork
         credits::{AppPortrait, CreditLink, LegalText, UnderlinedName},
+        fork::credits::{AddedCredits, ForkCredit}, // fork
         page_bar::{self, PageBar},
         scrollbar::Scrollbar,
         text::Text,
@@ -39,11 +41,11 @@ use gpui_kit::{
     prelude::*,
     *,
 };
+use std::rc::Rc; // fork
 
 const SITE: &str = "https://simpmusic.org";
 const AUTHOR: &str = "https://maxrave.dev";
 const SOURCE: &str = "https://github.com/maxrave-dev/SimpMusic";
-const ISSUES: &str = "https://github.com/maxrave-dev/SimpMusic/issues";
 
 #[derive(Default)]
 pub struct Credits {
@@ -64,6 +66,7 @@ impl Render for Credits {
             .join("\n");
         let beside = || div().w_full().px(px(25.));
         let gap = |height: f32| div().h(px(height));
+        let follow: Follow = Rc::new(|url, _, cx| open_link(url, cx)); // fork
         // Apart from what scrolls it, which would squeeze it into the window.
         let column = div()
             .w_full()
@@ -84,6 +87,7 @@ impl Render for Credits {
                 name: t!(maxrave_dev).into(),
                 click: Box::new(|_, _, cx| open_link(AUTHOR, cx)),
             })
+            .child(ForkCredit(follow.clone())) // fork
             .child(gap(20.))
             .child(beside().child(Text::new(about).role(Role::BodyMedium)))
             .child(gap(10.))
@@ -99,9 +103,10 @@ impl Render for Credits {
                             .detail(t!(developer_blog_tagline)),
                     )
                     .child(link("credits-source", t!(github), SOURCE))
-                    .child(link("credits-issues", t!(issue_tracker), ISSUES))
+                    // fork: no issue tracker, our bugs are not SimpMusic's
                     .child(link("credits-sponsor", t!(buy_me_a_coffee), SPONSOR)),
             )
+            .child(AddedCredits(follow)) // fork
             .child(gap(10.))
             .child(
                 beside()

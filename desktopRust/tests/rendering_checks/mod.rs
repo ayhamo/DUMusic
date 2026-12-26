@@ -27,6 +27,7 @@ pub mod composed;
 pub mod controls;
 pub mod desktop;
 pub mod early;
+pub mod fork_addons; // fork
 pub mod kept;
 pub mod layers;
 pub mod library;
