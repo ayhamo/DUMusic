@@ -395,7 +395,7 @@ fun MiniPlayer(
                                                 Logger.w("MiniPlayer", "Drag Cancelled")
                                                 coroutineScope.launch {
                                                     if (offsetX.value > 200) {
-                                                        sharedViewModel.onUIEvent(UIEvent.Previous)
+                                                        sharedViewModel.onUIEvent(UIEvent.SkipToPrevious) // fork: a swipe always changes the song
                                                     } else if (offsetX.value < -120) {
                                                         sharedViewModel.onUIEvent(UIEvent.Next)
                                                     }
@@ -406,7 +406,7 @@ fun MiniPlayer(
                                                 Logger.w("MiniPlayer", "Drag Ended")
                                                 coroutineScope.launch {
                                                     if (offsetX.value > 200) {
-                                                        sharedViewModel.onUIEvent(UIEvent.Previous)
+                                                        sharedViewModel.onUIEvent(UIEvent.SkipToPrevious) // fork: a swipe always changes the song
                                                     } else if (offsetX.value < -120) {
                                                         sharedViewModel.onUIEvent(UIEvent.Next)
                                                     }
