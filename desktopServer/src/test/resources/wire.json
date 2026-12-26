@@ -848,7 +848,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -863,12 +864,14 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
         ],
         "nullable": [
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id",
@@ -1301,7 +1304,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -1315,12 +1319,14 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
         ],
         "nullable": [
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
@@ -2875,7 +2881,8 @@
                     "syllables": [
                         "2026-12-25T10:00:00"
                     ],
-                    "words": "2026-12-25T10:00:00"
+                    "words": "2026-12-25T10:00:00",
+                    "side": "LEFT"
                 }
             ],
             "syncType": "2026-12-25T10:00:00",
@@ -2888,12 +2895,14 @@
         "optional": [
             ".error",
             ".lines.[].syllables",
+            ".lines.[].side",
             ".simpMusicLyrics",
             ".id"
         ],
         "nullable": [
             ".lines",
             ".lines.[].syllables",
+            ".lines.[].side",
             ".syncType",
             ".simpMusicLyrics",
             ".id"
@@ -2913,7 +2922,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -2927,6 +2937,7 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
         ],
@@ -2934,6 +2945,7 @@
             ".durationSeconds",
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
@@ -2958,7 +2970,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -2977,7 +2990,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -2991,23 +3005,27 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id",
             ".translation",
             ".translation.error",
             ".translation.lines.[].syllables",
+            ".translation.lines.[].side",
             ".translation.simpMusicLyrics",
             ".translation.id"
         ],
         "nullable": [
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id",
             ".translation",
             ".translation.lines",
             ".translation.lines.[].syllables",
+            ".translation.lines.[].side",
             ".translation.syncType",
             ".translation.simpMusicLyrics",
             ".translation.id"
@@ -3078,7 +3096,8 @@
                                 "syllables": [
                                     "2026-12-25T10:00:00"
                                 ],
-                                "words": "2026-12-25T10:00:00"
+                                "words": "2026-12-25T10:00:00",
+                                "side": "LEFT"
                             }
                         ],
                         "syncType": "2026-12-25T10:00:00",
@@ -3095,6 +3114,7 @@
         "optional": [
             ".candidates.[].lyrics.error",
             ".candidates.[].lyrics.lines.[].syllables",
+            ".candidates.[].lyrics.lines.[].side",
             ".candidates.[].lyrics.simpMusicLyrics",
             ".candidates.[].lyrics.id"
         ],
@@ -3102,6 +3122,7 @@
             ".candidates.[].durationSeconds",
             ".candidates.[].lyrics.lines",
             ".candidates.[].lyrics.lines.[].syllables",
+            ".candidates.[].lyrics.lines.[].side",
             ".candidates.[].lyrics.syncType",
             ".candidates.[].lyrics.simpMusicLyrics",
             ".candidates.[].lyrics.id"
@@ -6435,7 +6456,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -6450,12 +6472,14 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
         ],
         "nullable": [
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
@@ -6579,7 +6603,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -6594,6 +6619,7 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id",
             ".pickedFrom"
@@ -6601,6 +6627,7 @@
         "nullable": [
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id",
@@ -6620,7 +6647,8 @@
                         "syllables": [
                             "2026-12-25T10:00:00"
                         ],
-                        "words": "2026-12-25T10:00:00"
+                        "words": "2026-12-25T10:00:00",
+                        "side": "LEFT"
                     }
                 ],
                 "syncType": "2026-12-25T10:00:00",
@@ -6634,12 +6662,14 @@
         "optional": [
             ".lyrics.error",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
         ],
         "nullable": [
             ".lyrics.lines",
             ".lyrics.lines.[].syllables",
+            ".lyrics.lines.[].side",
             ".lyrics.syncType",
             ".lyrics.simpMusicLyrics",
             ".lyrics.id"
