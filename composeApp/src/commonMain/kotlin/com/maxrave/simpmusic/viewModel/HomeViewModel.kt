@@ -34,6 +34,9 @@ import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.fork.home.HomeAccount // fork
+import com.maxrave.simpmusic.fork.home.HomeFeed // fork
+import com.maxrave.simpmusic.fork.home.loadWithRetries // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,9 +50,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex // fork
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.home_offline_title // fork
 import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
 import simpmusic.composeapp.generated.resources.song
@@ -80,6 +85,15 @@ class HomeViewModel(
     val accountInfo: StateFlow<Pair<String?, String?>?> = _accountInfo
 
     private var homeJob: Job? = null
+
+    // fork: what a failed reload may keep, see getHomeItemList
+    private var moreJob: Job? = null
+    private var shownFeed: HomeFeed? = null
+    private var lastLoadFailed = false
+    private val account =
+        combine(dataStoreManager.cookie, dataStoreManager.pageId, dataStoreManager.authUser) { cookie, pageId, authUser ->
+            HomeAccount(cookie, pageId, authUser)
+        }.distinctUntilChanged()
 
     val showSnackBarErrorState = MutableSharedFlow<String>()
 
@@ -174,7 +188,7 @@ class HomeViewModel(
                 }
             val job3 =
                 launch {
-                    dataStoreManager.cookie.distinctUntilChanged().collect {
+                    account.collect { // fork: also another account of the same sign-in
                         getHomeItemList(params.value)
                         _accountInfo.emit(
                             Pair(
@@ -192,14 +206,15 @@ class HomeViewModel(
                 }
             val job5 =
                 launch {
-                    dataStoreManager
-                        .cookie
-                        .distinctUntilChanged()
-                        .collectLatest {
-                            if (it.isNotEmpty()) {
+                    account // fork
+                        .withIndex()
+                        .collectLatest { (index, now) ->
+                            if (now.cookie.isNotEmpty() || index > 0) {
                                 Logger.w(tag, "Cookie changed, refreshing home")
                                 loading.value = true
                                 delay(1000) // To wait for the cookie to be saved properly
+                                // fork: the load before this one may still have asked as the old account
+                                if (index > 0) shownFeed = null
                                 getHomeItemList(params.value)
                             }
                         }
@@ -235,9 +250,25 @@ class HomeViewModel(
         }
     }
 
+    // fork: a failed load keeps what is on screen for the same account and chip, and is tried again a few times.
+    // The idea is Metrolist's (GPL-3.0, 21bae2d45).
     fun getHomeItemList(params: String? = null) {
+        moreJob?.cancel()
         loading.value = true
         _homeListState.value = ListState.LOADING
+        loadHome(params, quiet = false)
+    }
+
+    /** For the return to the app: loads again only if the last load failed. */
+    fun retryFailedLoad() {
+        if (lastLoadFailed && !_offlineOnly.value) loadHome(params.value, quiet = true)
+    }
+
+    /** [quiet] and every retry leave the screen as it is until there is something new to show. */
+    private fun loadHome(
+        params: String?,
+        quiet: Boolean,
+    ) {
         language =
             runBlocking {
                 dataStoreManager.getString(SELECTED_LANGUAGE).first()
@@ -247,96 +278,105 @@ class HomeViewModel(
         homeJob?.cancel()
         homeJob =
             viewModelScope.launch {
-                combine(
-                    homeRepository.getHomeData(
-                        params,
-                        getString(Res.string.view_count),
-                        getString(Res.string.song),
-                    ),
-                    homeRepository.getMoodAndMomentsData(),
-                    homeRepository.getChartData(dataStoreManager.chartKey.first()),
-                    homeRepository.getNewRelease(
-                        getString(Res.string.new_release),
-                        getString(Res.string.music_video),
-                    ),
-                ) { home, exploreMood, exploreChart, newRelease ->
-                    HomeDataCombine(home, exploreMood, exploreChart, newRelease)
-                }.collect { result ->
-                    val home = result.home
-                    Logger.d("home size", "${home.data?.second?.size}")
-                    val exploreMoodItem = result.mood
-                    val chart = result.chart
-                    val newRelease = result.newRelease
-                    when (home) {
-                        is Resource.Success -> {
-                            _continuation.value = home.data?.first
-                            _homeItemList.value = home.data?.second ?: listOf()
-                            _homeBackground.value = home.data?.third
-                        }
-
-                        else -> {
-                            _continuation.value = null
-                            _homeItemList.value = listOf()
+                val feed = HomeFeed(account.first(), params)
+                loadWithRetries { isRetry ->
+                    lastLoadFailed = false
+                    val loaded = loadHomeOnce(feed)
+                    lastLoadFailed = !loaded
+                    if (!loaded) {
+                        keepOrClearShelves(feed)
+                        loading.value = false
+                        if (!quiet && !isRetry && !_offlineOnly.value && _homeItemList.value.isNotEmpty()) {
+                            makeToast(getString(Res.string.home_offline_title))
                         }
                     }
-                    if (continuation.value.isNullOrEmpty()) {
-                        _homeListState.value = ListState.PAGINATION_EXHAUST
-                    } else {
-                        _homeListState.value = ListState.IDLE
-                    }
-                    when (chart) {
-                        is Resource.Success -> {
-                            _chart.value = chart.data
-                        }
-
-                        else -> {
-                            _chart.value = null
-                        }
-                    }
-                    when (newRelease) {
-                        is Resource.Success -> {
-                            _newRelease.value = newRelease.data ?: arrayListOf()
-                        }
-
-                        else -> {
-                            _newRelease.value = arrayListOf()
-                        }
-                    }
-                    when (exploreMoodItem) {
-                        is Resource.Success -> {
-                            _exploreMoodItem.value = exploreMoodItem.data
-                        }
-
-                        else -> {
-                            _exploreMoodItem.value = null
-                        }
-                    }
-                    regionCodeChart.value = dataStoreManager.chartKey.first()
-                    Logger.d("HomeViewModel", "getHomeItemList: $result")
-                    dataStoreManager.cookie.first().let {
-                        if (it != "") {
-                            _accountInfo.emit(
-                                Pair(
-                                    dataStoreManager.getString("AccountName").first(),
-                                    dataStoreManager.getString("AccountThumbUrl").first(),
-                                ),
-                            )
-                        }
-                    }
-                    when {
-                        home is Resource.Error -> home.message
-                        exploreMoodItem is Resource.Error -> exploreMoodItem.message
-                        chart is Resource.Error -> chart.message
-                        else -> null
-                    }?.let {
-                        showSnackBarErrorState.emit(it)
-                        Logger.w("Error", "getHomeItemList: ${home.message}")
-                        Logger.w("Error", "getHomeItemList: ${exploreMoodItem.message}")
-                        Logger.w("Error", "getHomeItemList: ${chart.message}")
-                    }
-                    loading.value = false
+                    loaded || _offlineOnly.value
                 }
             }
+    }
+
+    private fun keepOrClearShelves(asked: HomeFeed) {
+        if (shownFeed != asked) {
+            shownFeed = null
+            _continuation.value = null
+            _homeItemList.value = listOf()
+            _homeBackground.value = null
+        }
+        if (_homeListState.value == ListState.LOADING) {
+            _homeListState.value = if (_continuation.value.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
+        }
+    }
+
+    /** True once the shelves of [feed] are on screen. */
+    private suspend fun loadHomeOnce(feed: HomeFeed): Boolean {
+        val sameAccount = shownFeed?.account == feed.account
+        var loaded = false
+        combine(
+            homeRepository.getHomeData(
+                feed.chip,
+                getString(Res.string.view_count),
+                getString(Res.string.song),
+            ),
+            homeRepository.getMoodAndMomentsData(),
+            homeRepository.getChartData(dataStoreManager.chartKey.first()),
+            homeRepository.getNewRelease(
+                getString(Res.string.new_release),
+                getString(Res.string.music_video),
+            ),
+        ) { home, exploreMood, exploreChart, newRelease ->
+            HomeDataCombine(home, exploreMood, exploreChart, newRelease)
+        }.collect { result ->
+            val home = result.home
+            Logger.d("home size", "${home.data?.second?.size}")
+            val exploreMoodItem = result.mood
+            val chart = result.chart
+            val newRelease = result.newRelease
+            val shelves = home.data?.second
+            // Once per load: the moods can bring a second result, after the next page was added.
+            if (!loaded && home is Resource.Success && !shelves.isNullOrEmpty()) {
+                loaded = true
+                moreJob?.cancel()
+                shownFeed = feed
+                _continuation.value = home.data?.first
+                _homeItemList.value = shelves
+                _homeBackground.value = home.data?.third
+                _homeListState.value = if (_continuation.value.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
+            }
+            if (chart is Resource.Success) _chart.value = chart.data
+            when {
+                newRelease is Resource.Success -> _newRelease.value = newRelease.data ?: arrayListOf()
+                !sameAccount -> _newRelease.value = arrayListOf()
+            }
+            when {
+                exploreMoodItem is Resource.Success -> _exploreMoodItem.value = exploreMoodItem.data
+                !sameAccount -> _exploreMoodItem.value = null
+            }
+            regionCodeChart.value = dataStoreManager.chartKey.first()
+            Logger.d("HomeViewModel", "getHomeItemList: $result")
+            dataStoreManager.cookie.first().let {
+                if (it != "") {
+                    _accountInfo.emit(
+                        Pair(
+                            dataStoreManager.getString("AccountName").first(),
+                            dataStoreManager.getString("AccountThumbUrl").first(),
+                        ),
+                    )
+                }
+            }
+            when {
+                home is Resource.Error -> home.message
+                exploreMoodItem is Resource.Error -> exploreMoodItem.message
+                chart is Resource.Error -> chart.message
+                else -> null
+            }?.let {
+                showSnackBarErrorState.emit(it)
+                Logger.w("Error", "getHomeItemList: ${home.message}")
+                Logger.w("Error", "getHomeItemList: ${exploreMoodItem.message}")
+                Logger.w("Error", "getHomeItemList: ${chart.message}")
+            }
+            if (loaded) loading.value = false
+        }
+        return loaded
     }
 
     /** A shelf's "Play all": YouTube's own finite queue of that shelf's songs. */
@@ -345,7 +385,8 @@ class HomeViewModel(
     }
 
     fun getContinueHomeItem(continuation: String?) {
-        viewModelScope.launch {
+        moreJob?.cancel() // fork
+        moreJob = viewModelScope.launch { // fork: a new Home must not get the old one's next page
             if (continuation.isNullOrEmpty()) {
                 _homeListState.value = ListState.PAGINATION_EXHAUST
                 return@launch

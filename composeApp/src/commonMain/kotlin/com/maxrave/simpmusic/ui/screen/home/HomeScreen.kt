@@ -116,6 +116,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect // fork
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
@@ -454,6 +455,8 @@ fun HomeScreen(
                 }
             }
     }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.retryFailedLoad() } // fork
 
     val onRefresh: () -> Unit = {
         isRefreshing = true
