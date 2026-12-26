@@ -21,6 +21,7 @@ package com.maxrave.media3.di
 
 import org.simpmusic.fork.ownmusic.ownMusicModule // fork
 import org.koin.core.context.GlobalContext // fork
+import com.maxrave.media3.fork.DamagedSongs // fork
 import com.maxrave.media3.fork.own.OwnSongExtractors // fork
 import com.maxrave.media3.fork.own.OwnSongDataSource // fork
 import android.app.Activity
@@ -248,6 +249,7 @@ private val mediaServiceModule =
                 streamRepository = get(),
                 waveformReader = get(),
                 copies = get(), // fork
+                damaged = DamagedSongs(androidContext(), get(named(PLAYER_CACHE)), get(named(DOWNLOAD_CACHE)), get<DownloadHandler>() as DownloadUtils), // fork
             )
         }
 

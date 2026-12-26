@@ -426,6 +426,20 @@ internal class DownloadUtils(
         }
     }
 
+    // fork
+    /** The bytes of a finished download turned out to be damaged: they go at once, and Media3 is then asked for them afresh. */
+    fun downloadAgain(videoId: String) {
+        val (audio, video) = _downloads.value[videoId] ?: return
+        // One still running, paused or failed is not touched: Media3 may be writing it.
+        if (listOfNotNull(audio, video).any { it.state != DownloadHandler.STATE_COMPLETED }) return
+        listOf(videoId, MERGING_DATA_TYPE.VIDEO + videoId).forEach(downloadCache::removeResource)
+        coroutineScope.launch {
+            val song = songRepository.getSongById(videoId).lastOrNull()
+            startDownload(videoId, song?.title.orEmpty(), song?.thumbnails.orEmpty(), honourPause = true, videoFailed = video != null)
+        }
+    }
+    // end fork
+
     override fun removeDownload(videoId: String) {
         DownloadService.sendRemoveDownload(
             context,
