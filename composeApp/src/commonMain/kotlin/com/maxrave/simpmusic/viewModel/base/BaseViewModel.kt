@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import multiplatform.network.cmptoast.ToastDuration
+import com.maxrave.simpmusic.fork.noticeDuration // fork
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.StringResource
@@ -99,7 +99,7 @@ abstract class BaseViewModel :
     fun makeToast(message: String?) {
         showToast(
             message = message ?: "NO MESSAGE",
-            duration = ToastDuration.Short,
+            duration = noticeDuration(message.orEmpty()), // fork
             gravity = ToastGravity.Bottom,
         )
     }

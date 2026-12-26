@@ -1957,7 +1957,7 @@
     <string name="own_continue">Continue on your other device</string>
     <string name="own_continue_info">Saves your queue and the second you are at on your server, and asks here whether to go on with what the other device played. YouTube songs in the queue can't be saved there and are left out</string>
     <string name="own_continue_title">Continue from your other device?</string>
-    <string name="own_continue_offer">"%1$s" at %2$s, %3$d songs in the queue. The queue you have here goes to your saved queues</string>
+    <string name="own_continue_offer">"%1$s" at %2$s, songs in the queue: %3$d. The queue you have here goes to your saved queues</string>
     <string name="own_continue_yes">Continue</string>
     <string name="own_continue_no">Not now</string>
     <string name="own_quality">Quality on mobile data</string>
