@@ -207,6 +207,14 @@ internal class CrossfadeExoPlayerAdapter(
                 Logger.d(TAG, "Skip crossfade inside album: $skipCrossfadeInAlbum")
             }
         }
+        // fork
+        coroutineScope.launch {
+            dataStoreManager.skipSilent.collect { enabled ->
+                skipSilenceWanted = enabled == DataStoreManager.TRUE
+                applySkipSilence()
+            }
+        }
+        // end fork
     }
 
     // ========== State Management ==========
@@ -505,6 +513,20 @@ internal class CrossfadeExoPlayerAdapter(
 
     /** See MediaPlayerInterface.crossfadeSuppressed — set while in a Listen Together room. */
     override var crossfadeSuppressed: Boolean = false
+        // fork
+        set(value) {
+            field = value
+            applySkipSilence()
+        }
+
+    /** The user's "Skip silence" setting. */
+    private var skipSilenceWanted = false
+
+    /** Off in a room: whoever skips a silence is ahead of the others. That rule is Prism's (GPL-3.0). */
+    private fun applySkipSilence() {
+        skipSilenceEnabled = skipSilenceWanted && !crossfadeSuppressed
+    }
+    // end fork
 
     /** See MediaPlayerInterface.crossfadeHeldBySleepTimer. */
     @Volatile
