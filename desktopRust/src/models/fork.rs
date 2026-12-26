@@ -13,6 +13,7 @@
 // canvas
 // mix
 // queue
+pub mod queue;
 // addons
 // lyrics
 // links

@@ -53,7 +53,8 @@ impl Song {
             .artists
             .first()
             .filter(|name| !name.contains("Various Artists"));
-        first.unwrap_or(&self.credit)
+        let name = first.unwrap_or(&self.credit);
+        name.strip_suffix(" - Topic").unwrap_or(name) // fork: a song opened by link has the channel's name
     }
 }
 

@@ -29,6 +29,7 @@ import com.maxrave.domain.data.model.searchResult.songs.SongsResult
 import com.maxrave.domain.data.model.searchResult.videos.VideosResult
 import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.SearchResultType
+import com.maxrave.domain.fork.freshForLink // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.SearchRepository
@@ -192,8 +193,10 @@ internal fun Route.searchRoutes(
     }
     postCommand("/search/open-link") { body ->
         val link = body.decodeBody<OpenLinkDto>()
+        val stored = songs.getSongById(link.videoId).firstOrNull()
         val track =
-            songs.getSongById(link.videoId).firstOrNull()?.toTrack()
+            stored?.let { streams.freshForLink(it) } // fork: a song saved by an older link has YouTube's wide picture
+                ?: stored?.toTrack()
                 ?: streams.getFullMetadata(link.videoId).first().requireData()
         bridge.playTrack(track, link.name)
     }

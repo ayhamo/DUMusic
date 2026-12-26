@@ -199,6 +199,22 @@ impl Render for Create {
                 )
                 .on_click(|_, window, cx| leave(Route::ListenTogether, None, window, cx)),
             )
+            // fork
+            .child(
+                row(
+                    "saved-queues",
+                    Icon::QueueMusic,
+                    t!(fork_saved_queues),
+                    t!(fork_saved_queues_description),
+                )
+                .on_click(move |_, _, cx| {
+                    me.close_then(
+                        Rc::new(|_, cx| crate::ui::fork::queue::saved_queues(cx)),
+                        cx,
+                    )
+                }),
+            )
+            // end fork
             .child(end())
             .child(end())
     }

@@ -23,6 +23,7 @@ import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.databaseCacheKb
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.notification.DesktopNotificationManager
@@ -47,6 +48,7 @@ import com.maxrave.simpmusic.server.bridge.PlayerBridge
 import com.maxrave.simpmusic.server.bridge.SettingsAudio
 import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
+import com.maxrave.simpmusic.server.bridge.fork.QueueTools // fork
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -60,6 +62,8 @@ import com.maxrave.simpmusic.server.route.account.roomRoutes
 import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
+import com.maxrave.simpmusic.server.route.fork.queueRoutes // fork
+import com.maxrave.simpmusic.server.route.fork.tells // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
 import com.maxrave.simpmusic.server.route.page.artistRoutes
@@ -206,7 +210,7 @@ fun main() {
         Logger.e("DesktopServer", "Player task failed (${error.javaClass.simpleName})")
     }
     val scope = CoroutineScope(Dispatchers.Main + SupervisorJob() + uncaught)
-    val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), scope) }
+    val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), scope, koin.get()) } // fork: QueueUndo
     val duties =
         Duties(dataStore, identity, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
     val token = ByteArray(32).also(SecureRandom()::nextBytes).toHexString()
@@ -270,6 +274,8 @@ private fun Application.serverRoutes(
     val room = koin.get<ListenTogetherRepository>()
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
+    val undo = koin.get<QueueUndo>() // fork
+    val queueTools = QueueTools(undo, koin.get(), dataStore) // fork
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get(), koin.get(), dataStore),
@@ -290,19 +296,20 @@ private fun Application.serverRoutes(
             // canvas
             // mix
             // queue
+            queueTools.changes.tells("queue"),
             // addons
             // lyrics
             // links
             // updates
             // end fork
         )
-    val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room)
+    val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room, undo) // fork: undo
     routing {
         playbackRoutes(bridge, playlists, localPlaylists)
         albumRoutes(this@serverRoutes, albums, songs, koin.get())
         playlistRoutes(this@serverRoutes, playlists, localPlaylists, songs, koin.get())
         podcastRoutes(this@serverRoutes, podcasts)
-        localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages)
+        localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages, undo) // fork: undo
         collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
         homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository)
@@ -316,7 +323,7 @@ private fun Application.serverRoutes(
         syncRoutes(this@serverRoutes, koin.get(), koin.get())
         roomRoutes(dataStore, room, koin.inject())
         lyricsRoutes(dataStore, koin.get(), koin.get(), handler)
-        songRoutes(songs, koin.get(), handler, dataStore)
+        songRoutes(songs, koin.get(), handler, dataStore, undo) // fork: undo
         videoRoutes(this@serverRoutes, koin.get(), songs, artists, koin.get(), dataStore)
         menuRoutes(menus)
         notificationRoutes(common)
@@ -338,6 +345,7 @@ private fun Application.serverRoutes(
         // canvas
         // mix
         // queue
+        queueRoutes(queueTools, analytics)
         // addons
         // lyrics
         // links

@@ -26,12 +26,15 @@ enum class PageSort {
     TITLE_REVERSED,
     ;
 
-    fun of(tracks: List<Track>): List<Track> =
+    fun of(tracks: List<Track>): List<Track> = if (this == ORIGINAL) tracks else order(tracks.map { it.title }).map(tracks::get)
+
+    /** The places the songs with these [titles] come from, in the order they are to stand. */
+    fun order(titles: List<String>): List<Int> =
         when (this) {
-            ORIGINAL -> tracks
-            REVERSED -> tracks.asReversed().toList()
-            TITLE -> tracks.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-            TITLE_REVERSED -> tracks.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title })
+            ORIGINAL -> titles.indices.toList()
+            REVERSED -> titles.indices.reversed().toList()
+            TITLE -> titles.indices.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { titles[it] })
+            TITLE_REVERSED -> titles.indices.sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { titles[it] })
         }
 }
 

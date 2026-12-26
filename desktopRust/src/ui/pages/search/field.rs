@@ -123,9 +123,7 @@ impl Field {
 
     fn suggest(&mut self, cx: &mut Context<Self>) {
         let text = self.editor.read(cx).value();
-        if !text.is_empty() {
-            self.data.update(cx, |data, cx| data.suggest(&text, cx));
-        }
+        self.data.update(cx, |data, cx| data.suggest(&text, cx)); // fork: also when nothing is left of it
     }
 
     fn submit(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {

@@ -27,26 +27,33 @@ use crate::{
         collection::{
             CollectionHeader, CollectionNotes, Loading, PageBar, PlayCluster, SEARCH_ROW, SearchRow,
         },
+        dialog::LoadingDialog, // fork
         states::{page_error, request_message},
         top_bar::{Reveal, RevealedBar},
     },
     icons::Icon,
     models::{
         collection::{DOWNLOADED, DOWNLOADING, MoreTracks, PlaylistPage},
+        fork::queue::{PageSort, SortedPage}, // fork
         track::Track,
     },
     palette::Palette,
     t,
     ui::{
+        fork::queue::sort_button, // fork
         menus::{self, PlaylistMenu, ShareKind},
         nav::{self, Route},
-        play, session,
+        play,
+        session,
         song_row::RowOptions,
         songs,
     },
 };
 use gpui_kit::{prelude::*, *};
-use std::{rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration}; // fork: Duration
+
+/// How long a tap on a sorted playlist waits for the pages still to come.
+const REST_OF_PLAYLIST: Duration = Duration::from_secs(10); // fork
 
 /// What waits for the whole list.
 type Then = Box<dyn FnOnce(&mut Playlist, &mut Context<Playlist>)>;
@@ -64,6 +71,14 @@ pub struct Playlist {
     frame: Frame,
     page: Option<PlaylistPage>,
     tracks: Rc<Vec<Track>>,
+    // fork
+    sort: PageSort,
+    /// `tracks` in the order chosen.
+    sorted: Rc<Vec<Track>>,
+    sorting: Option<Task<()>>,
+    /// The song to play once every page is here and sorted, or the first, and how long that may take.
+    waiting: Option<(Option<String>, Task<()>)>,
+    // end fork
     /// The songs on screen: all, or those the search has found.
     shown: Rc<Vec<Track>>,
     /// Where the list goes on; None once it is all here.
@@ -95,6 +110,10 @@ impl Playlist {
             frame: Frame::new(cx),
             page: None,
             tracks: Rc::default(),
+            sort: PageSort::default(), // fork
+            sorted: Rc::default(),     // fork
+            sorting: None,             // fork
+            waiting: None,             // fork
             shown: Rc::default(),
             continuation: None,
             more: None,
@@ -117,6 +136,8 @@ impl Playlist {
         self.more = None;
         self.misses = 0; // fork
         self.whole.clear();
+        self.sorting = None; // fork
+        self.waiting = None; // fork
         self.frame.scroll.reset(0);
         cx.notify();
         let Some(client) = session::client(cx) else {
@@ -124,11 +145,20 @@ impl Playlist {
             return;
         };
         let request = api::playlist::page(&client, &self.id);
+        let id = self.id.clone(); // fork
         self._load = Some(cx.spawn(async move |playlist, cx| {
             let answer = request.await;
+            // fork
+            let sorted = match &answer {
+                Ok(page) if !page.is_radio => {
+                    api::fork::queue::sort(&client, &id, &page.tracks, None).await
+                }
+                _ => Ok(SortedPage::default()),
+            };
+            // end fork
             let _ = playlist.update(cx, |playlist, cx| {
                 match answer {
-                    Ok(page) => playlist.show(page, cx),
+                    Ok(page) => playlist.show(page, sorted.unwrap_or_default(), cx), // fork: sorted
                     Err(error) => playlist.failed = Some(request_message(error)),
                 }
                 cx.notify();
@@ -136,11 +166,14 @@ impl Playlist {
         }));
     }
 
-    fn show(&mut self, mut page: PlaylistPage, cx: &mut Context<Self>) {
+    fn show(&mut self, mut page: PlaylistPage, sorted: SortedPage, cx: &mut Context<Self>) {
+        // fork: sorted
         self.liked = page.liked;
         self.download_state = page.download_state;
         self.continuation = page.continuation.take();
         self.tracks = Rc::new(std::mem::take(&mut page.tracks));
+        self.sort = sorted.sort; // fork
+        self.sorted = sorted.arrange(&self.tracks); // fork
         self.shown = self.found();
         self.page = Some(page);
         // The header, the songs, and what is under them.
@@ -150,7 +183,83 @@ impl Playlist {
             DOWNLOADING => self.when_whole(Self::finish_download, cx),
             _ => self.finish_download(cx),
         }
+        self.read_all_to_sort(cx); // fork
     }
+
+    // fork
+    /// A sorted page needs every song, not only the ones scrolled to.
+    fn read_all_to_sort(&mut self, cx: &mut Context<Self>) {
+        if self.sort != PageSort::Original && self.continuation.is_some() {
+            self.when_whole(|_, _| {}, cx);
+        }
+    }
+
+    fn sort(&mut self, sort: PageSort, cx: &mut Context<Self>) {
+        self.sort = sort;
+        self.arrange(cx);
+        self.read_all_to_sort(cx);
+        cx.notify();
+    }
+
+    /// Has the songs that are here now put in order.
+    fn arrange(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = session::client(cx) else {
+            return;
+        };
+        let request = api::fork::queue::sort(&client, &self.id, &self.tracks, Some(self.sort));
+        self.sorting = Some(cx.spawn(async move |playlist, cx| {
+            let answer = request.await;
+            let _ = playlist.update(cx, |playlist, cx| {
+                playlist.sorting = None;
+                match answer {
+                    Ok(sorted) => {
+                        playlist.sorted = sorted.arrange(&playlist.tracks);
+                        let found = playlist.found();
+                        let before = playlist.shown.len();
+                        playlist.frame.splice(1..before + 1, found.len());
+                        playlist.shown = found;
+                    }
+                    Err(error) => session::fail(error, cx),
+                }
+                playlist.play_waiting(cx);
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Whether every song is here and stands where it belongs.
+    fn is_sorted(&self) -> bool {
+        let whole = self.sort == PageSort::Original || self.continuation.is_none();
+        whole && self.sorting.is_none()
+    }
+
+    /// A queue takes the pages still to come in the playlist's own order, so a sorted one starts once all of them
+    /// are here.
+    fn play_song(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        if self.is_sorted() {
+            return self.play(id, cx);
+        }
+        let patience = cx.spawn(async move |playlist, cx| {
+            cx.background_executor().timer(REST_OF_PLAYLIST).await;
+            let _ = playlist.update(cx, |playlist, cx| {
+                if let Some((id, _)) = playlist.waiting.take() {
+                    playlist.play(id, cx);
+                }
+            });
+        });
+        self.waiting = Some((id, patience));
+        cx.notify();
+    }
+
+    fn play_waiting(&mut self, cx: &mut Context<Self>) {
+        if self.is_sorted()
+            && let Some((id, _)) = self.waiting.take()
+        {
+            self.play(id, cx);
+            cx.notify();
+        }
+    }
+    // end fork
 
     fn is_radio(&self) -> bool {
         self.page.as_ref().is_some_and(|page| page.is_radio)
@@ -158,9 +267,9 @@ impl Playlist {
 
     fn found(&self) -> Rc<Vec<Track>> {
         if self.searching && !self.query.is_empty() {
-            Rc::new(collection::matching(&self.tracks, &self.query))
+            Rc::new(collection::matching(&self.sorted, &self.query)) // fork: was tracks
         } else {
-            self.tracks.clone()
+            self.sorted.clone() // fork: was tracks
         }
     }
 
@@ -233,7 +342,19 @@ impl Playlist {
             let before = self.shown.len();
             // The copy on screen goes first, or the whole list would be copied to add to it.
             self.shown = Rc::default();
+            // fork
+            if self.sort == PageSort::Original {
+                self.sorted = Rc::default();
+            }
+            // end fork
             Rc::make_mut(&mut self.tracks).extend(more.tracks);
+            // fork
+            if self.sort == PageSort::Original {
+                self.sorted = self.tracks.clone();
+            } else {
+                self.arrange(cx);
+            }
+            // end fork
             self.shown = self.found();
             // What is on screen stays where it is, and the footer moves down.
             self.frame
@@ -244,6 +365,7 @@ impl Playlist {
         } else if !self.whole.is_empty() {
             self.read_on(cx);
         }
+        self.play_waiting(cx); // fork
         cx.notify();
     }
 
@@ -358,7 +480,7 @@ impl Playlist {
 
     fn queue(&self, index: usize, name: String, continuation: Option<String>) -> Queue {
         Queue {
-            tracks: self.tracks.to_vec(),
+            tracks: self.sorted.to_vec(), // fork: was tracks
             index,
             playlist_id: Some(self.id.clone()),
             name: Some(name),
@@ -367,8 +489,9 @@ impl Playlist {
         }
     }
 
-    /// From the song at `index`, and on past the last one that is here.
-    fn play(&mut self, index: usize, cx: &mut Context<Self>) {
+    /// From the song `id` or the first, and on past the last one that is here.
+    fn play(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        // fork: was index
         let Some(page) = &self.page else { return };
         if self.tracks.is_empty() {
             return session::toast(t!(playlist_is_empty), cx);
@@ -379,12 +502,17 @@ impl Playlist {
         } else {
             format!("{} \"{}\"", t!(playlist), page.title)
         };
-        play::queue(self.queue(index, name, self.continuation.clone()), cx);
+        // fork
+        let index = id.map_or(0, |id| collection::place(&self.sorted, &id));
+        let own = self.sort == PageSort::Original;
+        let continuation = self.continuation.clone().filter(|_| own);
+        // end fork
+        play::queue(self.queue(index, name, continuation), cx);
     }
 
     fn play_or_pause(&mut self, cx: &mut Context<Self>) {
         if !collection::plays(&self.id, cx) {
-            self.play(0, cx);
+            self.play_song(None, cx); // fork: was play
         } else if let Some(client) = session::client(cx) {
             client.player("play-pause");
         }
@@ -508,7 +636,7 @@ impl Playlist {
             selection: Some(self.frame.selection.clone()),
             play: Some(Rc::new(move |_, cx| {
                 let _ = playlist.update(cx, |this, cx| {
-                    this.play(collection::place(&this.tracks, &video_id), cx);
+                    this.play_song(Some(video_id.clone()), cx); // fork: was play
                 });
             })),
             ..RowOptions::default()
@@ -581,6 +709,7 @@ impl Playlist {
                 width: self.frame.width(window),
                 space_below: 0.,
             })
+            .children((!radio).then(|| sort_button(self.sort, cx, Self::sort))) // fork
     }
 
     fn search_bar(&self, colour: Hsla, cx: &Context<Self>) -> AnyElement {
@@ -629,6 +758,10 @@ impl Render for Playlist {
             bars.push(self.search_bar(colour, cx));
             bars.push(self.frame.selection_bar(colour, self.shown.clone(), cx));
             bars.push(self.frame.title_bar(colour, shown, bar));
+            // fork
+            let waits = self.waiting.is_some();
+            bars.push(LoadingDialog::new("page-waits", waits, t!(loading)).into_any_element());
+            // end fork
             let rows = list(self.frame.scroll.clone(), cx.processor(Self::item));
             songs = Some(rows.size_full().into_any_element());
         }

@@ -252,14 +252,18 @@ fn restore(cx: &mut App) {
         session::toast(t!(restore_in_progress), cx);
         let restore =
             |client: &api::Client| api::services::restore(client, &file.to_string_lossy());
-        store::run(restore, cx, |done, cx| {
-            if done.is_ok() {
+        store::run(restore, cx, |done, cx| match done {
+            Ok(()) => {
                 // The server ends itself now, and is started again with what was restored.
                 session::toast(t!(restore_success), cx);
                 session::toast(words::RESTARTING, cx);
-            } else {
-                session::toast(t!(restore_failed), cx);
             }
+            // fork
+            Err(error) if error.to_string() == t!(restore_other_version) => {
+                session::toast(t!(restore_other_version), cx);
+            }
+            // end fork
+            Err(_) => session::toast(t!(restore_failed), cx),
         });
     });
 }

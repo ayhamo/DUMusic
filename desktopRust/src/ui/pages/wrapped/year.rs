@@ -38,14 +38,15 @@ const FIVE: Option<&str> = Some("5");
 const ONE: Option<&str> = Some("1");
 
 /// Also what Library's Wrapped tab asks to know whether it has a reel to offer.
-pub fn year(client: Client, year: i16) -> impl Future<Output = Result<Reel>> {
+pub fn year(client: Client) -> impl Future<Output = Result<Reel>> {
     let whole = |year: i16| {
         [
             format!("{year}-01-01T00:00:00"),
-            format!("{year}-12-31T23:59:59"),
+            format!("{year}-12-31T23:59:59.999"), // fork: .999, as in Compose
         ]
     };
     async move {
+        let year = api::fork::queue::wrapped_year(&client).await?.year; // fork: in January still last year
         let this_year = whole(year);
         let stats = api::analytics::period(&client, &this_year).await?;
         if stats.active_days < REQUIRED_DAYS {

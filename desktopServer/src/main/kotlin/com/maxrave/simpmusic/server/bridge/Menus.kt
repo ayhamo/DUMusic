@@ -26,6 +26,7 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.blocked.BlockedArtist
 import com.maxrave.domain.data.model.blocked.BlockedSong
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
@@ -220,6 +221,7 @@ internal class Menus(
     private val artists: ArtistRepository,
     private val blockedContent: BlockedContentRepository,
     private val listenTogether: ListenTogetherRepository,
+    private val undo: QueueUndo, // fork
 ) {
     // What a menu starts goes on after the request that asked for it is answered or gone.
     private val scope =
@@ -296,19 +298,21 @@ internal class Menus(
     suspend fun playNext(ids: List<String>): Int =
         withContext(Dispatchers.Main) {
             val picked = songsOf(ids)
-            picked.asReversed().forEach { handler.playNext(it.toTrack()) }
+            undo.change { picked.asReversed().forEach { handler.playNext(it.toTrack()) } }.join() // fork: in change
             picked.size
         }
 
     suspend fun addToQueue(ids: List<String>): Int =
         withContext(Dispatchers.Main) {
             val picked = songsOf(ids)
-            if (picked.isNotEmpty()) handler.loadMoreCatalog(ArrayList(picked.map { it.toTrack() }), isAddToQueue = true)
+            if (picked.isNotEmpty()) {
+                undo.change { handler.loadMoreCatalog(ArrayList(picked.map { it.toTrack() }), isAddToQueue = true) }.join() // fork: in change
+            }
             picked.size
         }
 
     suspend fun changeRow(row: MenuQueueRowDto) {
-        withContext(Dispatchers.Main) {
+        undo.change { // fork: was withContext(Dispatchers.Main)
             // The queue may have moved on since the menu opened: act only while the row still holds that song.
             if (handler.queueData.value?.data?.listTracks?.getOrNull(row.index)?.videoId == row.videoId) {
                 when (row.action) {
@@ -318,7 +322,7 @@ internal class Menus(
                     MenuQueueRowAction.DELETE -> handler.removeMediaItem(row.index)
                 }
             }
-        }
+        }.join() // fork
     }
 
     suspend fun dislike(request: MenuDislikeDto): Boolean {

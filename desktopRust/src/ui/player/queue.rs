@@ -470,6 +470,7 @@ impl Render for Rows {
                     .child(div().p(px(20.)).child(self.playing(cx))),
             )
             .child(heading)
+            .child(crate::ui::fork::queue::AboveQueue) // fork
             .child(div().mt(px(10.)).flex_1().min_h_0().child(self.rows(cx)))
             .into_any_element()
     }

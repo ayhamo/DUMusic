@@ -29,7 +29,8 @@ import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
-import com.maxrave.simpmusic.fork.wrappedYearToShow // fork
+import com.maxrave.domain.fork.wrappedRange // fork
+import com.maxrave.domain.fork.wrappedYearToShow // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -129,8 +130,7 @@ class WrappedViewModel(
      * range query underneath matches with `BETWEEN` — an exclusive end would drop the last day.
      * The Analytics screen's own ranges are built the same way.
      */ // fork: this comment
-    private fun yearRange(year: Int): Pair<LocalDateTime, LocalDateTime> =
-        LocalDate(year, 1, 1).atTime(0, 0) to LocalDate(year, 12, 31).atTime(23, 59, 59, 999_000_000) // fork: plays are stored to the millisecond
+    private fun yearRange(year: Int): Pair<LocalDateTime, LocalDateTime> = wrappedRange(year) // fork: plays are stored to the millisecond
 
     private suspend fun topTracksOf(
         start: LocalDateTime,

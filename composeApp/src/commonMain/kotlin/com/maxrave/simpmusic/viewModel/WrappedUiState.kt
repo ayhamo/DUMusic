@@ -23,6 +23,7 @@ import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
+import com.maxrave.domain.fork.WRAPPED_DAYS // fork
 import kotlinx.datetime.LocalDate
 
 /**
@@ -105,7 +106,7 @@ data class WrappedYear(
         const val DECADE_COVERAGE_FLOOR = 0.5f
 
         /** Days of listening before Wrapped says anything at all. */
-        const val REQUIRED_ACTIVE_DAYS = 30
+        const val REQUIRED_ACTIVE_DAYS = WRAPPED_DAYS // fork
     }
 }
 

@@ -302,6 +302,9 @@ pub struct Import {
     pub songs: i32,
     pub skipped: i32,
     pub not_found: i32,
+    pub pause_seconds: Option<i32>, // fork
+    pub not_searched: i32,          // fork
+    pub search_limited: bool,       // fork
     pub message: String,
 }
 

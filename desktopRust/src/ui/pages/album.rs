@@ -33,15 +33,18 @@ use crate::{
     icons::Icon,
     models::{
         collection::{AlbumPage, DOWNLOADED, DOWNLOADING},
+        fork::queue::{PageSort, SortedPage}, // fork
         track::Track,
     },
     palette::Palette,
     t,
     theme::typography::Role,
     ui::{
+        fork::queue::sort_button, // fork
         menus::{self, PlaylistMenu, ShareKind},
         nav::{self, Route},
-        play, session,
+        play,
+        session,
         song_row::RowOptions,
         songs::{self, RowsChanged},
     },
@@ -55,6 +58,12 @@ pub struct Album {
     frame: Frame,
     page: Option<AlbumPage>,
     tracks: Rc<Vec<Track>>,
+    // fork
+    /// The songs in the album's own order; `tracks` has them in the order chosen.
+    own: Rc<Vec<Track>>,
+    sort: PageSort,
+    sorting: Option<Task<()>>,
+    // end fork
     failed: bool,
     liked: bool,
     download_state: i32,
@@ -77,6 +86,9 @@ impl Album {
             frame: Frame::new(cx),
             page: None,
             tracks: Rc::default(),
+            own: Rc::default(),        // fork
+            sort: PageSort::default(), // fork
+            sorting: None,             // fork
             failed: false,
             liked: false,
             download_state: 0,
@@ -94,10 +106,17 @@ impl Album {
             return self.fail(t!(unavailable), cx);
         };
         let request = api::album::page(&client, &self.id);
+        let id = self.id.clone(); // fork
         self._load = Some(cx.spawn(async move |album, cx| {
             let answer = request.await;
+            // fork
+            let sorted = match &answer {
+                Ok(page) => api::fork::queue::sort(&client, &id, &page.tracks, None).await,
+                Err(_) => Ok(SortedPage::default()),
+            };
+            // end fork
             let _ = album.update(cx, |album, cx| match answer {
-                Ok(page) => album.show(page, cx),
+                Ok(page) => album.show(page, sorted.unwrap_or_default(), cx), // fork: sorted
                 Err(error) => album.fail(&request_message(error), cx),
             });
         }));
@@ -109,16 +128,41 @@ impl Album {
         cx.notify();
     }
 
-    fn show(&mut self, mut page: AlbumPage, cx: &mut Context<Self>) {
+    fn show(&mut self, mut page: AlbumPage, sorted: SortedPage, cx: &mut Context<Self>) {
+        // fork: sorted
         self.liked = page.liked;
         self.download_state = page.download_state;
-        self.tracks = Rc::new(std::mem::take(&mut page.tracks));
+        self.own = Rc::new(std::mem::take(&mut page.tracks)); // fork: was tracks
+        self.sort = sorted.sort; // fork
+        self.tracks = sorted.arrange(&self.own); // fork
         self.page = Some(page);
         // The header, the songs, and what is under them.
         self.frame.splice(0..0, self.tracks.len() + 2);
         self.finish_download(cx);
         cx.notify();
     }
+
+    // fork
+    fn sort(&mut self, sort: PageSort, cx: &mut Context<Self>) {
+        let Some(client) = session::client(cx) else {
+            return session::toast(t!(unavailable), cx);
+        };
+        let request = api::fork::queue::sort(&client, &self.id, &self.own, Some(sort));
+        self.sorting = Some(cx.spawn(async move |album, cx| {
+            let answer = request.await;
+            let _ = album.update(cx, |album, cx| match answer {
+                Ok(sorted) => {
+                    album.sort = sorted.sort;
+                    album.tracks = sorted.arrange(&album.own);
+                    let songs = album.tracks.len();
+                    album.frame.splice(1..songs + 1, songs);
+                    cx.notify();
+                }
+                Err(error) => session::fail(error, cx),
+            });
+        }));
+    }
+    // end fork
 
     /// AlbumRepository.getAlbumAsFlow: the heart and the ring follow the album's row.
     fn look_again(&mut self, cx: &mut Context<Self>) {
@@ -181,7 +225,7 @@ impl Album {
         let Some(client) = session::client(cx) else {
             return session::toast(t!(unavailable), cx);
         };
-        let request = api::album::download(&client, &self.id, &self.tracks);
+        let request = api::album::download(&client, &self.id, &self.own); // fork: was tracks
         cx.spawn(async move |album, cx| {
             let answer = request.await;
             let _ = album.update(cx, |album, cx| match answer {
@@ -221,9 +265,20 @@ impl Album {
                 client.player("play-pause");
             }
         } else if !self.tracks.is_empty() {
-            play::queue(self.queue(0), cx);
+            self.play(0, cx); // fork: was play::queue
         }
     }
+
+    // fork
+    /// Sorted it plays as a playlist does, as an album goes by its own order.
+    fn play(&self, index: usize, cx: &mut Context<Self>) {
+        let mut queue = self.queue(index);
+        if self.sort != PageSort::Original {
+            queue.kind = QueueKind::Playlist;
+        }
+        play::queue(queue, cx);
+    }
+    // end fork
 
     fn shuffle(&mut self, cx: &mut Context<Self>) {
         if self.tracks.is_empty() {
@@ -275,7 +330,7 @@ impl Album {
             play: Some(Rc::new(move |_, cx| {
                 let _ = page.update(cx, |album, cx| {
                     let index = collection::place(&album.tracks, &video_id);
-                    play::queue(album.queue(index), cx);
+                    album.play(index, cx); // fork: was play::queue
                 });
             })),
             ..RowOptions::default()
@@ -325,6 +380,7 @@ impl Album {
                 width: self.frame.width(window),
                 space_below: 8.,
             })
+            .child(sort_button(self.sort, cx, Self::sort)) // fork
     }
 
     fn footer(&self, page: &AlbumPage, cx: &Context<Self>) -> Div {

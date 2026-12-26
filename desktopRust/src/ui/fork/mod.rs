@@ -14,6 +14,7 @@ mod settings;
 // canvas
 // mix
 // queue
+pub(crate) mod queue;
 // addons
 // lyrics
 // links

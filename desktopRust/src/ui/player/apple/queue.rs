@@ -78,6 +78,7 @@ impl Apple {
             .child(div().pt(px(20.)).child(lyrics::header(&self.now, None, cx)))
             .child(pills)
             .child(heading)
+            .child(crate::ui::fork::queue::AboveQueue) // fork
             .child(
                 div()
                     .flex_1()

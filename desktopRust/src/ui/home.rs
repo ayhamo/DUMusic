@@ -124,6 +124,13 @@ pub struct Home {
     request_task: Option<Task<()>>,
     loading: Option<Page>,
     failure: Option<Page>,
+    // fork
+    /// What was on screen before Home was asked again, for when that fails.
+    kept: Option<Kept>,
+    /// The last try to load the first page failed.
+    unloaded: bool,
+    retrying: Option<Task<()>>,
+    // end fork
     stopped: Option<ServerExit>,
     releases: bool,
     downloaded_only: bool,
@@ -136,6 +143,98 @@ pub struct Home {
     pub render_count: usize,
 }
 
+// fork
+struct Kept {
+    rows: Rc<Vec<Rc<ShelfRow>>>,
+    background: Option<String>,
+    continuation: Option<String>,
+    releases: bool,
+    top: ListOffset,
+}
+
+/// A failed load keeps what is on screen for the same account and mood, and is tried again a few times.
+/// The idea is Metrolist's (GPL-3.0, 21bae2d45).
+impl Home {
+    fn account_changed(&mut self, cx: &mut Context<Self>) {
+        self.kept = None;
+        self.rows = Rc::default();
+        self.select(self.mood, cx);
+    }
+
+    fn keep(&mut self, mood: Option<usize>) {
+        if mood != self.mood {
+            self.kept = None;
+        } else if !self.rows.is_empty() {
+            self.kept = Some(Kept {
+                rows: self.rows.clone(),
+                background: self.background.clone(),
+                continuation: self.continuation.clone(),
+                releases: self.releases,
+                top: self.scroll.logical_scroll_top(),
+            });
+        }
+    }
+
+    /// Whether what was on screen before is there again.
+    fn bring_back(&mut self) -> bool {
+        let Some(kept) = self.kept.take() else {
+            return false;
+        };
+        self.scroll.reset(kept.rows.len() + BELOW);
+        self.scroll.scroll_to(kept.top);
+        self.rows = kept.rows;
+        self.background = kept.background;
+        self.continuation = kept.continuation;
+        self.releases = kept.releases;
+        true
+    }
+
+    /// Back in the app: loads again if the last load failed, and leaves the screen as it is until that is done.
+    pub(super) fn returned(&mut self, cx: &mut Context<Self>) {
+        if self.unloaded && self.loading != Some(Page::First) {
+            self.try_again(true, cx);
+        }
+    }
+
+    fn try_again(&mut self, at_once: bool, cx: &mut Context<Self>) {
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        let params = self.mood.map(|mood| MOODS[mood].1.to_owned());
+        self.retrying = Some(cx.spawn(async move |home, cx| {
+            let pauses = crate::api::fork::queue::home_pauses(&client).await;
+            let first = at_once.then_some(0);
+            for pause in first.into_iter().chain(pauses.unwrap_or_default()) {
+                let pause = std::time::Duration::from_millis(pause);
+                cx.background_executor().timer(pause).await;
+                let Ok(page) = client.home(Page::First, params.clone()).await else {
+                    continue;
+                };
+                if !page.shelves.is_empty() {
+                    let _ = home.update(cx, |home, cx| home.replace(page, cx));
+                    return;
+                }
+            }
+        }));
+    }
+
+    fn replace(&mut self, page: HomePage, cx: &mut Context<Self>) {
+        if self.stopped.is_some() || self.downloaded_only {
+            return;
+        }
+        let top = self.scroll.logical_scroll_top();
+        self.request_task = None;
+        self.failure = None;
+        self.releases = false;
+        self.rows = Rc::default();
+        self.scroll.reset(BELOW);
+        self.receive(Page::First, Ok(page), cx);
+        self.scroll.scroll_to(top);
+        self.explore.update(cx, Explore::read);
+    }
+}
+// end fork
+
 impl Home {
     pub fn new(artwork: Entity<Artwork>, window: &Window, cx: &mut Context<Self>) -> Self {
         let explore = cx.new(|_| Explore::new(artwork.clone()));
@@ -147,7 +246,7 @@ impl Home {
         .detach();
         let launch = cx.new(|cx| Launch::new(artwork.clone(), window, cx));
         nav::on_shown(cx, Self::come_back);
-        super::session::on_account(cx, |home, cx| home.select(home.mood, cx));
+        super::session::on_account(cx, Self::account_changed); // fork: was select
         Self {
             client: None,
             // Measure the next shelf so the scroll limit never lands before an unmeasured item.
@@ -167,6 +266,9 @@ impl Home {
             request_task: None,
             loading: Some(Page::First),
             failure: None,
+            kept: None,      // fork
+            unloaded: false, // fork
+            retrying: None,  // fork
             stopped: None,
             releases: false,
             downloaded_only: false,
@@ -225,6 +327,9 @@ impl Home {
     }
 
     pub fn select(&mut self, mood: Option<usize>, cx: &mut Context<Self>) {
+        self.keep(mood); // fork
+        self.retrying = None; // fork
+        self.unloaded = false; // fork
         self.mood = mood;
         self.mood_open = false;
         self.request_task = None;
@@ -317,6 +422,11 @@ impl Home {
         };
         self.loading = Some(page);
         self.failure = None;
+        // fork
+        if page == Page::First {
+            self.retrying = None;
+        }
+        // end fork
         let arg = match page {
             Page::First => self.mood.map(|i| MOODS[i].1.to_owned()),
             Page::More => self.continuation.clone(),
@@ -345,6 +455,22 @@ impl Home {
         }
         self.loading = None;
         cx.notify();
+        // fork
+        if page == Page::First {
+            self.unloaded = match &result {
+                Ok(page) => page.shelves.is_empty(),
+                Err(_) => true,
+            };
+            if self.unloaded {
+                self.try_again(false, cx);
+                if self.bring_back() {
+                    super::session::toast(t!(home_offline_title), cx);
+                    return None;
+                }
+            }
+            self.kept = None;
+        }
+        // end fork
         match result {
             Ok(result) => {
                 if page == Page::First {
@@ -387,6 +513,7 @@ impl Home {
 
     pub fn stop(&mut self, reason: ServerExit, cx: &mut Context<Self>) {
         self.request_task = None;
+        self.retrying = None; // fork
         self.stopped = Some(reason);
         self.loading = None;
         self.client = None;

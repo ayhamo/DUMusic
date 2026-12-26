@@ -29,6 +29,7 @@ import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.extension.isVideo
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
@@ -151,6 +152,7 @@ internal class PlayerBridge(
     private val streamRepository: StreamRepository,
     private val switcher: OutputSwitcher,
     private val scope: CoroutineScope,
+    private val undo: QueueUndo, // fork
 ) {
     private val _timeline = MutableStateFlow(TimelineDto())
     val timeline = _timeline.asStateFlow()
@@ -490,14 +492,12 @@ internal class PlayerBridge(
 
     suspend fun moveInQueue(move: QueueMoveDto) =
         withContext(Dispatchers.Main) {
-            requireRow(move.from, move.videoId)
-            handler.swap(move.from, move.to)
+            changeRow(move.from, move.videoId) { handler.swap(move.from, move.to) } // fork: in changeRow
         }
 
     suspend fun removeFromQueue(row: QueueRowDto) =
         withContext(Dispatchers.Main) {
-            requireRow(row.index, row.videoId)
-            handler.removeMediaItem(row.index)
+            changeRow(row.index, row.videoId) { handler.removeMediaItem(row.index) } // fork: in changeRow
         }
 
     /** Moving or removing goes by place: once another song stands there, it must not be the one that goes. */
@@ -505,6 +505,20 @@ internal class PlayerBridge(
         if (handler.queueData.value?.data?.listTracks?.getOrNull(index)?.videoId != videoId) {
             throw HttpFailure(HttpStatusCode.Conflict, "The queue has changed")
         }
+    }
+
+    // fork: a change that can be undone
+    private suspend fun changeRow(index: Int, videoId: String, edit: suspend () -> Unit) {
+        var refused: HttpFailure? = null
+        undo.change {
+            try {
+                requireRow(index, videoId)
+                edit()
+            } catch (changed: HttpFailure) {
+                refused = changed
+            }
+        }.join()
+        refused?.let { throw it }
     }
 
     fun loadMoreOfQueue() {
