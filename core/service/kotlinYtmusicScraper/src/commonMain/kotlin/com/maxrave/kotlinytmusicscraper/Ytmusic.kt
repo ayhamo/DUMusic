@@ -342,6 +342,25 @@ class Ytmusic {
         parameter("ctoken", continuation)
     }
 
+    // fork: the same search for everyone, with nothing in it that belongs to the account
+    suspend fun searchPublic(
+        client: YouTubeClient,
+        query: String,
+        params: String?,
+    ) = httpClient.post("search") {
+        contentType(ContentType.Application.Json)
+        headers {
+            append("X-Goog-Api-Format-Version", "1")
+            append("X-YouTube-Client-Name", "${client.xClientName ?: 1}")
+            append("X-YouTube-Client-Version", client.clientVersion)
+            append("x-origin", "https://music.youtube.com")
+            client.referer?.let { append("Referer", it) }
+        }
+        userAgent(client.userAgent)
+        parameter("prettyPrint", false)
+        setBody(SearchBody(context = client.toContext(locale, visitorData = null), query = query, params = params))
+    }
+
     suspend fun returnYouTubeDislike(videoId: String) =
         httpClient.get("https://returnyoutubedislikeapi.com/Votes?videoId=$videoId") {
             contentType(ContentType.Application.Json)

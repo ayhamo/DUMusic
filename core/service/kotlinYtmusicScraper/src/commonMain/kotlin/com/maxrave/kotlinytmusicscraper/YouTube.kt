@@ -304,14 +304,19 @@ class YouTube {
      * Search for a song, album, artist, playlist, etc.
      * @param query the search query
      * @param filter the search filter (see in [SearchFilter])
+     * @param withAccount fork: false searches what everyone gets, without cookies or account data
      * @return a [Result]<[SearchResult]> object
      */
     suspend fun search(
         query: String,
         filter: SearchFilter,
+        withAccount: Boolean = true, // fork
     ): Result<SearchResult> =
         runCatching {
-            val response = ytMusic.search(WEB_REMIX, query, filter.value).body<SearchResponse>()
+            // fork
+            val request =
+                if (withAccount) ytMusic.search(WEB_REMIX, query, filter.value) else ytMusic.searchPublic(WEB_REMIX, query, filter.value)
+            val response = request.body<SearchResponse>()
             SearchResult(
                 items =
                     response.contents

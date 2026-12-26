@@ -20,6 +20,8 @@
 package com.maxrave.data.repository
 
 import com.maxrave.data.db.datasource.LocalDataSource
+import com.maxrave.data.fork.mergeSongs // fork
+import com.maxrave.data.fork.searchSongs // fork
 import com.maxrave.data.mapping.toDomainSearchSuggestions
 import com.maxrave.data.parser.parsePodcast
 import com.maxrave.data.parser.search.parseSearchAlbum
@@ -67,14 +69,11 @@ internal class SearchRepositoryImpl(
     override fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>> =
         flow {
             runCatching {
-                youTube
-                    .search(query, YouTube.SearchFilter.FILTER_SONG)
+                val (firstPage, publicPage) = youTube.searchSongs(query) // fork
+                firstPage
                     .onSuccess { result ->
                         val listSongs: ArrayList<SongsResult> = arrayListOf()
                         var countinueParam = result.continuation
-                        parseSearchSong(result).let { list ->
-                            listSongs.addAll(list)
-                        }
                         var count = 0
                         while (count < 2 && countinueParam != null) {
                             youTube
@@ -92,7 +91,9 @@ internal class SearchRepositoryImpl(
                                 }
                         }
 
-                        emit(Resource.Success<ArrayList<SongsResult>>(listSongs))
+                        // fork: songs the account's answer leaves out
+                        val songs = mergeSongs(parseSearchSong(result), publicPage?.let(::parseSearchSong).orEmpty(), listSongs)
+                        emit(Resource.Success<ArrayList<SongsResult>>(ArrayList(songs)))
                     }.onFailure { e ->
                         Logger.d("Search", "Error: ${e.message}")
                         emit(Resource.Error<ArrayList<SongsResult>>(e.message.toString()))
