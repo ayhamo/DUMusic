@@ -21,6 +21,7 @@ package com.maxrave.spotify
 
 import com.maxrave.ktorext.encoding.brotli
 import com.maxrave.ktorext.getEngine
+import com.maxrave.ktorext.network.RecentCacheStorage
 import com.maxrave.spotify.model.body.CanvasBody
 import com.maxrave.spotify.model.body.SpotifyClientBody
 import io.ktor.client.HttpClient
@@ -87,7 +88,10 @@ class SpotifyClient {
                     }
                 }
             }
-            install(HttpCache)
+            install(HttpCache) {
+                publicStorage(RecentCacheStorage())
+                privateStorage(RecentCacheStorage())
+            }
             install(Logging) {
                 logger = Logger.DEFAULT
                 level = LogLevel.INFO // fork: was ALL, which logs the sign-in
