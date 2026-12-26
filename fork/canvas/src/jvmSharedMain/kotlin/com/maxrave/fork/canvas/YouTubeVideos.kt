@@ -47,6 +47,17 @@ internal class VideoAnswer(
     fun stream(height: Int): LoopStream? = streams.filter { it.height <= height }.maxByOrNull { it.height } ?: streams.minByOrNull { it.height }
 }
 
+/** A video, and the start of its [stream] with the index: null when there is nothing to loop. */
+internal class OpenedVideo(
+    val video: VideoAnswer,
+    val stream: LoopStream?,
+    val head: ByteArray?,
+)
+
+internal class HttpFailure(
+    val code: Int,
+) : IOException("HTTP $code")
+
 /**
  * The few things the loop search asks YouTube, all signed out. The visionOS app is asked for streams because its links
  * work as they come. Calls block; a request that fails throws.
@@ -98,6 +109,29 @@ internal class YouTubeVideos(
             streams = (answer.at("streamingData").field("adaptiveFormats") as? JsonArray).orEmpty().mapNotNull(::stream),
         )
     }
+
+    /**
+     * The video with links that can be read. About one new visitor id in four has all its links refused, for good, as
+     * Prism found out (GPL-3.0): then it is asked again as another visitor, as long as [again] allows it.
+     */
+    fun open(
+        videoId: String,
+        height: Int,
+        again: () -> Boolean,
+    ): OpenedVideo {
+        while (true) {
+            val video = video(videoId)
+            val stream = video.stream(height) ?: return OpenedVideo(video, null, null)
+            try {
+                return OpenedVideo(video, stream, head(stream))
+            } catch (e: HttpFailure) {
+                if (e.code != REFUSED || !again()) throw e
+                visitor = null
+            }
+        }
+    }
+
+    fun head(stream: LoopStream): ByteArray = part(stream, 0, stream.indexEnd)
 
     fun picture(url: String): ByteArray = bytes(Request.Builder().url(url).build(), MAX_PICTURE)
 
@@ -226,13 +260,14 @@ internal class YouTubeVideos(
         max: Int,
     ): ByteArray =
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            if (!response.isSuccessful) throw HttpFailure(response.code)
             val source = response.body.source()
             if (source.request(max + 1L)) throw IOException("more than $max bytes")
             source.readByteArray().also { if (it.isEmpty()) throw IOException("empty answer") }
         }
 
     companion object {
+        private const val REFUSED = 403
         private const val ONLY_VIDEOS = "EgWKAQIQAWoMEA4QChADEAQQCRAF"
         private val MUSIC = "WEB_REMIX" to "1.20251101.01.00"
         private val WEB = "WEB" to "2.20251101.01.00"

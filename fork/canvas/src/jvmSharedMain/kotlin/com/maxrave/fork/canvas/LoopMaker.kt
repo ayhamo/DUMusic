@@ -82,6 +82,7 @@ class LoopMaker(
     ): VideoLoop? {
         val search = VideoSearch(song, choice.rejected, youTube::search)
         val pickedId = choice.partVideo ?: choice.video
+        var visitors = NEW_VISITORS
         val found =
             findClip(
                 songTitle = song.title,
@@ -91,7 +92,7 @@ class LoopMaker(
                 first = search::first,
                 others = search::others,
                 lyricVideo = search::lyricVideo,
-            ) { video, own -> cutLoop(song, choice, video, own) }
+            ) { video, own -> cutLoop(song, choice, video, own) { visitors-- > 0 } }
         Logger.d(TAG, "${song.id}: ${found.videoId?.let { "a loop from $it" } ?: "no loop, ${found.why}"}")
         return if (found.value == null) null else files.load(song.id, choice)
     }
@@ -106,16 +107,19 @@ class LoopMaker(
         choice: SongChoice,
         hit: VideoHit,
         own: Boolean,
+        newVisitor: () -> Boolean,
     ): Gated<Unit> {
         if (!own && !VideoGate.official(hit.type ?: youTube.type(hit.id))) return refused(VideoGate.Refusal.NOT_OFFICIAL)
-        val video = youTube.video(hit.id)
+        val opened = youTube.open(hit.id, LOOP_HEIGHT, newVisitor)
+        val video = opened.video
         if (!own && VideoGate.titleSays(song.title, video.title ?: hit.title)) return refused(VideoGate.Refusal.TITLE)
         // Being taken for a bot says nothing about the video, so the song is asked again later.
         if (video.status == null || (video.status != "OK" && video.reason.contains("bot", ignoreCase = true))) throw IOException("no answer: ${video.reason}")
         if (!VideoGate.playable(video.status, video.isPrivate, video.isLive, video.isLiveContent, video.lengthSec.toLong())) {
             return refused(VideoGate.Refusal.RESTRICTED)
         }
-        val stream = video.stream(LOOP_HEIGHT) ?: return refused(VideoGate.Refusal.NO_STREAM)
+        val stream = opened.stream ?: return refused(VideoGate.Refusal.NO_STREAM)
+        val head = opened.head ?: return refused(VideoGate.Refusal.NO_STREAM)
         val lengthMs = (video.lengthSec * 1000).roundToLong()
         if (lengthMs < WINDOW_MS) return refused(VideoGate.Refusal.NO_STREAM)
 
@@ -132,7 +136,7 @@ class LoopMaker(
             files.save(
                 songId = song.id,
                 choice = choice,
-                clip = cut(stream, startMs / 1000.0, endSec).bytes,
+                clip = cut(stream, head, startMs / 1000.0, endSec).bytes,
                 videoId = hit.id,
                 startMs = part,
                 others = parts.filter { abs(it - part) >= PARTS_APART_MS }.take(OTHER_PARTS),
@@ -176,7 +180,7 @@ class LoopMaker(
         startSec: Double,
     ): Double? =
         optional("real frames") {
-            val clip = cut(small, startSec, startSec + WINDOW_MS / 1000.0 + 2)
+            val clip = cut(small, youTube.head(small), startSec, startSec + WINDOW_MS / 1000.0 + 2)
             val frames = files.temporary(clip.bytes, reader::frames)
             val count = minOf(frames.size, clip.frameTimesMs.size)
             if (count < MIN_REAL_FRAMES) return@optional null
@@ -188,10 +192,10 @@ class LoopMaker(
 
     private fun cut(
         stream: LoopStream,
+        head: ByteArray,
         startSec: Double,
         endSec: Double,
     ): CutClip {
-        val head = youTube.part(stream, 0, stream.indexEnd)
         val index = DashIndex.parse(head, stream.indexStart.toInt()) ?: throw IOException("no index")
         val range = index.range(startSec, endSec, stream.indexEnd + 1) ?: throw IOException("no such part")
         if (stream.headerEnd >= head.size) throw IOException("no header")
@@ -200,6 +204,9 @@ class LoopMaker(
 
     private companion object {
         const val LOOP_HEIGHT = 720
+
+        /** For one song. */
+        const val NEW_VISITORS = 3
         const val SMALL_HEIGHT = 240
         const val MIN_FRAMES = 8
         const val MIN_REAL_FRAMES = 10
