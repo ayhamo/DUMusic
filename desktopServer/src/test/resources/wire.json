@@ -2158,7 +2158,10 @@
             "songs": 1,
             "skipped": 1,
             "notFound": 1,
-            "message": "2026-12-25T10:00:00"
+            "message": "2026-12-25T10:00:00",
+            "pauseSeconds": 1,
+            "notSearched": 1,
+            "searchLimited": true
         },
         "optional": [
             ".processed",
@@ -2167,9 +2170,14 @@
             ".songs",
             ".skipped",
             ".notFound",
-            ".message"
+            ".message",
+            ".pauseSeconds",
+            ".notSearched",
+            ".searchLimited"
         ],
-        "nullable": []
+        "nullable": [
+            ".pauseSeconds"
+        ]
     },
     "ImportFileDto": {
         "sample": {
@@ -5459,7 +5467,10 @@
                 "songs": 1,
                 "skipped": 1,
                 "notFound": 1,
-                "message": "2026-12-25T10:00:00"
+                "message": "2026-12-25T10:00:00",
+                "pauseSeconds": 1,
+                "notSearched": 1,
+                "searchLimited": true
             },
             "options": {
                 "languages": [
@@ -5502,7 +5513,10 @@
             ".importing.skipped",
             ".importing.notFound",
             ".importing.message",
-            ".options"
+            ".options",
+            ".importing.pauseSeconds",
+            ".importing.notSearched",
+            ".importing.searchLimited"
         ],
         "nullable": [
             ".accounts.lastfm",
@@ -5516,7 +5530,8 @@
             ".blockedSongs.[].thumbnail",
             ".blockedArtists.[].id",
             ".blockedArtists.[].thumbnail",
-            ".importing"
+            ".importing",
+            ".importing.pauseSeconds"
         ]
     },
     "SettingsOptionsDto": {
@@ -6686,6 +6701,459 @@
     "YouTubeIdDto": {
         "sample": {
             "youtubeId": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "QueueToolsDto": {
+        "sample": {
+            "canUndo": true,
+            "saved": [
+                {
+                    "id": 1,
+                    "name": "2026-12-25T10:00:00",
+                    "index": 1,
+                    "size": 1,
+                    "positionMs": 1
+                }
+            ]
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "RestoreFileDto": {
+        "sample": {
+            "path": "2026-12-25T10:00:00",
+            "refusedMessage": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "SavedQueueDto": {
+        "sample": {
+            "id": 1,
+            "name": "2026-12-25T10:00:00",
+            "index": 1,
+            "size": 1,
+            "positionMs": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "SavedQueueIdDto": {
+        "sample": {
+            "id": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "SortPageDto": {
+        "sample": {
+            "id": "2026-12-25T10:00:00",
+            "titles": [
+                "2026-12-25T10:00:00"
+            ],
+            "sort": "ORIGINAL"
+        },
+        "optional": [
+            ".sort"
+        ],
+        "nullable": [
+            ".sort"
+        ]
+    },
+    "SortedPageDto": {
+        "sample": {
+            "sort": "ORIGINAL",
+            "order": [
+                1
+            ]
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "WrappedYearDto": {
+        "sample": {
+            "year": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "ChangeTransitionDto": {
+        "sample": {
+            "from": "2026-12-25T10:00:00",
+            "to": "2026-12-25T10:00:00",
+            "part": "PRESET",
+            "value": "2026-12-25T10:00:00",
+            "lane": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": [
+            ".lane"
+        ]
+    },
+    "ImportedMixesDto": {
+        "sample": {
+            "state": "REFUSED",
+            "name": "2026-12-25T10:00:00",
+            "refused": "2026-12-25T10:00:00",
+            "new": 1,
+            "same": 1,
+            "changes": [
+                "2026-12-25T10:00:00"
+            ],
+            "notes": [
+                "2026-12-25T10:00:00"
+            ],
+            "hasSongs": true
+        },
+        "optional": [],
+        "nullable": [
+            ".name",
+            ".refused"
+        ]
+    },
+    "MixExportDto": {
+        "sample": {
+            "exported": true
+        },
+        "optional": [],
+        "nullable": [
+            ".exported"
+        ]
+    },
+    "MixFileDto": {
+        "sample": {
+            "path": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "MixImportDto": {
+        "sample": {
+            "imported": {
+                "state": "REFUSED",
+                "name": "2026-12-25T10:00:00",
+                "refused": "2026-12-25T10:00:00",
+                "new": 1,
+                "same": 1,
+                "changes": [
+                    "2026-12-25T10:00:00"
+                ],
+                "notes": [
+                    "2026-12-25T10:00:00"
+                ],
+                "hasSongs": true
+            }
+        },
+        "optional": [],
+        "nullable": [
+            ".imported",
+            ".imported.name",
+            ".imported.refused"
+        ]
+    },
+    "MixQueueDto": {
+        "sample": {
+            "isOffered": true,
+            "canRestore": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "MixSortedDto": {
+        "sample": {
+            "sorted": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "MixTransitionDto": {
+        "sample": {
+            "transition": {
+                "from": "2026-12-25T10:00:00",
+                "to": "2026-12-25T10:00:00",
+                "fromTitle": "2026-12-25T10:00:00",
+                "toTitle": "2026-12-25T10:00:00",
+                "isFirst": true,
+                "isLast": true,
+                "picture": {
+                    "kind": "2026-12-25T10:00:00",
+                    "bars": 1,
+                    "fromBpm": 1.5,
+                    "toBpm": 1.5,
+                    "seconds": 1.5,
+                    "fromSec": 1.5,
+                    "toSec": 1.5,
+                    "start": 1.5,
+                    "end": 1.5,
+                    "from": {
+                        "sound": [
+                            1.5
+                        ],
+                        "volume": [
+                            1.5
+                        ],
+                        "bass": [
+                            1.5
+                        ]
+                    },
+                    "to": {
+                        "sound": [
+                            1.5
+                        ],
+                        "volume": [
+                            1.5
+                        ],
+                        "bass": [
+                            1.5
+                        ]
+                    },
+                    "barLines": [
+                        1.5
+                    ],
+                    "notes": [
+                        "2026-12-25T10:00:00"
+                    ],
+                    "preset": "2026-12-25T10:00:00",
+                    "length": 1,
+                    "beatMatch": "2026-12-25T10:00:00",
+                    "isEdited": true,
+                    "isLocked": true,
+                    "shapes": [
+                        {
+                            "lane": "2026-12-25T10:00:00",
+                            "now": "2026-12-25T10:00:00",
+                            "names": [
+                                "2026-12-25T10:00:00"
+                            ]
+                        }
+                    ],
+                    "presets": [
+                        "2026-12-25T10:00:00"
+                    ],
+                    "lengths": [
+                        1
+                    ],
+                    "beatMatches": [
+                        "2026-12-25T10:00:00"
+                    ]
+                }
+            }
+        },
+        "optional": [],
+        "nullable": [
+            ".transition",
+            ".transition.picture"
+        ]
+    },
+    "MoveTransitionDto": {
+        "sample": {
+            "from": "2026-12-25T10:00:00",
+            "to": "2026-12-25T10:00:00",
+            "ahead": 1,
+            "outgoing": true,
+            "bySec": 1.5,
+            "exact": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "PlayMixesDto": {
+        "sample": {
+            "name": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "SaveMixesDto": {
+        "sample": {
+            "replace": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "TransitionDeckDto": {
+        "sample": {
+            "sound": [
+                1.5
+            ],
+            "volume": [
+                1.5
+            ],
+            "bass": [
+                1.5
+            ]
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "TransitionDto": {
+        "sample": {
+            "from": "2026-12-25T10:00:00",
+            "to": "2026-12-25T10:00:00",
+            "fromTitle": "2026-12-25T10:00:00",
+            "toTitle": "2026-12-25T10:00:00",
+            "isFirst": true,
+            "isLast": true,
+            "picture": {
+                "kind": "2026-12-25T10:00:00",
+                "bars": 1,
+                "fromBpm": 1.5,
+                "toBpm": 1.5,
+                "seconds": 1.5,
+                "fromSec": 1.5,
+                "toSec": 1.5,
+                "start": 1.5,
+                "end": 1.5,
+                "from": {
+                    "sound": [
+                        1.5
+                    ],
+                    "volume": [
+                        1.5
+                    ],
+                    "bass": [
+                        1.5
+                    ]
+                },
+                "to": {
+                    "sound": [
+                        1.5
+                    ],
+                    "volume": [
+                        1.5
+                    ],
+                    "bass": [
+                        1.5
+                    ]
+                },
+                "barLines": [
+                    1.5
+                ],
+                "notes": [
+                    "2026-12-25T10:00:00"
+                ],
+                "preset": "2026-12-25T10:00:00",
+                "length": 1,
+                "beatMatch": "2026-12-25T10:00:00",
+                "isEdited": true,
+                "isLocked": true,
+                "shapes": [
+                    {
+                        "lane": "2026-12-25T10:00:00",
+                        "now": "2026-12-25T10:00:00",
+                        "names": [
+                            "2026-12-25T10:00:00"
+                        ]
+                    }
+                ],
+                "presets": [
+                    "2026-12-25T10:00:00"
+                ],
+                "lengths": [
+                    1
+                ],
+                "beatMatches": [
+                    "2026-12-25T10:00:00"
+                ]
+            }
+        },
+        "optional": [],
+        "nullable": [
+            ".picture"
+        ]
+    },
+    "TransitionMovedDto": {
+        "sample": {
+            "moved": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "TransitionPictureDto": {
+        "sample": {
+            "kind": "2026-12-25T10:00:00",
+            "bars": 1,
+            "fromBpm": 1.5,
+            "toBpm": 1.5,
+            "seconds": 1.5,
+            "fromSec": 1.5,
+            "toSec": 1.5,
+            "start": 1.5,
+            "end": 1.5,
+            "from": {
+                "sound": [
+                    1.5
+                ],
+                "volume": [
+                    1.5
+                ],
+                "bass": [
+                    1.5
+                ]
+            },
+            "to": {
+                "sound": [
+                    1.5
+                ],
+                "volume": [
+                    1.5
+                ],
+                "bass": [
+                    1.5
+                ]
+            },
+            "barLines": [
+                1.5
+            ],
+            "notes": [
+                "2026-12-25T10:00:00"
+            ],
+            "preset": "2026-12-25T10:00:00",
+            "length": 1,
+            "beatMatch": "2026-12-25T10:00:00",
+            "isEdited": true,
+            "isLocked": true,
+            "shapes": [
+                {
+                    "lane": "2026-12-25T10:00:00",
+                    "now": "2026-12-25T10:00:00",
+                    "names": [
+                        "2026-12-25T10:00:00"
+                    ]
+                }
+            ],
+            "presets": [
+                "2026-12-25T10:00:00"
+            ],
+            "lengths": [
+                1
+            ],
+            "beatMatches": [
+                "2026-12-25T10:00:00"
+            ]
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "TransitionPreviewDto": {
+        "sample": {
+            "at": 1.5,
+            "failed": true
+        },
+        "optional": [],
+        "nullable": [
+            ".at"
+        ]
+    },
+    "TransitionShapeDto": {
+        "sample": {
+            "lane": "2026-12-25T10:00:00",
+            "now": "2026-12-25T10:00:00",
+            "names": [
+                "2026-12-25T10:00:00"
+            ]
         },
         "optional": [],
         "nullable": []
