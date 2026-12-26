@@ -507,7 +507,7 @@ impl Render for Launch {
 
 #[cfg(test)]
 mod tests {
-    use super::{Request, request};
+    use super::{Request, SIMPMUSIC_MESSAGES, request}; // fork: SIMPMUSIC_MESSAGES
 
     #[test]
     fn a_start_comes_with_the_request_of_its_number() {
@@ -532,6 +532,8 @@ mod tests {
             (70, None),
             (75, None),
         ] {
+            // fork: only lyrics are asked for while SimpMusic's own messages are off
+            let due = due.filter(|due| SIMPMUSIC_MESSAGES || matches!(due, Request::ShareLyrics));
             assert_eq!(first(opened), due, "start {opened}");
         }
     }
@@ -539,7 +541,9 @@ mod tests {
     #[test]
     fn what_was_answered_is_not_asked_again() {
         assert_eq!(request(15, true, false, false), None);
-        assert_eq!(request(30, true, false, false), Some(Request::Review));
+        // fork: was always Some
+        let review = SIMPMUSIC_MESSAGES.then_some(Request::Review);
+        assert_eq!(request(30, true, false, false), review);
         assert_eq!(request(5, false, true, false), None);
         assert_eq!(request(16, false, false, true), None);
     }

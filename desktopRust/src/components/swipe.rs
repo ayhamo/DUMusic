@@ -24,6 +24,9 @@ use std::time::{Duration, Instant};
 pub(super) const QUIET: Duration = Duration::from_millis(50);
 /// Scrolls this close together are one movement.
 const RUN: Duration = Duration::from_millis(100);
+/// fork: the lines of one notch in tests
+#[cfg(test)]
+pub(super) const NOTCH: f32 = if cfg!(target_os = "macos") { 1. } else { 3. };
 const LINE: Pixels = px(20.); // list.rs scrolls the page by as much.
 
 /// Two fingers on a trackpad, once they have shown which way they go.

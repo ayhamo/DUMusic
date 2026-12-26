@@ -691,7 +691,7 @@ mod tests {
         for (notch, end) in [(-1., ends[1]), (1., ends[0])] {
             for _ in 0..20 {
                 let event = ScrollEvent {
-                    delta: ScrollDelta::Lines(point(notch, 0.)),
+                    delta: ScrollDelta::Lines(point(notch * crate::components::swipe::NOTCH, 0.)), /* fork */
                     ..Default::default()
                 };
                 now += Duration::from_secs(2);
@@ -770,7 +770,12 @@ mod tests {
             (state.scroll(&event, now, 1.), now)
         };
         let moved = |x, y| ScrollDelta::Pixels(point(px(x), px(y)));
-        let notch = |x, y| ScrollDelta::Lines(point(x, y));
+        let notch = |x, y| {
+            ScrollDelta::Lines(point(
+                x * crate::components::swipe::NOTCH,
+                y * crate::components::swipe::NOTCH,
+            ))
+        }; // fork
         use TouchPhase::{Ended, Moved, Started};
         for (delta, shift, taken) in [
             (notch(0., -1.), false, false),
