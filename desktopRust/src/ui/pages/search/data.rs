@@ -103,6 +103,9 @@ pub(super) struct SearchData {
     _moods: Option<Task<()>>,
 }
 
+/// How long the typing has to pause before YouTube is asked.
+const TYPING: Duration = Duration::from_millis(300); // fork
+
 struct Kept(Entity<SearchData>);
 impl Global for Kept {}
 
@@ -207,8 +210,17 @@ impl SearchData {
         let Some(client) = session::client(cx) else {
             return;
         };
-        let request = api::search::suggestions(&client, query);
+        // fork
+        if query.is_empty() {
+            self.suggesting = None;
+            self.suggestions = Rc::default();
+            return cx.notify();
+        }
+        let query = query.to_owned();
+        // end fork
         self.suggesting = Some(cx.spawn(async move |data, cx| {
+            cx.background_executor().timer(TYPING).await; // fork
+            let request = api::search::suggestions(&client, &query); // fork: only once the typing pauses
             if let Ok(suggestions) = request.await {
                 let _ = data.update(cx, |data, cx| {
                     data.suggestions = Rc::new(suggestions);

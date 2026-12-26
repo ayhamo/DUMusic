@@ -89,7 +89,7 @@ impl Analytics {
         self.loads.recent = fetch(api::analytics::recent(&client), cx, |this, recent| {
             this.recent = recent
         });
-        let reel = wrapped::year(client, today().year());
+        let reel = wrapped::year(client); // fork: the server says which year it is
         self.loads.wrapped = Some(cx.spawn(async move |this, cx| {
             if let Ok(wrapped::Reel::Ready(year)) = reel.await {
                 let _ = this.update(cx, |this, cx| {

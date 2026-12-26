@@ -103,7 +103,14 @@ pub fn back_up(client: &Client) -> Request<()> {
 
 /// The server ends itself afterwards, to be started again with what was restored.
 pub fn restore(client: &Client, file: &str) -> Request<()> {
-    client.post("/settings/restore", &json!({ "value": file }))
+    // fork: refusedMessage
+    client.post(
+        "/settings/restore",
+        &json!({
+            "path": file,
+            "refusedMessage": t!(restore_other_version),
+        }),
+    )
 }
 
 pub fn import(client: &Client, file: &str) -> Request<()> {

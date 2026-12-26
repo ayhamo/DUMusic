@@ -22,6 +22,12 @@ class PageSortTest {
         assertEquals(listOf("Charlie", "Bravo", "alpha", "Alpha"), sorted(PageSort.TITLE_REVERSED))
     }
 
+    @Test
+    fun `the places songs come from`() {
+        assertEquals(listOf(1, 3, 0, 2), PageSort.TITLE.order(page.map { it.title }))
+        assertEquals(listOf(0, 1, 2, 3), PageSort.ORIGINAL.order(page.map { it.title }))
+    }
+
     private fun sorted(sort: PageSort) = sort.of(page).map { it.title }
 
     private fun song(title: String) =

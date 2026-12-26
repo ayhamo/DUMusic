@@ -319,6 +319,11 @@ impl RenderOnce for ImportBody {
                     import.processed,
                     import.total
                 )))
+                // fork
+                .children(import.pause_seconds.map(|seconds| {
+                    Text::new(t!(import_search_paused, seconds)).role(Role::BodySmall)
+                }))
+                // end fork
                 .child(bar(Some(import.part()))),
             "importing" => column
                 .child(said(t!(
@@ -330,6 +335,15 @@ impl RenderOnce for ImportBody {
             "success" => {
                 let more = [
                     (import.not_found > 0).then(|| t!(import_result_not_found, import.not_found)),
+                    // fork
+                    (import.not_searched > 0).then(|| {
+                        if import.search_limited {
+                            t!(import_result_limited, import.not_searched)
+                        } else {
+                            t!(import_result_not_searched, import.not_searched)
+                        }
+                    }),
+                    // end fork
                     (import.skipped > 0).then(|| t!(import_result_skipped, import.skipped)),
                 ];
                 column

@@ -35,7 +35,6 @@ use crate::{
         stats::PageMessage,
         wrapped::{self, Covers, ReelFooter, ReelHeader, ReelScrim, TooEarly, WrappedPoster},
     },
-    i18n::figures::today,
     models::wrapped::{WrappedCard, WrappedYear},
     theme,
 };
@@ -77,7 +76,6 @@ pub struct Wrapped {
 
 impl Wrapped {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let year = today().year();
         let now = cx.background_executor().now();
         let timer = cx.new(|_| Timer::default());
         let over = cx.subscribe(&timer, |this, _, _: &timer::Over, cx| {
@@ -85,7 +83,7 @@ impl Wrapped {
             this.go(next, cx);
         });
         let load = session::client(cx).map(|client| {
-            let reel = year::year(client, year);
+            let reel = year::year(client);
             cx.spawn(async move |this, cx| {
                 let reel = reel.await;
                 let _ = this.update(cx, |this: &mut Self, cx| this.loaded(reel, cx));
@@ -102,7 +100,7 @@ impl Wrapped {
             sending: None,
             counted: None,
             settling: None,
-            file: share::file_name(&format!("DUMusic_Wrapped_{year}")),
+            file: String::new(), // fork: the server says which year it is
             _load: load,
             _over: over,
         }
@@ -111,6 +109,7 @@ impl Wrapped {
     fn loaded(&mut self, reel: anyhow::Result<Reel>, cx: &mut Context<Self>) {
         self.state = match reel {
             Ok(Reel::Ready(year)) => {
+                self.file = share::file_name(&format!("DUMusic_Wrapped_{}", year.year)); // fork
                 self.cards = year.cards();
                 let now = cx.background_executor().now();
                 self.pages = Pages::new(0, self.cards.len(), now);

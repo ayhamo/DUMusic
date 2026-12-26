@@ -208,6 +208,11 @@ impl Shell {
                 this.check_session(cx);
                 // Back from the system's settings is when notifications may have been allowed.
                 notify::check(false, cx);
+                // fork
+                for page in nav::homes(cx) {
+                    page.update(cx, Home::returned);
+                }
+                // end fork
             }
         });
         let width = cx.subscribe(&sidebar, |_, _, _: &WidthChanged, cx| cx.notify());
