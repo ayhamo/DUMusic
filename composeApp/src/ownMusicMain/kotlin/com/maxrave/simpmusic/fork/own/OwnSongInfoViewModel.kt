@@ -61,5 +61,8 @@ class OwnSongInfoViewModel(
     private fun show(
         key: SourceKey,
         stars: Int?,
-    ) = _state.update { now -> if (now.song?.key == key) now.copy(song = now.song.copy(rating = stars)) else now }
+    ) = _state.update { now ->
+        val song = now.song?.takeIf { it.key == key } ?: return@update now
+        now.copy(song = song.copy(rating = stars))
+    }
 }
