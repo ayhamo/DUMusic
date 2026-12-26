@@ -527,7 +527,7 @@ internal class CrossfadeExoPlayerAdapter(
     /** The user's "Skip silence" setting. */
     private var skipSilenceWanted = false
 
-    /** Off in a room: whoever skips a silence is ahead of the others. That rule is Prism's (GPL-3.0). */
+    /** Off in a room: whoever skips a silence is ahead of the others. */
     private fun applySkipSilence() {
         skipSilenceEnabled = skipSilenceWanted && !crossfadeSuppressed
     }

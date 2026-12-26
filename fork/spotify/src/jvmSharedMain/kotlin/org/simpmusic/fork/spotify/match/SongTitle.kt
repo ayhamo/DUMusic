@@ -7,7 +7,10 @@
  */
 package org.simpmusic.fork.spotify.match
 
-/** A song title taken apart: the name itself, and what its brackets and its " - …" ending say about the recording. */
+/**
+ * A song title taken apart: the name itself, and what its brackets and its " - …" ending say about the recording.
+ * The word lists and patterns follow Prism's ImportKeys and TrackMatcher (GPL-3.0), changed for DUMusic, 2026.
+ */
 internal class SongTitle(title: String) {
     private val text = unified(title).replace(Guests, "")
     private val notes: List<String> =

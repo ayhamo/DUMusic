@@ -29,8 +29,6 @@ private const val POLL_MS = 50L
  * How long somebody just made host keeps quiet: until the room's song is ready here, or, if it
  * can't be loaded or the room has none, until they play something themselves. The second half is
  * what keeps a song that never loads from silencing the host for good.
- *
- * The idea is from Metrolist (GPL-3.0), commit 291be8954; the code is ours.
  */
 internal class HostTakeover(
     private val handler: MediaPlayerHandler,

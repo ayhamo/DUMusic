@@ -33,7 +33,7 @@ internal class Searched<T, R>(
  * After a burst YouTube refuses every search from an address for some minutes, and asking on only prolongs that. So a
  * refusal pauses everything, each time in a row for longer, and from then on songs are searched one by one with a gap.
  * The refused ones are asked again. When the pauses are used up, the rest stays unsearched.
- * The idea comes from Metrolist's import (GPL-3.0).
+ * Follows Metrolist's SearchLimits (GPL-3.0), changed for DUMusic, 2026.
  *
  * [search] gives null for "nothing fits". [onProgress] gets how many are done and, during a pause, how long it takes.
  */

@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
  * The first page of songs for [query]: as the account gets it, and what everyone gets.
  *
  * For some accounts YouTube Music leaves songs out of its answer that it shows without an account. So a signed-in user
- * gets both; the second is null without an account, and when it failed. The idea comes from Metrolist (GPL-3.0).
+ * gets both; the second is null without an account, and when it failed.
  */
 internal suspend fun YouTube.searchSongs(query: String): Pair<Result<SearchResult>, SearchResult?> =
     withExtra(

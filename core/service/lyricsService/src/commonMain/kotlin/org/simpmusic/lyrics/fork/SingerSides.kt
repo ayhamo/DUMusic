@@ -30,7 +30,8 @@ internal data class Singer(
 
 /**
  * A side per line, null without a singer. The first singer stands on the left and the side changes each time
- * the singer does; a group is centred. The rule is Metrolist's (`LyricsUtils.kt`, GPL-3.0), rewritten.
+ * the singer does; a group is centred.
+ * Follows Metrolist's LyricsUtils (GPL-3.0), changed for DUMusic, 2026.
  */
 internal fun assignSides(singers: List<Singer?>): List<LineSide?> {
     var last: Singer? = null

@@ -21,8 +21,7 @@ import kotlinx.coroutines.withContext
 /**
  * YouTube songs whose stored bytes are damaged: played again from the cache, they would fail for ever.
  *
- * That such bytes are dropped and fetched again follows Metrolist (https://github.com/MetrolistGroup/Metrolist,
- * GPL-3.0). The code is ours. The user's own songs never come here.
+ * Such bytes are dropped and fetched again. The user's own songs never come here.
  */
 @UnstableApi
 internal class DamagedSongs(

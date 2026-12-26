@@ -13,8 +13,8 @@ import kotlin.math.abs
 
 /*
  * Word times that cannot be the singer's: words outside their line, out of order, or a line's time shared out
- * evenly. The idea and the limits are Prism's (`WordTiming.kt`, GPL-3.0), rewritten for lines that store only
- * where a word starts, in hundredths of a second.
+ * evenly. Follows Prism's WordTiming (GPL-3.0), changed for DUMusic, 2026: our lines store only where a word
+ * starts, in hundredths of a second.
  */
 
 private const val LINE_SLACK_MS = 1_000L

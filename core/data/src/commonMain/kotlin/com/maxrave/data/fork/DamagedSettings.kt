@@ -16,7 +16,7 @@ import okio.Path.Companion.toPath
 
 /**
  * A settings file cut short, by a power cut for example, would stop the app at every start. It starts with the defaults
- * instead, and the damaged file is kept beside the new one. The solution is Prism's (GPL-3.0).
+ * instead, and the damaged file is kept beside the new one.
  */
 internal fun startOverWhenDamaged(settingsFile: () -> String): ReplaceFileCorruptionHandler<Preferences> =
     ReplaceFileCorruptionHandler { error ->

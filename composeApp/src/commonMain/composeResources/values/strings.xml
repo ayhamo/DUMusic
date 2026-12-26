@@ -1967,10 +1967,10 @@
     <string name="fork_based_on" translatable="false">Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic</string>
     <string name="fork_modified">This is a changed version, not made or supported by SimpMusic's developer. Free software under the GPL v3, the parts from AutoMix under the AGPL v3.</string>
     <string name="fork_added">Added in this fork</string>
-    <string name="fork_added_metrolist">InnerTubeX library, retry and skip rules, and ideas for many fixes</string>
+    <string name="fork_added_metrolist">InnerTubeX library, and parts of the lyrics, canvas, cover, import and skipping code</string>
     <string name="fork_added_automix">Base of "Mix on the beat"</string>
     <string name="fork_added_analysis">Song analysis</string>
-    <string name="fork_added_prism">Parts of the canvas, lyrics, mixing and Spotify matching code</string>
+    <string name="fork_added_prism">Parts of the canvas, lyrics, mixing, Spotify matching and database code</string>
     <string name="fork_added_sources">Your own servers and shared folders</string>
     <string name="ai_translation_rejected">The AI service refused the translation. Check the API key and model in Settings › AI.</string>
     <string name="ai_translation_limit">The AI service's limit is reached, so lyrics can't be translated right now.</string>

@@ -78,7 +78,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 ## YouTube playback (`fork/resolver`)
 
 - `fork/resolver`: InnerTubeX at commit c49be6d7 (after 0.14.0, the one Metrolist 14.2.1 ships) from JitPack (Android and JVM; iOS keeps SimpMusic's own way). Raise that version when YouTube changes something.
-- `core/domain/.../fork/`: the rules, with tests. `ForkWays` remembers what failed for a song, `ForkRecovery` counts retries, `ForkSkipLimit` limits skips. The last two follow Metrolist (GPL-3.0).
+- `core/domain/.../fork/`: the rules, with tests. `ForkWays` remembers what failed for a song, `ForkRecovery` counts retries, `ForkSkipLimit` limits skips. The last one follows Metrolist (GPL-3.0).
 - `core/service/kotlinYtmusicScraper/.../ForkPlayer.kt`: puts our link into SimpMusic's player response.
 - Order for one song: one InnerTubeX client (two when signed in), then PipePipe on the device, pipepipe.dev, BravePipe. Video pictures, casting and iOS go straight to SimpMusic's own way.
 - Check against YouTube: `tools/build.sh resolver :fork-resolver:jvmTest -PliveStreams`
@@ -154,7 +154,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
 | `core/data/.../db/MusicDatabase.kt`, `core/data/.../di/RepositoryModule.kt` | Database 37: one table, `saved_queue` (`SavedQueueEntity`, `SavedQueueDao`, `SavedQueuesImpl`) |
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |
-| `NowPlayingScreen.kt`, `ModalBottomSheet.kt`, `SharedViewModel.kt`, `LocalPlaylistViewModel.kt`, `SongSelectionViewModel.kt`, `NowPlayingBottomSheetViewModel.kt` | Every change the user makes to the queue runs inside `QueueUndo.change` (`core/domain/.../fork/QueueUndo.kt`; the rule is Metrolist's) |
+| `NowPlayingScreen.kt`, `ModalBottomSheet.kt`, `SharedViewModel.kt`, `LocalPlaylistViewModel.kt`, `SongSelectionViewModel.kt`, `NowPlayingBottomSheetViewModel.kt` | Every change the user makes to the queue runs inside `QueueUndo.change` (`core/domain/.../fork/QueueUndo.kt`) |
 | `AlbumViewModel.kt`, `PlaylistViewModel.kt`, `AlbumScreen.kt`, `PlaylistScreen.kt` | Sort by title or reversed, kept per page, and the queue follows it (`core/domain/.../fork/PageSort.kt`, `fork/PageSortButton.kt`) |
 | `DesktopApp.kt`, `FolderPath.jvm.kt`, `FilePicker.jvm.kt`, `composeApp/build.gradle.kts`, `gradle.properties` | The portable PC app keeps its data in its own folder and updates itself (`fork/portable/`, `composeApp/.../fork/ForkUpdates.kt`, `DesktopUpdater.kt`). `fork.updateAddress` in `gradle.properties` is empty, so there is no updater yet |
 | `SettingScreen.kt`, `SharedViewModel.kt` | SimpMusic's own update check is off (`OFFERS_SIMPMUSIC_RELEASES`): it offers SimpMusic's releases |
@@ -257,7 +257,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `data/.../di/RepositoryModule.kt` | A finished download gets its lyrics right away (`fork/DownloadLyrics.kt`) |
 | `desktopServer/.../PlayerBridge.kt`, `ArtistRoutes.kt` | Knows the message for an own song that can't be played, and tells artists of the same name apart. `wire.json` (made by its test) has our fields |
 
-## Fixes that follow Metrolist
+## More fixes and small features
 
 | File | Change |
 |---|---|

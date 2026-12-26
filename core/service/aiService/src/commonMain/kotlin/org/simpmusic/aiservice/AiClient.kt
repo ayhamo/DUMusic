@@ -34,7 +34,6 @@ class AiClient {
     private var aiService: AiService? = null
 
     // fork: the provider and its key are one value, so a key never goes to the provider picked after it.
-    // The idea is from Metrolist (f3840ed4d), GPL-3.0.
     var account: Pair<AIHost, String?> = AIHost.GEMINI to null
         set(value) {
             field = value

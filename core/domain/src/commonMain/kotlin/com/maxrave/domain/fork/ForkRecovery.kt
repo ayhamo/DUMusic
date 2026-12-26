@@ -6,11 +6,6 @@
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
 
-/*
- * The rules here follow Metrolist's PlaybackRecoveryPolicy.kt and PlaybackFailureSkipBudget
- * (https://github.com/MetrolistGroup/Metrolist, GPL-3.0), reduced to what SimpMusic's players need.
- */
-
 package com.maxrave.domain.fork
 
 import kotlin.math.abs
@@ -84,6 +79,7 @@ class ForkRecovery(
 /**
  * How many songs in a row may be skipped because nothing plays them. Past that the network is the
  * likelier fault, and running through the queue would not help.
+ * Follows Metrolist's PlaybackFailureSkipBudget (GPL-3.0), changed for DUMusic, 2026.
  */
 class ForkSkipLimit {
     private var skips = 0

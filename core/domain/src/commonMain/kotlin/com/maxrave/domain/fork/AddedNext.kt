@@ -16,8 +16,6 @@ import kotlinx.coroutines.flow.update
  * The songs the user put right after the current one, in the order they play. They stay there when shuffle is
  * turned on or off, and songs added one by one play in the order they were added.
  *
- * The rules are Metrolist's (MusicQueue, https://github.com/MetrolistGroup/Metrolist, GPL-3.0). The code is ours.
- *
  * Songs are told apart by identity: a queue can hold the same one twice. An "order" is the queue as it plays, and
  * "current" the place of the current song in it.
  */

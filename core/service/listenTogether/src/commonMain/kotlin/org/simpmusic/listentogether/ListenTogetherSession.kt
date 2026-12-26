@@ -542,9 +542,8 @@ class ListenTogetherSession(
      * fork: back in the room after a drop. Everything sent meanwhile was missed, so the state that
      * comes along replaces ours, and so does our role: the server may have picked another host.
      *
-     * A host who still is host keeps leading, one who wasn't takes the room over first. Without a
-     * state (older servers) what we knew stays, and a guest asks for the rest. The rule that a host
-     * keeps the lead only in this case follows Metrolist (GPL-3.0).
+     * Only a host who still is host keeps leading, one who wasn't takes the room over first. Without a
+     * state (older servers) what we knew stays, and a guest asks for the rest.
      */
     private fun onReconnected(p: ReconnectedPayload) {
         if (!_state.value.inRoom) {
