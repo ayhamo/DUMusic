@@ -22,6 +22,7 @@ package com.maxrave.simpmusic.server.bridge
 import com.maxrave.common.DB_NAME
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.SETTINGS_FILENAME
+import com.maxrave.data.fork.canOpenBackupDatabase // fork
 import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.AI_KILO_MODEL
@@ -66,6 +67,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.simpmusic.fork.portable.PortableFolder // fork
+import org.simpmusic.fork.portable.orNextFree // fork
 
 /** The app starts the server again when it ends with this (server.rs, RESTART). */
 private const val RESTART_EXIT_CODE = 10
@@ -74,6 +76,10 @@ private const val TAG = "SettingsJobs"
 /** [invalidFileMessage] is what the import says about a file it cannot read, in the app's language. */
 @Serializable
 internal data class ImportFileDto(val path: String, val invalidFileMessage: String)
+
+// fork: [refusedMessage] is what the restore says about a backup this version cannot open
+@Serializable
+internal data class RestoreFileDto(val path: String, val refusedMessage: String)
 
 /** Ends the server for the app to start it again. */
 internal fun CoroutineScope.restartServer() {
@@ -155,7 +161,7 @@ internal class SettingsJobs(
     suspend fun backup() =
         withContext(Dispatchers.IO) {
             val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-            ZipOutputStream(File(PortableFolder.userHome, "DUMusic_$stamp.backup").outputStream().buffered()).use { zip ->
+            ZipOutputStream(File(PortableFolder.userHome, "DUMusic_$stamp.backup").orNextFree().outputStream().buffered()).use { zip -> // fork: orNextFree
                 zip.putNextEntry(ZipEntry(SETTINGS_ENTRY))
                 settingsFile().inputStream().use { it.copyTo(zip) }
                 common.databaseDaoCheckpoint()
@@ -165,7 +171,7 @@ internal class SettingsJobs(
         }
 
     /** Replaces the settings and the database with a backup's, then ends the process for the app to start it again. */
-    suspend fun restore(path: String) =
+    suspend fun restore(backup: RestoreFileDto) = // fork: was its path
         restoring.withLock {
             withContext(NonCancellable + Dispatchers.IO) {
                 val targets = mapOf(SETTINGS_ENTRY to settingsFile().toPath(), DB_NAME to databaseFile().toPath())
@@ -173,7 +179,7 @@ internal class SettingsJobs(
                 try {
                     // Reading the entire archive verifies its entries before any live file is touched.
                     try {
-                        ZipInputStream(File(path).inputStream().buffered()).use { zip ->
+                        ZipInputStream(File(backup.path).inputStream().buffered()).use { zip ->
                             generateSequence { zip.nextEntry }.forEach { entry ->
                                 val target = targets[entry.name] ?: return@forEach
                                 if (entry.isDirectory || entry.name in staged) throw badBackup()
@@ -188,6 +194,10 @@ internal class SettingsJobs(
                         throw badBackup()
                     }
                     if (staged.isEmpty()) throw badBackup()
+                    // fork: nothing is touched, and nobody unpaired, for a database this version cannot open
+                    val opens = staged[DB_NAME]?.let { Files.newInputStream(it).use { file -> canOpenBackupDatabase(file::read) } }
+                    if (opens != true) throw HttpFailure(HttpStatusCode.BadRequest, backup.refusedMessage)
+                    // end fork
                     unpair()
                     positions.setSavingPaused(true)
                     var databaseClosed = false

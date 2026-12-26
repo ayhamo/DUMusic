@@ -45,6 +45,7 @@ import com.maxrave.simpmusic.server.bridge.ImportFileDto
 import com.maxrave.simpmusic.server.bridge.MINI_WINDOW_BOUNDS
 import com.maxrave.simpmusic.server.bridge.SettingBlockedArtistDto
 import com.maxrave.simpmusic.server.bridge.SettingsAudio
+import com.maxrave.simpmusic.server.bridge.RestoreFileDto // fork
 import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
 import com.maxrave.simpmusic.server.bridge.TIP_BASELINE_KEY
@@ -181,7 +182,7 @@ private fun Route.rowRoutes(
     post("/clear-history") { call.respondJson(SettingCountDto(jobs.clearHistory())) }
     post("/check-update") { call.respondJson(ReleaseCheckDto(latestRelease(dataStore, updates))) }
     postCommand("/backup") { jobs.backup() }
-    postCommand("/restore") { jobs.restore(it.decodeBody<SettingValueDto>().value) }
+    postCommand("/restore") { jobs.restore(it.decodeBody<RestoreFileDto>()) } // fork: RestoreFileDto
     postCommand("/import") { jobs.startImport(it.decodeBody<ImportFileDto>()) }
     postCommand("/import/dismiss") { jobs.dismissImport() }
 }

@@ -21,6 +21,7 @@ package com.maxrave.simpmusic.server.route.player
 
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -94,6 +95,7 @@ internal fun Route.songRoutes(
     positions: PlaybackPositionRepository,
     handler: MediaPlayerHandler,
     dataStore: DataStoreManager,
+    undo: QueueUndo, // fork
 ) {
     post("/songs/stored") {
         val ids = call.receiveText().decodeBody<SongIdsDto>().ids
@@ -108,7 +110,8 @@ internal fun Route.songRoutes(
             withContext(Dispatchers.Main) {
                 val endless = dataStore.endlessQueue.first() == TRUE
                 val next = tracks.size == 1 && handler.queueData.value.addToQueueBlock(endless) != null
-                if (next) handler.playNext(tracks.first()) else handler.loadMoreCatalog(ArrayList(tracks))
+                // fork: in change, afterAdded
+                undo.change { if (next) handler.playNext(tracks.first(), afterAdded = true) else handler.loadMoreCatalog(ArrayList(tracks)) }.join()
                 next
             }
         call.respondJson(AddToQueueDto(playsNext))

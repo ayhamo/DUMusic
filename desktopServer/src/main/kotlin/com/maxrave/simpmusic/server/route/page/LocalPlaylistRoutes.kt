@@ -26,6 +26,7 @@ import com.maxrave.domain.data.entities.PairSongLocalPlaylist
 import com.maxrave.domain.data.entities.PendingDownloadEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -58,7 +59,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
@@ -69,7 +69,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 private val converters = Converters()
@@ -180,6 +179,7 @@ internal fun Route.localRoutes(
     handler: MediaPlayerHandler,
     dataStore: DataStoreManager,
     later: MutableSharedFlow<ServerEvent>,
+    undo: QueueUndo, // fork
 ) {
     // Null: there is no such playlist any more.
     get("/local") {
@@ -276,7 +276,7 @@ internal fun Route.localRoutes(
     // LocalPlaylistViewModel.addAllToQueue. False: there is nothing to add.
     post("/local/queue") {
         val tracks = local.getFullPlaylistTracks(call.receiveText().decodeBody<LocalIdDto>().id).toArrayListTrack()
-        if (tracks.isNotEmpty()) withContext(Dispatchers.Main) { handler.loadMoreCatalog(tracks, true) }
+        if (tracks.isNotEmpty()) undo.change { handler.loadMoreCatalog(tracks, true) }.join() // fork: was withContext(Dispatchers.Main)
         call.respondJson(DoneDto(tracks.isNotEmpty()))
     }
     // LocalPlaylistViewModel.downloadFullPlaylist. NOT_DOWNLOADED: there is nothing to download.

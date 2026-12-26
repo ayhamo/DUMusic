@@ -36,7 +36,7 @@ import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.fork.home.HomeAccount // fork
 import com.maxrave.simpmusic.fork.home.HomeFeed // fork
-import com.maxrave.simpmusic.fork.home.loadWithRetries // fork
+import com.maxrave.domain.fork.loadWithRetries // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

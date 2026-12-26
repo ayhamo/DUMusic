@@ -144,6 +144,9 @@ internal data class ImportDto(
     val skipped: Int = 0,
     val notFound: Int = 0,
     val message: String = "",
+    val pauseSeconds: Int? = null, // fork
+    val notSearched: Int = 0, // fork
+    val searchLimited: Boolean = false, // fork
 )
 
 @Serializable
@@ -196,7 +199,7 @@ internal fun EqualizerPresetEntity.toSettingsDto() = EqualizerPresetDto(name, Eq
 internal fun ImportProgress.toSettingsDto(): ImportDto =
     when (this) {
         ImportProgress.Preparing -> ImportDto("preparing")
-        is ImportProgress.Matching -> ImportDto("matching", processed = processed, total = total)
+        is ImportProgress.Matching -> ImportDto("matching", processed = processed, total = total, pauseSeconds = pauseSeconds) // fork: pauseSeconds
         is ImportProgress.Importing -> ImportDto("importing", processed = processed, total = total)
         is ImportProgress.Success ->
             ImportDto(
@@ -205,6 +208,8 @@ internal fun ImportProgress.toSettingsDto(): ImportDto =
                 songs = result.songsImported,
                 skipped = result.skippedEntries,
                 notFound = result.notFound,
+                notSearched = result.notSearched, // fork
+                searchLimited = result.searchLimited, // fork
             )
         is ImportProgress.Error -> ImportDto("error", message = message)
     }

@@ -65,6 +65,7 @@ import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.fork.AiTranslationFailure // fork
 import com.maxrave.domain.fork.StationTitles // fork
+import com.maxrave.domain.fork.freshForLink // fork
 import com.maxrave.simpmusic.fork.AiFailureNotice // fork
 import com.maxrave.simpmusic.fork.own.withStationTitle // fork
 import com.maxrave.domain.extension.decodeHtmlEntities
@@ -103,7 +104,6 @@ import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.repository.UpdateRepository
 import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.utils.Resource
-import com.maxrave.domain.utils.MusicVideoType // fork
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.toLyrics
@@ -1417,12 +1417,7 @@ class SharedViewModel(
         viewModelScope.launch {
             val localSong = songRepository.getSongById(videoId).firstOrNull()
             // fork: a song saved by an older link has YouTube's wide picture, so it is asked for again
-            val fresh = // fork
-                if (localSong?.thumbnails?.contains("ytimg.com") != true || MusicVideoType.isVideoSong(localSong.videoType)) { // fork
-                    null // fork
-                } else { // fork
-                    withTimeoutOrNull(3_000) { streamRepository.getFullMetadata(videoId).firstOrNull()?.data } // fork
-                } // fork
+            val fresh = localSong?.let { streamRepository.freshForLink(it) } // fork
             if (localSong != null) {
                 val track = fresh ?: localSong.toTrack() // fork: fresh
                 mediaPlayerHandler.setQueueData(

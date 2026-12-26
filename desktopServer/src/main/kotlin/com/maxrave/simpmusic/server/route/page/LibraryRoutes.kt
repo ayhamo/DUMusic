@@ -32,6 +32,7 @@ import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.data.type.RecentlyType
 import com.maxrave.domain.extension.now
+import com.maxrave.domain.fork.wrappedRange // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -51,6 +52,7 @@ import com.maxrave.simpmusic.server.bridge.shownAccount
 import com.maxrave.simpmusic.server.http.decodeBody
 import com.maxrave.simpmusic.server.http.postCommand
 import com.maxrave.simpmusic.server.http.requireData
+import com.maxrave.simpmusic.server.bridge.fork.wrappedYear // fork
 import com.maxrave.simpmusic.server.http.respondJson
 import io.ktor.server.application.call
 import io.ktor.server.routing.Route
@@ -371,9 +373,8 @@ internal fun Route.libraryRoutes(
         call.respondJson(heard.map { LibraryRecapDto(it.year, it.month.number) })
     }
     get("/library/wrapped") {
-        val year = now().date.year
-        val start = LocalDate(year, 1, 1).atTime(0, 0)
-        val end = LocalDate(year, 12, 31).atTime(23, 59, 59)
+        val year = analytics.wrappedYear() // fork: in January still last year
+        val (start, end) = wrappedRange(year) // fork
         val stats = analytics.getPeriodStats(start, end)
         call.respondJson(
             LibraryWrappedDto(
