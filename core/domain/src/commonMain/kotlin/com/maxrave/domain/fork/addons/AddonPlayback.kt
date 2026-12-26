@@ -7,6 +7,7 @@
  */
 package com.maxrave.domain.fork.addons
 
+import com.maxrave.domain.data.entities.NewFormatEntity
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the player screen shows and offers about addons. Not registered where addons aren't offered. */
@@ -44,3 +45,10 @@ data class PlayingQuality(
 )
 
 enum class QualityBadge { ATMOS, HI_RES, LOSSLESS, HIGH }
+
+/** YouTube's two 256 kbps formats, for Premium accounts. */
+private val HIGH_ITAGS = setOf(141, 774)
+
+/** The addon's own badge, or [QualityBadge.HIGH] while YouTube plays its best [format]. */
+fun PlayingQuality.badgeWith(format: NewFormatEntity?): QualityBadge? =
+    badge ?: QualityBadge.HIGH.takeIf { addonId == null && format?.videoId == videoId && format.itag in HIGH_ITAGS }

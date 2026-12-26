@@ -23,6 +23,7 @@ import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.databaseCacheKb
 import com.maxrave.data.di.loader.loadAllModules
 import com.maxrave.data.io.getHomeFolderPath
+import com.maxrave.domain.fork.addons.AddonPlayback // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.notification.DesktopNotificationManager
@@ -49,6 +50,7 @@ import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
+import com.maxrave.simpmusic.server.bridge.fork.AiFailures // fork
 import com.maxrave.simpmusic.server.http.ServerEvent
 import com.maxrave.simpmusic.server.http.installHttp
 import com.maxrave.simpmusic.server.platform.installCrashHandler
@@ -60,6 +62,8 @@ import com.maxrave.simpmusic.server.route.account.roomRoutes
 import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
+import com.maxrave.simpmusic.server.route.fork.addonsEvents // fork
+import com.maxrave.simpmusic.server.route.fork.addonsRoutes // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
 import com.maxrave.simpmusic.server.route.page.artistRoutes
@@ -206,7 +210,7 @@ fun main() {
         Logger.e("DesktopServer", "Player task failed (${error.javaClass.simpleName})")
     }
     val scope = CoroutineScope(Dispatchers.Main + SupervisorJob() + uncaught)
-    val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), scope) }
+    val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), scope, koin.get<AddonPlayback>().quality) } // fork: the last
     val duties =
         Duties(dataStore, identity, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
     val token = ByteArray(32).also(SecureRandom()::nextBytes).toHexString()
@@ -267,6 +271,7 @@ private fun Application.serverRoutes(
     val taste = koin.get<TasteRepository>()
     val preferences = dataStore.uiPreferences()
     val laterMessages = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16)
+    val aiFailures = AiFailures(dataStore) // fork
     val room = koin.get<ListenTogetherRepository>()
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
@@ -291,6 +296,8 @@ private fun Application.serverRoutes(
             // mix
             // queue
             // addons
+            addonsEvents(koin.get(), koin.get()),
+            aiFailures.toasts,
             // lyrics
             // links
             // updates
@@ -315,7 +322,7 @@ private fun Application.serverRoutes(
         accountRoutes(accounts)
         syncRoutes(this@serverRoutes, koin.get(), koin.get())
         roomRoutes(dataStore, room, koin.inject())
-        lyricsRoutes(dataStore, koin.get(), koin.get(), handler)
+        lyricsRoutes(dataStore, koin.get(), koin.get(), handler, aiFailures) // fork: the last
         songRoutes(songs, koin.get(), handler, dataStore)
         videoRoutes(this@serverRoutes, koin.get(), songs, artists, koin.get(), dataStore)
         menuRoutes(menus)
@@ -339,6 +346,7 @@ private fun Application.serverRoutes(
         // mix
         // queue
         // addons
+        addonsRoutes(this@serverRoutes, koin.get(), koin.get(), koin.get())
         // lyrics
         // links
         // updates

@@ -65,7 +65,8 @@ import com.maxrave.domain.data.player.GenericCastState
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.fork.AiTranslationFailure // fork
 import com.maxrave.domain.fork.StationTitles // fork
-import com.maxrave.simpmusic.fork.AiFailureNotice // fork
+import com.maxrave.domain.fork.AiFailureNotice // fork
+import com.maxrave.simpmusic.fork.textFor // fork
 import com.maxrave.simpmusic.fork.own.withStationTitle // fork
 import com.maxrave.domain.extension.decodeHtmlEntities
 import com.maxrave.domain.extension.isSong

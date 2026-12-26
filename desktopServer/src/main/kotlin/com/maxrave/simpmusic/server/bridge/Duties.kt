@@ -63,6 +63,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 private const val TAG = "Duties"
+
+/** SimpMusic's releases are not ours. */
+private const val OFFERS_SIMPMUSIC_RELEASES = false // fork
 private const val PLAYLIST_UPDATES_LAST_RUN_KEY = "downloaded_playlists_last_check"
 private val PLAYLIST_UPDATES_EVERY = 6.hours
 
@@ -145,7 +148,7 @@ internal class Duties(
         }
         opened = scope.launch { countOpening() }
         forgetInterruptedDownloads()
-        release = scope.async { if (dataStore.autoCheckForUpdates.first() == TRUE) latestRelease(dataStore, updates) else null }
+        release = scope.async { if (OFFERS_SIMPMUSIC_RELEASES && dataStore.autoCheckForUpdates.first() == TRUE) latestRelease(dataStore, updates) else null } // fork
     }
 
     private suspend fun countOpening() {

@@ -70,7 +70,10 @@ data class AddonRow(
 data class AddonQuality(val value: String, val label: String)
 
 /** @param untilMs epoch milliseconds. */
-data class AddonPause(val why: String, val untilMs: Long)
+data class AddonPause(val why: String, val untilMs: Long) {
+    /** How long it still lasts, as it is shown: never 0. */
+    fun minutesLeft(nowMs: Long): Long = ((untilMs - nowMs + 59_999) / 60_000).coerceAtLeast(1)
+}
 
 /** The browser an addon sees. */
 enum class AddonAgent { FIREFOX, EDGE }

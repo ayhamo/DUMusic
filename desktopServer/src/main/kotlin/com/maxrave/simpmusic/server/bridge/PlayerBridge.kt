@@ -23,6 +23,9 @@ import com.maxrave.common.Config
 import com.maxrave.common.LOCAL_PLAYLIST_ID
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.domain.data.entities.NewFormatEntity
+import com.maxrave.domain.fork.addons.PlayingQuality // fork
+import com.maxrave.simpmusic.server.bridge.fork.downloadsFolder // fork
+import com.maxrave.simpmusic.server.bridge.fork.toDto // fork
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
@@ -94,7 +97,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import org.simpmusic.fork.portable.PortableFolder // fork
 
 @Serializable
 internal enum class QueueKind { PLAYLIST, ALBUM, LOCAL_PLAYLIST, RADIO }
@@ -151,6 +153,7 @@ internal class PlayerBridge(
     private val streamRepository: StreamRepository,
     private val switcher: OutputSwitcher,
     private val scope: CoroutineScope,
+    private val quality: Flow<PlayingQuality?>, // fork
 ) {
     private val _timeline = MutableStateFlow(TimelineDto())
     val timeline = _timeline.asStateFlow()
@@ -219,7 +222,8 @@ internal class PlayerBridge(
         scope.launch {
             combine(handler.nowPlayingState, handler.controlState, handler.queueData, format, LiveStreamRegistry.liveVideoIds) { state, controls, queue, format, liveIds ->
                 playerDto(state, controls, queue, format, liveIds)
-            }.collect { _player.value = it }
+            }.combine(quality) { player, quality -> player.copy(addon = quality?.toDto(format.value)) } // fork
+                .collect { _player.value = it }
         }
         scope.launch {
             // The player's own place in the queue has no flow: it moves with the song, the shuffle and the queue.
@@ -547,7 +551,7 @@ internal class PlayerBridge(
         scope.launch {
             val state = handler.nowPlayingState.value
             val track = state.track ?: return@launch
-            val path = File(File(PortableFolder.userHome, "Downloads"), request.name).path // fork: was user.home
+            val path = File(downloadsFolder(), request.name).path // fork: was user.home
             try {
                 withContext(Dispatchers.IO) { File("$path.jpg").writeBytes(request.artwork) }
                 val isVideo = state.mediaItem.isVideo() && dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == TRUE

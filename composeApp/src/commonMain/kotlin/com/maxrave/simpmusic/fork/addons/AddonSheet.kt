@@ -148,7 +148,7 @@ internal fun stateText(
 
 @Composable
 private fun pausedText(pause: AddonPause): String {
-    val minutes = ((pause.untilMs - Clock.System.now().toEpochMilliseconds() + 59_999) / 60_000).coerceAtLeast(1)
+    val minutes = pause.minutesLeft(Clock.System.now().toEpochMilliseconds())
     return stringResource(Res.string.addons_paused, minutes.toString(), pause.why)
 }
 
