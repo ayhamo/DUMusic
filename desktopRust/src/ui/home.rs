@@ -156,7 +156,6 @@ struct Kept {
 }
 
 /// A failed load keeps what is on screen for the same account and mood, and is tried again a few times.
-/// The idea is Metrolist's (GPL-3.0, 21bae2d45).
 impl Home {
     fn account_changed(&mut self, cx: &mut Context<Self>) {
         self.kept = None;

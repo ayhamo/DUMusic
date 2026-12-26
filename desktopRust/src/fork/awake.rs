@@ -5,8 +5,7 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-//! Keeps the screen on. Windows only; the other systems keep their own timeout. The way to do it is from Metrolist's
-//! DisplayWakeLock.kt (4b1b3e0be, 21d82f323), GPL-3.0.
+//! Keeps the screen on. Windows only; the other systems keep their own timeout.
 
 /// Windows ties this to the thread that asks, so always from the window's own. It ends with the app at the latest.
 #[cfg(windows)]
