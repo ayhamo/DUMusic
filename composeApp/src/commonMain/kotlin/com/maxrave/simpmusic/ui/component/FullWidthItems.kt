@@ -73,7 +73,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection // fork
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection // fork
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -154,9 +156,10 @@ fun SongFullWidthItems(
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
-    val maxOffset = 360f
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val maxOffset = with(density) { 120.dp.toPx() } // fork: was 360 px
+    val swipeDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1 // fork: always towards the row's end
     val songRepository: SongRepository = koinInject<SongRepository>()
     val storedSong by songRepository
         .getSongAsFlow(songEntity?.videoId ?: track?.videoId ?: "")
@@ -224,7 +227,8 @@ fun SongFullWidthItems(
                     .pointerInput(selectionMode) {
                         if (!isPlaying && onAddToQueue != null && !selectionMode) {
                             detectHorizontalDragGestures(
-                                onHorizontalDrag = { change, dragAmount ->
+                                onHorizontalDrag = { change, drag -> // fork: was dragAmount
+                                    val dragAmount = drag * swipeDirection // fork
                                     if (offsetX.value + dragAmount > 0) {
                                         change.consume()
                                         coroutineScope.launch {
@@ -234,6 +238,7 @@ fun SongFullWidthItems(
                                         }
                                     }
                                 },
+                                onDragCancel = { coroutineScope.launch { offsetX.animateTo(0f) } }, // fork
                                 onDragEnd = {
                                     if (offsetX.value == maxOffset) {
                                         onAddToQueue(
