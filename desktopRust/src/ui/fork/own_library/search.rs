@@ -16,6 +16,7 @@ use crate::{
         fork::own_library::{HitKind, Hits, key},
         search::Found,
     },
+    t,
     ui::{fork::on_change, menus::Act, session},
 };
 use gpui_kit::*;
