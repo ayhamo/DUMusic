@@ -235,7 +235,6 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `scripts/windows/install.bat` | The package name is read from the .msix, so an installed SimpMusic is never removed |
 | `README.md` | Ours. After a merge keep ours |
 | `.github/simpmusic/` | SimpMusic's workflows, issue forms, funding links and `CONTRIBUTING.md`, moved here so that GitHub uses none of them |
-| `.github/simpmusic/workflows/android-release.yml`, `desktop-package.yml` | Our file names; Conveyor's files are found by their ending |
 | `androidApp/src/main/AndroidManifest.xml` | WRITE_EXTERNAL_STORAGE up to Android 10: saving a lossless file needs it there |
 | `core/` `media-jvm/.../MpvPlayerAdapter.kt`, `media3/.../CrossfadeExoPlayerAdapter.kt` | `isAlone` for the addon players |
 | `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | An own song that ends the queue is reported to its server (`ownPlays.onPlayerEnded`); a downloaded song that fails is skipped without asking YouTube |
@@ -277,3 +276,10 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/` `data/.../LyricsCanvasRepositoryImpl.kt`, `ArtistRepositoryImpl.kt`, `LocalDataSource.kt`, `DatabaseDao.kt`, `domain/.../LyricsCanvasRepository.kt`, `ArtistRepository.kt`, `service/lyricsService/.../SimpMusicLyricsClient.kt`, `composeApp/.../ArtistViewModel.kt` | Artist pictures only from the same artist (`fork/ArtistChoice.kt`) |
 | `core/` `service/kotlinYtmusicScraper/.../Ytmusic.kt`, `YouTube.kt`, `data/.../SearchRepositoryImpl.kt` | Signed in, songs are searched without the account too (`fork/PublicSongs.kt`) |
 | `composeApp/.../App.kt`, `SearchScreen.kt`, `AppNavigationGraph.kt`, `strings.xml`, `androidApp/.../AndroidManifest.xml` | Opens Spotify and Apple Music links (`fork/spotifyapp/.../links/`, `composeApp/.../fork/links/`) |
+
+## Faults of SimpMusic we fixed; take theirs once they fix it
+
+Look here first at every merge. Theirs is in: ours goes out. Theirs covers only a part: take theirs and keep the missing part.
+
+| File | Fault |
+|---|---|

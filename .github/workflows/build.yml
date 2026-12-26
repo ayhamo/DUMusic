@@ -117,6 +117,10 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
 
+      # Skia does not load without it, and a test of SimpMusic's draws with it.
+      - name: OpenGL
+        run: sudo apt-get update -q && sudo apt-get install -yq libgl1
+
       - name: Build and test
         run: >
           $GRADLE -I fork/portable/windows/collect-jars.init.gradle -PforkLib="$RUNNER_TEMP/lib"
