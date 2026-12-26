@@ -62,6 +62,7 @@ import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.simpmusic.fork.LoginLinks // fork
 import com.maxrave.simpmusic.fork.ScreenAwake // fork
 import com.maxrave.simpmusic.fork.afterPortableStart // fork
+import com.maxrave.simpmusic.fork.picture.SmoothImageDecoder // fork
 import com.maxrave.simpmusic.fork.updaterModule // fork
 import org.simpmusic.fork.portable.PortableFolder // fork
 import com.maxrave.logger.Logger
@@ -595,6 +596,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                             .components {
                                 add(NetworkFirstInterceptor { imageLoader })
                                 add(OwnCoverFetcher.Factory { GlobalContext.get().get() }) // fork
+                                add(SmoothImageDecoder.Factory()) // fork: small covers without jagged edges
                                 add(
                                     OkHttpNetworkFetcherFactory(
                                         callFactory = {
