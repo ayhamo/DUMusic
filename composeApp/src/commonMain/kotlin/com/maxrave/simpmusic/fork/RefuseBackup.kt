@@ -22,6 +22,7 @@ suspend fun refuseBackup() {
     // Paused for the restore, and turned on again only after an error: a restore that worked restarts the app.
     KoinPlatform.getKoin().get<PlaybackPositionRepository>().setSavingPaused(false)
     withContext(Dispatchers.Main) {
-        showToast(getString(Res.string.restore_other_version), ToastGravity.Bottom)
+        val text = getString(Res.string.restore_other_version)
+        showToast(text, ToastGravity.Bottom, duration = noticeDuration(text))
     }
 }

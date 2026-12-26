@@ -28,7 +28,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/content/NowPlayingExpressiveCards.kt` | `LyricsOffsetsBar`; names of the new sources |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/content/applemusic/AppleMusicLyricsView.kt` | Offset value and setter no longer passed; names of the new sources |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/viewModel/SettingsViewModel.kt` | Duet sides |
-| `viewModel/base/BaseViewModel.kt` | Every view model can offer "Undo" for a queue change (`queueUndo`) |
+| `viewModel/base/BaseViewModel.kt` | Every view model can offer "Undo" for a queue change (`queueUndo`); a message that is a whole sentence stays longer (`NoticeDuration.kt`) |
 | `composeApp/src/jvmTest/.../utils/ListenTogetherLinkTest.kt` | Our name in the test message |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/viewModel/SharedViewModel.kt` | New sources; `getLyricsOffsetMs` is all offsets together, `setLyricsOffsetMs` removed |
 | `composeApp/src/iosMain/kotlin/com/maxrave/simpmusic/expect/ui/MediaPlayerView.ios.kt` | All lyrics offsets together |
