@@ -256,6 +256,7 @@ dependencies {
     implementation(projects.mediaJvm)
     implementation(projects.forkPortable) // fork
     implementation(projects.forkSpotifyapp) // fork
+    implementation(projects.forkOwnmusic) // fork
     implementation(projects.discord)
     implementation(projects.listenbrainz)
     implementation(projects.librefm)

@@ -108,6 +108,24 @@ class OwnSourcesTest {
         assertEquals(emptyList(), own.all.value)
     }
 
+    @Test
+    fun theFormStaysOpenUntilTheSourceIsAccepted(): Unit = runBlocking {
+        val own = own()
+        own.start()
+        val adding = AddSource(own, PlexSignInFactory(OwnHttp(OkHttpClient())), scope)
+        works = false
+        adding.choose(SourceKind.Device, " Mine ", listOf("/music"))
+        adding.save()
+        val refused = withTimeout(5_000) { adding.form.first { !it.busy } }
+        assertEquals("Not allowed", refused.problem)
+        assertEquals(false, refused.done)
+
+        works = true
+        adding.save()
+        withTimeout(5_000) { adding.form.first { it.done } }
+        assertEquals(listOf("Mine"), own.all.value.map { it.account.name })
+    }
+
     private inner class Scanned(override val info: SourceInfo) : MusicSource by TestSource({ MediaLocation.Local("file:/none", "1") }) {
         override suspend fun check() {
             if (!works) throw SourceException(Problem.Permission, "Not allowed")

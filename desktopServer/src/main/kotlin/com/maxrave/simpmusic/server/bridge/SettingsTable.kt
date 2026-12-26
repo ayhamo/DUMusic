@@ -167,6 +167,9 @@ internal val settingsTable: List<Setting> =
         text("update_channel", { updateChannel }, { setUpdateChannel(it) }),
         // fork
         // own sources
+        stored("fork_own_in_youtube_history"),
+        stored("fork_own_load_ahead"),
+        stored("fork_own_continue_elsewhere"),
         // own library
         // spotify
         flag("fork_spotify_playlists", { SpotifyOptions(this).playlists }, { SpotifyOptions(this).setPlaylists(it) }),

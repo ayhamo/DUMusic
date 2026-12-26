@@ -7,9 +7,12 @@
  */
 package com.maxrave.domain.fork
 
+import com.maxrave.domain.mediaservice.handler.NowPlayingTrackState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 
 /** What an internet radio station says it plays right now. */
 data class StationTitle(
@@ -32,3 +35,13 @@ object StationTitles {
         latest.value = title.trim().takeIf { it.isNotEmpty() }?.let { StationTitle(stationId, it) }
     }
 }
+
+/** While an internet radio station plays: the song it says it plays, with the station in the artist's place. */
+fun NowPlayingTrackState.withStationTitle(): NowPlayingTrackState {
+    val station = songEntity ?: return this
+    val title = StationTitles.of(station.videoId) ?: return this
+    return copy(songEntity = station.copy(title = title, artistName = listOf(station.title)))
+}
+
+/** The same, again each time the station says another. */
+fun Flow<NowPlayingTrackState>.withStationTitles(): Flow<NowPlayingTrackState> = combine(StationTitles.now) { state, _ -> state.withStationTitle() }

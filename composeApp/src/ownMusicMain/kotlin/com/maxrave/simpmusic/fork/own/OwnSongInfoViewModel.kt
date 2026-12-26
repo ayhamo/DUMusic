@@ -15,18 +15,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.simpmusic.fork.sources.Problem
+import org.simpmusic.fork.ownmusic.OwnSongInfo
+import org.simpmusic.fork.ownmusic.info
+import org.simpmusic.fork.ownmusic.rate
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.Sources
 import org.simpmusic.fork.sources.model.SourceKey
-import org.simpmusic.fork.sources.model.SourceSong
-
-data class OwnSongInfo(
-    val song: SourceSong? = null,
-    val source: String = "",
-    val canRate: Boolean = false,
-    val problem: String? = null,
-)
 
 /** What the source says of one song right now, and its rating. */
 class OwnSongInfoViewModel(
@@ -42,8 +36,7 @@ class OwnSongInfoViewModel(
         job =
             viewModelScope.launch {
                 try {
-                    val source = sources.of(key) ?: throw SourceException(Problem.Login, SOURCE_GONE)
-                    _state.value = OwnSongInfo(source.song(key), source.info.name, canRate = source.ratings != null)
+                    _state.value = sources.info(key)
                 } catch (e: SourceException) {
                     _state.update { it.copy(problem = e.message) }
                 }
@@ -57,7 +50,7 @@ class OwnSongInfoViewModel(
         show(song.key, new)
         viewModelScope.launch {
             try {
-                sources.of(song.key)?.ratings?.set(song.key, new) ?: throw SourceException(Problem.Login, SOURCE_GONE)
+                sources.rate(song.key, new)
             } catch (e: SourceException) {
                 show(song.key, song.rating)
                 makeToast(e.message)
@@ -68,9 +61,8 @@ class OwnSongInfoViewModel(
     private fun show(
         key: SourceKey,
         stars: Int?,
-    ) = _state.update { now -> if (now.song?.key == key) now.copy(song = now.song.copy(rating = stars)) else now }
-
-    private companion object {
-        const val SOURCE_GONE = "This source was removed, or needs you to sign in again"
+    ) = _state.update { now ->
+        val song = now.song?.takeIf { it.key == key } ?: return@update now
+        now.copy(song = song.copy(rating = stars))
     }
 }

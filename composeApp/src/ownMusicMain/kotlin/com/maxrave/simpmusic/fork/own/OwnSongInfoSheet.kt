@@ -33,7 +33,7 @@ import com.maxrave.simpmusic.ui.icon.StarBorder
 import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import org.simpmusic.fork.sources.model.FileFacts
+import org.simpmusic.fork.ownmusic.inWords
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourceSong
 import simpmusic.composeapp.generated.resources.Res
@@ -48,7 +48,6 @@ import simpmusic.composeapp.generated.resources.own_info_source
 import simpmusic.composeapp.generated.resources.own_info_year
 import simpmusic.composeapp.generated.resources.own_rate
 import simpmusic.composeapp.generated.resources.title
-import java.util.Locale
 
 /** What the source knows about a song: rating, plays and its file. What it doesn't say isn't shown. */
 @Composable
@@ -111,13 +110,3 @@ private fun SourceSong.facts(source: String): List<Pair<String, String>> =
         stringResource(Res.string.own_info_file) to file.inWords(),
         stringResource(Res.string.own_info_source) to source,
     ).mapNotNull { (label, value) -> if (value.isNullOrBlank()) null else label to value }
-
-/** `FLAC · 24 bit · 96 kHz · 2900 kbit/s · 81.4 MB` */
-private fun FileFacts.inWords(): String =
-    listOfNotNull(
-        extension?.uppercase(Locale.ROOT),
-        bitDepth?.takeIf { it > 0 }?.let { "$it bit" },
-        sampleRate?.takeIf { it > 0 }?.let { "${(it / 1000.0).toString().removeSuffix(".0")} kHz" },
-        bitRate?.takeIf { it > 0 }?.let { "$it kbit/s" },
-        sizeBytes?.takeIf { it > 0 }?.let { "%.1f MB".format(Locale.ROOT, it / 1_000_000.0) },
-    ).joinToString(" · ")

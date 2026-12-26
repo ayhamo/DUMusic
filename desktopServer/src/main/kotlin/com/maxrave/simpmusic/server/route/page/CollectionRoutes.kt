@@ -21,7 +21,6 @@ package com.maxrave.simpmusic.server.route.page
 
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.ArtistEntity
-import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.extension.now
@@ -98,6 +97,7 @@ internal fun Route.collectionRoutes(
     analytics: AnalyticsRepository,
     downloads: DownloadHandler,
     dataStore: DataStoreManager,
+    removeDownload: suspend (String) -> Unit, // fork: a song of one's own is taken off the device elsewhere
 ) {
     get("/collection/favorite") {
         call.respondJson(songs.getLikedSongs().first().sortedByDescending { it.favoriteAt ?: Config.REMOVED_SONG_DATE_TIME }.toDto())
@@ -169,10 +169,7 @@ internal fun Route.collectionRoutes(
     postCommand("/collection/downloads/retry") { scope.inBackground("Retrying downloads") { downloads.retryFailed() } }
     postCommand("/collection/downloads/remove") { body ->
         withContext(Dispatchers.IO) {
-            body.decodeBody<SongIdsDto>().ids.forEach {
-                downloads.removeDownload(it)
-                songs.updateDownloadState(it, DownloadState.STATE_NOT_DOWNLOADED)
-            }
+            body.decodeBody<SongIdsDto>().ids.forEach { removeDownload(it) } // fork
         }
     }
 }

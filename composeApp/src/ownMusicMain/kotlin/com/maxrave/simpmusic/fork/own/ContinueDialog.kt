@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.simpmusic.fork.ownmusic.resume.ContinueElsewhere
+import org.simpmusic.fork.ownmusic.resume.time
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.own_continue_no
 import simpmusic.composeapp.generated.resources.own_continue_offer
@@ -48,10 +49,6 @@ internal fun ContinueDialog(elsewhere: ContinueElsewhere = koinInject()) {
             TextButton(onClick = elsewhere::refuse) { Text(stringResource(Res.string.own_continue_no), color = LocalContentColor.current) }
         },
         title = { Text(stringResource(Res.string.own_continue_title), style = typo().titleSmall) },
-        text = {
-            val seconds = place.positionMs / 1000
-            val time = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-            Text(stringResource(Res.string.own_continue_offer, song.title, time, place.songs.size))
-        },
+        text = { Text(stringResource(Res.string.own_continue_offer, song.title, place.time(), place.songs.size)) },
     )
 }

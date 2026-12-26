@@ -152,6 +152,9 @@ pub mod keys {
         UPDATE_CHANNEL: Text = "update_channel",
         // fork
         // own sources
+        OWN_IN_YOUTUBE_HISTORY: Switch = "fork_own_in_youtube_history",
+        OWN_LOAD_AHEAD: Switch = "fork_own_load_ahead",
+        OWN_CONTINUE_ELSEWHERE: Switch = "fork_own_continue_elsewhere",
         // own library
         // spotify
         SPOTIFY_PLAYLISTS: Switch = "fork_spotify_playlists",

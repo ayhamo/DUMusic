@@ -326,6 +326,15 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "SpotifyForecastDto" => models::fork::spotify::Forecast, // fork
         "MusicLinkDto" => models::fork::links::MusicLink, // fork
         "LinkTargetDto" => models::fork::links::LinkTarget, // fork
+        "OwnSourcesDto" => models::fork::own::Sources, // fork
+        "OwnCheckDto" => models::fork::own::Check, // fork
+        "OwnAddingDto" => models::fork::own::Adding, // fork
+        "OwnKeptDto" => models::fork::own::Kept, // fork
+        "OwnSongMenuDto" => models::fork::own::SongMenu, // fork
+        "OwnSongInfoDto" => models::fork::own::SongInfo, // fork
+        "OwnPlaylistChoiceDto" => models::fork::own::Playlist, // fork
+        "OwnPlaylistAddedDto" => models::fork::own::Added, // fork
+        "OwnContinueDto" => models::fork::own::Elsewhere, // fork
     }
 }
 

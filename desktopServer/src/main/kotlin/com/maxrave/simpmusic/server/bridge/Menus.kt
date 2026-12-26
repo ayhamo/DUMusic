@@ -19,6 +19,8 @@
 
 package com.maxrave.simpmusic.server.bridge
 
+import com.maxrave.common.fork.isOwnSong // fork
+import com.maxrave.domain.fork.OwnOnDevice // fork
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
@@ -222,6 +224,7 @@ internal class Menus(
     private val blockedContent: BlockedContentRepository,
     private val listenTogether: ListenTogetherRepository,
     private val undo: QueueUndo, // fork
+    private val ownOnDevice: Lazy<OwnOnDevice>, // fork
 ) {
     // What a menu starts goes on after the request that asked for it is answered or gone.
     private val scope =
@@ -290,6 +293,7 @@ internal class Menus(
     }
 
     suspend fun removeDownload(id: String) {
+        if (isOwnSong(id)) return ownOnDevice.value.remove(id) // fork
         downloads.removeDownload(id)
         songs.updateDownloadState(id, DownloadState.STATE_NOT_DOWNLOADED)
     }

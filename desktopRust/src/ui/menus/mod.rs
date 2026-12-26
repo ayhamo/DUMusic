@@ -431,7 +431,8 @@ fn leave(route: Route, on_leave: Option<Act>, window: &mut Window, cx: &mut App)
     }
 }
 
-fn client(cx: &mut App) -> Option<Client> {
+pub(in crate::ui) fn client(cx: &mut App) -> Option<Client> {
+    // fork
     let client = session::client(cx);
     if client.is_none() {
         session::toast(t!(unavailable), cx);
@@ -451,7 +452,8 @@ fn answer<T: 'static>(request: Request<T>, cx: &mut App, done: impl FnOnce(T, &m
     .detach();
 }
 
-fn post(
+pub(in crate::ui) fn post(
+    // fork
     request: impl FnOnce(&Client) -> Request<()>,
     cx: &mut App,
     done: impl FnOnce(&mut App) + 'static,
@@ -459,7 +461,8 @@ fn post(
     post_for(request, cx, |(), cx| done(cx));
 }
 
-fn post_for<T: 'static>(
+// fork
+pub(in crate::ui) fn post_for<T: 'static>(
     request: impl FnOnce(&Client) -> Request<T>,
     cx: &mut App,
     done: impl FnOnce(T, &mut App) + 'static,

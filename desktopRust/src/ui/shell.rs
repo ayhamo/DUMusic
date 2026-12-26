@@ -17,6 +17,7 @@
  * hosting service or app store.
  */
 
+use super::fork; // fork
 use super::{
     dialogs,
     home::{Home, links},
@@ -205,6 +206,7 @@ impl Shell {
         let appearance = Theme::observe_window(window);
         let activation = cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
+                fork::own::look(cx); // fork
                 this.check_session(cx);
                 // Back from the system's settings is when notifications may have been allowed.
                 notify::check(false, cx);
@@ -353,7 +355,10 @@ impl Shell {
                 let reconnected = self.client.is_some();
                 cx.global_mut::<Session>().client = Some(client.clone());
                 self.client = Some(client.clone());
+                fork::own::look(cx); // fork
                 dialogs::crash::connected(client.clone());
+                self.artwork
+                    .update(cx, |artwork, cx| artwork.set_server(client.clone(), cx)); // fork
                 if !reconnected {
                     self.tips.update(cx, Tips::connected);
                     usage::screen(cx);
@@ -840,6 +845,7 @@ impl Render for Shell {
             .child(self.menus.clone().cached(player.clone()))
             .child(share::host(cx).cached(player.clone()))
             .child(self.dialogs.clone().cached(player.clone()))
+            .child(fork::own::offer(cx)) // fork
             .child(self.tips.clone().cached(player.clone()))
             .child(self.toast.clone().cached(player))
             .children({

@@ -146,3 +146,9 @@ class ContinueElsewhere internal constructor(
         const val TOO_OLD_MS = 7L * 24 * 60 * 60 * 1000
     }
 }
+
+/** Where in its song it stands, as `61:05`. */
+fun SavedPlace.time(): String {
+    val seconds = positionMs / 1000
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}

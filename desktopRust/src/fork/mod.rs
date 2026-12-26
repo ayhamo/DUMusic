@@ -7,6 +7,7 @@
  */
 //! What DUMusic adds to the window that is neither a page nor a component.
 
+pub mod cover;
 pub mod folder;
 
 /// Whether SimpMusic's requests for a review or a star, its blog, its banners and its releases are shown.

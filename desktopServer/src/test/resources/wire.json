@@ -7881,5 +7881,277 @@
     "nullable": [
       ".guessId"
     ]
+  },
+  "OwnAddingDto": {
+    "sample": {
+      "busy": true,
+      "done": true,
+      "problem": "2026-12-25T10:00:00",
+      "plexPage": "2026-12-25T10:00:00",
+      "plexServers": [
+        "2026-12-25T10:00:00"
+      ]
+    },
+    "optional": [],
+    "nullable": [
+      ".problem",
+      ".plexPage",
+      ".plexServers"
+    ]
+  },
+  "OwnCheckDto": {
+    "sample": {
+      "good": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnContinueDto": {
+    "sample": {
+      "offer": {
+        "title": "2026-12-25T10:00:00",
+        "time": "2026-12-25T10:00:00",
+        "songs": 1
+      }
+    },
+    "optional": [],
+    "nullable": [
+      ".offer"
+    ]
+  },
+  "OwnKeepDto": {
+    "sample": {
+      "key": "2026-12-25T10:00:00",
+      "title": "2026-12-25T10:00:00",
+      "cover": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".cover"
+    ]
+  },
+  "OwnKeptDto": {
+    "sample": {
+      "lists": [
+        {
+          "key": "2026-12-25T10:00:00",
+          "title": "2026-12-25T10:00:00",
+          "have": 1,
+          "wanted": 1,
+          "size": "2026-12-25T10:00:00",
+          "whole": true,
+          "gone": true
+        }
+      ],
+      "have": 1,
+      "wanted": 1,
+      "size": "2026-12-25T10:00:00",
+      "whole": true,
+      "working": true,
+      "waiting": "2026-12-25T10:00:00",
+      "problem": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".waiting",
+      ".problem"
+    ]
+  },
+  "OwnKeptListDto": {
+    "sample": {
+      "key": "2026-12-25T10:00:00",
+      "title": "2026-12-25T10:00:00",
+      "have": 1,
+      "wanted": 1,
+      "size": "2026-12-25T10:00:00",
+      "whole": true,
+      "gone": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnKeyDto": {
+    "sample": {
+      "key": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnLoginDto": {
+    "sample": {
+      "kind": "Device",
+      "name": "2026-12-25T10:00:00",
+      "address": "2026-12-25T10:00:00",
+      "username": "2026-12-25T10:00:00",
+      "password": "2026-12-25T10:00:00",
+      "folders": [
+        "2026-12-25T10:00:00"
+      ],
+      "replaces": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".replaces"
+    ]
+  },
+  "OwnOfferDto": {
+    "sample": {
+      "title": "2026-12-25T10:00:00",
+      "time": "2026-12-25T10:00:00",
+      "songs": 1
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnPlaylistAddDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "playlist": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnPlaylistAddedDto": {
+    "sample": {
+      "added": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnPlaylistChoiceDto": {
+    "sample": {
+      "key": "2026-12-25T10:00:00",
+      "name": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnPlaylistNewDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "name": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnPlexDto": {
+    "sample": {
+      "name": "2026-12-25T10:00:00",
+      "replaces": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": [
+      ".replaces"
+    ]
+  },
+  "OwnPlexServerDto": {
+    "sample": {
+      "index": 1,
+      "name": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnRateDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "stars": 1
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnSongInfoDto": {
+    "sample": {
+      "title": "2026-12-25T10:00:00",
+      "artists": "2026-12-25T10:00:00",
+      "album": "2026-12-25T10:00:00",
+      "year": 1,
+      "genres": "2026-12-25T10:00:00",
+      "plays": 1,
+      "file": "2026-12-25T10:00:00",
+      "source": "2026-12-25T10:00:00",
+      "rating": 1,
+      "canRate": true
+    },
+    "optional": [],
+    "nullable": [
+      ".album",
+      ".year",
+      ".plays",
+      ".rating"
+    ]
+  },
+  "OwnSongMenuDto": {
+    "sample": {
+      "hasInfo": true,
+      "hasRadio": true,
+      "canAdd": true,
+      "canKeep": true,
+      "kept": true
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnSourceDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00",
+      "kind": "Device",
+      "name": "2026-12-25T10:00:00",
+      "address": "2026-12-25T10:00:00",
+      "username": "2026-12-25T10:00:00",
+      "folders": [
+        "2026-12-25T10:00:00"
+      ],
+      "needsLogin": true,
+      "scans": true,
+      "scanning": true,
+      "scanned": 1,
+      "scanTotal": 1,
+      "problem": "2026-12-25T10:00:00",
+      "skippedFolders": 1,
+      "hasQueue": true
+    },
+    "optional": [],
+    "nullable": [
+      ".problem"
+    ]
+  },
+  "OwnSourceIdDto": {
+    "sample": {
+      "id": "2026-12-25T10:00:00"
+    },
+    "optional": [],
+    "nullable": []
+  },
+  "OwnSourcesDto": {
+    "sample": {
+      "sources": [
+        {
+          "id": "2026-12-25T10:00:00",
+          "kind": "Device",
+          "name": "2026-12-25T10:00:00",
+          "address": "2026-12-25T10:00:00",
+          "username": "2026-12-25T10:00:00",
+          "folders": [
+            "2026-12-25T10:00:00"
+          ],
+          "needsLogin": true,
+          "scans": true,
+          "scanning": true,
+          "scanned": 1,
+          "scanTotal": 1,
+          "problem": "2026-12-25T10:00:00",
+          "skippedFolders": 1,
+          "hasQueue": true
+        }
+      ],
+      "musicFolders": [
+        "2026-12-25T10:00:00"
+      ]
+    },
+    "optional": [],
+    "nullable": [
+      ".sources.[].problem"
+    ]
   }
 }

@@ -188,6 +188,8 @@ struct Network {
     allowed: AtomicBool,
     /// The server fetches them while a proxy or Secure DNS is set: it knows both.
     relay: Mutex<Option<Client>>,
+    /// Gets the covers of the user's own music, which are nowhere on the web.
+    server: Mutex<Option<Client>>, // fork
 }
 
 pub struct Artwork {
@@ -411,6 +413,15 @@ impl Artwork {
         }
     }
 
+    // fork
+    pub fn set_server(&mut self, server: Client, cx: &mut App) {
+        *self.network.server.lock().unwrap() = Some(server);
+        let mut late = std::mem::take(&mut self.failed);
+        late.extend(std::mem::take(&mut self.deferred));
+        self.ask_again(&late, cx);
+    }
+    // end fork
+
     fn lose(&mut self, image: &RenderImage, cx: &mut App) {
         let of =
             |(key, ready): (&String, &ReadyImage)| (*ready.image == *image).then(|| key.clone());
@@ -585,11 +596,7 @@ pub fn picture(
     let art = art.clone();
     let painter = art.clone();
     let url = url
-        .filter(|url| {
-            ["https://", "http://", "file:"]
-                .iter()
-                .any(|scheme| url.starts_with(scheme))
-        })
+        .filter(|url| crate::fork::cover::loads(url)) // fork
         .map(str::to_owned);
     canvas(
         move |bounds, window, cx| {
@@ -702,6 +709,11 @@ const QUICK: u32 = 1280 * 720;
 const HQ_WIDTH: u32 = 480;
 
 fn rewrite(url: &str, width: u32, height: u32) -> String {
+    // fork
+    if crate::fork::cover::is_own(url) {
+        return crate::fork::cover::sized(url, width.max(height));
+    }
+    // end fork
     let Some((_, remote)) = url.split_once("://") else {
         return url.into();
     };
@@ -757,6 +769,16 @@ fn file_path(uri: &str) -> Option<String> {
 fn fetch(agent: &ureq::Agent, key: &str, worker: usize, network: &Network) -> Fetch {
     let mut deferred = false;
     let result = fetch_image(key, worker, |url| {
+        // fork: one kept on this device is also there without a network
+        if crate::fork::cover::is_own(url) {
+            let server = network.server.lock().unwrap().clone();
+            let answer = server
+                .ok_or(None)
+                .and_then(|it| it.own_cover(url).map_err(Some));
+            deferred = answer.is_err() && !network.allowed.load(Ordering::Acquire);
+            return answer;
+        }
+        // end fork
         if !network.allowed.load(Ordering::Acquire) {
             deferred = true;
             return Err(None);

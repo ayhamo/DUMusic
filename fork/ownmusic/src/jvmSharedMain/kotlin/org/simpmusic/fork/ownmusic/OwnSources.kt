@@ -22,9 +22,11 @@ import kotlinx.coroutines.withContext
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.ScanResult
 import org.simpmusic.fork.sources.SourceException
+import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.SourceLogin
 import org.simpmusic.fork.sources.Sources
 import org.simpmusic.fork.sources.account.SourceAccount
+import org.simpmusic.fork.sources.model.SourceKey
 import java.io.IOException
 
 /** What is known about one of the user's sources. [scanned] counts the files read so far while [scanning]. */
@@ -110,6 +112,9 @@ class OwnSources(
         states.update { old -> old.filterNot { it.account.id == id } }
         changes.update { it + 1 }
     }
+
+    /** Music that is on this device anyway has nothing to keep. */
+    fun canKeep(key: SourceKey): Boolean = states.value.any { it.account.id == key.source && it.account.kind != SourceKind.Device }
 
     /** After the app itself changed what a source lists, such as its playlists. */
     fun listsChanged() = changes.update { it + 1 }

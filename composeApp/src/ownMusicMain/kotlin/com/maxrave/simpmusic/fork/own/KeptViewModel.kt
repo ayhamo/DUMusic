@@ -15,7 +15,6 @@ import org.simpmusic.fork.ownmusic.OwnSources
 import org.simpmusic.fork.ownmusic.kept.KeptList
 import org.simpmusic.fork.ownmusic.kept.KeptMusic
 import org.simpmusic.fork.ownmusic.kept.KeptState
-import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.model.SourceKey
 
 /** What the user keeps on this device, and changing it. */
@@ -29,8 +28,7 @@ class KeptViewModel(
         viewModelScope.launch { own.start() }
     }
 
-    /** Music that is on this device anyway has nothing to keep. */
-    fun canKeep(key: SourceKey): Boolean = own.all.value.any { it.account.id == key.source && it.account.kind != SourceKind.Device }
+    fun canKeep(key: SourceKey): Boolean = own.canKeep(key)
 
     fun keep(list: KeptList) {
         viewModelScope.launch { kept.keep(list) }

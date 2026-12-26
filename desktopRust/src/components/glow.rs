@@ -43,7 +43,7 @@ impl RenderOnce for AmbientGlow {
         let theme = Theme::current(cx);
         let seed = self
             .cover
-            .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
+            .filter(|url| crate::fork::cover::loads(url) && !url.starts_with("file:")) // fork
             .and_then(|url| {
                 self.artwork
                     .update(cx, |art, cx| art.dominant(&url, window, cx))

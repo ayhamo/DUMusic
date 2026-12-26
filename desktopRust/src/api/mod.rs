@@ -473,6 +473,12 @@ impl Client {
             status => Err(ureq::Error::StatusCode(status.as_u16())),
         }
     }
+    // fork
+    /// A cover of the user's own music.
+    pub fn own_cover(&self, url: &str) -> std::result::Result<Response<Body>, ureq::Error> {
+        fork::own::cover(&self.http, url)
+    }
+    // end fork
     pub fn set_downloaded_only(&self, enabled: bool) {
         let _ = self.command.send(Command::DownloadedOnly(enabled));
     }

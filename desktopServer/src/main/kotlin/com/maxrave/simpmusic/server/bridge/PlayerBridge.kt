@@ -30,6 +30,7 @@ import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.fork.QueueUndo // fork
+import com.maxrave.domain.fork.withStationTitles // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.mediaservice.handler.ControlState
@@ -219,7 +220,7 @@ internal class PlayerBridge(
                 }
         }
         scope.launch {
-            combine(handler.nowPlayingState, handler.controlState, handler.queueData, format, LiveStreamRegistry.liveVideoIds) { state, controls, queue, format, liveIds ->
+            combine(handler.nowPlayingState.withStationTitles(), handler.controlState, handler.queueData, format, LiveStreamRegistry.liveVideoIds) { state, controls, queue, format, liveIds -> // fork: withStationTitles
                 playerDto(state, controls, queue, format, liveIds)
             }.collect { _player.value = it }
         }

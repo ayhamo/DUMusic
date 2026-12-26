@@ -51,6 +51,7 @@ import com.maxrave.simpmusic.server.bridge.SettingsPages
 import com.maxrave.simpmusic.server.bridge.fork.QueueTools // fork
 import com.maxrave.simpmusic.server.bridge.fork.Mix // fork
 import com.maxrave.simpmusic.server.bridge.fork.Spotify // fork
+import com.maxrave.simpmusic.server.bridge.fork.Own // fork
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -69,6 +70,8 @@ import com.maxrave.simpmusic.server.route.fork.mixRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.linksRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.spotifyRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.tells // fork
+import com.maxrave.simpmusic.server.route.fork.events // fork
+import com.maxrave.simpmusic.server.route.fork.ownRoutes // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
 import com.maxrave.simpmusic.server.route.page.artistRoutes
@@ -285,6 +288,7 @@ private fun Application.serverRoutes(
     val queueTools = QueueTools(undo, koin.get(), dataStore) // fork
     val mix = Mix(koin.get(), dataStore, koin.get(), songs) // fork
     val spotify = Spotify(koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
+    val own = Own(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get(), koin.get(), dataStore),
@@ -300,6 +304,7 @@ private fun Application.serverRoutes(
             notifications.posted,
             // fork
             // own sources
+            own.events(),
             // own library
             // spotify
             spotify.shown.tells("spotify"),
@@ -314,14 +319,14 @@ private fun Application.serverRoutes(
             // updates
             // end fork
         )
-    val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room, undo) // fork: undo
+    val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room, undo, koin.inject()) // fork: the last two
     routing {
         playbackRoutes(bridge, playlists, localPlaylists)
         albumRoutes(this@serverRoutes, albums, songs, koin.get())
         playlistRoutes(this@serverRoutes, playlists, localPlaylists, songs, koin.get())
         podcastRoutes(this@serverRoutes, podcasts)
         localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages, undo) // fork: undo
-        collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
+        collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore, menus::removeDownload) // fork: the last one
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
         homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository)
         libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository)
@@ -351,6 +356,7 @@ private fun Application.serverRoutes(
         tasteRoutes(taste, analytics, songs, artists, albums, dataStore)
         // fork
         // own sources
+        ownRoutes(own)
         // own library
         // spotify
         spotifyRoutes(spotify, bridge, playlists, localPlaylists)

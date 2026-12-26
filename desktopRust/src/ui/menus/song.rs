@@ -37,10 +37,14 @@ use crate::{
         tip::Tipped,
     },
     icons::Icon,
-    models::{home::Endpoint, track::Track},
+    models::{
+        fork::own::{SongMenu as Offers, is_own}, // fork
+        home::Endpoint,
+        track::Track,
+    },
     t,
     theme::{self, Theme, typography::Role},
-    ui::{nav::Route, play::radio_name, session, songs},
+    ui::{fork, nav::Route, play::radio_name, session, songs}, // fork
 };
 use gpui_kit::*;
 use std::slice::from_ref;
@@ -62,6 +66,8 @@ pub(super) struct SongSheet {
     asked: Asking,
     reading: Task<()>,
     _stored: Subscription,
+    offers: Offers,           // fork
+    reading_offers: Task<()>, // fork
 }
 
 pub(super) fn open(track: &Track, menu: SongMenu, cx: &mut App) {
@@ -101,8 +107,36 @@ impl SongSheet {
             asked: Asking::StopSleeping,
             reading: Task::ready(()),
             _stored: stored,
+            offers: Default::default(),      // fork
+            reading_offers: Task::ready(()), // fork
         }
+        .with_offers(cx) // fork
     }
+
+    // fork
+    fn with_offers(mut self, cx: &mut Context<Self>) -> Self {
+        if is_own(&self.song.video_id) {
+            fork::on_change("own-kept", cx, Self::read_offers);
+            self.read_offers(cx);
+        }
+        self
+    }
+
+    fn read_offers(&mut self, cx: &mut Context<Self>) {
+        let Some(client) = session::client(cx) else {
+            return;
+        };
+        let offers = api::fork::own::song_menu(&client, &self.song.video_id);
+        self.reading_offers = cx.spawn(async move |this, cx| {
+            if let Ok(offers) = offers.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.offers = offers;
+                    cx.notify();
+                });
+            }
+        });
+    }
+    // end fork
 
     /// Reads the song's row again: something here or elsewhere changed it.
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -417,6 +451,7 @@ impl Render for SongSheet {
         let _ = songs::stored(&self.song.video_id, cx);
         let facts = facts(cx);
         let (song, menu) = (&self.song, &self.menu);
+        let own = is_own(&song.video_id); // fork: YouTube's rows are left out for the user's own songs
         let artwork = picture(song.thumbnail.as_deref(), cx).paint("menu-artwork", 4.);
         let act_row = |id: &'static str, symbol, label: &'static str, act: &Option<Act>| {
             act.as_ref()
@@ -455,7 +490,8 @@ impl Render for SongSheet {
                     let _ = this.update(cx, |this, cx| this.like(cx));
                 }
             }))
-            .children(menu.disliked.map(|disliked| {
+            .children(menu.disliked.filter(|_| !own).map(|disliked| {
+                // fork
                 let (symbol, label) = if self.disliking {
                     (Icon::ThumbDownOutline, t!(disliking))
                 } else if disliked {
@@ -467,7 +503,13 @@ impl Render for SongSheet {
                     .disabled(self.disliking)
                     .on_click(cx.listener(move |this, _, _, cx| this.dislike(disliked, cx)))
             }))
-            .child(self.download_row(cx))
+            // fork
+            .children(if own {
+                fork::own::keep_row(song, self.offers, cx)
+            } else {
+                Some(self.download_row(cx))
+            })
+            // end fork
             .child(
                 SheetRow::new(
                     "menu-add-to-playlist",
@@ -503,7 +545,9 @@ impl Render for SongSheet {
                 )),
             )
             .child(self.album_row(cx))
-            .child(
+            .children(fork::own::rows(&song.video_id, self.offers, self.me)) // fork
+            .children((!own || self.offers.has_radio).then(|| {
+                // fork
                 SheetRow::new("menu-radio", Icon::Sensors, t!(start_radio)).on_click(cx.listener(
                     |this, _, _, cx| {
                         if let Some(client) = client(cx) {
@@ -519,8 +563,8 @@ impl Render for SongSheet {
                         }
                         this.me.close(cx);
                     },
-                )),
-            )
+                ))
+            }))
             .children(menu.now_playing.then(|| {
                 SheetRow::new("menu-lyrics-sources", Icon::Lyrics, t!(lyrics_sources))
                     .on_click(|_, _, cx| lyrics::sources(cx))
@@ -555,11 +599,12 @@ impl Render for SongSheet {
                 SheetRow::new("menu-block", Icon::Block, t!(block_song_or_artist))
                     .on_click(cx.listener(|this, _, _, cx| block::open(this.song.clone(), cx))),
             ))
-            .child(
+            .children((!own).then(|| {
+                // fork
                 SheetRow::new("menu-share", Icon::Share, t!(share)).on_click(cx.listener(
                     |this, _, _, cx| share(ShareKind::Song.link(&this.song.video_id), cx),
-                )),
-            )
+                ))
+            }))
             .child(Tipped::new(
                 "menu_share_image",
                 share_image(
