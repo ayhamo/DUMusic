@@ -286,3 +286,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `core/` `domain/.../DownloadHandler.kt`, `media/media3/.../DownloadUtils.kt`, `androidApp/.../MainActivity.kt` | Downloads a force stop left unfinished stood still until another download started |
 | `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt` | "Skip silence" was saved but never reached the player. Off in a Listen Together room |
 | `composeApp/.../SearchViewModel.kt`, `SearchScreen.kt` | A slow old search replaced a newer one, another filter showed old results, no connection said "No results found", and Retry forgot the filter (uses `fork/LatestRequest.kt`) |
+| `composeApp/.../ui/screen/MiniPlayer.kt` | A cancelled swipe changed the song, swipe limits were in pixels, the row went against the finger from right to left, and the spinner didn't take the pause tap |
