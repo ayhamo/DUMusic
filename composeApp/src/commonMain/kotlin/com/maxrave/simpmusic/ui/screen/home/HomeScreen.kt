@@ -21,6 +21,7 @@ package com.maxrave.simpmusic.ui.screen.home
 
 import com.maxrave.simpmusic.fork.home.HomeOffline // fork
 import com.maxrave.simpmusic.fork.home.HomeParts // fork
+import com.maxrave.simpmusic.fork.home.songRowHeight // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
 import com.maxrave.ktorext.getEngine
@@ -1468,7 +1469,7 @@ fun SongRowsShelf(
             // Rows of 64dp; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
             modifier =
                 Modifier
-                    .height((if (compact) 56.dp else 64.dp) * rows)
+                    .height(songRowHeight(least = if (compact) 56.dp else 64.dp) * rows) // fork: grows with the text size
                     .mouseDragScroll(lazyListState, snapperFlingBehavior),
             state = lazyListState,
             flingBehavior = snapperFlingBehavior,

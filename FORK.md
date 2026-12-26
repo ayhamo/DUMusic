@@ -291,3 +291,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `composeApp/.../App.kt`, `androidApp/.../AndroidManifest.xml` | `/embed/` and `/v/` links opened the app and nothing happened; `/live/` was not taken (`fork/links/VideoLink.kt`) |
 | `composeApp/.../ArtistScreen.kt`, `ArtistViewModel.kt` | Shuffle and Radio only said "Error" for artists YouTube gives none |
 | `composeApp/.../SongSelectionViewModel.kt`, `strings.xml` | Adding or removing several songs stopped when the page was left, and said it was done even if some failed (`fork/Worked.kt`) |
+| `composeApp/.../HomeScreen.kt` | Song rows had one height at every text size, so large text was cut (`fork/home/SongRowHeight.kt`) |
