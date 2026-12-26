@@ -21,6 +21,7 @@ package com.maxrave.media3.exoplayer
 
 import com.maxrave.media3.fork.DamagedSongs // fork
 import com.maxrave.media3.fork.HeadphonesGone // fork
+import com.maxrave.media3.fork.isOnline // fork
 import com.maxrave.media3.fork.isUnreadable // fork
 import com.maxrave.media3.fork.own.undecodable // fork
 import com.maxrave.media3.fork.own.soundCannotBeDecoded // fork
@@ -2041,15 +2042,7 @@ internal class CrossfadeExoPlayerAdapter(
                     // LiveStreamDetectedException while nobody was listening), so it is dropped and
                     // the track is built afresh, which now gives it an HLS source.
                     val cachedPlayerEntry =
-                        precachedPlayers.remove(videoId)?.let { cached ->
-                            cached.retryListener?.let { cached.player.removeListener(it) }
-                            if (cached.player.playerError == null) {
-                                cached
-                            } else {
-                                cached.player.release()
-                                null
-                            }
-                        }
+                        takePrecached(videoId) // fork: shared with the crossfade
                     val player: ExoPlayer
                     val playerFilter: CrossfadeFilterAudioProcessor?
                     if (cachedPlayerEntry?.player != null) {
@@ -2623,9 +2616,7 @@ internal class CrossfadeExoPlayerAdapter(
 
                 // Get or create secondary player
                 val cachedPlayerEntry =
-                    precachedPlayers.remove(nextVideoId)?.also { cached ->
-                        cached.retryListener?.let { cached.player.removeListener(it) }
-                    }
+                    takePrecached(nextVideoId) // fork: was taken even when it had failed, and the fade went into silence
                 val nextPlayer: ExoPlayer
                 val nextFilter: CrossfadeFilterAudioProcessor?
                 if (cachedPlayerEntry?.player != null) {
@@ -3412,6 +3403,8 @@ internal class CrossfadeExoPlayerAdapter(
     }
 
     companion object {
+        private const val PRECACHE_RETRY_WAIT_MS = 5_000L // fork
+
         /** How often, and how long apart, a start without focus asks for it again. */
         private const val FOCUS_RETRY_ATTEMPTS = 5
         private const val FOCUS_RETRY_DELAY_MS = 1_000L
@@ -3649,7 +3642,7 @@ internal class CrossfadeExoPlayerAdapter(
                                     val speed = player.playbackParameters.speed.coerceAtLeast(0.1f) // fork: was internalPlaybackSpeed
                                     val timeRemaining = ((dur - pos) / speed).toLong()
                                     val nextVideoId = playlist.getOrNull(getNextMediaItemIndex())?.mediaId
-                                    val isPrecached = nextVideoId != null && precachedPlayers.containsKey(nextVideoId)
+                                    val isPrecached = nextVideoId != null && precachedPlayers[nextVideoId]?.let { it.player.playerError == null } == true // fork: one that failed is not
                                     // If next track is precached, trigger at exactly crossfadeDurationMs.
                                     // If NOT precached, trigger 3s earlier to allow preparation time.
                                     val preparationBufferMs = if (isPrecached) 0L else 3000L
@@ -3785,6 +3778,17 @@ internal class CrossfadeExoPlayerAdapter(
             }
     }
 
+    // fork
+    /** The player prepared for [videoId], no longer retried by itself. One that failed is released, and there is none. */
+    private fun takePrecached(videoId: String): PrecachedPlayer? {
+        val cached = precachedPlayers.remove(videoId) ?: return null
+        cached.retryListener?.let { cached.player.removeListener(it) }
+        if (cached.player.playerError == null) return cached
+        cached.player.release()
+        return null
+    }
+    // end fork
+
     private fun cancelPrecaching() {
         precacheJob?.cancel()
         precacheJob = null
@@ -3808,11 +3812,14 @@ internal class CrossfadeExoPlayerAdapter(
                 if (isOwnSong(videoId) || attempts >= maxRetryCount) return // fork
                 if (precachedPlayers[videoId]?.player !== player) return
                 val fetchAgain = damaged.mayFetchAgain(videoId, error) // fork
-                if (!fetchAgain && !error.isRetryableSourceError()) return // fork
+                if (!fetchAgain && !error.isRetryableSourceError() && !error.isConnectionError()) return // fork
                 attempts++
                 Logger.w(TAG, "Precache source error (attempt $attempts/$maxRetryCount) for $videoId: ${error.errorCodeName}")
                 coroutineScope.launch {
                     try {
+                        // fork: a lost connection needs a moment, and there is time before this song's turn
+                        if (error.isConnectionError()) delay(PRECACHE_RETRY_WAIT_MS * attempts) // fork
+                        if (precachedPlayers[videoId]?.player !== player) return@launch // fork
                         dropAndBlame(videoId, error, fetchAgain) // fork
                         streamRepository.invalidateFormat(videoId)
                         streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
@@ -3827,7 +3834,7 @@ internal class CrossfadeExoPlayerAdapter(
         }
 
     // fork
-    /** Before a new try: drops bytes that can't be played, and leaves out the way they came from unless only the cache was at fault. */
+    /** Before a new try: drops bytes that can't be played, and leaves out the way they came from unless the cache or the missing connection was at fault. */
     private suspend fun dropAndBlame(
         videoId: String,
         error: PlaybackException,
@@ -3835,7 +3842,8 @@ internal class CrossfadeExoPlayerAdapter(
     ) {
         val wasWhole = isUnreadable(error.errorCode) && damaged.drop(videoId, downloadToo = fetchAgain)
         val cacheOnly = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND || (wasWhole && fetchAgain)
-        if (!cacheOnly) ForkWays.failed(videoId)
+        val offline = error.isConnectionError() && !context.isOnline()
+        if (!cacheOnly && !offline) ForkWays.failed(videoId)
     }
     // end fork
 
