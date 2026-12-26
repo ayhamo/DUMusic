@@ -8,6 +8,7 @@
 //! What the server says about our parts.
 
 // own sources
+pub mod own;
 // own library
 // spotify
 // canvas

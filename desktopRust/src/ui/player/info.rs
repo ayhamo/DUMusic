@@ -28,6 +28,7 @@ use crate::{
         sheet::Sheet,
         song_info::{SaveDialog, SongFact},
     },
+    models::fork::own::is_own, // fork
     models::now_playing::{Genre, SongDetails},
     t,
     theme::{self, Theme},
@@ -268,6 +269,8 @@ impl Render for Facts {
             "https://music.youtube.com/watch?v={}",
             player.video_id.clone().unwrap_or_default()
         );
+        // fork: there is no page of a song of one's own
+        let own = player.video_id.as_deref().is_some_and(is_own);
         let sheet = self.sheet.clone();
         let title = player.title.clone();
         let done = self.now.clone();
@@ -321,7 +324,7 @@ impl Render for Facts {
                     .filter(|_| known)
                     .map_or_else(|| t!(no_description).into(), SharedString::from),
             ))
-            .child(SongFact::link(t!(youtube_url), address))
+            .children((!own).then(|| SongFact::link(t!(youtube_url), address))) // fork
             .child(
                 div().py(px(10.)).child(
                     Button::new(

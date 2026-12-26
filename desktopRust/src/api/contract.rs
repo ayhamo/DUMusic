@@ -304,6 +304,15 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "StoredSongDto" => super::songs::Row,
         "CanvasDto" => super::video::Canvas,
         "VideoStateDto" => super::video::State,
+        "OwnSourcesDto" => models::fork::own::Sources, // fork
+        "OwnCheckDto" => models::fork::own::Check, // fork
+        "OwnAddingDto" => models::fork::own::Adding, // fork
+        "OwnKeptDto" => models::fork::own::Kept, // fork
+        "OwnSongMenuDto" => models::fork::own::SongMenu, // fork
+        "OwnSongInfoDto" => models::fork::own::SongInfo, // fork
+        "OwnPlaylistChoiceDto" => models::fork::own::Playlist, // fork
+        "OwnPlaylistAddedDto" => models::fork::own::Added, // fork
+        "OwnContinueDto" => models::fork::own::Elsewhere, // fork
     }
 }
 

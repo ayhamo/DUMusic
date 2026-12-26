@@ -308,7 +308,7 @@ private fun Application.serverRoutes(
         playlistRoutes(this@serverRoutes, playlists, localPlaylists, songs, koin.get())
         podcastRoutes(this@serverRoutes, podcasts)
         localRoutes(this@serverRoutes, localPlaylists, songs, koin.get(), koin.get(), dataStore, laterMessages)
-        collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore)
+        collectionRoutes(this@serverRoutes, songs, artists, albums, analytics, koin.get(), dataStore, menus::removeDownload) // fork: the last one
         artistRoutes(artists, songs, analytics, koin.get(), dataStore)
         homeRoutes(duties.opened, home, dataStore, koin.get(), accountRepository)
         libraryRoutes(common, songs, albums, artists, podcasts, playlists, localPlaylists, analytics, room, dataStore, accountRepository)

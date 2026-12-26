@@ -9,6 +9,7 @@
 
 mod settings;
 // own sources
+pub(crate) mod own;
 // own library
 // spotify
 // canvas

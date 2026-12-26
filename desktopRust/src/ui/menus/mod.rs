@@ -226,7 +226,8 @@ pub(crate) fn install(cx: &mut App) -> Entity<Host> {
 }
 
 /// What stands in a sheet, and what its sheet is like where that is not the usual one.
-trait Menu: Render + Sized {
+pub(in crate::ui) trait Menu: Render + Sized {
+    // fork: our sheets are menus too, so what they need is seen in ui
     fn dress(&self, sheet: Sheet, _: &App) -> Sheet {
         sheet
     }
@@ -251,10 +252,11 @@ struct Layer {
 
 /// The sheet a menu stands in.
 #[derive(Clone, Copy, PartialEq)]
-struct Me(usize);
+pub(in crate::ui) struct Me(usize); // fork
 
 impl Me {
-    fn close(self, cx: &mut App) {
+    pub(in crate::ui) fn close(self, cx: &mut App) {
+        // fork
         host(cx).update(cx, |host, cx| host.close(self, None, cx));
     }
     fn close_then(self, then: Act, cx: &mut App) {
@@ -382,7 +384,7 @@ impl Render for Host {
 }
 
 /// Puts a sheet on top, in the colours the page under it calls for.
-fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
+pub(in crate::ui) fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
     let over_dark = theme::pressed_over_dark(cx);
     host(cx).update(cx, |host, cx| host.show(over_dark, cx, build));
 }
@@ -428,7 +430,8 @@ fn leave(route: Route, on_leave: Option<Act>, window: &mut Window, cx: &mut App)
     }
 }
 
-fn client(cx: &mut App) -> Option<Client> {
+pub(in crate::ui) fn client(cx: &mut App) -> Option<Client> {
+    // fork
     let client = session::client(cx);
     if client.is_none() {
         session::toast(t!(unavailable), cx);
@@ -448,7 +451,8 @@ fn answer<T: 'static>(request: Request<T>, cx: &mut App, done: impl FnOnce(T, &m
     .detach();
 }
 
-fn post(
+pub(in crate::ui) fn post(
+    // fork
     request: impl FnOnce(&Client) -> Request<()>,
     cx: &mut App,
     done: impl FnOnce(&mut App) + 'static,
@@ -456,7 +460,7 @@ fn post(
     post_for(request, cx, |(), cx| done(cx));
 }
 
-fn post_for<T: 'static>(
+pub(in crate::ui) fn post_for<T: 'static>(
     request: impl FnOnce(&Client) -> Request<T>,
     cx: &mut App,
     done: impl FnOnce(T, &mut App) + 'static,
@@ -507,6 +511,7 @@ fn share_image(
 }
 
 /// EndOfModalBottomSheet, without a navigation bar to clear.
-fn end() -> Div {
+pub(in crate::ui) fn end() -> Div {
+    // fork
     div().w_full().h(px(8.)).flex_shrink_0()
 }

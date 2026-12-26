@@ -8,6 +8,7 @@
 //! What our parts are drawn with, and SimpMusic has not.
 
 // own sources
+pub mod own;
 // own library
 // spotify
 // canvas
