@@ -11,12 +11,14 @@ mod settings;
 // own sources
 // own library
 // spotify
+pub mod spotify;
 // canvas
 // mix
 // queue
 // addons
 // lyrics
 // links
+pub(crate) mod links;
 // updates
 
 use super::session;
@@ -30,26 +32,48 @@ pub enum Page {
     // own sources
     // own library
     // spotify
+    SpotifyLists,
+    /// `link` when `id` is the address of a public list.
+    SpotifyList {
+        id: String,
+        name: String,
+        link: bool,
+    },
+    SpotifyHistory,
+    SpotifySync,
     // canvas
     // mix
     // queue
     // addons
     // lyrics
     // links
+    /// The address of a song, album, artist or list at Spotify or Apple Music.
+    MusicLink(String),
     // updates
 }
 
-pub(super) fn build(page: &Page, _window: &mut Window, _cx: &mut App) -> Option<AnyView> {
-    match *page {
+pub(super) fn build(page: &Page, _window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    match page {
         // own sources
         // own library
         // spotify
+        Page::SpotifyLists => Some(cx.new(spotify::SpotifyLists::new).into()),
+        Page::SpotifyList { id, name, link } => {
+            let (id, name, link) = (id.clone(), name.clone(), *link);
+            Some(
+                cx.new(|cx| spotify::SpotifyList::new(id, name, link, cx))
+                    .into(),
+            )
+        }
+        Page::SpotifyHistory => Some(cx.new(spotify::SpotifyHistory::new).into()),
+        Page::SpotifySync => Some(cx.new(spotify::SpotifySync::new).into()),
         // canvas
         // mix
         // queue
         // addons
         // lyrics
         // links
+        Page::MusicLink(address) => links::page_for(address, cx),
         // updates
     }
 }

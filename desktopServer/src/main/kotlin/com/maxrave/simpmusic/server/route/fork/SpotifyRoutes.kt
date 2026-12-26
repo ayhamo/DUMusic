@@ -34,8 +34,12 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 internal fun Route.spotifyRoutes(
     spotify: Spotify,
@@ -84,9 +88,18 @@ internal fun ApplicationCall.text(name: String): String = request.queryParameter
 /** A line for each value, until the page that reads them closes. */
 private suspend inline fun <reified T> ApplicationCall.respondLines(values: Flow<T>) =
     respondTextWriter(ndjson) {
-        values.collect { value ->
-            write(serverJson.encodeToString(value))
+        merge(values.map { serverJson.encodeToString(it) }, stillHere).collect { line ->
+            write(line)
             write("\n")
             flush()
+        }
+    }
+
+/** Empty lines. The app closes a request it no longer reads only when the next line comes. */
+private val stillHere: Flow<String> =
+    flow {
+        while (true) {
+            delay(5_000)
+            emit("")
         }
     }

@@ -336,6 +336,12 @@ impl SheetSearchField {
         self.0.focused = Some(Rc::new(focused));
         self
     }
+    // fork
+    pub fn on_submit(mut self, submit: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.0.submit = Some(Rc::new(submit));
+        self
+    }
+    // end fork
 }
 impl RenderOnce for SheetSearchField {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {

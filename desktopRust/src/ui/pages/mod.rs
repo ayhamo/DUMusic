@@ -80,7 +80,8 @@ pub(crate) fn notifications_changed(cx: &mut App) {
 }
 
 /// What stands where a page has nothing yet: the spinner, or why there will be nothing.
-fn waiting(id: &'static str, cx: &App) -> AnyElement {
+// fork
+pub(super) fn waiting(id: &'static str, cx: &App) -> AnyElement {
     if let Some(reason) = cx.global::<Session>().stopped {
         return ServerStopped(reason).into_any_element();
     }
@@ -94,10 +95,11 @@ fn waiting(id: &'static str, cx: &App) -> AnyElement {
 }
 
 /// A TopAppBar's height, and so of the empty row a page starts with under one that floats.
-const BAR: f32 = 64.;
+pub(super) const BAR: f32 = 64.; // fork
 
 /// How far a page has gone up under its bar, or out of reach once its first row has: the glow leaves then.
-fn scrolled(list: &ListState) -> Pixels {
+// fork
+pub(super) fn scrolled(list: &ListState) -> Pixels {
     let top = list.logical_scroll_top();
     match top.item_ix {
         0 => top.offset_in_item,
@@ -132,12 +134,14 @@ fn relist<T>(
 }
 
 /// The credit every page ends with.
-fn end_of_page() -> EndOfPage {
+// fork
+pub(super) fn end_of_page() -> EndOfPage {
     EndOfPage::with_credit(i18n::year(), env!("SIMPMUSIC_VERSION"))
 }
 
 /// A page's scrollbar, clear of its bar and of the player over it.
-fn scrollbar(id: &'static str, top: f32, list: &ListState) -> Div {
+// fork
+pub(super) fn scrollbar(id: &'static str, top: f32, list: &ListState) -> Div {
     div()
         .absolute()
         .top(px(top))

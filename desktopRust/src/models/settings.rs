@@ -154,6 +154,8 @@ pub mod keys {
         // own sources
         // own library
         // spotify
+        SPOTIFY_PLAYLISTS: Switch = "fork_spotify_playlists",
+        SPOTIFY_MIXES: Switch = "fork_spotify_mixes",
         // canvas
         // mix
         // queue

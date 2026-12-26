@@ -108,6 +108,7 @@ pub struct LibraryPage {
     asking: HashMap<Asked, Task<()>>,
     removing: Task<()>,
     keeping: Task<()>,
+    spotify: Entity<crate::ui::fork::spotify::SpotifyChip>, // fork
     _changes: [Subscription; 3],
 }
 
@@ -179,6 +180,7 @@ impl LibraryPage {
             asking: HashMap::new(),
             removing: Task::ready(()),
             keeping: Task::ready(()),
+            spotify: cx.new(crate::ui::fork::spotify::SpotifyChip::new), // fork
             _changes: changes,
         };
         page.count_tab(cx);
@@ -409,6 +411,7 @@ impl LibraryPage {
                     }
                 }),
         );
+        let chips = chips.child(self.spotify.clone()); // fork
         div()
             .absolute()
             .top_0()

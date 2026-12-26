@@ -387,6 +387,10 @@ impl Client {
                     .lines()
                     .map_while(Result::ok)
                 {
+                    // fork: a line that says nothing also shows whether anyone still listens
+                    if reply.strong_count() == 0 {
+                        return;
+                    }
                     if let Ok(value) = serde_json::from_str(&line)
                         && !send(Some(value))
                     {

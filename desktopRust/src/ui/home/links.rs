@@ -236,7 +236,11 @@ pub(crate) fn external(link: &str, tracking: bool, signed_in: bool, cx: &mut App
         Some("lastfm") => pages::lastfm_callback(&link, cx),
         Some("discord") => pages::discord_callback(&link, cx),
         Some("librefm") => pages::librefm_callback(&link, cx),
-        _ => navigate(place(&link, tracking, signed_in), cx),
+        // fork
+        _ => crate::ui::fork::links::open_or(&link.clone(), cx, move |cx| {
+            navigate(place(&link, tracking, signed_in), cx)
+        }),
+        // end fork
     }
 }
 
