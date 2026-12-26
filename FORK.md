@@ -287,3 +287,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `core/` `data/.../PlaylistRepositoryImpl.kt` | When a later page of the library's playlists failed, the first ones replaced the offline list. A page token YouTube repeats loaded forever |
 | `core/` `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | With shuffle on, Endless queue added its radio whenever a song from the end of the playlist played (`fork/QueueEnd.kt`) |
 | `core/` `media/.../CrossfadeExoPlayerAdapter.kt`, `MpvPlayerAdapter.kt`, `domain/.../MediaPlayerInterface.kt`, `data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | A saved playback speed stayed on in a Listen Together room, and the device drifted from the others |
+| `core/` `data/.../LocalDataSource.kt` | The search in a local playlist told large from small letters outside A to Z, as in "él" and "Él" (`fork/SearchSpellings.kt`) |
