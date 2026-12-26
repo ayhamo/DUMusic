@@ -20,12 +20,9 @@
 package com.maxrave.simpmusic.server.route.player
 
 import com.maxrave.domain.data.model.canvas.CanvasResult
-import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ArtistRepository
-import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.SongRepository
-import com.maxrave.domain.utils.Resource
+import com.maxrave.simpmusic.server.bridge.fork.CanvasBridge // fork
 import com.maxrave.simpmusic.server.http.HttpFailure
 import com.maxrave.simpmusic.server.http.decodeBody
 import com.maxrave.simpmusic.server.http.listId
@@ -53,7 +50,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -67,9 +63,9 @@ internal data class VideoSizeDto(val watch: String, val width: Int, val height: 
 @Serializable
 internal data class VideoCloseDto(val watch: String)
 
-/** [picture] is set for a canvas that does not move, [still] is what stands in until a moving one plays. */
+/** [clip] is another for every other canvas (fork). [picture] is set for a canvas that does not move, [still] is what stands in until a moving one plays. */
 @Serializable
-internal data class CanvasDto(val isVideo: Boolean, val isAnimatedArtwork: Boolean, val picture: String?, val still: String?)
+internal data class CanvasDto(val isVideo: Boolean, val isAnimatedArtwork: Boolean, val picture: String?, val still: String?, val clip: String)
 
 @Serializable
 internal data class ArtistMotionDto(val hasVideo: Boolean)
@@ -79,8 +75,7 @@ internal fun Route.videoRoutes(
     player: MpvPlayerAdapter,
     songs: SongRepository,
     artists: ArtistRepository,
-    lyricsCanvas: LyricsCanvasRepository,
-    dataStore: DataStoreManager,
+    canvas: CanvasBridge, // fork
 ) {
     val watches = ConcurrentHashMap<String, VideoWatch>()
     val watchers = MutableStateFlow(0)
@@ -102,7 +97,7 @@ internal fun Route.videoRoutes(
             val clip =
                 when (query["source"]) {
                     "player" -> null
-                    "canvas" -> songs.getSongById(call.listId()).first()?.canvasUrl ?: throw noVideo()
+                    "canvas" -> canvas.canvasOf(call.listId())?.canvasUrl ?: songs.getSongById(call.listId()).first()?.canvasUrl ?: throw noVideo() // fork
                     "artist" -> artists.getArtistMotion(call.listId())?.let { it.wideVideoUrl ?: it.squareVideoUrl } ?: throw noVideo()
                     else -> throw HttpFailure(HttpStatusCode.BadRequest, "Unknown source")
                 }
@@ -131,23 +126,8 @@ internal fun Route.videoRoutes(
     }
     postCommand("/video/close") { body -> watches[body.decodeBody<VideoCloseDto>().watch]?.showing?.cancel() }
 
-    // SharedViewModel.getCanvas. The address of a moving one stays here: GET /video/frames finds it in the song's row.
-    get("/canvas") {
-        val id = call.listId()
-        val animatedArtwork = dataStore.amAnimatedArtwork.first() == TRUE
-        val spotify = dataStore.spotifyCanvas.first() == TRUE
-        val song = songs.getSongById(id).first()
-        val seconds = song?.durationSeconds?.takeIf { it > 0 } ?: call.request.queryParameters["seconds"]?.toIntOrNull() ?: 0
-        val found =
-            (if (animatedArtwork) lyricsCanvas.getAMAnimatedArtwork(id).lastOrNull().found() else null)
-                ?: (if (spotify) lyricsCanvas.getCanvas(dataStore, id, seconds).lastOrNull().found() else null)
-        if (found != null) {
-            if (found.isVideo) lyricsCanvas.updateCanvasUrl(id, found.canvasUrl)
-            found.canvasThumbUrl?.let { lyricsCanvas.updateCanvasThumbUrl(id, it) }
-        }
-        val remembered = song?.canvasUrl?.takeIf { animatedArtwork || spotify }?.let { CanvasResult(it.isVideoUrl(), it, song.canvasThumbUrl) }
-        call.respondJson((found ?: remembered)?.toDto())
-    }
+    // SharedViewModel.getCanvas. The address of a moving one stays here: GET /video/frames asks for it again.
+    get("/canvas") { call.respondJson(canvas.canvasOf(call.listId())?.toDto()) } // fork: found by CanvasBridge
     // Asked after GET /artist/logo, whose one request to the catalog brings both.
     get("/artist/motion") {
         val motion = artists.getArtistMotion(call.listId())
@@ -162,14 +142,11 @@ private fun videoSize(width: Int, height: Int): VideoSize {
     return VideoSize(width, height)
 }
 
-private fun Resource<CanvasResult>?.found(): CanvasResult? = this?.data?.takeIf { this is Resource.Success }
-
-private fun String.isVideoUrl() = contains(".mp4") || contains(".m3u8")
-
 private fun CanvasResult.toDto() =
     CanvasDto(
         isVideo = isVideo,
         isAnimatedArtwork = canvasUrl.contains(".m3u8"),
         picture = canvasUrl.takeUnless { isVideo },
         still = canvasThumbUrl,
+        clip = canvasUrl.hashCode().toString(), // fork
     )

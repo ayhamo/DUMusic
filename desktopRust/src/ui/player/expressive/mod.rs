@@ -341,6 +341,7 @@ fn controls(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> AnyElement {
         playing: player.is_playing,
         moving: handover.is_some(),
         disabled: player.is_live || state.timeline.duration_ms <= 0,
+        best_part: crate::ui::fork::canvas::best_part(cx), // fork
         on_scrub: Rc::new(move |value, _, cx| {
             scrubbed.update(cx, |now, cx| now.scrub(value, cx));
         }),
@@ -356,6 +357,7 @@ fn controls(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> AnyElement {
             covers,
             light,
         ),
+        best_part: crate::ui::fork::canvas::best_part(cx), // fork
     };
     let transport = Transport {
         shuffle: player.is_shuffle,

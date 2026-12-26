@@ -17,6 +17,7 @@
  * hosting service or app store.
  */
 
+use super::fork::canvas::BestPart; // fork
 use super::{
     crossfade_label::CrossfadeLabel, handover::halo, icon_button::IconButton, progress::Progress,
     slider::Slider, text::Text,
@@ -56,6 +57,7 @@ pub struct SeekBar {
     pub elapsed: SharedString,
     pub length: SharedString,
     pub crossfade: CrossfadeLabel,
+    pub best_part: BestPart, // fork
     pub on_scrub: Slide,
     pub on_seek: Slide,
 }
@@ -129,7 +131,8 @@ impl RenderOnce for SeekBar {
                     .children((self.glow > 0.).then(|| {
                         layer(1.).child(halo(self.fraction, self.glow, TRACK, self.light))
                     }))
-                    .child(layer(1.).child(slider)),
+                    .child(layer(1.).child(slider))
+                    .children(self.best_part.dot(inner, 4., white())), // fork
             )
             .child(
                 div()
@@ -138,6 +141,7 @@ impl RenderOnce for SeekBar {
                     .items_center()
                     .child(time(self.elapsed, TextAlign::Left))
                     .child(self.crossfade)
+                    .children(self.best_part.button(Role::BodyMedium, None)) // fork
                     .child(time(self.length, TextAlign::Right)),
             )
     }

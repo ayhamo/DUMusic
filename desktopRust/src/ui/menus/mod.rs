@@ -73,6 +73,8 @@ pub struct SongMenu {
     pub queue_position: Option<usize>,
     pub disliked: Option<bool>,
     pub on_leave: Option<Act>,
+    pub canvas: Option<Act>,    // fork
+    pub best_part: Option<Act>, // fork
 }
 pub fn song(track: &Track, menu: SongMenu, _: &mut Window, cx: &mut App) {
     song::open(track, menu, cx);

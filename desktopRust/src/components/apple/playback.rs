@@ -18,6 +18,7 @@
  */
 
 use super::Round;
+use crate::components::fork::canvas::BestPart; // fork
 use crate::{
     components::{
         crossfade::{crossfade, stacked},
@@ -54,6 +55,7 @@ pub struct ThinSeekBar {
     pub moving: bool,
     pub light: Hsla,
     pub disabled: bool,
+    pub best_part: BestPart, // fork
     pub on_scrub: Slide,
     pub on_seek: Slide,
 }
@@ -113,6 +115,7 @@ impl RenderOnce for ThinSeekBar {
             .children((self.glow > 0.).then(|| halo(self.fraction, self.glow, track, self.light)))
             .child(bar)
             .child(div().absolute().inset_0().child(slider))
+            .children(self.best_part.dot(self.width, 0., white())) // fork
     }
 }
 
@@ -125,11 +128,13 @@ pub struct Times {
     pub quality: Option<SharedString>,
     pub crossfading: bool,
     pub crossfade: CrossfadeLabel,
+    pub best_part: BestPart, // fork
 }
 
 impl RenderOnce for Times {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let shows_quality = !self.crossfading && self.quality.is_some();
+        let shows_quality = shows_quality && self.best_part.skip.is_none(); // fork
         let shown = line_swap("apple-quality-shown", shows_quality, window, cx);
         let height = Role::BodyMedium
             .resolve(&Theme::current(cx), None, None)
@@ -152,6 +157,8 @@ impl RenderOnce for Times {
                 .justify_center()
         };
         let ink = white().opacity(0.45);
+        let active = Some(white().opacity(0.92)); // fork
+        let best_part = self.best_part.button(Role::BodyMedium, active); // fork
         let figures = crossfade("apple-quality", self.quality, 300, window, cx);
         let quality = (shown > 0.).then(|| {
             center()
@@ -186,6 +193,7 @@ impl RenderOnce for Times {
             )
             .children(quality)
             .child(center().child(self.crossfade))
+            .children(best_part.map(|button| center().child(button))) // fork
     }
 }
 

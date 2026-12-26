@@ -72,8 +72,12 @@ pub struct Canvas {
     pub picture: Option<String>,
     /// What stands in for a clip until it plays.
     pub still: Option<String>,
+    /// Another one for another clip of the same song.
+    #[serde(default)] // fork
+    pub clip: String, // fork
 }
 
-pub fn canvas(client: &Client, id: &str, seconds: i64) -> Request<Option<Canvas>> {
-    client.get("/canvas", &[("id", id), ("seconds", &seconds.to_string())])
+// fork: the server knows the length itself
+pub fn canvas(client: &Client, id: &str) -> Request<Option<Canvas>> {
+    client.get("/canvas", &[("id", id)])
 }

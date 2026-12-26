@@ -56,6 +56,12 @@ pub struct Stage {
 
 impl Stage {
     pub fn new(now: Entity<NowPlaying>, cx: &mut Context<Self>) -> Self {
+        // fork
+        crate::ui::fork::on_change("canvas", cx, |stage: &mut Self, cx| {
+            stage.asked = false;
+            stage.look_up(cx);
+        });
+        // end fork
         Self {
             _changes: [
                 cx.observe(&now, |stage: &mut Self, _, cx| stage.follow(cx)),
@@ -146,14 +152,19 @@ impl Stage {
             return;
         };
         self.asked = true;
-        let request = api::video::canvas(&client.patient(), &id, length / 1000);
+        let request = api::video::canvas(&client.patient(), &id); // fork
         self.lookup = Some(cx.spawn(async move |weak, cx| {
-            let Ok(Some(canvas)) = request.await else {
+            let Ok(canvas) = request.await else {
+                // fork: it may also be gone
                 return;
             };
             let _ = weak.update(cx, |stage, cx| {
-                stage.canvas = Some(canvas);
-                stage.settle(cx);
+                // fork
+                if stage.canvas != canvas {
+                    stage.canvas = canvas;
+                    stage.settle(cx);
+                }
+                // end fork
             });
         }));
     }

@@ -18,6 +18,7 @@ const ALL: &[Group] = &[
     // own sources
     super::own::group,
     // canvas
+    super::canvas::group,
     // spotify
     super::spotify::group,
 ];

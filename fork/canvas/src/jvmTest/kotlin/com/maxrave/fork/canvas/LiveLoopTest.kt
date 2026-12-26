@@ -9,25 +9,15 @@ package com.maxrave.fork.canvas
 
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 
 /** Asks the real YouTube, so it only runs with -PliveCanvas. The loops are left in the folder named by LOOP_OUT. */
 class LiveLoopTest {
-    private object Reader : PictureReader {
-        override fun picture(bytes: ByteArray): GreyPicture? {
-            val image = ImageIO.read(bytes.inputStream()) ?: return null
-            return GreyPicture(image.width, image.height, IntArray(image.width * image.height) { brightness(image.getRGB(it % image.width, it / image.width)) })
-        }
-
-        override fun frames(file: File): List<IntArray> = emptyList()
-    }
-
     @Test
     fun realSongsGetALoop() {
         if (System.getProperty("liveCanvas") != "true") return
-        val loops = desktopVideoLoops(File(System.getenv("LOOP_OUT") ?: "/out/loops"), Reader)
+        val loops = desktopVideoLoops(File(System.getenv("LOOP_OUT") ?: "/out/loops"))
         val songs =
             listOf(
                 LoopSong("4NRXx6U8ABQ", "Blinding Lights", "The Weeknd", 200_000),

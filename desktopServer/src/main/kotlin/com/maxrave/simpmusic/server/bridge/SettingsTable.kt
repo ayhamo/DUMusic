@@ -175,6 +175,8 @@ internal val settingsTable: List<Setting> =
         flag("fork_spotify_playlists", { SpotifyOptions(this).playlists }, { SpotifyOptions(this).setPlaylists(it) }),
         flag("fork_spotify_mixes", { SpotifyOptions(this).mixes }, { SpotifyOptions(this).setMixes(it) }),
         // canvas
+        stored("fork_canvas_video", byDefault = true),
+        stored("fork_best_part", byDefault = true),
         // mix
         flag("automix_v2", { automixV2 }, { setAutomixV2(it) }),
         flag("automix_apple_beats", { automixAppleBeats }, { setAutomixAppleBeats(it) }),

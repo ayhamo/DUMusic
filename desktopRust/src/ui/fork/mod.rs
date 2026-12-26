@@ -15,6 +15,7 @@ pub(crate) mod own_library;
 // spotify
 pub mod spotify;
 // canvas
+pub(super) mod canvas;
 // mix
 pub(crate) mod mix;
 // queue

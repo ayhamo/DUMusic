@@ -160,6 +160,8 @@ pub mod keys {
         SPOTIFY_PLAYLISTS: Switch = "fork_spotify_playlists",
         SPOTIFY_MIXES: Switch = "fork_spotify_mixes",
         // canvas
+        MUSIC_VIDEO_CANVAS: Switch = "fork_canvas_video",
+        BEST_PART: Switch = "fork_best_part",
         // mix
         AUTOMIX_V2: Switch = "automix_v2",
         AUTOMIX_APPLE_BEATS: Switch = "automix_apple_beats",

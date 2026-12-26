@@ -18,7 +18,7 @@ class GreyPicture(
 
 /** What only the platform can do for the loop search. */
 interface PictureReader {
-    /** A JPEG or WebP picture, or null when it can't be read. */
+    /** A JPEG picture, or null when it can't be read. */
     fun picture(bytes: ByteArray): GreyPicture?
 
     /** Every frame of a small MP4 in the order shown, each averaged to [GRID_WIDTH] x [GRID_HEIGHT]. Empty when it can't be read. */

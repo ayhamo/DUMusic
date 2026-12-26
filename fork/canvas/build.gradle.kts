@@ -15,19 +15,21 @@ kotlin {
         minSdk = 26
     }
     jvm()
-    // As in :composeApp. iOS gets the rules only; nothing there cuts loops.
+    // As in :composeApp. On iOS nothing cuts loops.
     if (providers.gradleProperty("enableIos").map(String::toBoolean).getOrElse(false)) {
         iosArm64()
         iosSimulatorArm64()
     }
 
     sourceSets {
+        commonMain.dependencies {
+            implementation(projects.common)
+            api(projects.domain)
+        }
         // Android and the PC run the same search; only reading pictures differs.
         val jvmSharedMain = create("jvmSharedMain") {
             dependsOn(commonMain.get())
             dependencies {
-                implementation(projects.common)
-                api(projects.domain)
                 implementation(projects.ktorExt)
                 implementation(libs.okhttp3.okhttp)
                 implementation(libs.kotlinx.serialization.json)
@@ -36,6 +38,9 @@ kotlin {
         androidMain.get().dependsOn(jvmSharedMain)
         jvmMain.get().dependsOn(jvmSharedMain)
 
+        jvmMain.dependencies {
+            implementation(projects.mediaJvm)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.junit)

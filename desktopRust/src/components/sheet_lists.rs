@@ -111,6 +111,7 @@ pub struct SheetSwitch {
     enabled: bool,
     leading: Option<AnyElement>,
     open: Option<Act>, // fork: what a press on the words does
+    plain: bool,       // fork
     change: Switched,
 }
 impl SheetSwitch {
@@ -128,7 +129,8 @@ impl SheetSwitch {
             on,
             enabled: true,
             leading: None,
-            open: None, // fork
+            open: None,   // fork
+            plain: false, // fork
             change: Rc::new(change),
         }
     }
@@ -167,21 +169,23 @@ impl RenderOnce for SheetSwitch {
                             .role(Role::TitleSmall)
                             .color(title),
                     )
-                    .child(
+                    // fork: no more than its title in a list that is only put in order
+                    .children((!self.plain).then(|| {
                         Text::new(self.subtitle)
                             .role(Role::BodySmall)
                             .when(self.open.is_some(), |text| text.lines(1)) // fork
-                            .color(subtitle),
-                    ),
+                            .color(subtitle)
+                    })),
             )
-            .child(
+            .children((!self.plain).then(|| {
                 pad_inline(div(), 12., 0., rtl).flex_shrink_0().child(
                     Switch::new(self.id, self.title)
                         .checked(self.on)
                         .disabled(!self.enabled)
                         .on_change(move |on, window, cx| change(on, window, cx)),
-                ),
-            )
+                )
+            }))
+        // end fork
     }
 }
 
@@ -230,6 +234,7 @@ pub struct SourceList {
     toggle: Toggled,
     reorder: Moved,
     open: Option<Opened>, // fork
+    order_only: bool,     // fork
 }
 impl SourceList {
     pub fn new(
@@ -241,7 +246,8 @@ impl SourceList {
             rows,
             toggle: Rc::new(toggle),
             reorder: Rc::new(reorder),
-            open: None, // fork
+            open: None,        // fork
+            order_only: false, // fork
         }
     }
     // fork
@@ -251,6 +257,11 @@ impl SourceList {
         self
     }
     // end fork
+    /// fork: without the switches.
+    pub fn order_only(mut self) -> Self {
+        self.order_only = true;
+        self
+    }
 }
 impl RenderOnce for SourceList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -310,6 +321,7 @@ impl RenderOnce for SourceList {
                 Rc::new(move |window: &mut Window, cx: &mut App| open(index, window, cx))
             });
             // end fork
+            switch.plain = self.order_only; // fork
             switch.leading = Some(
                 pad_inline(div(), 0., 6., rtl)
                     .child(handle)

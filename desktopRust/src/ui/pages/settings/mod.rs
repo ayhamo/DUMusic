@@ -41,6 +41,7 @@ mod services;
 mod sheets;
 mod store;
 
+pub(crate) use alert::Alert; // fork
 pub use credits::Credits;
 pub(crate) use interface::synced_ago;
 pub use media_quality::MediaQuality;

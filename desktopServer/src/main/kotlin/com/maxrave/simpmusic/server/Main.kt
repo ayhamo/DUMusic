@@ -43,6 +43,8 @@ import com.maxrave.domain.repository.PodcastRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.TasteRepository
 import com.maxrave.logger.Logger
+import com.maxrave.fork.canvas.CanvasTools // fork
+import com.maxrave.fork.canvas.desktopVideoLoops // fork
 import com.maxrave.simpmusic.server.bridge.Accounts
 import com.maxrave.simpmusic.server.bridge.AppNotifications
 import com.maxrave.simpmusic.server.bridge.Duties
@@ -56,6 +58,8 @@ import com.maxrave.simpmusic.server.bridge.fork.Mix // fork
 import com.maxrave.simpmusic.server.bridge.fork.Spotify // fork
 import com.maxrave.simpmusic.server.bridge.fork.Own // fork
 import com.maxrave.simpmusic.server.bridge.fork.AiFailures // fork
+import com.maxrave.simpmusic.server.bridge.fork.CanvasBridge // fork
+import com.maxrave.simpmusic.server.bridge.fork.SongLength // fork
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -82,6 +86,7 @@ import com.maxrave.simpmusic.server.route.fork.ownLibraryEvents // fork
 import com.maxrave.simpmusic.server.route.fork.ownLibraryRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.forkLyricsRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.updateRoutes // fork
+import com.maxrave.simpmusic.server.route.fork.canvasRoutes // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
 import com.maxrave.simpmusic.server.route.page.artistRoutes
@@ -121,6 +126,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
 import io.sentry.Sentry
+import java.io.File // fork
 import java.io.OutputStream
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -145,6 +151,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow // fork
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map // fork
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
@@ -238,10 +245,15 @@ fun main() {
     }
     val scope = CoroutineScope(Dispatchers.Main + SupervisorJob() + uncaught)
     val bridge = runBlocking(Dispatchers.Main) { PlayerBridge(handler, dataStore, koin.get(), koin.get(), koin.get(), scope, koin.get(), koin.get<AddonPlayback>().quality) } // fork: the last two
+    // fork: the canvas and the best part of what plays
+    val canvasTools = CanvasTools(dataStore, koin.get(), koin.get(), handler, desktopVideoLoops(File(getHomeFolderPath(listOf(".simpmusic"))))) { true }
+    val songLength = bridge.timeline.map { SongLength(it.durationMs, bridge.player.value.isLive) }
+    val canvas = runBlocking(Dispatchers.Main) { CanvasBridge(canvasTools, handler, songLength, scope) }
+    // end fork
     val duties =
         Duties(dataStore, identity, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get())
     val token = ByteArray(32).also(SecureRandom()::nextBytes).toHexString()
-    val server = embeddedServer(CIO, port = 0, host = HOST) { serverRoutes(token, bridge, dataStore, koin, restores.receiveAsFlow(), duties, notifications) }
+    val server = embeddedServer(CIO, port = 0, host = HOST) { serverRoutes(token, bridge, dataStore, koin, restores.receiveAsFlow(), duties, notifications, canvas) } // fork: canvas
     server.start(wait = false)
     // The one the system gave it, which from then on is nobody else's.
     val port = runBlocking { server.engine.resolvedConnectors().first().port }
@@ -284,6 +296,7 @@ private fun Application.serverRoutes(
     restores: Flow<ServerEvent>,
     duties: Duties,
     notifications: AppNotifications,
+    canvas: CanvasBridge, // fork
 ) {
     installHttp(token)
     val home = koin.get<HomeRepository>()
@@ -329,6 +342,7 @@ private fun Application.serverRoutes(
             // spotify
             spotify.shown.tells("spotify"),
             // canvas
+            canvas.changes.tells("canvas"),
             // mix
             mix.changes.tells("mix"),
             // queue
@@ -364,7 +378,7 @@ private fun Application.serverRoutes(
         roomRoutes(dataStore, room, koin.inject())
         lyricsRoutes(dataStore, koin.get(), koin.get(), handler, aiFailures) // fork: the last
         songRoutes(songs, koin.get(), handler, dataStore, undo) // fork: undo
-        videoRoutes(this@serverRoutes, koin.get(), songs, artists, koin.get(), dataStore)
+        videoRoutes(this@serverRoutes, koin.get(), songs, artists, canvas) // fork: canvas
         menuRoutes(menus)
         notificationRoutes(common)
         radioBuilderRoutes(home)
@@ -386,6 +400,7 @@ private fun Application.serverRoutes(
         // spotify
         spotifyRoutes(spotify, bridge, playlists, localPlaylists)
         // canvas
+        canvasRoutes(canvas) { bridge.timeline.value.durationMs }
         // mix
         mixRoutes(mix) { bridge.playQueue(it, playlists, localPlaylists) }
         // queue

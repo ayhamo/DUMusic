@@ -9,7 +9,9 @@ package com.maxrave.simpmusic.fork.canvas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.maxrave.fork.canvas.CanvasSettings
 import com.maxrave.fork.canvas.CanvasSource
+import com.maxrave.fork.canvas.SongCanvas
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

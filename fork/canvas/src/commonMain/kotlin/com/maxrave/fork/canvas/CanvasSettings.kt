@@ -5,15 +5,11 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork.canvas
+package com.maxrave.fork.canvas
 
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
-import com.maxrave.fork.canvas.CanvasSource
-import com.maxrave.fork.canvas.Misses
-import com.maxrave.fork.canvas.SavedLines
-import com.maxrave.fork.canvas.SongChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged

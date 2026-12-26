@@ -42,7 +42,7 @@ pub enum Source {
     /// The video of what is playing, on whichever handle plays it.
     Player,
     /// The clip of this song: a Spotify canvas or animated artwork.
-    Canvas(SharedString),
+    Canvas(SharedString, SharedString), // fork: and which clip, for it may be changed
     /// The clip of this artist.
     Artist(SharedString),
 }
@@ -137,7 +137,7 @@ impl Video {
         let watch = WATCHES.fetch_add(1, Ordering::Relaxed).to_string();
         let source = match &self.source {
             Source::Player => ("player", ""),
-            Source::Canvas(id) => ("canvas", id.as_ref()),
+            Source::Canvas(id, _) => ("canvas", id.as_ref()),
             Source::Artist(id) => ("artist", id.as_ref()),
         };
         let lines = api::video::frames(&client, &watch, source, self.crop, (width, height));

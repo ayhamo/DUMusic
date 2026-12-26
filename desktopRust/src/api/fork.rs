@@ -14,6 +14,7 @@ pub mod own_library;
 // spotify
 pub mod spotify;
 // canvas
+pub mod canvas;
 // mix
 pub mod mix;
 // queue

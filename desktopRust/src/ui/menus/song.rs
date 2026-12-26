@@ -592,6 +592,20 @@ impl Render for SongSheet {
                 .map(|row| Tipped::new("menu_find_lyrics", row)),
             )
             .children(self.addons.clone()) // fork
+            // fork
+            .children(act_row(
+                "menu-canvas",
+                Icon::Movie,
+                t!(canvas_on_this_song),
+                &menu.canvas,
+            ))
+            .children(act_row(
+                "menu-best-part",
+                Icon::Star,
+                t!(your_best_part),
+                &menu.best_part,
+            ))
+            // end fork
             .children(act_row(
                 "menu-add-lyrics",
                 Icon::Edit,
