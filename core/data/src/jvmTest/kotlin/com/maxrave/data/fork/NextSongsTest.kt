@@ -48,6 +48,18 @@ class NextSongsTest {
         }
 
     @Test
+    fun `only the third failure of the same part in a row may be the end`() =
+        runTest {
+            val retry = NextSongsRetry(this)
+
+            fun fail(token: String): Boolean = retry.isThirdFailure(token).also { retry.onFailed(token) {} }
+            assertEquals(listOf(false, false, true, true), List(4) { fail("a") })
+            assertEquals(listOf(false, false), List(2) { fail("b") })
+            retry.onLoaded()
+            assertEquals(listOf(false, false, true), List(3) { fail("b") })
+        }
+
+    @Test
     fun `a token is asked for where it came from`() {
         assertTrue(continuesPage("PL1", "4qmFsgKVARIr", fromPlaylist = false))
         assertTrue(continuesPage("PL1", "other", fromPlaylist = true))

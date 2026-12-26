@@ -20,10 +20,18 @@ class NextSongsRetry(
     private val scope: CoroutineScope,
 ) {
     private var token: String? = null
+    private var failures = 0
     private var pause = FIRST_PAUSE_MS
     private var waiting: Job? = null
 
     fun isWaiting(token: String): Boolean = token == this.token && waiting?.isActive == true
+
+    /** Asked when the request with [token] failed, before [onFailed]: whether it failed twice before, with nothing loaded since. */
+    fun isThirdFailure(token: String): Boolean = token == this.token && failures >= 2
+
+    fun onLoaded() {
+        token = null
+    }
 
     /** The request with [token] failed. [ask] checks itself whether that part is still the next one. */
     fun onFailed(
@@ -31,6 +39,7 @@ class NextSongsRetry(
         ask: () -> Unit,
     ) {
         pause = if (token == this.token) (pause * 2).coerceAtMost(LONGEST_PAUSE_MS) else FIRST_PAUSE_MS
+        failures = if (token == this.token) failures + 1 else 1
         this.token = token
         waiting?.cancel()
         waiting =

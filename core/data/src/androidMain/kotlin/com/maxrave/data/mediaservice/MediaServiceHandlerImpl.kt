@@ -1741,16 +1741,60 @@ internal class MediaServiceHandlerImpl(
                                             ),
                                     )
                                 }
+                                nextSongsRetry.onLoaded() // fork
                                 if (response.second == null) loadMoreNearTheEnd() // fork: the last part may have no songs, and the last song may be playing
                             } else {
-                                // fork: the request failed. That was taken for the end: the continuation deleted, the radio of Endless queue started.
+                                // fork: a failed request always counted as the end. Now only if the same part failed three times and YouTube can be reached.
+                                val refused = nextSongsRetry.isThirdFailure(continuation) && canReachYouTube()
                                 currentCoroutineContext().ensureActive()
                                 _queueData.update { it.copy(queueState = QueueData.StateSource.STATE_INITIALIZED) }
-                                nextSongsRetry.onFailed(continuation) {
-                                    val now = queueData.value.data
-                                    if (now.playlistId == playlistId && now.continuation == continuation) loadMore()
+                                if (!refused) {
+                                    nextSongsRetry.onFailed(continuation) {
+                                        val now = queueData.value.data
+                                        if (now.playlistId == playlistId && now.continuation == continuation) loadMore()
+                                    }
+                                    return@launch
                                 }
                                 // end fork
+                                _queueData.update {
+                                    it.copy(
+                                        data =
+                                            it.data.copy(
+                                                continuation = null,
+                                            ),
+                                    )
+                                }
+                                if (sleepTimerState.value.atQueueEnd) {
+                                    // The sleep timer stops at the end of the list, so no radio after it.
+                                    _queueData.update {
+                                        it.copy(queueState = QueueData.StateSource.STATE_INITIALIZED)
+                                    }
+                                } else if (runBlocking { dataStoreManager.endlessQueue.first() } == TRUE) {
+                                    Logger.w(TAG, "loadMore: Endless Queue")
+                                    val lastTrack =
+                                        queueData.value.data.listTracks
+                                            .lastOrNull() ?: return@launch
+                                    val radioId = "RDAMVM${lastTrack.videoId}"
+                                    if (radioId == queueData.value.data.playlistId) {
+                                        Logger.w(TAG, "loadMore: Already in radio mode")
+                                        return@launch
+                                    }
+                                    _queueData.update {
+                                        it.copy(
+                                            data =
+                                                it.data.copy(
+                                                    playlistId = radioId,
+                                                    // Past the list the user picked: a radio from
+                                                    // here on, like the other Endless branch below.
+                                                    playlistType = PlaylistType.RADIO,
+                                                ),
+                                            queueState = QueueData.StateSource.STATE_INITIALIZED,
+                                        )
+                                    }
+                                    reorderShuffledQueue(player.getCurrentMediaTimeLine())
+                                    Logger.d("Check loadMore", "queueData: ${queueData.value}")
+                                    getRelated(lastTrack.videoId)
+                                }
                             }
                         }
                 }
