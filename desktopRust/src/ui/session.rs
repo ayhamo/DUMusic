@@ -153,10 +153,18 @@ pub fn playing(cx: &App) -> Entity<Playing> {
 }
 
 pub fn toast(text: impl Into<SharedString>, cx: &mut App) {
+    // fork: a message that is a whole sentence stays long enough to be read
+    let text = text.into();
+    let duration = if text.chars().count() > 60 {
+        ToastDuration::Long
+    } else {
+        ToastDuration::Short
+    };
     cx.global::<Session>()
         .toast
         .clone()
-        .update(cx, |host, cx| host.show(text, ToastDuration::Short, cx));
+        .update(cx, |host, cx| host.show(text, duration, cx));
+    // end fork
 }
 
 pub fn fail(error: anyhow::Error, cx: &mut App) {
