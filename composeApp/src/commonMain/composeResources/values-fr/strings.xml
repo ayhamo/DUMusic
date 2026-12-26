@@ -901,7 +901,7 @@
     <string name="wrapped_opening_lead">Vous avez ouvert DUMusic le</string>
     <string name="wrapped_opening_days">%1$s sur %2$s jours</string>
     <string name="wrapped_opening_tracks">%1$s titres se sont succédé.</string>
-    <string name="wrapped_minutes_title">Vous avez passé tout ce temps cette année à écouter</string>
+    <string name="wrapped_minutes_title">Voici le temps de l'année que vous avez passé à écouter</string>
     <string name="wrapped_minutes_unit">MINUTES</string>
     <string name="wrapped_minutes_whole_days">%1$s jours entiers.</string>
     <string name="wrapped_minutes_caption">Tout ce que vous avez laissé avant le premier cinquième ne compte pas — c'est le temps que vous avez réellement passé ici.</string>

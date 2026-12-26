@@ -898,7 +898,7 @@
     <string name="wrapped_opening_lead">Anda membuka DUMusic pada</string>
     <string name="wrapped_opening_days">%1$s dari %2$s hari</string>
     <string name="wrapped_opening_tracks">%1$s lagu terlewati.</string>
-    <string name="wrapped_minutes_title">Sebanyak ini waktu yang Anda habiskan untuk mendengarkan tahun ini</string>
+    <string name="wrapped_minutes_title">Sebanyak ini waktu yang Anda habiskan untuk mendengarkan sepanjang tahun</string>
     <string name="wrapped_minutes_unit">MENIT</string>
     <string name="wrapped_minutes_whole_days">%1$s hari penuh.</string>
     <string name="wrapped_minutes_caption">Lagu yang Anda tinggalkan sebelum seperlima pertama tidak dihitung — ini waktu yang benar-benar Anda nikmati.</string>
@@ -925,7 +925,7 @@
     <string name="wrapped_archetype_omnivore">PEMAKAN SEGALA</string>
     <string name="wrapped_archetype_devotee">PENGGEMAR BERAT</string>
     <string name="wrapped_archetype_deep_diver">PENYELAM DALAM</string>
-    <string name="wrapped_archetype_regular_desc">%1$s dari tahun ini diisi musik. Anda tidak maraton — Anda membiarkannya terus menyala.</string>
+    <string name="wrapped_archetype_regular_desc">%1$s dari setahun diisi musik. Anda tidak maraton — Anda membiarkannya terus menyala.</string>
     <string name="wrapped_archetype_explorer_desc">%1$s artis yang Anda dengar adalah artis baru bagi Anda. Anda terus menjelajah.</string>
     <string name="wrapped_archetype_omnivore_desc">Putaran Anda tersebar di %1$s artis, tanpa satu pun yang mendominasi.</string>
     <string name="wrapped_archetype_devotee_desc">%1$s dari tahun Anda jatuh ke lima artis. Anda tahu persis apa yang Anda suka.</string>

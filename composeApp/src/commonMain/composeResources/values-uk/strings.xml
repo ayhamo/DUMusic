@@ -907,7 +907,7 @@
     <string name="wrapped_opening_lead">Ви відкрили DUMusic на</string>
     <string name="wrapped_opening_days">%1$s з %2$s днів</string>
     <string name="wrapped_opening_tracks">Прослухано %1$s треків.</string>
-    <string name="wrapped_minutes_title">Ви провели стільки часу цього року, слухаючи</string>
+    <string name="wrapped_minutes_title">Стільки часу за рік ви провели, слухаючи</string>
     <string name="wrapped_minutes_unit">ХВИЛИН</string>
     <string name="wrapped_minutes_whole_days">%1$s повних днів.</string>
     <string name="wrapped_minutes_caption">Усе, що ви залишили до першої п’ятірки, не враховується — у цей час ви дійсно залишилися.</string>
@@ -934,7 +934,7 @@
     <string name="wrapped_archetype_omnivore">ВСЕЇДНИЙ</string>
     <string name="wrapped_archetype_devotee">ПРИХИЛЬНИК</string>
     <string name="wrapped_archetype_deep_diver">ЗАНУРЕННЯ</string>
-    <string name="wrapped_archetype_regular_desc">%1$s цього року супроводжувалися музикою. Ти не слухаєш залпом — ти просто залишаєш музику увімкненою.</string>
+    <string name="wrapped_archetype_regular_desc">%1$s року супроводжувалися музикою. Ти не слухаєш залпом — ти просто залишаєш музику увімкненою.</string>
     <string name="wrapped_archetype_explorer_desc">%1$s із тих виконавців, яких ти почув, були для тебе новими. Ти йдеш далі.</string>
     <string name="wrapped_archetype_omnivore_desc">Ви прослухали %1$s виконавців, і жоден із них не був за кермом.</string>
     <string name="wrapped_archetype_devotee_desc">%1$s вашого року припало на п’ять виконавців. Ви точно знаєте, що вам подобається.</string>

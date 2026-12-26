@@ -898,7 +898,7 @@
     <string name="wrapped_opening_lead">您開啟SimpMusic的時機</string>
     <string name="wrapped_opening_days">已累積 %1$s / %2$s 天</string>
     <string name="wrapped_opening_tracks">過去播放了%1$s首歌。</string>
-    <string name="wrapped_minutes_title">您今年花費了如此多的時間來聽歌</string>
+    <string name="wrapped_minutes_title">您在這一年花費了如此多的時間來聽歌</string>
     <string name="wrapped_minutes_unit">分鐘</string>
     <string name="wrapped_minutes_whole_days">%1$s 個日子。</string>
     <string name="wrapped_minutes_caption">播放時間未滿五分之一即被跳過的紀錄不予採計－此數據僅統計您實際停留收聽的時間。</string>

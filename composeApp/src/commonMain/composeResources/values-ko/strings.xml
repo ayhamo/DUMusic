@@ -898,7 +898,7 @@
     <string name="wrapped_opening_lead">SimpMusic을 연 날</string>
     <string name="wrapped_opening_days">%2$s일 중 %1$s일</string>
     <string name="wrapped_opening_tracks">%1$s곡이 지나갔습니다.</string>
-    <string name="wrapped_minutes_title">올해 음악을 들은 시간</string>
+    <string name="wrapped_minutes_title">한 해 동안 음악을 들은 시간</string>
     <string name="wrapped_minutes_unit">분</string>
     <string name="wrapped_minutes_whole_days">꼬박 %1$s일입니다.</string>
     <string name="wrapped_minutes_caption">처음 5분의 1이 지나기 전에 넘긴 곡은 세지 않습니다. 실제로 머문 시간만 담았습니다.</string>

@@ -930,7 +930,7 @@
     <string name="wrapped_opening_lead">Bạn đã mở DUMusic trên</string>
     <string name="wrapped_opening_days">%1$s của %2$s ngày</string>
     <string name="wrapped_opening_tracks">%1$s bài hát đã đi qua.</string>
-    <string name="wrapped_minutes_title">Năm nay bạn đã dành chừng này thời gian để nghe nhạc</string>
+    <string name="wrapped_minutes_title">Bạn đã dành chừng này thời gian trong năm để nghe nhạc</string>
     <string name="wrapped_minutes_unit">PHÚT</string>
     <string name="wrapped_minutes_whole_days">Tròn %1$s ngày.</string>
     <string name="wrapped_minutes_caption">Bài nào bạn bỏ qua trước khi nghe hết một phần năm thì không được tính — đây là thời gian bạn thật sự ở lại nghe.</string>

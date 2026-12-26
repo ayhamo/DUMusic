@@ -901,7 +901,7 @@
     <string name="wrapped_opening_lead">आपने DUMusic खोला</string>
     <string name="wrapped_opening_days">%2$s में से %1$s दिन</string>
     <string name="wrapped_opening_tracks">%1$s ट्रैक बीत गए।</string>
-    <string name="wrapped_minutes_title">इस साल आपने इतना समय सुनने में बिताया</string>
+    <string name="wrapped_minutes_title">साल का इतना समय आपने सुनने में बिताया</string>
     <string name="wrapped_minutes_unit">मिनट</string>
     <string name="wrapped_minutes_whole_days">पूरे %1$s दिन।</string>
     <string name="wrapped_minutes_caption">पहले पाँचवें हिस्से से पहले छोड़ा गया कुछ भी नहीं गिना जाता — यह वह समय है जब आप सच में रुके।</string>

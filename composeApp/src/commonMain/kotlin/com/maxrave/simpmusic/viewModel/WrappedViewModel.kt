@@ -29,6 +29,7 @@ import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
+import com.maxrave.simpmusic.fork.wrappedYearToShow // fork
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,12 +65,25 @@ class WrappedViewModel(
      * once per instance however often the screen comes and goes.
      */
     val uiState: StateFlow<WrappedUiState> =
-        flow { emit(composeYear(now().date.year)) }
+        flow { emit(composeYearFor(now().date)) } // fork: in January still last year
             .stateIn(viewModelScope, SharingStarted.Lazily, WrappedUiState.Loading)
 
-    private suspend fun composeYear(year: Int): WrappedUiState {
+    // fork
+    private suspend fun composeYearFor(today: LocalDate): WrappedUiState {
+        val counted = mutableMapOf<Int, AnalyticsPeriodStats>()
+        val year =
+            wrappedYearToShow(today) { year ->
+                val (start, end) = yearRange(year)
+                analyticsRepository.getPeriodStats(start, end).also { counted[year] = it }.activeDays
+            }
+        return composeYear(year, counted.getValue(year))
+    }
+
+    private suspend fun composeYear(
+        year: Int,
+        stats: AnalyticsPeriodStats, // fork: counted while choosing the year
+    ): WrappedUiState {
         val (start, end) = yearRange(year)
-        val stats = analyticsRepository.getPeriodStats(start, end)
         if (stats.activeDays < WrappedYear.REQUIRED_ACTIVE_DAYS) {
             return WrappedUiState.NotEnoughData(
                 year = year,
@@ -111,12 +125,12 @@ class WrappedViewModel(
     /**
      * The whole calendar year, local, inclusive at both ends.
      *
-     * `end` is the last second of 31 December rather than the first of 1 January, because every
+     * `end` is the last millisecond of 31 December rather than the first of 1 January, because every
      * range query underneath matches with `BETWEEN` — an exclusive end would drop the last day.
      * The Analytics screen's own ranges are built the same way.
      */
     private fun yearRange(year: Int): Pair<LocalDateTime, LocalDateTime> =
-        LocalDate(year, 1, 1).atTime(0, 0) to LocalDate(year, 12, 31).atTime(23, 59, 59)
+        LocalDate(year, 1, 1).atTime(0, 0) to LocalDate(year, 12, 31).atTime(23, 59, 59, 999_000_000) // fork: plays are stored to the millisecond
 
     private suspend fun topTracksOf(
         start: LocalDateTime,
