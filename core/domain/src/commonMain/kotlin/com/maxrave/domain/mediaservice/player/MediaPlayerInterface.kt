@@ -189,6 +189,8 @@ interface MediaPlayerInterface {
      * Listen Together needs every device in a room to change track at the same instant; a fade
      * overlaps two tracks for seconds and drifts the room apart. Overwriting `crossfadeEnabled` in
      * DataStore instead would lose the user's real preference if the process died mid-room.
+     *
+     * fork: the user's playback speed is held at normal the same way.
      */
     var crossfadeSuppressed: Boolean
 

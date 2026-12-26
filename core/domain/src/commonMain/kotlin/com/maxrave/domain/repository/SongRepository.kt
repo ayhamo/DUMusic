@@ -197,6 +197,7 @@ interface SongRepository {
 
     suspend fun getSavedQueue(): Flow<List<QueueEntity>?>
 
+    /** Without a list, or without any answer, the request failed; an empty list is one without songs. */ // fork
     fun getContinueTrack(
         playlistId: String,
         continuation: String,

@@ -55,6 +55,7 @@ import com.maxrave.domain.utils.MusicVideoType
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.isLive
+import com.maxrave.data.fork.continuesPage // fork
 import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.isRadioQueueId
 import com.maxrave.kotlinytmusicscraper.YouTube
@@ -564,7 +565,7 @@ internal class SongRepositoryImpl(
                 var newContinuation: String? = null
                 Logger.d(TAG, "getContinueTrack -> playlistId: $playlistId")
                 Logger.d(TAG, "getContinueTrack -> continuation: $continuation")
-                if (!fromPlaylist) {
+                if (!continuesPage(playlistId, continuation, fromPlaylist)) { // fork: was !fromPlaylist
                     youTube
                         .next(
                             if (playlistId.startsWith("RRDAMVM")) {

@@ -513,11 +513,16 @@ internal class CrossfadeExoPlayerAdapter(
 
     /** See MediaPlayerInterface.crossfadeSuppressed — set while in a Listen Together room. */
     override var crossfadeSuppressed: Boolean = false
-        // fork
+        // fork: a room plays at normal speed and skips no silence, or this device drifts from the others
         set(value) {
+            if (field == value) return
             field = value
+            playbackParameters = chosenParameters
             applySkipSilence()
         }
+
+    /** The speed and pitch the user set, which come back after a room. */
+    private var chosenParameters = GenericPlaybackParameters(1f, 1f)
 
     /** The user's "Skip silence" setting. */
     private var skipSilenceWanted = false
@@ -1810,9 +1815,10 @@ internal class CrossfadeExoPlayerAdapter(
     override var playbackParameters: GenericPlaybackParameters
         get() = GenericPlaybackParameters(internalPlaybackSpeed, internalPlaybackPitch)
         set(value) {
-            internalPlaybackSpeed = value.speed
+            chosenParameters = value // fork
+            internalPlaybackSpeed = if (crossfadeSuppressed) 1f else value.speed // fork: was value.speed
             internalPlaybackPitch = value.pitch
-            val params = PlaybackParameters(value.speed, value.pitch)
+            val params = PlaybackParameters(internalPlaybackSpeed, value.pitch) // fork: was value.speed
             if (!automix.mixing) { // fork: a mix ends at its own speed, finalizeCrossfade then applies this
                 currentPlayer?.let { it.playbackParameters = parametersOf(it) } // fork: was params
                 // Also apply to secondary player during crossfade

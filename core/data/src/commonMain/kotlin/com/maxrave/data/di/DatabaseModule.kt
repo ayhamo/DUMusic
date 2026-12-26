@@ -40,6 +40,7 @@ import com.maxrave.data.genre.SongGenreFetcher
 import com.maxrave.data.db.datasource.AnalyticsDatasource
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.data.db.getDatabaseBuilder
+import com.maxrave.data.fork.SafeCloseDriver // fork
 import com.maxrave.data.fork.readOnce // fork
 import com.maxrave.data.fork.withOwnAiKeys // fork
 import com.maxrave.domain.manager.DataStoreManager
@@ -74,7 +75,7 @@ val databaseModule =
             getDatabaseBuilder(
                 get<Converters>()
             )
-                .setDriver(BundledSQLiteDriver().let { driver -> databaseCacheKb?.let { CacheLimitedDriver(driver, it) } ?: driver })
+                .setDriver(SafeCloseDriver(BundledSQLiteDriver()).let { driver -> databaseCacheKb?.let { CacheLimitedDriver(driver, it) } ?: driver }) // fork: SafeCloseDriver
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
         }

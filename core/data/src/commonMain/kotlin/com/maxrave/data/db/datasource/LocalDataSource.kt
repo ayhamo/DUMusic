@@ -19,6 +19,7 @@
 
 package com.maxrave.data.db.datasource
 
+import com.maxrave.data.fork.searchSpellings // fork
 import com.maxrave.domain.data.model.genre.SongGenre
 import com.maxrave.data.db.Converters
 import DatabaseDao
@@ -753,11 +754,17 @@ internal class LocalDataSource(
         playlistId: Long,
         query: String,
         limit: Int,
-    ) = databaseDao.searchPlaylistPairSong(
-        playlistId = playlistId,
-        query = "%" + query.escapeForLike() + "%",
-        limit = limit,
-    )
+    ) = searchSpellings(query) // fork: was only as typed
+        .flatMap { spelling ->
+            databaseDao.searchPlaylistPairSong(
+                playlistId = playlistId,
+                query = "%" + spelling.escapeForLike() + "%",
+                limit = limit,
+            )
+        }.distinctBy { it.id }
+        .sortedBy { it.position }
+        .take(limit)
+    // end fork
 
     suspend fun getPlaylistPairSongByOffset(
         playlistId: Long,

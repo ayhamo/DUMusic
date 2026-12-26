@@ -20,6 +20,7 @@
 package com.maxrave.data.mediaservice
 
 import com.simpmusic.media_jvm.fork.own.openableCover // fork
+import com.maxrave.data.fork.isNearTheEnd // fork
 import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.fork.OwnSongFailures // fork
 import com.maxrave.domain.fork.OwnSongFailure // fork
@@ -75,6 +76,7 @@ import com.maxrave.data.network.canReachYouTube // fork
 import com.maxrave.data.fork.own.OwnPlays // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
 import com.maxrave.domain.fork.ConnectionWait // fork
+import com.maxrave.domain.fork.NextSongsRetry // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -361,6 +363,7 @@ class JvmMediaPlayerHandlerImpl(
     private val longTrackResume = LongTrackResume(player, playbackPositionRepository)
     private val heardTrack = HeardTrack(player)
     private val ownPlays = OwnPlays(coroutineScope) // fork
+    private val nextSongsRetry = NextSongsRetry(coroutineScope) // fork
 
     // SponsorBlock skip segments
     private val _skipSegments: MutableStateFlow<List<SponsorSkipSegments>?> = MutableStateFlow<List<SponsorSkipSegments>?>(null)
@@ -1801,6 +1804,7 @@ class JvmMediaPlayerHandlerImpl(
                     }
                 }
             } else {
+                if (nextSongsRetry.isWaiting(continuation)) return // fork
                 // The load of this queue, like its first page: another queue ends it.
                 loadJob = coroutineScope.launch {
                     _queueData.update {
@@ -1826,7 +1830,21 @@ class JvmMediaPlayerHandlerImpl(
                                             ),
                                     )
                                 }
+                                nextSongsRetry.onLoaded() // fork
+                                if (response.second == null) loadMoreNearTheEnd() // fork: the last part may have no songs, and the last song may be playing
                             } else {
+                                // fork: a failed request always counted as the end. Now only if the same part failed three times and YouTube can be reached.
+                                val refused = nextSongsRetry.isThirdFailure(continuation) && canReachYouTube()
+                                currentCoroutineContext().ensureActive()
+                                _queueData.update { it.copy(queueState = QueueData.StateSource.STATE_INITIALIZED) }
+                                if (!refused) {
+                                    nextSongsRetry.onFailed(continuation) {
+                                        val now = queueData.value.data
+                                        if (now.playlistId == playlistId && now.continuation == continuation) loadMore()
+                                    }
+                                    return@launch
+                                }
+                                // end fork
                                 _queueData.update {
                                     it.copy(
                                         data =
@@ -3041,8 +3059,7 @@ class JvmMediaPlayerHandlerImpl(
     private fun loadMoreNearTheEnd() {
         queueData.value.data.listTracks.let { list ->
             if ((list.size > 3 || runBlocking { dataStoreManager.endlessQueue.first() == TRUE }) &&
-                list.size - player.currentMediaItemIndex < 3 &&
-                list.size - player.currentMediaItemIndex >= 0 &&
+                queueData.value.data.isNearTheEnd(player) && // fork: was the place in the playlist, also with shuffle on
                 queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZED
             ) {
                 Logger.d("Check loadMore", "loadMore")
@@ -3097,7 +3114,7 @@ class JvmMediaPlayerHandlerImpl(
                     song = song,
                     progressMs = getProgress(),
                     durationMs = getPlayerDuration(),
-                    speed = dataStoreManager.playbackSpeed.first(),
+                    speed = player.playbackParameters.speed, // fork: was the saved one, which a room doesn't play at
                     seq = seq,
                 )
             // Compare-and-keep-newest: the playbackSpeed.first() suspend above means two calls to

@@ -19,6 +19,8 @@
 
 package org.simpmusic.lyrics.romanization
 
+import org.simpmusic.lyrics.fork.finalHieut // fork
+
 /**
  * Revised Romanization of Korean, the South Korean government standard since 2000.
  *
@@ -98,7 +100,8 @@ internal object HangulRomanizer {
                 continue
             }
             val next = line.getOrNull(index + 1)?.let { decompose(it) }
-            builder.append(INITIALS[jamo.initial])
+            val before = line.getOrNull(index - 1)?.let { decompose(it) } // fork
+            builder.append(before?.let { finalHieut(it.final, jamo.initial)?.second } ?: INITIALS[jamo.initial]) // fork: was INITIALS
             builder.append(MEDIALS[jamo.medial])
             builder.append(applyLiaison(jamo.final, next))
             index++
@@ -122,6 +125,7 @@ internal object HangulRomanizer {
     ): String {
         if (final == 0) return ""
         if (next == null) return FINALS[final]
+        finalHieut(final, next.initial)?.let { return it.first } // fork
         if (next.initial == SILENT_INITIAL) return FINALS_AS_INITIAL[final]
         return ASSIMILATIONS[final to next.initial] ?: FINALS[final]
     }
