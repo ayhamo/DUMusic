@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-package com.maxrave.simpmusic.fork.home
+package com.maxrave.domain.fork
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

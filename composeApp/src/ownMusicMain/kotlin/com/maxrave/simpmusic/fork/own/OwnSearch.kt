@@ -33,6 +33,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.simpmusic.fork.ownmusic.OwnItem
 import org.simpmusic.fork.ownmusic.OwnLibrary
 import org.simpmusic.fork.ownmusic.OwnSources
+import org.simpmusic.fork.ownmusic.few
 import org.simpmusic.fork.sources.model.SearchHits
 import org.simpmusic.fork.sources.model.SourceSong
 import simpmusic.composeapp.generated.resources.Res
@@ -95,15 +96,11 @@ internal fun OwnSearchRows(
 }
 
 /** A few of each beside everything of YouTube's, all of one kind when only that is asked for. */
-private fun SearchHits.shownFor(type: SearchType): List<OwnItem> {
-    val songs = songs.map { OwnItem.Song(it) }
-    val albums = albums.map { OwnItem.Album(it) }
-    val artists = artists.map { OwnItem.Artist(it) }
-    return when (type) {
-        SearchType.ALL -> artists.take(1) + songs.take(4) + albums.take(2)
-        SearchType.SONGS -> songs
-        SearchType.ALBUMS -> albums
-        SearchType.ARTISTS -> artists
+private fun SearchHits.shownFor(type: SearchType): List<OwnItem> =
+    when (type) {
+        SearchType.ALL -> few()
+        SearchType.SONGS -> songs.map { OwnItem.Song(it) }
+        SearchType.ALBUMS -> albums.map { OwnItem.Album(it) }
+        SearchType.ARTISTS -> artists.map { OwnItem.Artist(it) }
         else -> emptyList()
     }
-}

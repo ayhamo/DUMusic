@@ -19,15 +19,13 @@
 // Written for DUMusic in 2026 with code from SimpMusic.
 package com.maxrave.simpmusic.fork.own
 
-import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
-import com.maxrave.domain.mediaservice.handler.PlaylistType
-import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
-import org.simpmusic.fork.ownmusic.OwnMixes
 import org.simpmusic.fork.ownmusic.MixPart
+import org.simpmusic.fork.ownmusic.OwnQueue
+import org.simpmusic.fork.ownmusic.ownQueue
+import org.simpmusic.fork.ownmusic.toQueue
 import org.simpmusic.fork.ownmusic.toTrack
-import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourceSong
 
@@ -47,38 +45,18 @@ internal fun BaseViewModel.playOwnTracks(
     name: String,
     from: SourceKey? = null,
 ) {
-    val track = tracks.getOrNull(first) ?: return
-    // An album in its own order plays without crossfade, as YouTube's do.
-    val asAlbum = from?.kind == ItemKind.Album
-    setQueueData(
-        QueueData.Data(
-            listTracks = ArrayList(tracks),
-            firstPlayedTrack = track,
-            playlistId = from?.toString(),
-            playlistName = name,
-            playlistType = if (asAlbum) PlaylistType.ALBUM else PlaylistType.PLAYLIST,
-            continuation = null,
-        ),
-    )
-    loadMediaItem(track, if (asAlbum) Config.ALBUM_CLICK else Config.PLAYLIST_CLICK, first)
+    ownQueue(tracks, first, name, from)?.let(::play)
 }
 
-/** Plays a radio that goes on by itself: its queue is known by its first song, as [OwnMixes] knows it. */
 internal fun BaseViewModel.playRadio(
     part: MixPart,
     name: String,
 ) {
-    val tracks = part.songs.map { it.toTrack() }
-    val first = tracks.firstOrNull() ?: return
-    setQueueData(
-        QueueData.Data(
-            listTracks = ArrayList(tracks),
-            firstPlayedTrack = first,
-            playlistId = "RDAMVM${first.videoId}",
-            playlistName = name,
-            playlistType = PlaylistType.RADIO,
-            continuation = part.next.toString(),
-        ),
-    )
-    loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
+    part.toQueue(name)?.let(::play)
+}
+
+private fun BaseViewModel.play(queue: OwnQueue) {
+    val track = queue.data.firstPlayedTrack ?: return
+    setQueueData(queue.data)
+    loadMediaItem(track, queue.click, queue.first)
 }

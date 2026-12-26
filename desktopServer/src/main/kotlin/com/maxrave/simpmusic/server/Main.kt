@@ -60,6 +60,8 @@ import com.maxrave.simpmusic.server.route.account.roomRoutes
 import com.maxrave.simpmusic.server.route.account.syncEvents
 import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
+import com.maxrave.simpmusic.server.route.fork.ownLibraryEvents // fork
+import com.maxrave.simpmusic.server.route.fork.ownLibraryRoutes // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
 import com.maxrave.simpmusic.server.route.page.artistRoutes
@@ -108,6 +110,7 @@ import java.security.SecureRandom
 import java.util.Locale
 import java.util.Properties
 import org.simpmusic.fork.portable.PortableFolder // fork
+import org.simpmusic.fork.spotifyapp.SpotifyOptions // fork
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -286,6 +289,7 @@ private fun Application.serverRoutes(
             // fork
             // own sources
             // own library
+            ownLibraryEvents(koin.get(), dataStore, SpotifyOptions(dataStore)),
             // spotify
             // canvas
             // mix
@@ -334,6 +338,7 @@ private fun Application.serverRoutes(
         // fork
         // own sources
         // own library
+        ownLibraryRoutes(koin.get(), koin.get(), koin.get(), koin.get(), dataStore, SpotifyOptions(dataStore), bridge)
         // spotify
         // canvas
         // mix

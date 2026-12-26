@@ -253,6 +253,8 @@ dependencies {
     implementation(projects.ktorExt)
     implementation(projects.mediaJvm)
     implementation(projects.forkPortable) // fork
+    implementation(projects.forkOwnmusic) // fork
+    implementation(projects.forkSpotifyapp) // fork
     implementation(projects.discord)
     implementation(projects.listenbrainz)
     implementation(projects.librefm)

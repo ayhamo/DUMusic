@@ -49,12 +49,14 @@ class OwnPlaylists(private val sourceOf: suspend (SourceKey) -> MusicSource?) {
     }
 
     /** Takes out the song at [position] of [page], which may not have loaded all of them yet. */
-    suspend fun remove(page: OwnPage, position: Int) {
-        val seen = page.songs.map { it.key }
-        val now = songs(page.key).map { it.key }
-        val same = if (page.next == null) now == seen else now.take(seen.size) == seen
+    suspend fun remove(page: OwnPage, position: Int) = remove(page.key, page.songs.map { it.key }, isWhole = page.next == null, position)
+
+    /** The same for the [seen] songs of [playlist], which are all of them when [isWhole]. */
+    suspend fun remove(playlist: SourceKey, seen: List<SourceKey>, isWhole: Boolean, position: Int) {
+        val now = songs(playlist).map { it.key }
+        val same = if (isWhole) now == seen else now.take(seen.size) == seen
         if (!same || position !in seen.indices) throw changed()
-        editor(page.key).remove(page.key, setOf(position))
+        editor(playlist).remove(playlist, setOf(position))
     }
 
     /** Puts the songs, all of which were [seen], in the order [wanted]. */

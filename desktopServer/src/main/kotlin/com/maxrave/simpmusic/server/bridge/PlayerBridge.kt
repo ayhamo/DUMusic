@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import org.simpmusic.fork.ownmusic.OwnQueue // fork
 import org.simpmusic.fork.portable.PortableFolder // fork
 
 @Serializable
@@ -421,6 +422,14 @@ internal class PlayerBridge(
                 },
             )
         }
+
+    // fork
+    fun play(queue: OwnQueue) =
+        launchPlay {
+            val data = queue.data
+            startQueue(data.listTracks, queue.first, data.playlistId, data.playlistName, data.playlistType ?: PlaylistType.PLAYLIST, data.continuation, queue.click)
+        }
+    // end fork
 
     private suspend fun startQueue(
         tracks: List<Track>,
