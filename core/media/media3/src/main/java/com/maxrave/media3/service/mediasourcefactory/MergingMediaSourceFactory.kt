@@ -38,6 +38,7 @@ import com.maxrave.common.fork.isOwnStation // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.logger.Logger
 import com.maxrave.media3.extension.isFullyCached
+import com.maxrave.media3.fork.RecentSongs // fork
 import com.maxrave.media3.fork.addons.PhoneCopies // fork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -85,7 +86,7 @@ internal class MergingMediaSourceFactory(
         Logger.w("Merging Media Source", getVideo.toString())
         val showsVideo = mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && getVideo // fork
         if (!showsVideo) copies.sourceFor(mediaItem)?.let { return it } // fork
-        if (mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && getVideo && !isVideoUnreachable(mediaItem.mediaId)) {
+        if (mediaItem.mediaMetadata.description == MERGING_DATA_TYPE.VIDEO && getVideo && !isVideoUnreachable(mediaItem.mediaId) && mediaItem.mediaId !in withoutPicture) { // fork: withoutPicture
             val videoItem =
                 mediaItem
                     .buildUpon()
@@ -102,6 +103,17 @@ internal class MergingMediaSourceFactory(
 
 //        val default = defaultMediaSourceFactory.createMediaSource(mediaItem.buildUpon().setMediaId("AUDIO-${mediaItem.mediaId}").build())
     }
+
+    // fork
+    private val withoutPicture = RecentSongs(WITHOUT_PICTURE_MS)
+
+    /** From now on [mediaId] plays with its sound only, for a while. False when it already did. */
+    fun leaveOutPicture(mediaId: String): Boolean = withoutPicture.add(mediaId)
+
+    private companion object {
+        const val WITHOUT_PICTURE_MS = 10 * 60_000L
+    }
+    // end fork
 
     // A track downloaded while video playback was off holds its audio only. Offline, its video
     // half can be neither read nor fetched, and one failing half fails the whole merged source.

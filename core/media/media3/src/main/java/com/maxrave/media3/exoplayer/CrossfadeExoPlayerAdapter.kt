@@ -2291,6 +2291,7 @@ internal class CrossfadeExoPlayerAdapter(
                         }
                         Logger.e(TAG, "Retries exhausted for $currentVideoId") // fork
                     }
+                    if (currentVideoId != null && playsWithoutPicture(currentVideoId, error)) return // fork
 
                     propagatePlayerError(error)
                 }
@@ -2367,6 +2368,30 @@ internal class CrossfadeExoPlayerAdapter(
         // fork: a song loaded ahead said so before anyone listened
         if (soundCannotBeDecoded(player.currentMediaItem?.mediaId, player.currentTracks)) coroutineScope.launch { listener.onTracksChanged(player.currentTracks) } // fork
     }
+
+    // fork
+    /**
+     * The last try for a music video: its picture and its sound are one source, and a picture that can't be loaded or
+     * decoded takes the sound with it. False when it is no video, or was tried like this already.
+     */
+    private fun playsWithoutPicture(
+        videoId: String,
+        error: PlaybackException,
+    ): Boolean {
+        if (!isCurrentTrackVideo() || isCurrentTrackLive()) return false
+        // Not the picture's fault: no connection at all, or the sound output.
+        if (!context.isOnline() || error.errorCode in AUDIO_OUTPUT_ERRORS) return false
+        if (!mediaSourceFactory.leaveOutPicture(videoId)) return false
+        Logger.w(TAG, "$videoId fails with its picture (${error.errorCodeName}), playing the sound only")
+        val positionMs = cachedPosition
+        coroutineScope.launch {
+            if (currentMediaItem?.mediaId != videoId) return@launch
+            precachedPlayers.remove(videoId)?.player?.release()
+            loadAndPlayTrackInternal(localCurrentMediaItemIndex, positionMs, shouldPlay = internalPlayWhenReady)
+        }
+        return true
+    }
+    // end fork
 
     /**
      * Clean up active player listener from whichever player has it.
@@ -3404,6 +3429,7 @@ internal class CrossfadeExoPlayerAdapter(
 
     companion object {
         private const val PRECACHE_RETRY_WAIT_MS = 5_000L // fork
+        private val AUDIO_OUTPUT_ERRORS = PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED until PlaybackException.ERROR_CODE_DRM_UNSPECIFIED // fork
 
         /** How often, and how long apart, a start without focus asks for it again. */
         private const val FOCUS_RETRY_ATTEMPTS = 5
