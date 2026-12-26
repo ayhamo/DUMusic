@@ -304,6 +304,10 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "StoredSongDto" => super::songs::Row,
         "CanvasDto" => super::video::Canvas,
         "VideoStateDto" => super::video::State,
+        "AddonDto" => models::fork::addons::Addon, // fork
+        "AddonAnswerDto" => models::fork::addons::Answer, // fork
+        "SongSourceDto" => models::fork::addons::SongSource, // fork
+        "SavingDto" => models::fork::addons::Saving, // fork
     }
 }
 

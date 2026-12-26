@@ -99,6 +99,7 @@ impl RenderOnce for SheetTitle {
 
 type Switched = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type Toggled = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
+type Opened = Rc<dyn Fn(usize, &mut Window, &mut App)>; // fork
 type Moved = Rc<dyn Fn(usize, usize, &mut Window, &mut App)>;
 
 #[derive(IntoElement)]
@@ -109,6 +110,7 @@ pub struct SheetSwitch {
     on: bool,
     enabled: bool,
     leading: Option<AnyElement>,
+    open: Option<Act>, // fork: what a press on the words does
     change: Switched,
 }
 impl SheetSwitch {
@@ -126,6 +128,7 @@ impl SheetSwitch {
             on,
             enabled: true,
             leading: None,
+            open: None, // fork
             change: Rc::new(change),
         }
     }
@@ -150,6 +153,13 @@ impl RenderOnce for SheetSwitch {
             .children(self.leading)
             .child(
                 div()
+                    .id((self.id.clone(), "words")) // fork
+                    // fork
+                    .when_some(self.open.clone(), |el, open| {
+                        el.cursor_pointer()
+                            .on_click(move |_, window, cx| open(window, cx))
+                    })
+                    // end fork
                     .flex_1()
                     .min_w_0()
                     .child(
@@ -160,6 +170,7 @@ impl RenderOnce for SheetSwitch {
                     .child(
                         Text::new(self.subtitle)
                             .role(Role::BodySmall)
+                            .when(self.open.is_some(), |text| text.lines(1)) // fork
                             .color(subtitle),
                     ),
             )
@@ -218,6 +229,7 @@ pub struct SourceList {
     rows: Vec<Source>,
     toggle: Toggled,
     reorder: Moved,
+    open: Option<Opened>, // fork
 }
 impl SourceList {
     pub fn new(
@@ -229,8 +241,16 @@ impl SourceList {
             rows,
             toggle: Rc::new(toggle),
             reorder: Rc::new(reorder),
+            open: None, // fork
         }
     }
+    // fork
+    /// A press on a row's words opens what it is about.
+    pub fn on_open(mut self, open: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+        self.open = Some(Rc::new(open));
+        self
+    }
+    // end fork
 }
 impl RenderOnce for SourceList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -285,6 +305,11 @@ impl RenderOnce for SourceList {
                 move |on, window, cx| toggle(index, on, window, cx),
             );
             switch.enabled = row.enabled;
+            // fork
+            switch.open = self.open.clone().map(|open| -> Act {
+                Rc::new(move |window: &mut Window, cx: &mut App| open(index, window, cx))
+            });
+            // end fork
             switch.leading = Some(
                 pad_inline(div(), 0., 6., rtl)
                     .child(handle)

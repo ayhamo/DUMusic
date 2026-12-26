@@ -14,6 +14,7 @@ type Group = fn(&Rows, &SettingsPage, &mut Context<SettingsPage>) -> AnyElement;
 
 const ALL: &[Group] = &[
     // addons
+    super::addons::settings,
     // own sources
     // canvas
     // spotify

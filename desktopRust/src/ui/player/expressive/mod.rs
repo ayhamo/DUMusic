@@ -35,6 +35,7 @@ use crate::{
         expressive::{
             ArtworkCard, ConnectedGroup, Page, Slot, Times, TopBar, Transport, WavySeekBar,
         },
+        fork::addons::BadgeLine, // fork
         now_playing::TrackInfo,
         pager::PagerView,
         song_cards::CardLook,
@@ -345,6 +346,7 @@ fn controls(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> AnyElement {
         }),
         on_seek: Rc::new(move |value, _, cx| sought.update(cx, |now, cx| now.seek_to(value, cx))),
     };
+    let badge = player.badge(); // fork
     let times = Times {
         elapsed: state.elapsed().into(),
         length: state.length().into(),
@@ -369,6 +371,7 @@ fn controls(now: &Entity<NowPlaying>, width: f32, cx: &mut App) -> AnyElement {
         .child(div().mt(px(15.)).px(px(GUTTER)).child(bar))
         // The bar is taller than what is drawn of it, and the times stand closer to that.
         .child(div().mt(px(-8.)).child(times))
+        .children(badge.map(BadgeLine)) // fork
         .child(div().mt(px(16.)).child(transport))
         .into_any_element()
 }

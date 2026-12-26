@@ -38,7 +38,6 @@ use crate::{
 use gpui_kit::{base::LayoutDirection, prelude::*, *};
 
 const DISCORD: &str = "https://discord.gg/Rq5tWVM9Hg";
-const ISSUES: &str = "https://github.com/maxrave-dev/SimpMusic/issues";
 const REDDIT: &str = "https://www.reddit.com/r/simpmusic_app/";
 
 pub fn help(rows: &Rows) -> SettingGroup {
@@ -52,12 +51,7 @@ pub fn help(rows: &Rows) -> SettingGroup {
             t!(help_discord_description),
             DISCORD,
         ))
-        .row(link(
-            "help-issues",
-            t!(help_report_bug),
-            t!(help_report_bug_description),
-            ISSUES,
-        ))
+        // fork: no row for bugs, ours are not SimpMusic's
         .row(link(
             "help-reddit",
             t!(help_reddit),

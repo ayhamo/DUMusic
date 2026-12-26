@@ -280,7 +280,7 @@ internal fun Route.homeRoutes(
     get("/home/promos") {
         call.respondJson(
             HomePromosDto(
-                promos = dataStore.getString(Promo.cacheKey(identity.isDevBuild)).first(),
+                promos = null, // fork: SimpMusic's banners are not ours to show
                 shown = dataStore.getString(Promo.shownKey(identity.isDevBuild)).first(),
                 signedIn = dataStore.loggedIn.first() == TRUE,
                 localTracking = dataStore.localTrackingEnabled.first() == TRUE,

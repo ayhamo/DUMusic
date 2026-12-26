@@ -14,6 +14,8 @@
 // mix
 // queue
 // addons
+pub mod addons;
+pub mod credits;
 // lyrics
 // links
 // updates

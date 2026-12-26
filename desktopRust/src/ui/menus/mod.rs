@@ -226,7 +226,8 @@ pub(crate) fn install(cx: &mut App) -> Entity<Host> {
 }
 
 /// What stands in a sheet, and what its sheet is like where that is not the usual one.
-trait Menu: Render + Sized {
+pub(super) trait Menu: Render + Sized {
+    // fork
     fn dress(&self, sheet: Sheet, _: &App) -> Sheet {
         sheet
     }
@@ -251,13 +252,15 @@ struct Layer {
 
 /// The sheet a menu stands in.
 #[derive(Clone, Copy, PartialEq)]
-struct Me(usize);
+pub(super) struct Me(usize); // fork
 
 impl Me {
-    fn close(self, cx: &mut App) {
+    pub(super) fn close(self, cx: &mut App) {
+        // fork
         host(cx).update(cx, |host, cx| host.close(self, None, cx));
     }
-    fn close_then(self, then: Act, cx: &mut App) {
+    pub(super) fn close_then(self, then: Act, cx: &mut App) {
+        // fork
         host(cx).update(cx, |host, cx| host.close(self, Some(then), cx));
     }
 }
@@ -382,7 +385,8 @@ impl Render for Host {
 }
 
 /// Puts a sheet on top, in the colours the page under it calls for.
-fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
+pub(super) fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
+    // fork
     let over_dark = theme::pressed_over_dark(cx);
     host(cx).update(cx, |host, cx| host.show(over_dark, cx, build));
 }
@@ -448,7 +452,8 @@ fn answer<T: 'static>(request: Request<T>, cx: &mut App, done: impl FnOnce(T, &m
     .detach();
 }
 
-fn post(
+pub(super) fn post(
+    // fork
     request: impl FnOnce(&Client) -> Request<()>,
     cx: &mut App,
     done: impl FnOnce(&mut App) + 'static,
@@ -456,7 +461,8 @@ fn post(
     post_for(request, cx, |(), cx| done(cx));
 }
 
-fn post_for<T: 'static>(
+pub(super) fn post_for<T: 'static>(
+    // fork
     request: impl FnOnce(&Client) -> Request<T>,
     cx: &mut App,
     done: impl FnOnce(T, &mut App) + 'static,
@@ -507,6 +513,7 @@ fn share_image(
 }
 
 /// EndOfModalBottomSheet, without a navigation bar to clear.
-fn end() -> Div {
+pub(super) fn end() -> Div {
+    // fork
     div().w_full().h(px(8.)).flex_shrink_0()
 }

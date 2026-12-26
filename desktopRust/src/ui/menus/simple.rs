@@ -239,13 +239,7 @@ impl Render for Help {
                         t!(help_discord_description),
                         "https://discord.gg/Rq5tWVM9Hg",
                     ),
-                    (
-                        "help-report-bug",
-                        Icon::BugReport,
-                        t!(help_report_bug),
-                        t!(help_report_bug_description),
-                        "https://github.com/maxrave-dev/SimpMusic/issues",
-                    ),
+                    // fork: no row for bugs, ours are not SimpMusic's
                     (
                         "help-reddit",
                         Icon::Groups,

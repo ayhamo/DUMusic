@@ -15,6 +15,7 @@ mod settings;
 // mix
 // queue
 // addons
+pub(super) mod addons;
 // lyrics
 // links
 // updates

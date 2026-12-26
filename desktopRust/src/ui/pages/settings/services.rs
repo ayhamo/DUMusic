@@ -29,6 +29,7 @@ use crate::{
         description::DescriptionView,
         setting::{SettingGroup, SettingItem, words},
     },
+    fork::SIMPMUSIC_MESSAGES, // fork
     models::settings::{Accounts, Text, keys},
     t,
     theme::{Theme, typography::Role},
@@ -351,26 +352,50 @@ fn clock(ms: i64) -> String {
         .to_string()
 }
 
+// fork: these rows stood in `about`
+/// The check for SimpMusic's releases.
+fn simpmusic_releases(group: SettingGroup, rows: &Rows, checking: bool) -> SettingGroup {
+    group
+        .row(rows.switch(
+            keys::AUTO_CHECK_FOR_UPDATES,
+            t!(auto_check_for_update),
+            t!(auto_check_for_update_description),
+        ))
+        .row(channel(rows))
+        .row(
+            SettingItem::new(
+                "check-update",
+                t!(check_for_update),
+                if checking {
+                    t!(checking).to_owned()
+                } else {
+                    t!(last_checked_at, clock(rows.settings.last_checked_at))
+                },
+            )
+            .on_click(rows.page(|page, _, cx| check_for_update(page, cx))),
+        )
+}
+// end fork
+
 pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
     let settings = &rows.settings;
     let link = |id: &'static str, title, subtitle: &'static str, url: &'static str| {
         SettingItem::new(id, title, subtitle).on_click(move |_, _, cx| super::open_link(url, cx))
     };
-    let mut group = rows
-        .group(t!(about_us))
-        .row(
-            SettingItem::new(
-                "version",
-                t!(version),
-                t!(version_format, env!("SIMPMUSIC_VERSION")),
-            )
-            .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
+    let mut group = rows.group(t!(about_us)).row(
+        SettingItem::new(
+            "version",
+            t!(version),
+            t!(version_format, env!("SIMPMUSIC_VERSION")),
         )
-        .row(rows.switch(
-            keys::AUTO_CHECK_FOR_UPDATES,
-            t!(auto_check_for_update),
-            t!(auto_check_for_update_description),
-        ));
+        .on_click(|_, _, cx| nav::open(Route::Credits, cx)),
+    );
+    // fork
+    // updates
+    if SIMPMUSIC_MESSAGES {
+        group = simpmusic_releases(group, rows, checking);
+    }
+    // end fork
     // Only a build that can report has the switch.
     if settings.usage_statistics_available {
         group = group.row(rows.switch(
@@ -380,19 +405,6 @@ pub fn about(rows: &Rows, checking: bool) -> SettingGroup {
         ));
     }
     group
-        .row(channel(rows))
-        .row(
-            SettingItem::new(
-                "check-update",
-                t!(check_for_update),
-                if checking {
-                    t!(checking).to_owned()
-                } else {
-                    t!(last_checked_at, clock(settings.last_checked_at))
-                },
-            )
-            .on_click(rows.page(|page, _, cx| check_for_update(page, cx))),
-        )
         .row(link("author", t!(author), t!(maxrave_dev), AUTHOR))
         .row(link("follow-x", t!(follow_me_on_x), words::X_HANDLE, X))
         .row(link(

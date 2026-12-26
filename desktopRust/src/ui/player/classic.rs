@@ -28,6 +28,7 @@ use crate::{
     artwork::Picture,
     components::{
         crossfade_label::CrossfadeLabel,
+        fork::addons::BadgeLine, // fork
         now_playing::{
             ActionRow, PlayerTopBar, Sleeve, TrackInfo, YouTubeLike, backdrop, backdrop_color,
             cover as cover_view, neighbor_backdrop, still_glow,
@@ -402,6 +403,7 @@ pub fn playback(now: &Entity<NowPlaying>, width: f32, cx: &App) -> impl IntoElem
     div()
         .w_full()
         .child(bar)
+        .children(player.badge().map(BadgeLine)) // fork
         .child(div().mt(px(5.)).child(transport))
 }
 
