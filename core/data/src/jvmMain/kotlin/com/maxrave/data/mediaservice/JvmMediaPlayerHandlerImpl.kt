@@ -75,6 +75,7 @@ import com.maxrave.data.network.canReachYouTube // fork
 import com.maxrave.data.fork.own.OwnPlays // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
 import com.maxrave.domain.fork.ConnectionWait // fork
+import com.maxrave.domain.fork.NextSongsRetry // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
@@ -361,6 +362,7 @@ class JvmMediaPlayerHandlerImpl(
     private val longTrackResume = LongTrackResume(player, playbackPositionRepository)
     private val heardTrack = HeardTrack(player)
     private val ownPlays = OwnPlays(coroutineScope) // fork
+    private val nextSongsRetry = NextSongsRetry(coroutineScope) // fork
 
     // SponsorBlock skip segments
     private val _skipSegments: MutableStateFlow<List<SponsorSkipSegments>?> = MutableStateFlow<List<SponsorSkipSegments>?>(null)
@@ -1801,6 +1803,7 @@ class JvmMediaPlayerHandlerImpl(
                     }
                 }
             } else {
+                if (nextSongsRetry.isWaiting(continuation)) return // fork
                 // The load of this queue, like its first page: another queue ends it.
                 loadJob = coroutineScope.launch {
                     _queueData.update {
@@ -1826,46 +1829,16 @@ class JvmMediaPlayerHandlerImpl(
                                             ),
                                     )
                                 }
+                                if (response.second == null) loadMoreNearTheEnd() // fork: the last part may have no songs, and the last song may be playing
                             } else {
-                                _queueData.update {
-                                    it.copy(
-                                        data =
-                                            it.data.copy(
-                                                continuation = null,
-                                            ),
-                                    )
+                                // fork: the request failed. That was taken for the end: the continuation deleted, the radio of Endless queue started.
+                                currentCoroutineContext().ensureActive()
+                                _queueData.update { it.copy(queueState = QueueData.StateSource.STATE_INITIALIZED) }
+                                nextSongsRetry.onFailed(continuation) {
+                                    val now = queueData.value.data
+                                    if (now.playlistId == playlistId && now.continuation == continuation) loadMore()
                                 }
-                                if (sleepTimerState.value.atQueueEnd) {
-                                    // The sleep timer stops at the end of the list, so no radio after it.
-                                    _queueData.update {
-                                        it.copy(queueState = QueueData.StateSource.STATE_INITIALIZED)
-                                    }
-                                } else if (runBlocking { dataStoreManager.endlessQueue.first() } == TRUE) {
-                                    Logger.w(TAG, "loadMore: Endless Queue")
-                                    val lastTrack =
-                                        queueData.value.data.listTracks
-                                            .lastOrNull() ?: return@launch
-                                    val radioId = "RDAMVM${lastTrack.videoId}"
-                                    if (radioId == queueData.value.data.playlistId) {
-                                        Logger.w(TAG, "loadMore: Already in radio mode")
-                                        return@launch
-                                    }
-                                    _queueData.update {
-                                        it.copy(
-                                            data =
-                                                it.data.copy(
-                                                    playlistId = radioId,
-                                                    // Past the list the user picked: a radio from
-                                                    // here on, like the other Endless branch below.
-                                                    playlistType = PlaylistType.RADIO,
-                                                ),
-                                            queueState = QueueData.StateSource.STATE_INITIALIZED,
-                                        )
-                                    }
-                                    reorderShuffledQueue(player.getCurrentMediaTimeLine())
-                                    Logger.d("Check loadMore", "queueData: ${queueData.value}")
-                                    getRelated(lastTrack.videoId)
-                                }
+                                // end fork
                             }
                         }
                 }
