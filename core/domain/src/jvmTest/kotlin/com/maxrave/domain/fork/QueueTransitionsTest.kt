@@ -14,6 +14,7 @@ import com.maxrave.domain.mediaservice.handler.RepeatState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -26,6 +27,7 @@ class QueueTransitionsTest {
     private val pair = SongPair("a", "b")
     private val control = MutableStateFlow(ControlState(isPlaying = true, isShuffle = false, repeatState = RepeatState.None, isLiked = false, isNextAvailable = true, isPreviousAvailable = true, isCrossfading = false, volume = 1f))
     private val transitions = QueueTransitions(player())
+    private var onPlayer: (() -> Unit) -> Unit = { it() }
 
     @AfterTest
     fun away() {
@@ -49,6 +51,23 @@ class QueueTransitionsTest {
             started.await()
             assertEquals(false, control.value.isPlaying)
             job.cancelAndJoin()
+            assertEquals(true, control.value.isPlaying)
+        }
+
+    @Test
+    fun `playback waits for a second preview too, though the player takes its time`() =
+        runBlocking {
+            onPlayer = { change -> launch { delay(50); change() } }
+            val started = CompletableDeferred<Unit>()
+            TransitionStudio.instance = studio { started.complete(Unit); awaitCancellation() }
+            val first = launch { transitions.preview(pair) {} }
+            started.await()
+            first.cancel()
+
+            var playing: Boolean? = null
+            TransitionStudio.instance = studio { delay(100); playing = control.value.isPlaying; true }
+            transitions.preview(pair) {}
+            assertEquals(false, playing)
             assertEquals(true, control.value.isPlaying)
         }
 
@@ -79,7 +98,7 @@ class QueueTransitionsTest {
             when (method.name) {
                 "getControlState" -> control
                 "getQueueData", "getNowPlaying" -> MutableStateFlow(null)
-                "onPlayerEvent" -> check(args[0] == PlayerEvent.PlayPause).also { control.value = control.value.copy(isPlaying = !control.value.isPlaying) }
+                "onPlayerEvent" -> check(args[0] == PlayerEvent.PlayPause).also { onPlayer { control.value = control.value.copy(isPlaying = !control.value.isPlaying) } }
                 else -> error("${method.name} was called")
             }
         } as MediaPlayerHandler

@@ -17,8 +17,11 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /** One transition of the queue. [picture] is null while one of the songs isn't analysed. */
 class QueueTransition(val from: Track, val to: Track, val picture: TransitionPicture?, val first: Boolean, val last: Boolean) {
@@ -56,20 +59,27 @@ class QueueTransitions(private val player: MediaPlayerHandler) {
         coroutineScope {
             val before = preview
             preview = coroutineContext.job
-            before?.cancelAndJoin()
+            withContext(NonCancellable) { before?.cancelAndJoin() }
             val studio = studio ?: return@coroutineScope false
             val resume = player.controlState.value.isPlaying
-            if (resume) player.onPlayerEvent(PlayerEvent.PlayPause)
             try {
+                if (resume) turn(false)
                 studio.preview(pair, at)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 false // no room left for the songs, for one
             } finally {
-                withContext(NonCancellable) {
-                    if (resume && !player.controlState.value.isPlaying) player.onPlayerEvent(PlayerEvent.PlayPause)
-                }
+                if (resume) turn(true)
+            }
+        }
+
+    /** Waits until the player did it: the next preview goes by what it says. */
+    private suspend fun turn(playing: Boolean) =
+        withContext(NonCancellable) {
+            if (player.controlState.value.isPlaying != playing) {
+                player.onPlayerEvent(PlayerEvent.PlayPause)
+                withTimeoutOrNull(1.seconds) { player.controlState.first { it.isPlaying == playing } }
             }
         }
 
