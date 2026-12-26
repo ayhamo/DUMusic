@@ -290,3 +290,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 | `core/` `data/.../LocalDataSource.kt` | The search in a local playlist told large from small letters outside A to Z, as in "él" and "Él" (`fork/SearchSpellings.kt`) |
 | `core/` `data/.../createDataStore.kt`, `DataStoreManagerImpl.jvm.kt` | A damaged settings file stopped the app at every start (`fork/DamagedSettings.kt`) |
 | `core/` `service/lyricsService/.../HangulRomanizer.kt` | A final ㅎ was written as "t" or "h" in romanized Korean lyrics: "jotda" for 좋다 (`fork/FinalHieut.kt`) |
+| `core/` `data/.../DatabaseModule.kt` | Restoring a backup closed the database under queries still running, which can end the whole app (`fork/SafeCloseDriver.kt`) |
