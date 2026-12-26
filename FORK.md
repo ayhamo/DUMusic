@@ -283,3 +283,4 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 
 | File | Fault |
 |---|---|
+| `core/` `domain/.../DownloadHandler.kt`, `media/media3/.../DownloadUtils.kt`, `androidApp/.../MainActivity.kt` | Downloads a force stop left unfinished stood still until another download started |
