@@ -19,6 +19,7 @@
 
 package com.maxrave.data.mediaservice
 
+import com.maxrave.data.fork.RoomGuest // fork
 import com.maxrave.data.fork.isNearTheEnd // fork
 import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.fork.OwnSongFailures // fork
@@ -545,7 +546,7 @@ internal class MediaServiceHandlerImpl(
                         }.filter { it >= 0f }
                         .distinctUntilChanged()
                         .collect { current ->
-                            val categories = sponsorBlockCategories.value
+                            val categories = sponsorBlockCategories.value.takeUnless { RoomGuest.follows } // fork: takeUnless
                             val skipSegments = skipSegments.value
                             if (categories != null && player.duration > 0L && skipSegments != null) {
                                 for (skip in skipSegments) {

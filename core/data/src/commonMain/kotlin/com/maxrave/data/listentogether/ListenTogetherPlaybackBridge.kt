@@ -21,6 +21,8 @@ package com.maxrave.data.listentogether
 
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.data.fork.HostTakeover // fork
+import com.maxrave.data.fork.RoomGuest // fork
+import com.maxrave.data.fork.RoomPrivacy // fork
 import com.maxrave.data.fork.holds // fork
 import com.maxrave.data.fork.songs // fork
 import com.maxrave.data.fork.toTrack // fork
@@ -95,12 +97,13 @@ class ListenTogetherPlaybackBridge(
      * `sendPlaybackAction` on the domain interface would drag Metrolist's schema into domain.
      */
     private val repository: ListenTogetherRepository,
-    private val session: RoomCommands, // fork: was ListenTogetherSession
+    session: RoomCommands, // fork: was a val of ListenTogetherSession
     private val handler: MediaPlayerHandler,
     private val scope: CoroutineScope,
     private val main: CoroutineContext = Dispatchers.Main, // fork: tests have no main thread
     loadTimeoutMs: Long = 10_000L, // fork
 ) {
+    private val session: RoomCommands = RoomPrivacy(session) { handler.nowPlaying.value?.mediaId } // fork
     private val takeover = HostTakeover(handler, session, main, loadTimeoutMs) // fork
 
     /** fork: a guest's last load and the new host's first one must not mix. */
@@ -131,6 +134,7 @@ class ListenTogetherPlaybackBridge(
         started = true
         Logger.i(TAG, "Playback bridge started")
         scope.launch { suppressCrossfadeWhileInRoom() }
+        scope.launch { RoomGuest.watch(repository) } // fork
         scope.launch { watchRoomForGuests() }
         scope.launch { resyncGuestOnResume() }
         scope.launch { publishCurrentStateOnJoin() }
