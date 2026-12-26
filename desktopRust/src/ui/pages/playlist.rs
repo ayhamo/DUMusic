@@ -46,10 +46,15 @@ use crate::{
     },
 };
 use gpui_kit::{prelude::*, *};
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 /// What waits for the whole list.
 type Then = Box<dyn FnOnce(&mut Playlist, &mut Context<Playlist>)>;
+
+/// fork: before the next page is asked for once more: 2 seconds, then twice as long each time, up to 32.
+fn pause_after(misses: u32) -> Option<Duration> {
+    (misses > 0).then(|| Duration::from_secs(1 << misses.min(5)))
+}
 
 /// A playlist or a radio (PlaylistScreen.kt, PlaylistViewModel.kt).
 pub struct Playlist {
@@ -64,6 +69,8 @@ pub struct Playlist {
     /// Where the list goes on; None once it is all here.
     continuation: Option<String>,
     more: Option<Task<()>>,
+    /// fork: how often in a row the next page could not be read
+    misses: u32,
     whole: Vec<Then>,
     searching: bool,
     query: SharedString,
@@ -91,6 +98,7 @@ impl Playlist {
             shown: Rc::default(),
             continuation: None,
             more: None,
+            misses: 0, // fork
             whole: Vec::new(),
             searching: false,
             query: SharedString::default(),
@@ -107,6 +115,7 @@ impl Playlist {
     fn load(&mut self, cx: &mut Context<Self>) {
         self.page = None;
         self.more = None;
+        self.misses = 0; // fork
         self.whole.clear();
         self.frame.scroll.reset(0);
         cx.notify();
@@ -185,7 +194,8 @@ impl Playlist {
         self.frame.scroll.scroll_to(ListOffset::default());
     }
 
-    /// The next page of songs. A list that cannot be read on ends where it is.
+    /// The next page of songs. fork: a page that fails is asked for again after a pause, for as long as the list is
+    /// open: whatever waits for the whole list never gets a part of it.
     fn read_on(&mut self, cx: &mut Context<Self>) {
         let (Some(token), None) = (&self.continuation, &self.more) else {
             return;
@@ -193,19 +203,33 @@ impl Playlist {
         let Some(client) = session::client(cx) else {
             return;
         };
-        let request = api::playlist::more(&client, &self.id, token);
+        // fork
+        let (id, token, pause) = (self.id.clone(), token.clone(), pause_after(self.misses));
         self.more = Some(cx.spawn(async move |playlist, cx| {
-            let answer = request.await;
-            let _ = playlist.update(cx, |playlist, cx| playlist.add(answer.ok(), cx));
+            if let Some(pause) = pause {
+                cx.background_executor().timer(pause).await;
+            }
+            let answer = api::playlist::more(&client, &id, &token).await;
+            let _ = playlist.update(cx, |playlist, cx| {
+                playlist.more = None;
+                match answer {
+                    Ok(more) => playlist.add(more, cx),
+                    Err(_) => {
+                        playlist.misses += 1;
+                        playlist.read_on(cx);
+                    }
+                }
+            });
         }));
+        // end fork
         cx.notify();
     }
 
-    fn add(&mut self, more: Option<MoreTracks>, cx: &mut Context<Self>) {
-        self.more = None;
-        let next = more.as_ref().and_then(|more| more.continuation.clone());
+    fn add(&mut self, more: MoreTracks, cx: &mut Context<Self>) {
+        self.misses = 0; // fork
+        let next = more.continuation.clone();
         self.continuation = next.filter(|token| self.continuation.as_ref() != Some(token));
-        if let Some(more) = more.filter(|more| !more.tracks.is_empty()) {
+        if !more.tracks.is_empty() {
             let before = self.shown.len();
             // The copy on screen goes first, or the whole list would be copied to add to it.
             self.shown = Rc::default();
@@ -609,5 +633,18 @@ impl Render for Playlist {
             songs = Some(rows.size_full().into_any_element());
         }
         self.frame.draw(colour, songs, bars, window, cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pause_after;
+    use std::time::Duration;
+
+    #[test]
+    fn a_page_that_keeps_failing_is_asked_for_ever_later_but_never_given_up() {
+        assert_eq!(pause_after(0), None);
+        assert_eq!(pause_after(1), Some(Duration::from_secs(2)));
+        assert_eq!(pause_after(500), Some(Duration::from_secs(32)));
     }
 }

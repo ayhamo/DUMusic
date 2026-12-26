@@ -158,9 +158,10 @@ internal fun Route.playlistRoutes(
         val continuation = call.request.queryParameters["continuation"].orEmpty()
         if (continuation.isEmpty()) throw HttpFailure(HttpStatusCode.BadRequest, "Continuation is required")
         val more = songs.getContinueTrack(id, continuation, fromPlaylist = true).firstOrNull()
-        val tracks = more?.first.orEmpty()
+        // fork: no list at all is a request that failed, and not the end of the playlist
+        val tracks = more?.first ?: throw HttpFailure(HttpStatusCode.BadGateway, EMPTY_RESPONSE)
         scope.inBackground("Storing a playlist's songs") { songs.remember(tracks) }
-        call.respondJson(MoreTracksDto(tracks, more?.second?.ifEmpty { null }))
+        call.respondJson(MoreTracksDto(tracks, more.second?.ifEmpty { null }))
     }
     postCommand("/playlist/like") { body ->
         val like = body.decodeBody<LikeListDto>()

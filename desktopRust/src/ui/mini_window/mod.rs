@@ -196,6 +196,10 @@ impl MiniWindow {
     }
 
     fn key(&self, event: &KeyDownEvent, cx: &mut App) {
+        // fork: a key that is held is one press, or it would skip several songs
+        if event.is_held {
+            return;
+        }
         let command = match event.keystroke.key.as_str() {
             "space" => "play-pause",
             "right" => "next",
