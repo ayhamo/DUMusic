@@ -9,6 +9,7 @@ package org.simpmusic.fork.spotifyapp
 
 import DatabaseDao
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.ktorext.getEngine
 import com.maxrave.spotify.Spotify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +61,8 @@ internal expect val platformModule: Module
 actual val spotifyAppModule: Module = module {
     includes(platformModule)
     single { SpotifyOptions(get()) }
-    single { SpotifyHttp() }
+    // The app's own engine, for the proxy, Secure DNS and "Downloaded music only"
+    single { SpotifyHttp(getEngine().create()) }
     single<WebSignIn> {
         val spotify = get<Spotify>()
         SavedWebSignIn(get(), spotify::getPersonalTokenWithTotp, spotify::getClientToken)

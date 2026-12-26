@@ -36,6 +36,7 @@ kotlin {
                 implementation(projects.data)
                 implementation(projects.forkSpotify)
                 implementation(projects.kotlinYtmusicScraper)
+                implementation(projects.ktorExt)
                 implementation(projects.spotify)
                 implementation(libs.androidx.sqlite.bundled)
                 implementation(libs.room.runtime)

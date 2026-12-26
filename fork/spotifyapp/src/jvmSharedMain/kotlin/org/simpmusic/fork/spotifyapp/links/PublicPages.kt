@@ -7,8 +7,8 @@
  */
 package org.simpmusic.fork.spotifyapp.links
 
+import com.maxrave.ktorext.getEngine
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -29,7 +29,8 @@ internal class Answer(val status: Int, val location: String? = null, val body: S
 /** Sends one request, without cookies or anything about the user, and reads at most [mostBytes]. */
 internal class PublicWeb(private val mostBytes: Int = MOST_BYTES) {
     private val http by lazy {
-        HttpClient(OkHttp) {
+        // The app's own engine, for the proxy, Secure DNS and "Downloaded music only"
+        HttpClient(getEngine()) {
             expectSuccess = false
             followRedirects = false // PublicPages looks at each one first
             install(HttpTimeout) {

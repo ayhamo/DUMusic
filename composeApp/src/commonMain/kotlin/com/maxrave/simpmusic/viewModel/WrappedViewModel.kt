@@ -128,7 +128,7 @@ class WrappedViewModel(
      * `end` is the last millisecond of 31 December rather than the first of 1 January, because every
      * range query underneath matches with `BETWEEN` — an exclusive end would drop the last day.
      * The Analytics screen's own ranges are built the same way.
-     */
+     */ // fork: this comment
     private fun yearRange(year: Int): Pair<LocalDateTime, LocalDateTime> =
         LocalDate(year, 1, 1).atTime(0, 0) to LocalDate(year, 12, 31).atTime(23, 59, 59, 999_000_000) // fork: plays are stored to the millisecond
 

@@ -89,6 +89,9 @@ class HomeViewModel(
     // fork: what a failed reload may keep, see getHomeItemList
     private var moreJob: Job? = null
     private var shownFeed: HomeFeed? = null
+
+    /** Whose new releases and moods are on screen. They stay when only the chip changes. */ // fork
+    private var shownAccount: HomeAccount? = null // fork
     private var lastLoadFailed = false
     private val account =
         combine(dataStoreManager.cookie, dataStoreManager.pageId, dataStoreManager.authUser) { cookie, pageId, authUser ->
@@ -214,7 +217,10 @@ class HomeViewModel(
                                 loading.value = true
                                 delay(1000) // To wait for the cookie to be saved properly
                                 // fork: the load before this one may still have asked as the old account
-                                if (index > 0) shownFeed = null
+                                if (index > 0) {
+                                    shownFeed = null
+                                    shownAccount = null
+                                }
                                 getHomeItemList(params.value)
                             }
                         }
@@ -309,7 +315,7 @@ class HomeViewModel(
 
     /** True once the shelves of [feed] are on screen. */
     private suspend fun loadHomeOnce(feed: HomeFeed): Boolean {
-        val sameAccount = shownFeed?.account == feed.account
+        val sameAccount = shownAccount == feed.account
         var loaded = false
         combine(
             homeRepository.getHomeData(
@@ -337,6 +343,7 @@ class HomeViewModel(
                 loaded = true
                 moreJob?.cancel()
                 shownFeed = feed
+                shownAccount = feed.account
                 _continuation.value = home.data?.first
                 _homeItemList.value = shelves
                 _homeBackground.value = home.data?.third
@@ -378,6 +385,7 @@ class HomeViewModel(
         }
         return loaded
     }
+    // end fork
 
     /** A shelf's "Play all": YouTube's own finite queue of that shelf's songs. */
     fun playAll(item: HomeItem) {
