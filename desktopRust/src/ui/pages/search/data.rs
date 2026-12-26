@@ -104,6 +104,11 @@ pub(super) struct SearchData {
     pub status: Status,
     pub own: Entity<OwnSearch>, // fork
     results: [Rc<Vec<Found>>; 8],
+    // fork: what was searched for last, for which kinds that was answered, and which kind is being asked for
+    query: String,
+    answered: [bool; 8],
+    asking: Option<Kind>,
+    // end fork
     pub suggestions: Rc<Suggestions>,
     pub history: Rc<Vec<String>>,
     pub categories: Option<Rc<Categories>>,
@@ -140,6 +145,11 @@ impl SearchData {
             status: Status::Empty,
             own: cx.new(|_| OwnSearch::default()), // fork
             results: Default::default(),
+            // fork
+            query: String::new(),
+            answered: [false; 8],
+            asking: None,
+            // end fork
             suggestions: Rc::default(),
             history: Rc::default(),
             categories: None,
@@ -217,6 +227,20 @@ impl SearchData {
 
     pub fn pick(&mut self, kind: Kind, cx: &mut Context<Self>) {
         self.kind = kind;
+        // fork: a kind without an answer is asked for, unless all of them are on their way
+        let known = self.answered[kind as usize] || self.asking == Some(Kind::All);
+        if !self.query.is_empty() && !known && self.asking != Some(kind) {
+            let query = self.query.clone();
+            return self.search(&query, cx);
+        }
+        if self.answered[kind as usize] && self.asking.is_some_and(|asked| asked != Kind::All) {
+            self.searching = None;
+            self.asking = None;
+        }
+        if self.asking.is_none() && self.answered[kind as usize] {
+            self.status = Status::Success;
+        }
+        // end fork
         cx.notify();
     }
 
@@ -278,54 +302,69 @@ impl SearchData {
             return self.search_all(query, cx);
         }
         self.own.update(cx, |own, cx| own.search(query, cx)); // fork
-        let Some(client) = self.start(cx) else {
+        let Some(client) = self.start(query, cx) else {
             return;
         };
         let request = kind.find(&client, query);
         self.searching = Some(cx.spawn(async move |data, cx| {
             let answer = request.await;
-            let _ = data.update(cx, |data, cx| {
-                match answer {
-                    Ok(found) => {
-                        data.results[kind as usize] = Rc::new(found);
-                        data.status = Status::Success;
-                        // Songs alone leave the kind picked meanwhile as it is (SearchViewModel.kt:209).
-                        if kind != Kind::Songs {
-                            data.kind = kind;
-                        }
-                    }
-                    Err(_) => data.status = Status::Error,
-                }
-                cx.notify();
-            });
+            // fork: the kind picked stays, as another one starts its own search
+            let _ = data.update(cx, |data, cx| data.answer(vec![(kind, answer.ok())], cx));
         }));
     }
 
     /// Searches for everything at once. A kind that fails is only missing from it.
-    pub fn search_all(&mut self, query: &str, cx: &mut Context<Self>) {
+    fn search_all(&mut self, query: &str, cx: &mut Context<Self>) {
         self.own.update(cx, |own, cx| own.search(query, cx)); // fork
-        let Some(client) = self.start(cx) else {
+        let Some(client) = self.start(query, cx) else {
             return;
         };
         let requests = KINDS.map(|kind| (kind, kind.find(&client, query)));
         self.searching = Some(cx.spawn(async move |data, cx| {
-            let mut results: [Vec<Found>; 8] = Default::default();
+            // fork
+            let mut answers = Vec::with_capacity(requests.len());
             for (kind, request) in requests {
-                results[kind as usize] = request.await.unwrap_or_default();
+                answers.push((kind, request.await.ok()));
             }
-            results[Kind::All as usize] = mixed(&results);
-            let _ = data.update(cx, |data, cx| {
-                data.results = results.map(Rc::new);
-                data.kind = Kind::All;
-                data.status = Status::Success;
-                cx.notify();
-            });
+            let _ = data.update(cx, |data, cx| data.answer(answers, cx));
+            // end fork
         }));
     }
 
-    fn start(&mut self, cx: &mut Context<Self>) -> Option<Client> {
+    // fork
+    /// Keeps what was found. Only when no kind was answered has the search failed.
+    fn answer(&mut self, answers: Vec<(Kind, Option<Vec<Found>>)>, cx: &mut Context<Self>) {
+        let all = self.asking.take() == Some(Kind::All);
+        for (kind, found) in answers {
+            if let Some(found) = found {
+                self.results[kind as usize] = Rc::new(found);
+                self.answered[kind as usize] = true;
+            }
+        }
+        if all && self.answered.contains(&true) {
+            self.results[Kind::All as usize] = Rc::new(mixed(&self.results));
+            self.answered[Kind::All as usize] = true;
+        }
+        self.status = if self.answered[self.kind as usize] {
+            Status::Success
+        } else {
+            Status::Error
+        };
+        cx.notify();
+    }
+    // end fork
+
+    fn start(&mut self, query: &str, cx: &mut Context<Self>) -> Option<Client> {
         self.searching = None;
+        // fork: nothing of an older search stays, but this one's other kinds do
+        if self.query != query || self.kind == Kind::All {
+            self.query = query.to_owned();
+            self.results = Default::default();
+            self.answered = [false; 8];
+        }
+        // end fork
         let client = session::client(cx);
+        self.asking = client.is_some().then_some(self.kind); // fork
         self.status = if client.is_some() {
             Status::Loading
         } else {
@@ -356,7 +395,7 @@ async fn read_history(client: &Client, data: WeakEntity<SearchData>, cx: &mut As
 }
 
 /// "All": the first three artists, then every kind whole.
-fn mixed(results: &[Vec<Found>; 8]) -> Vec<Found> {
+fn mixed(results: &[Rc<Vec<Found>>; 8]) -> Vec<Found> {
     let of = |kind: Kind| results[kind as usize].iter();
     of(Kind::Artists)
         .take(3)
@@ -378,22 +417,24 @@ mod tests {
     #[test]
     fn everything_starts_with_three_artists_and_keeps_each_kind_whole() {
         let results = |artists: usize| {
-            Kind::ALL.map(|kind| {
-                let count = match kind {
-                    Kind::All => 0,
-                    Kind::Artists => artists,
-                    _ => 4,
-                };
-                (0..count)
-                    .map(|index| {
-                        Found::Artist(Artist {
-                            id: format!("{kind:?}{index}"),
-                            name: String::new(),
-                            artwork: None,
+            Kind::ALL
+                .map(|kind| {
+                    let count = match kind {
+                        Kind::All => 0,
+                        Kind::Artists => artists,
+                        _ => 4,
+                    };
+                    (0..count)
+                        .map(|index| {
+                            Found::Artist(Artist {
+                                id: format!("{kind:?}{index}"),
+                                name: String::new(),
+                                artwork: None,
+                            })
                         })
-                    })
-                    .collect::<Vec<_>>()
-            })
+                        .collect::<Vec<_>>()
+                })
+                .map(std::rc::Rc::new)
         };
         let order = |artists| {
             mixed(&results(artists))

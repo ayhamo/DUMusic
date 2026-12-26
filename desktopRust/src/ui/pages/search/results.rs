@@ -131,7 +131,7 @@ impl SearchPage {
             Button::new("retry-search", t!(retry)).on_click(cx.listener(|this, _, _, cx| {
                 let text = this.field.read(cx).editor.read(cx).value();
                 if !text.is_empty() {
-                    this.data.update(cx, |data, cx| data.search_all(&text, cx));
+                    this.data.update(cx, |data, cx| data.search(&text, cx)); // fork: with the picked kind
                 }
             })),
         )
