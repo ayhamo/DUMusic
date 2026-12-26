@@ -57,8 +57,7 @@ internal fun SyncConnectCard(
     viewModel: SpotifySyncViewModel,
 ) {
     var clientId by rememberSaveable { mutableStateOf("") }
-    val page = "<!doctype html><meta name=viewport content=width=device-width><p style=\"font:1.2em sans-serif;text-align:center;margin:20vh 1em\">" +
-        stringResource(Res.string.spotify_sync_connected_page)
+    val thanks = stringResource(Res.string.spotify_sync_connected_page)
 
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingGroup(title = stringResource(Res.string.spotify_sync_setup)) {
@@ -91,7 +90,7 @@ internal fun SyncConnectCard(
             TextButton(onClick = viewModel::stopConnecting) { Text(stringResource(Res.string.cancel)) }
         } else {
             state.connectTrouble?.let { Text(text = connectTroubleText(it), style = typo().bodyMedium) }
-            Button(onClick = { viewModel.connect(clientId, page) }, enabled = viewModel.isClientId(clientId)) {
+            Button(onClick = { viewModel.connect(clientId, thanks) }, enabled = viewModel.isClientId(clientId)) {
                 Text(text = stringResource(Res.string.spotify_sync_connect), color = LocalContentColor.current)
             }
         }

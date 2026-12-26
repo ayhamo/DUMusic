@@ -22,8 +22,8 @@ interface SpotifySync {
     /** Reads the state again. */
     suspend fun refresh()
 
-    /** Waits for the user to agree on Spotify's page, which [openBrowser] opens. [page] is what the browser shows afterwards. */
-    fun connect(clientId: String, page: String, openBrowser: (String) -> Unit)
+    /** Waits for the user to agree on Spotify's page, which [openBrowser] opens. The browser says [thanks] afterwards. */
+    fun connect(clientId: String, thanks: String, openBrowser: (String) -> Unit)
 
     fun stopConnecting()
 

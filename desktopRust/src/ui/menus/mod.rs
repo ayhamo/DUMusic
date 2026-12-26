@@ -226,8 +226,8 @@ pub(crate) fn install(cx: &mut App) -> Entity<Host> {
 }
 
 /// What stands in a sheet, and what its sheet is like where that is not the usual one.
-pub(in crate::ui) trait Menu: Render + Sized {
-    // fork
+// fork
+pub(crate) trait Menu: Render + Sized {
     fn dress(&self, sheet: Sheet, _: &App) -> Sheet {
         sheet
     }
@@ -252,11 +252,11 @@ struct Layer {
 
 /// The sheet a menu stands in.
 #[derive(Clone, Copy, PartialEq)]
-pub(in crate::ui) struct Me(usize); // fork
+pub(crate) struct Me(usize); // fork
 
 impl Me {
-    pub(in crate::ui) fn close(self, cx: &mut App) {
-        // fork
+    // fork
+    pub(crate) fn close(self, cx: &mut App) {
         host(cx).update(cx, |host, cx| host.close(self, None, cx));
     }
     fn close_then(self, then: Act, cx: &mut App) {
@@ -384,8 +384,8 @@ impl Render for Host {
 }
 
 /// Puts a sheet on top, in the colours the page under it calls for.
-// fork: also for our own sheets
-pub(in crate::ui) fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
+// fork
+pub(crate) fn show<V: Menu>(cx: &mut App, build: impl FnOnce(Me, &mut Context<V>) -> V) {
     let over_dark = theme::pressed_over_dark(cx);
     host(cx).update(cx, |host, cx| host.show(over_dark, cx, build));
 }
@@ -510,7 +510,7 @@ fn share_image(
 }
 
 /// EndOfModalBottomSheet, without a navigation bar to clear.
-pub(in crate::ui) fn end() -> Div {
-    // fork
+// fork
+pub(crate) fn end() -> Div {
     div().w_full().h(px(8.)).flex_shrink_0()
 }

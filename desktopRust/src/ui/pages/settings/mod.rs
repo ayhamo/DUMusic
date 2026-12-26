@@ -19,7 +19,7 @@
 
 //! Settings and the pages under it: Media quality, Scrobbling and Credits.
 
-mod alert;
+pub(crate) mod alert; // fork
 mod autoeq;
 mod content;
 mod credits;

@@ -50,6 +50,7 @@ import com.maxrave.simpmusic.server.bridge.SettingsJobs
 import com.maxrave.simpmusic.server.bridge.SettingsPages
 import com.maxrave.simpmusic.server.bridge.fork.QueueTools // fork
 import com.maxrave.simpmusic.server.bridge.fork.Mix // fork
+import com.maxrave.simpmusic.server.bridge.fork.Spotify // fork
 import com.maxrave.simpmusic.server.bridge.resolveDesktopLocale
 import com.maxrave.simpmusic.server.bridge.uiPreferences
 import com.maxrave.simpmusic.server.http.ServerEvent
@@ -65,6 +66,8 @@ import com.maxrave.simpmusic.server.route.account.syncRoutes
 import com.maxrave.simpmusic.server.route.eventRoutes
 import com.maxrave.simpmusic.server.route.fork.queueRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.mixRoutes // fork
+import com.maxrave.simpmusic.server.route.fork.linksRoutes // fork
+import com.maxrave.simpmusic.server.route.fork.spotifyRoutes // fork
 import com.maxrave.simpmusic.server.route.fork.tells // fork
 import com.maxrave.simpmusic.server.route.page.albumRoutes
 import com.maxrave.simpmusic.server.route.page.analyticsRoutes
@@ -114,6 +117,7 @@ import java.security.SecureRandom
 import java.util.Locale
 import java.util.Properties
 import org.simpmusic.fork.portable.PortableFolder // fork
+import org.simpmusic.fork.spotifyapp.spotifyAppModule // fork
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -202,6 +206,7 @@ fun main() {
         startKoin {
             loadAllModules(identity)
             loadKoinModules(module { single<DesktopNotificationManager> { notifications } })
+            loadKoinModules(spotifyAppModule) // fork
         }.koin
     startReporting(services.getProperty("SENTRY_DSN", ""), identity)
     val dataStore = koin.get<DataStoreManager>()
@@ -279,6 +284,7 @@ private fun Application.serverRoutes(
     val undo = koin.get<QueueUndo>() // fork
     val queueTools = QueueTools(undo, koin.get(), dataStore) // fork
     val mix = Mix(koin.get(), dataStore, koin.get(), songs) // fork
+    val spotify = Spotify(koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
     val libraryEvents =
         merge(
             songEvents(songs, albums, koin.get(), koin.get(), dataStore),
@@ -296,6 +302,7 @@ private fun Application.serverRoutes(
             // own sources
             // own library
             // spotify
+            spotify.shown.tells("spotify"),
             // canvas
             // mix
             mix.changes.tells("mix"),
@@ -346,6 +353,7 @@ private fun Application.serverRoutes(
         // own sources
         // own library
         // spotify
+        spotifyRoutes(spotify, bridge, playlists, localPlaylists)
         // canvas
         // mix
         mixRoutes(mix) { bridge.playQueue(it, playlists, localPlaylists) }
@@ -354,6 +362,7 @@ private fun Application.serverRoutes(
         // addons
         // lyrics
         // links
+        linksRoutes(koin.get())
         // updates
         // end fork
         eventRoutes(bridge, preferences, libraryEvents, menus)

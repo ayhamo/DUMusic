@@ -314,6 +314,18 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "TransitionPreviewDto" => models::fork::mix::Preview, // fork
         "MixImportDto" => models::fork::mix::Import, // fork
         "MixExportDto" => models::fork::mix::Exported, // fork
+        "SpotifyShownDto" => models::fork::spotify::Shown, // fork
+        "SpotifyListsDto" => models::fork::spotify::Cards, // fork
+        "SpotifyListDto" => models::fork::spotify::Opened, // fork
+        "SpotifySongsDto" => models::fork::spotify::Songs, // fork
+        "SpotifyHistoryDto" => models::fork::spotify::History, // fork
+        "SpotifySyncDto" => models::fork::spotify::Sync, // fork
+        "SpotifyClientIdDto" => models::fork::spotify::ClientId, // fork
+        "SpotifySignInDto" => models::fork::spotify::SignIn, // fork
+        "SpotifyChoicesDto" => models::fork::spotify::Choices, // fork
+        "SpotifyForecastDto" => models::fork::spotify::Forecast, // fork
+        "MusicLinkDto" => models::fork::links::MusicLink, // fork
+        "LinkTargetDto" => models::fork::links::LinkTarget, // fork
     }
 }
 
@@ -596,6 +608,7 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
     let sources = [("lrclib", true)];
     let endpoint = models::home::Endpoint::default();
     let patience = std::time::Duration::from_secs(3);
+    let choice = models::fork::spotify::Choice::default(); // fork
     vec![
         told(|server| server.song(&card, "name".into())),
         told(|server| server.endpoint(endpoint, "name".into())),
@@ -621,6 +634,10 @@ fn sent(wire: &Value) -> Vec<(String, Value)> {
         told(|server| sync::select_pairing_address(server, address())),
         told(|server| duties::event(server, "name", &[("key", "value")])),
         told(|server| duties::crash(server, &crash, patience).is_ok()),
+        // fork
+        told(|server| super::fork::spotify::preview(server, &choice)),
+        told(|server| super::fork::spotify::turn_on(server, &choice)),
+        // end fork
     ]
 }
 

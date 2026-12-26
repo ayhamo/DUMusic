@@ -10,6 +10,7 @@
 // own sources
 // own library
 // spotify
+pub mod spotify;
 // canvas
 // mix
 pub mod mix;
@@ -18,4 +19,5 @@ pub mod queue;
 // addons
 // lyrics
 // links
+pub mod links;
 // updates

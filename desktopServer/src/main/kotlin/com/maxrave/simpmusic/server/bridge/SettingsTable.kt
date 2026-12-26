@@ -44,6 +44,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
+import org.simpmusic.fork.spotifyapp.SpotifyOptions // fork
 
 /** [read] of a [secret] says only whether one is stored. */
 internal class Setting(
@@ -168,6 +169,8 @@ internal val settingsTable: List<Setting> =
         // own sources
         // own library
         // spotify
+        flag("fork_spotify_playlists", { SpotifyOptions(this).playlists }, { SpotifyOptions(this).setPlaylists(it) }),
+        flag("fork_spotify_mixes", { SpotifyOptions(this).mixes }, { SpotifyOptions(this).setMixes(it) }),
         // canvas
         // mix
         flag("automix_v2", { automixV2 }, { setAutomixV2(it) }),

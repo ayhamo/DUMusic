@@ -67,7 +67,7 @@ class SyncKeeper(
         _state.update { it.copy(account = connection?.userName, connectionEnded = connection?.ended == true, choice = choice, report = report) }
     }
 
-    override fun connect(clientId: String, page: String, openBrowser: (String) -> Unit) {
+    override fun connect(clientId: String, thanks: String, openBrowser: (String) -> Unit) {
         if (!isClientId(clientId)) return
         val before = connecting
         connecting = scope.launch {
@@ -76,7 +76,7 @@ class SyncKeeper(
             _state.update { it.copy(connecting = true, connectTrouble = null) }
             var trouble: ConnectTrouble? = null
             try {
-                trouble = connectNow(ConnectionRequest.create(clientId), page, openBrowser)
+                trouble = connectNow(ConnectionRequest.create(clientId), PAGE + thanks, openBrowser)
             } finally {
                 _state.update { it.copy(connecting = false, connectTrouble = trouble) }
             }
@@ -180,6 +180,7 @@ class SyncKeeper(
 
     private companion object {
         const val TAG = "SpotifySync"
+        const val PAGE = "<!doctype html><meta name=viewport content=width=device-width><p style=\"font:1.2em sans-serif;text-align:center;margin:20vh 1em\">"
         const val ANSWER_WITHIN_MS = 10 * 60_000L
     }
 }

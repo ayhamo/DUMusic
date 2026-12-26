@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 import org.simpmusic.fork.spotifyapp.LinkTarget
 import org.simpmusic.fork.spotifyapp.MusicLinks
 import org.simpmusic.fork.spotifyapp.SpotifyTrouble
-import org.simpmusic.fork.spotifyapp.readMusicLink
+import org.simpmusic.fork.spotifyapp.open
+import org.simpmusic.fork.spotifyapp.trouble
 
 internal data class MusicLinkState(
     /** Null while looking, and after [trouble]. */
@@ -44,11 +45,11 @@ class MusicLinkViewModel(
             viewModelScope.launch {
                 _state.value =
                     try {
-                        MusicLinkState(target = readMusicLink(destination.address)?.let { links.open(it) } ?: LinkTarget.Unsupported)
+                        MusicLinkState(target = links.open(destination.address))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        MusicLinkState(trouble = (e as? SpotifyTrouble)?.kind ?: SpotifyTrouble.Kind.Other)
+                        MusicLinkState(trouble = e.trouble)
                     }
             }
     }

@@ -132,6 +132,21 @@ impl Field {
                 window.blur(cx);
                 self.open(link, cx);
             }
+            // fork
+            None if crate::ui::fork::links::may_be(text) => {
+                window.blur(cx);
+                let (field, words) = (cx.entity(), text.to_owned());
+                let window = window.window_handle();
+                crate::ui::fork::links::open_or(text, cx, move |cx| {
+                    // Not at once: without the server this is still the update the field is in.
+                    cx.defer(move |cx| {
+                        let _ = window.update(cx, |_, window, cx| {
+                            field.update(cx, |field, cx| field.search(&words, window, cx));
+                        });
+                    });
+                });
+            }
+            // end fork
             None if !text.is_empty() => self.search(text, window, cx),
             None => {}
         }
