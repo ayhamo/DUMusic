@@ -12,6 +12,7 @@
 // spotify
 // canvas
 // mix
+pub mod mix;
 // queue
 // addons
 // lyrics

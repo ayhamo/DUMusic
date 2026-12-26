@@ -150,7 +150,7 @@ impl SettingsPage {
         match index {
             0 => self.top(rows, cx).into_any_element(),
             1 => content::content(rows).into_any_element(),
-            2 => playback::playback(rows, self, cx).into_any_element(),
+            2 => fork::mix::with_audio(rows, playback::playback(rows, self, cx)).into_any_element(), // fork
             3 => playback::history(rows).into_any_element(),
             4 => lyrics::lyrics(rows).into_any_element(),
             5 => lyrics::ai(rows).into_any_element(),

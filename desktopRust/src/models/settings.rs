@@ -156,6 +156,11 @@ pub mod keys {
         // spotify
         // canvas
         // mix
+        AUTOMIX_V2: Switch = "automix_v2",
+        AUTOMIX_APPLE_BEATS: Switch = "automix_apple_beats",
+        NORMALIZE_VOLUME: Switch = "normalize_volume",
+        SURROUND_PASSTHROUGH: Switch = "fork_surround_passthrough",
+        CROSSFADE_ON_SKIP: Switch = "fork_crossfade_on_skip",
         // queue
         // addons
         // lyrics
