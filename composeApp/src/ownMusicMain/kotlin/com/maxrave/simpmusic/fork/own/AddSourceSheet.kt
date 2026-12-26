@@ -81,11 +81,13 @@ internal fun AddSourceSheet(
     val adding = viewModel.adding
     val form by adding.form.collectAsStateWithLifecycle()
     val device = rememberDeviceMusic()
+    val browser = LocalUriHandler.current
     val close = {
         viewModel.close()
         onDismiss()
     }
     LaunchedEffect(account?.id) { viewModel.open(account) }
+    LaunchedEffect(form.plexPage) { viewModel.showPlexPage(browser::openUri) }
     LaunchedEffect(form.done) { if (form.done) close() }
 
     CanvasSheet(title = account?.name ?: stringResource(Res.string.own_add_source), onDismiss = close) { colors ->
@@ -183,9 +185,7 @@ private fun PlexForm(
     adding: AddSource,
     colors: SurfaceDarkColors,
 ) {
-    val browser = LocalUriHandler.current
     val servers = form.plexServers
-    LaunchedEffect(form.plexPage) { form.plexPage?.let(browser::openUri) }
     Field(form.name, stringResource(Res.string.own_name), colors) { name -> adding.edit { it.copy(name = name) } }
     when {
         form.plexPage != null -> Note(stringResource(Res.string.own_plex_waiting), colors)

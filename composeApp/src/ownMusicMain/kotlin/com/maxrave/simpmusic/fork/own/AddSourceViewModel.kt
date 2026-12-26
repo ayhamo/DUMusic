@@ -21,6 +21,7 @@ class AddSourceViewModel(
 ) : ViewModel() {
     val adding = AddSource(own, plex, viewModelScope)
     private var isOpen = false
+    private var shownPage: String? = null
 
     /** Asked again when the phone was turned: what was typed and a sign-in under way stay then. */
     fun open(account: SourceAccount?) {
@@ -32,5 +33,12 @@ class AddSourceViewModel(
     fun close() {
         isOpen = false
         adding.close()
+    }
+
+    /** Shows the page Plex wants its user to sign in on, and not again when the phone was turned. */
+    fun showPlexPage(open: (String) -> Unit) {
+        val page = adding.form.value.plexPage?.takeIf { it != shownPage } ?: return
+        shownPage = page
+        open(page)
     }
 }
