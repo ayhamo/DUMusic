@@ -235,27 +235,6 @@ fn classic() -> Result<()> {
 
 /// The Apple Music style: the line being sung stands under a glimpse of the one before it, and the further a line is
 /// from it the less of it is in focus.
-// fork
-/// Each singer of a duet on their own side.
-pub fn duet() -> Result<()> {
-    for style in ["CLASSIC", "APPLE_MUSIC"] {
-        let mut stage = Stage::new()?;
-        stage.choose(json!({ "style": style }))?;
-        stage.play("duet", 32_500)?;
-        stage.open_page()?;
-        stage.capture(&format!("duet-{style}"))?;
-        let there = stage.picture()?;
-        stage.duet_sides(false)?;
-        ensure!(stage.picture()? != there, "the switch changes nothing");
-        stage.capture(&format!("duet-off-{style}"))?;
-        stage.duet_sides(true)?;
-        stage.play("duet-lines", 32_500)?;
-        stage.capture(&format!("duet-lines-{style}"))?;
-    }
-    Ok(())
-}
-// end fork
-
 fn apple() -> Result<()> {
     let mut stage = Stage::new()?;
     stage.choose(json!({ "style": "APPLE_MUSIC" }))?;

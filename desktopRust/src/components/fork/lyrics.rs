@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 with the additional terms in
  * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
  */
-//! What the lyrics' offset bar has more than SimpMusic's.
+//! What the lyrics have more than SimpMusic's: what an offset is for, and the sides of a duet.
 
 use crate::{
     components::{Act, guard, text::Text},
@@ -44,4 +44,34 @@ pub fn offset_of(value: Div, target: Option<OffsetTarget>, ink: Hsla) -> AnyElem
         .on_click(guard(Box::new(move |_, window, cx| next(window, cx))))
         .child(interactive("lyrics-offset-next-press", ink, 16., both))
         .into_any_element()
+}
+
+/// How far a row of words moves to stand on `side`, with this much of the width free: it stands where its language
+/// begins. None leaves it there.
+pub fn to_side(side: Option<TextAlign>, rtl: bool, free: Pixels) -> Pixels {
+    let at = if rtl { free } else { px(0.) };
+    match side {
+        None => px(0.),
+        Some(TextAlign::Left) => -at,
+        Some(TextAlign::Center) => free / 2. - at,
+        Some(TextAlign::Right) => free - at,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_side;
+    use gpui_kit::{TextAlign, px};
+
+    #[test]
+    fn a_row_stands_on_its_singers_side_whichever_way_it_reads() {
+        for rtl in [false, true] {
+            let begins = if rtl { 60. } else { 0. };
+            let at = |side| px(begins) + to_side(side, rtl, px(60.));
+            assert_eq!(at(None), px(begins));
+            assert_eq!(at(Some(TextAlign::Left)), px(0.));
+            assert_eq!(at(Some(TextAlign::Center)), px(30.));
+            assert_eq!(at(Some(TextAlign::Right)), px(60.));
+        }
+    }
 }

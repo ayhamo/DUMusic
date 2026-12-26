@@ -20,6 +20,7 @@
 //! A line whose words light up as they are sung.
 
 use super::{Look, is_rtl, letters_stand_alone, motion};
+use crate::components::fork::lyrics::to_side; // fork
 use crate::theme::{
     Theme,
     color::{BADGE_LIGHT, lerp},
@@ -127,17 +128,10 @@ impl Words {
             0.
         });
         let mut words: Vec<Placed> = Vec::with_capacity(self.words.len());
-        // fork: moves a row of words, this wide, to the line's side
+        // fork: a row of words, this wide, goes to the line's side
         let aside = |words: &mut [Placed], wide: Pixels| {
-            let left = if rtl { width - wide } else { px(0.) };
-            let by = match self.side {
-                None => return,
-                Some(TextAlign::Left) => px(0.) - left,
-                Some(TextAlign::Center) => (width - wide) / 2. - left,
-                Some(TextAlign::Right) => width - wide - left,
-            };
             for word in words {
-                word.bounds.origin.x += by;
+                word.bounds.origin.x += to_side(self.side, rtl, width - wide);
             }
         };
         let mut from = 0; // fork

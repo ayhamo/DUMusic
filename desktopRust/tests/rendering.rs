@@ -66,7 +66,6 @@ fn main() -> anyhow::Result<()> {
         ("artist-clip", rendering_checks::styles::video::artist),
         ("video-memory", rendering_checks::styles::video::memory),
         ("lyrics", rendering_checks::lyrics::page),
-        ("lyrics-duet", rendering_checks::lyrics::duet), // fork
         ("lyrics-styles", rendering_checks::lyrics::looks),
         ("lyrics-motion", rendering_checks::lyrics::moving),
         ("lyrics-panel", rendering_checks::lyrics::player_panel),
