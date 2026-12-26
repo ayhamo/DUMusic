@@ -61,7 +61,7 @@ struct Work {
     used_for: &'static str,
 }
 
-fn works() -> [Work; 10] {
+fn works() -> [Work; 12] {
     let work = |name, license, place, used_for| Work {
         name,
         license,
@@ -92,6 +92,13 @@ fn works() -> [Work; 10] {
         work("ONNX Runtime", "MIT", "microsoft/onnxruntime", analysis),
         work("Essentia", "AGPL-3.0", "MTG/essentia", analysis),
         work("Prism", "GPL-3.0", "Yigder/Prism", t!(fork_added_prism)),
+        work(
+            "YouLyPlus",
+            "MIT",
+            "ibratabian17/YouLyPlus",
+            t!(fork_added_youlyplus),
+        ),
+        work("Coil", "Apache-2.0", "coil-kt/coil", t!(fork_added_coil)),
         work("smbj", "Apache-2.0", "hierynomus/smbj", sources),
         work("mbassador", "MIT", "bennidi/mbassador", sources),
         work(
