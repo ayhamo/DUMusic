@@ -252,6 +252,7 @@ dependencies {
     implementation(projects.data)
     implementation(projects.ktorExt)
     implementation(projects.mediaJvm)
+    implementation(projects.forkPortable) // fork
     implementation(projects.discord)
     implementation(projects.listenbrainz)
     implementation(projects.librefm)

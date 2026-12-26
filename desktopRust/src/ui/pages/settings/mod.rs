@@ -45,6 +45,7 @@ pub use credits::Credits;
 pub(crate) use interface::synced_ago;
 pub use media_quality::MediaQuality;
 pub use page::SettingsPage;
+pub(crate) use rows::Rows; // fork
 pub use scrobbling::Scrobbling;
 
 use crate::ui::session;

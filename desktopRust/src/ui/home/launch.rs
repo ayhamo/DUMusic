@@ -33,6 +33,7 @@ use crate::{
         },
         open_layers,
     },
+    fork::SIMPMUSIC_MESSAGES, // fork
     i18n,
     models::launch::Launch as Facts,
     t,
@@ -68,7 +69,12 @@ enum Request {
 
 /// Which request the start numbered `opened` comes with.
 fn request(opened: i32, shares_lyrics: bool, blog_seen: bool, starred: bool) -> Option<Request> {
-    if (10..=50).contains(&opened) && opened % 10 == 0 {
+    // fork: SimpMusic's own requests are not ours to make
+    let (blog_seen, starred) = (
+        blog_seen || !SIMPMUSIC_MESSAGES,
+        starred || !SIMPMUSIC_MESSAGES,
+    );
+    if SIMPMUSIC_MESSAGES && (10..=50).contains(&opened) && opened % 10 == 0 {
         Some(Request::Review)
     } else if (opened == 1 || opened % 15 == 0) && opened <= 60 && !shares_lyrics {
         Some(Request::ShareLyrics)

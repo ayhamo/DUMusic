@@ -276,7 +276,7 @@ private val frameFolder: Path by lazy {
             os.startsWith("Windows") -> Path.of(System.getenv("LOCALAPPDATA") ?: home)
             else -> System.getenv("XDG_CACHE_HOME")?.let { Path.of(it) }?.takeIf { it.isAbsolute } ?: Path.of(home, ".cache")
         }
-    val folder = Files.createDirectories(cache.resolve("simpmusic-video"))
+    val folder = Files.createDirectories(cache.resolve("dumusic-video")) // fork
     // What a server that was killed left behind: only one runs at a time.
     Files.newDirectoryStream(folder, "$FRAME_PREFIX*").use { left ->
         for (file in left) runCatching { Files.deleteIfExists(file) }

@@ -777,7 +777,7 @@ fn fetch(agent: &ureq::Agent, key: &str, worker: usize, network: &Network) -> Fe
 }
 
 pub fn cache_directory() -> Option<PathBuf> {
-    Some(cache_folder()?.join("simpmusic-artwork"))
+    Some(cache_folder()?.join("dumusic-artwork")) // fork
 }
 
 /// macOS and Windows give each user a temporary folder of their own. Linux shares /tmp, where someone else could

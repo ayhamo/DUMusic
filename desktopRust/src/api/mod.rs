@@ -29,6 +29,7 @@ pub mod collection;
 #[cfg(test)]
 mod contract;
 pub mod duties;
+pub mod fork; // fork
 pub mod home;
 pub mod library;
 pub mod local_playlist;

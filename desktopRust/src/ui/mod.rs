@@ -18,6 +18,7 @@
  */
 
 pub mod dialogs;
+pub mod fork; // fork
 pub mod home;
 pub mod lyrics;
 pub mod menus;

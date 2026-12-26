@@ -106,10 +106,10 @@ mod tests {
 
     #[test]
     fn every_picture_gets_a_name_of_six_figures() {
-        let names: Vec<_> = (0..20).map(|_| name("SimpMusic_share")).collect();
+        let names: Vec<_> = (0..20).map(|_| name("DUMusic_share")).collect();
         for name in &names {
             let number = name
-                .strip_prefix("SimpMusic_share_")
+                .strip_prefix("DUMusic_share_")
                 .and_then(|name| name.strip_suffix(".png"))
                 .and_then(|number| number.parse::<u32>().ok());
             assert!(number.is_some_and(|number| (100_000..999_999).contains(&number)));

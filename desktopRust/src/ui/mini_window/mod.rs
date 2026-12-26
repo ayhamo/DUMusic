@@ -88,7 +88,7 @@ pub fn open(cx: &mut App) {
         },
         cx,
         |window, cx| {
-            window.set_window_title("SimpMusic - Mini Player");
+            window.set_window_title("DUMusic - Mini Player");
             window.on_window_should_close(cx, |_, cx| {
                 close(cx);
                 false

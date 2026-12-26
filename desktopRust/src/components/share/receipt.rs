@@ -139,7 +139,7 @@ impl Receipt {
                 .align(TextAlign::Center)
         };
         let brand = poppins(38., &roll).leading(40. / 38.).bold();
-        roll.text(brand, "SIMPMUSIC");
+        roll.text(brand, "DUMUSIC"); // fork
         roll.y += 11.;
         let period = poppins(14., &roll).leading(18. / 14.);
         roll.text(period, &self.period.to_uppercase());

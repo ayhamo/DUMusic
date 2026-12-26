@@ -32,7 +32,7 @@ static FOLDER: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn install() {
     if let Some(folder) = cache_folder() {
-        let _ = FOLDER.set(folder.join("simpmusic-last-start"));
+        let _ = FOLDER.set(folder.join("dumusic-last-start")); // fork
     }
 }
 

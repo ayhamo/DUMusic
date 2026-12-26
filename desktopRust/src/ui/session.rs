@@ -45,6 +45,7 @@ pub(crate) struct Session {
     pub artwork: Entity<Artwork>,
     pub playing: Entity<Playing>,
     pub account: Entity<Account>,
+    pub parts: Entity<super::fork::Parts>, // fork
     pub toast: Entity<ToastHost>,
     pub preferences_received: bool,
     pub offline: bool,
@@ -66,12 +67,14 @@ pub(crate) fn install(cx: &mut App) {
     let artwork = cx.new(Artwork::new);
     let playing = cx.new(|_| Playing::default());
     let account = cx.new(|_| Account);
+    let parts = cx.new(|_| super::fork::Parts); // fork
     let toast = cx.new(|_| ToastHost::default());
     cx.set_global(Session {
         client: None,
         artwork,
         playing,
         account,
+        parts, // fork
         toast,
         preferences_received: false,
         offline: false,
@@ -138,6 +141,12 @@ pub(crate) fn start(cx: &mut App) {
 pub fn artwork(cx: &App) -> Entity<Artwork> {
     cx.global::<Session>().artwork.clone()
 }
+
+// fork
+pub(crate) fn parts(cx: &App) -> Entity<super::fork::Parts> {
+    cx.global::<Session>().parts.clone()
+}
+// end fork
 
 pub fn playing(cx: &App) -> Entity<Playing> {
     cx.global::<Session>().playing.clone()

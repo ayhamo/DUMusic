@@ -23,6 +23,7 @@ pub mod api;
 pub mod artwork;
 pub mod components;
 pub mod effects;
+pub mod fork; // fork
 pub mod i18n;
 pub mod icons;
 pub mod last_start;

@@ -50,6 +50,17 @@ pub fn show(window: &Window, _: &App) {
 /// its manifest, and an entry of ours would go before that and start a file browsers may not start (#2894): there the
 /// ones an earlier version left go.
 pub fn integrate() {
+    register_links(None);
+}
+
+// fork
+/// A login that starts now comes back on this scheme, so it is taken even from another app.
+pub fn take_over(scheme: &str) {
+    register_links(Some(scheme));
+}
+// end fork
+
+fn register_links(login: Option<&str>) {
     let Some(exe) = std::env::current_exe()
         .ok()
         .filter(|exe| crate::server::is_packaged(exe))
@@ -58,17 +69,44 @@ pub fn integrate() {
         return;
     };
     let installed = is_installed(&exe);
+    // fork: the portable app starts with its launcher, which an update never moves
+    let exe = crate::fork::folder::portable()
+        .map(|root| root.join("DUMusic.exe"))
+        .filter(|launcher| launcher.is_file())
+        .and_then(|launcher| launcher.into_os_string().into_string().ok())
+        .unwrap_or(exe);
     for (scheme, name) in [
         ("simpmusic", "URL:SimpMusic Protocol"),
         ("wordbyword", "URL:SimpMusic Last.fm Callback"),
     ] {
         if installed {
             forget(scheme);
+        } else if login != Some(scheme) && !is_free(command_of(&class_of(scheme)).ok().as_deref()) {
+            continue; // fork: SimpMusic itself may be installed too, and its links stay its own
         } else if let Err(error) = register(scheme, name, &exe) {
             eprintln!("Couldn't register {scheme}:// links: {error}");
         }
     }
 }
+
+// fork
+fn class_of(scheme: &str) -> String {
+    format!(r"Software\Classes\{scheme}")
+}
+
+/// Whether links that open with `command` are anyone's to take: its app is gone, or it was Java and not an app.
+fn is_free(command: Option<&str>) -> bool {
+    let Some(command) = command.filter(|command| !command.trim().is_empty()) else {
+        return true;
+    };
+    let lower = command.to_lowercase();
+    if is_installed(&lower) || lower.contains(r"\java.exe") || lower.contains(r"\javaw.exe") {
+        return true;
+    }
+    let holder = command.split('"').nth(1);
+    holder.is_some_and(|holder| !std::path::Path::new(holder).exists())
+}
+// end fork
 
 /// Where Windows puts what an .msix holds.
 fn is_installed(path: &str) -> bool {
@@ -106,3 +144,25 @@ fn register(scheme: &str, name: &str, exe: &str) -> windows_registry::Result<()>
 pub fn hand_over(running: Running, link: Option<&str>) {
     running.ask(link);
 }
+
+// fork
+#[cfg(test)]
+mod tests {
+    use super::is_free;
+
+    #[test]
+    fn links_of_another_app_that_is_there_are_left_alone() {
+        let here = std::env::current_exe().unwrap();
+        assert!(!is_free(Some(&format!(r#""{}" "%1""#, here.display()))));
+        for free in [
+            None,
+            Some(""),
+            Some(r#""C:\gone\SimpMusic.exe" "%1""#),
+            Some(r#""C:\Java\bin\javaw.exe" "%1""#),
+            Some(r#""C:\Program Files\WindowsApps\SimpMusic\simpmusic.exe" "%1""#),
+        ] {
+            assert!(is_free(free), "{free:?}");
+        }
+    }
+}
+// end fork

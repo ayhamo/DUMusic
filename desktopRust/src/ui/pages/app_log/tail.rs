@@ -265,7 +265,7 @@ fn redacted(text: String) -> String {
 
 /// Every file of both logs, oldest first, as one text without its secrets.
 pub(super) fn export(app: &[PathBuf], error: &[PathBuf], version: &str, os: &str) -> String {
-    let mut text = format!("SimpMusic {version} · {os}\n");
+    let mut text = format!("DUMusic {version} · {os}\n");
     for (name, files) in [("app", app), ("error", error)] {
         text.push_str(&format!("\n===== {name}.log =====\n"));
         text.extend(files.iter().filter_map(|file| text_of(file)));
@@ -273,10 +273,10 @@ pub(super) fn export(app: &[PathBuf], error: &[PathBuf], version: &str, os: &str
     redacted(text)
 }
 
-/// `simpmusic-log-20261223-160501.txt`
+/// `dumusic-log-20261223-160501.txt`
 pub(super) fn export_name(now: &ZonedDateTime) -> String {
     format!(
-        "simpmusic-log-{:04}{:02}{:02}-{:02}{:02}{:02}.txt",
+        "dumusic-log-{:04}{:02}{:02}-{:02}{:02}{:02}.txt",
         now.year(),
         now.month(),
         now.day(),
@@ -442,14 +442,14 @@ mod tests {
         assert_eq!(
             export(&app, &error, "2.9.0", "Mac OS X"),
             format!(
-                "SimpMusic 2.9.0 · Mac OS X\n\n===== app.log =====\n{RESTORED}Cookie: [redacted]\n\n===== error.log =====\n{FAILED}"
+                "DUMusic 2.9.0 · Mac OS X\n\n===== app.log =====\n{RESTORED}Cookie: [redacted]\n\n===== error.log =====\n{FAILED}"
             )
         );
         let now = date(2026, 1, 2)
             .at(3, 4, 5, 0)
             .to_zoned_datetime(TimeZone::UTC)
             .unwrap();
-        assert_eq!(export_name(&now), "simpmusic-log-20260102-030405.txt");
+        assert_eq!(export_name(&now), "dumusic-log-20260102-030405.txt");
         fs::remove_dir_all(folder).ok();
     }
 

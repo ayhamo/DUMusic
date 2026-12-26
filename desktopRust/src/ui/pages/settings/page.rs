@@ -36,12 +36,12 @@ use crate::{
     components::{Anchor, dialog::LoadingDialog, glow::theme_glow, text_field::SearchField},
     models::settings::Settings,
     t,
-    ui::session,
+    ui::{fork, session},
 };
 use gpui_kit::*;
 
 /// The groups as they are spread over the list: the first item holds everything up to User interface.
-const ITEMS: usize = 14;
+const ITEMS: usize = 14 + fork::GROUPS; // fork
 
 pub struct SettingsPage {
     pub(super) frame: Frame,
@@ -141,6 +141,12 @@ impl SettingsPage {
     }
 
     fn item(&self, index: usize, rows: &Rows, cx: &mut Context<Self>) -> AnyElement {
+        // fork: ours come after Spotify's
+        let index = match index {
+            ..7 => index,
+            index if index < 7 + fork::GROUPS => return fork::group(index - 7, rows, self, cx),
+            index => index - fork::GROUPS,
+        };
         match index {
             0 => self.top(rows, cx).into_any_element(),
             1 => content::content(rows).into_any_element(),

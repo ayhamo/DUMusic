@@ -186,16 +186,16 @@ impl RenderOnce for ServerStopped {
 fn exit_message(reason: ServerExit) -> &'static str {
     match reason {
         ServerExit::Spawn => {
-            "Couldn't start the SimpMusic server. Check that Java and the server are installed."
+            "Couldn't start the DUMusic server. Check that Java and the server are installed."
         }
         ServerExit::Exited => {
-            "The SimpMusic server stopped. Close this window and open SimpMusic again."
+            "The DUMusic server stopped. Close this window and open DUMusic again."
         }
-        ServerExit::Duplicate => "SimpMusic is already open. Quit it, then open this again.",
+        ServerExit::Duplicate => "DUMusic is already open. Quit it, then open this again.",
         ServerExit::Timeout => {
-            "The SimpMusic server took too long to start. Close this window and try again."
+            "The DUMusic server took too long to start. Close this window and try again."
         }
-        ServerExit::Early => "The SimpMusic server exited before it was ready.",
+        ServerExit::Early => "The DUMusic server exited before it was ready.",
     }
 }
 
@@ -203,7 +203,7 @@ pub fn request_message(error: anyhow::Error) -> String {
     match error.downcast_ref::<RequestFailure>() {
         Some(RequestFailure::Unreadable) => "The server returned an unreadable response.".into(),
         Some(RequestFailure::Incomplete) => "The server didn't finish its response.".into(),
-        Some(RequestFailure::Unreachable) => "Couldn't reach the SimpMusic server.".into(),
+        Some(RequestFailure::Unreachable) => "Couldn't reach the DUMusic server.".into(),
         Some(RequestFailure::Status(status)) => format!("The server returned HTTP {status}."),
         None => error.to_string(),
     }

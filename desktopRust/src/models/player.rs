@@ -137,6 +137,10 @@ pub enum Event {
     Download(Download),
     /// Another YouTube account, or none, is in use.
     Account,
+    /// Something of one of our parts is another now.
+    Fork {
+        part: String,
+    }, // fork
     ContentCountry,
     Blocked(super::home::Blocked),
     /// YouTube no longer takes the sign-in, or that is over.
@@ -164,6 +168,7 @@ pub enum ToastKind {
     Explicit,
     NotDownloaded,
     PlayerError,
+    OwnSong, // fork
     SponsorblockSkip,
     /// Words the client gave the server to say once something is done.
     Message,
@@ -178,6 +183,8 @@ impl ToastKind {
     pub fn message(self, detail: Option<String>) -> String {
         let detail = detail.filter(|s| !s.is_empty());
         match self {
+            // fork
+            Self::OwnSong => detail.unwrap_or_else(|| crate::t!(own_song_undecodable).into()),
             Self::Explicit => crate::t!(explicit_content_blocked).into(),
             Self::NotDownloaded => crate::t!(offline_only_not_downloaded).into(),
             Self::SponsorblockSkip => detail.map_or_else(
@@ -323,6 +330,7 @@ mod tests {
             "explicit",
             "not_downloaded",
             "player_error",
+            "own_song", // fork
             "sponsorblock_skip",
             "error",
             "message",

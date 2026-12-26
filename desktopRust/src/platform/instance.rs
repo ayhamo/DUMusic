@@ -22,7 +22,6 @@
 
 use std::{
     collections::hash_map::RandomState,
-    env,
     fs::{self, File, OpenOptions, TryLockError},
     hash::BuildHasher,
     io::{self, BufRead, BufReader, Read, Write},
@@ -59,7 +58,7 @@ pub struct Running(PathBuf);
 
 /// The app's own folder, which the Compose app and the server use too.
 pub fn directory() -> Option<PathBuf> {
-    Some(env::home_dir()?.join(".simpmusic"))
+    Some(crate::fork::folder::home()?.join(".simpmusic")) // fork
 }
 
 /// The first `scheme://…` among the arguments. Any scheme: the system starts the app with every link it is

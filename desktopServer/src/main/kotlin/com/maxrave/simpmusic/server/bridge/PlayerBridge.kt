@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import org.simpmusic.fork.portable.PortableFolder // fork
 
 @Serializable
 internal enum class QueueKind { PLAYLIST, ALBUM, LOCAL_PLAYLIST, RADIO }
@@ -199,6 +200,7 @@ internal class PlayerBridge(
                     ToastType.ExplicitContent -> ToastDto("explicit")
                     ToastType.NotDownloaded -> ToastDto("not_downloaded")
                     is ToastType.PlayerError -> ToastDto("player_error", type.error)
+                    is ToastType.OwnSong -> ToastDto("own_song", type.reason) // fork
                     is ToastType.SponsorBlockSkip -> ToastDto("sponsorblock_skip", type.category)
                 },
             )
@@ -545,7 +547,7 @@ internal class PlayerBridge(
         scope.launch {
             val state = handler.nowPlayingState.value
             val track = state.track ?: return@launch
-            val path = File(File(System.getProperty("user.home"), "Downloads"), request.name).path
+            val path = File(File(PortableFolder.userHome, "Downloads"), request.name).path // fork: was user.home
             try {
                 withContext(Dispatchers.IO) { File("$path.jpg").writeBytes(request.artwork) }
                 val isVideo = state.mediaItem.isVideo() && dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == TRUE

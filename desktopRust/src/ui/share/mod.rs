@@ -134,7 +134,7 @@ pub fn item(
         artwork: artwork.filter(|url| !url.trim().is_empty()),
         circle: kind == ShareKind::Artist,
     };
-    open(Subject::Item(card), file::name("SimpMusic_share"), cx);
+    open(Subject::Item(card), file::name("DUMusic_share"), cx);
 }
 
 /// The sheet a lyrics card is made in: first its lines, then the card.
@@ -148,7 +148,7 @@ pub fn lyrics(lyrics: Lyrics, cx: &mut App) {
         .take(32)
         .map(|c| if c.is_alphanumeric() { c } else { '_' })
         .collect();
-    let file = file::name(&format!("SimpMusic_{stem}"));
+    let file = file::name(&format!("DUMusic_{stem}"));
     let scroll = ScrollHandle::new();
     scroll.scroll_to_top_of_item(lyrics.line.saturating_sub(1));
     let subject = Subject::Lyrics {
@@ -164,7 +164,7 @@ pub fn lyrics(lyrics: Lyrics, cx: &mut App) {
 pub(super) fn receipt(receipt: Receipt, page: Hsla, cx: &mut App) {
     open(
         Subject::Receipt(receipt, page),
-        file::name("SimpMusic_receipt"),
+        file::name("DUMusic_receipt"),
         cx,
     );
 }
@@ -172,7 +172,7 @@ pub(super) fn receipt(receipt: Receipt, page: Hsla, cx: &mut App) {
 fn taste(profile: Profile, cx: &mut App) {
     open(
         Subject::Taste(TasteReading(profile)),
-        file::name("SimpMusic_taste"),
+        file::name("DUMusic_taste"),
         cx,
     );
 }

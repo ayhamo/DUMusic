@@ -54,7 +54,7 @@ pub(crate) use native::{SystemLine, voice_over, window_of};
 /// How the desktop environments know the app: the name of its .desktop file, which names it too (packaging/linux.sh).
 /// AppImageLauncher adds an entry of its own for every AppImage, and GNOME takes any of those with this class unless
 /// ours is called exactly like it.
-pub const APP_ID: &str = "com-maxrave-simpmusic-MainKt";
+pub const APP_ID: &str = "app.dumusic"; // fork
 
 struct Desktop {
     window: AnyWindowHandle,
@@ -122,7 +122,7 @@ pub fn begin(inbox: &Inbox<Message>, link: Option<&str>) -> Option<Start> {
         }
         // Without a place for the lock the app still has to start; the server guards the data by itself.
         Some(Err(error)) => {
-            eprintln!("Couldn't tell whether SimpMusic runs already: {error}");
+            eprintln!("Couldn't tell whether DUMusic runs already: {error}");
             Some(Start::Unknown)
         }
         None => Some(Start::Unknown),

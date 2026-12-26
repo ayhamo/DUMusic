@@ -289,6 +289,7 @@ pub fn build(route: &Route, window: &mut Window, cx: &mut App) -> Option<AnyView
         Route::MediaQuality => Some(cx.new(settings::MediaQuality::new).into()),
         Route::Scrobbling => Some(cx.new(settings::Scrobbling::new).into()),
         Route::Credits => Some(cx.new(|_| settings::Credits::default()).into()),
+        Route::Fork(page) => super::fork::build(page, window, cx), // fork
         Route::Fullscreen => Some(cx.new(FullscreenVideo::new).into()),
     }
 }

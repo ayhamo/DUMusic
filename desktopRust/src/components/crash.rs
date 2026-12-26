@@ -40,14 +40,14 @@ pub struct CrashNotice {
 }
 
 impl CrashNotice {
-    pub const WINDOW_TITLE: &str = "SimpMusic - Unexpected Error";
+    pub const WINDOW_TITLE: &str = "DUMusic - Unexpected Error";
 }
 
 impl RenderOnce for CrashNotice {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::current(cx);
         let (copy, close) = (self.copy, self.close);
-        let version = format!("SimpMusic Desktop v{}", self.version);
+        let version = format!("DUMusic v{}", self.version);
         let about = match self.thread {
             Some(thread) => format!("{version} · Thread: {thread}"),
             None => version,
@@ -72,7 +72,7 @@ impl RenderOnce for CrashNotice {
                     .flex_col()
                     .gap(px(4.))
                     .child(
-                        Text::new("SimpMusic has crashed")
+                        Text::new("DUMusic has crashed")
                             .role(Role::LabelMedium)
                             .color(theme.scheme.on_background),
                     )

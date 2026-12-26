@@ -94,6 +94,9 @@ pub(super) struct Raised {
 
 /// Home's banner waits for the answer, whatever it is.
 pub(crate) fn look_for_release(cx: &mut App) {
+    if !crate::fork::SIMPMUSIC_MESSAGES {
+        return; // fork: our releases come another way
+    }
     let Some(client) = session::client(cx) else {
         return;
     };

@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn a_code_is_found_in_every_text_that_can_carry_one() {
         let message = format!(
-            "Join my SimpMusic room with code ABCD1234\n{}",
+            "Join my DUMusic room with code ABCD1234\n{}",
             room_link("ABCD1234")
         );
         for text in [

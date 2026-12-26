@@ -23,7 +23,7 @@ use super::{dialogs, session};
 use crate::api;
 use gpui_kit::*;
 
-const IDENTIFIER: &str = "com.maxrave.simpmusic.desktop";
+const IDENTIFIER: &str = "app.dumusic.desktop";
 const SETTINGS: &str = "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
 
 /// Before the first window: a notification carries the app's name.

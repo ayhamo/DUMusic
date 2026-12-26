@@ -85,7 +85,7 @@ internal fun startReporting(dsn: String, identity: AppIdentity) {
     val installationId = machineId()
     Sentry.init { options ->
         options.dsn = dsn
-        options.release = "simpmusic-desktop@${identity.releaseName()}"
+        options.release = "dumusic-desktop@${identity.releaseName()}"
         options.environment = if (identity.isDevBuild) "development" else "production"
         options.setDiagnosticLevel(SentryLevel.ERROR)
         options.distinctId = installationId

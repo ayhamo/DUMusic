@@ -69,6 +69,7 @@ pub enum Route {
     DiscordLogin,
     LastfmLogin,
     Fullscreen,
+    Fork(super::fork::Page), // fork
 }
 
 impl Route {

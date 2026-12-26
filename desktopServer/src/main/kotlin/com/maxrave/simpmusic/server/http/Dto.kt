@@ -409,3 +409,10 @@ internal data class SystemNotificationDto(val id: String, val title: String?, va
 @Serializable
 @SerialName("restore")
 internal data class RestoreDto(val link: String?) : ServerEvent
+
+// fork
+/** Something of [part] is another now; what it is, is read with that part's own routes. */
+@Serializable
+@SerialName("fork")
+internal data class ForkEventDto(val part: String) : ServerEvent
+// end fork

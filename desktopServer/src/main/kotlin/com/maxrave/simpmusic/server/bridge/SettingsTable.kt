@@ -161,6 +161,18 @@ internal val settingsTable: List<Setting> =
         switch("auto_check_for_updates", { autoCheckForUpdates }, { setAutoCheckForUpdates(it) }),
         stored("usage_statistics", byDefault = true),
         text("update_channel", { updateChannel }, { setUpdateChannel(it) }),
+        // fork
+        // own sources
+        // own library
+        // spotify
+        // canvas
+        // mix
+        // queue
+        // addons
+        // lyrics
+        // links
+        // updates
+        // end fork
     )
 
 /** What the pages show but change through a route of its own, because the change does more than store. */

@@ -131,7 +131,7 @@ pub fn run() {
         cx.spawn(async move |cx| match opening.await {
             Ok(_) => cx.update(platform::integrate),
             Err(error) => {
-                eprintln!("Couldn't open the SimpMusic window: {error:#}");
+                eprintln!("Couldn't open the DUMusic window: {error:#}");
                 cx.update(|cx| cx.quit());
             }
         })
@@ -538,6 +538,7 @@ impl Shell {
                 self.refresh_library();
                 session::account_changed(cx);
             }
+            Message::Event(Event::Fork { part }) => super::fork::changed(part, cx), // fork
             Message::Event(Event::ContentCountry) => {
                 for page in nav::homes(cx) {
                     page.update(cx, |home, cx| home.select(home.mood, cx));

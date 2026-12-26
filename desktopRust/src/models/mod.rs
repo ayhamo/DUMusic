@@ -24,6 +24,7 @@ pub mod browse;
 pub mod chart;
 pub mod collection;
 pub mod comments;
+pub mod fork; // fork
 pub mod home;
 pub mod launch;
 pub mod library;

@@ -20,7 +20,7 @@
 use std::path::{Path, PathBuf};
 
 /// What its Java launcher is called, since the system lists a program by the name of its file.
-pub(super) const LAUNCHER: &str = "SimpMusic Server";
+pub(super) const LAUNCHER: &str = "DUMusic Server"; // fork
 
 /// The companion has the same layout on all three systems, only the root moves inside a macOS app.
 pub(super) struct BundledRuntime {
@@ -38,7 +38,7 @@ impl BundledRuntime {
             exe.to_owned()
         };
         Self::paths(&exe, cfg!(target_os = "macos"), cfg!(windows))
-            .filter(|paths| paths.lib.parent().is_some_and(Path::is_dir))
+            .filter(|paths| paths.lib.is_dir()) // fork: there is no folder of its own around it
     }
 
     fn paths(exe: &Path, macos: bool, windows: bool) -> Option<Self> {
@@ -48,7 +48,8 @@ impl BundledRuntime {
         } else {
             directory.to_owned()
         };
-        let root = resources.join("companion");
+        // fork: beside the window, where the updater of our first releases looks for Java
+        let root = resources;
         let extension = if windows { ".exe" } else { "" };
         Some(Self {
             java: root.join(format!("runtime/bin/{LAUNCHER}{extension}")),
@@ -66,8 +67,8 @@ mod tests {
     fn macos_bundle_resolves_relative_to_contents() {
         let path = Path::new("App Folder/SimpMusic.app/Contents/MacOS/simpmusic");
         let paths = BundledRuntime::paths(path, true, false).unwrap();
-        let root = Path::new("App Folder/SimpMusic.app/Contents/Resources/companion");
-        assert_eq!(paths.java, root.join("runtime/bin/SimpMusic Server"));
+        let root = Path::new("App Folder/SimpMusic.app/Contents/Resources");
+        assert_eq!(paths.java, root.join("runtime/bin/DUMusic Server"));
         assert_eq!(paths.lib, root.join("lib"));
         assert_eq!(paths.mpv, root.join("mpv"));
     }
@@ -80,9 +81,9 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         let macos = cfg!(target_os = "macos");
         let (binaries, companion) = if macos {
-            ("a/Contents/MacOS", "a/Contents/Resources/companion")
+            ("a/Contents/MacOS", "a/Contents/Resources")
         } else {
-            ("a", "a/companion")
+            ("a", "a")
         };
         fs::create_dir_all(folder.join(binaries)).unwrap();
         let exe = folder.join(binaries).join("simpmusic");
@@ -91,7 +92,7 @@ mod tests {
         std::os::unix::fs::symlink(&exe, &link).unwrap();
         // Out of a build folder there is nothing beside it, and the environment says where the server is.
         assert!(BundledRuntime::locate(&exe).is_none());
-        fs::create_dir_all(folder.join(companion)).unwrap();
+        fs::create_dir_all(folder.join(companion).join("lib")).unwrap();
         let found = BundledRuntime::locate(&link).map(|paths| paths.lib);
         let expected = folder.canonicalize().unwrap().join(companion).join("lib");
         fs::remove_dir_all(&folder).unwrap();
@@ -99,11 +100,11 @@ mod tests {
     }
 
     #[test]
-    fn windows_and_linux_keep_companion_beside_the_executable() {
+    fn windows_and_linux_keep_the_server_beside_the_executable() {
         let root = Path::new("App Folder");
         let windows = BundledRuntime::paths(&root.join("simpmusic.exe"), false, true).unwrap();
         let linux = BundledRuntime::paths(&root.join("simpmusic"), false, false).unwrap();
-        let launcher = root.join("companion/runtime/bin/SimpMusic Server");
+        let launcher = root.join("runtime/bin/DUMusic Server");
         assert_eq!(windows.java, launcher.with_extension("exe"));
         assert_eq!(linux.java, launcher);
         assert_eq!(windows.lib, linux.lib);

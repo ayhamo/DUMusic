@@ -300,7 +300,7 @@ impl Tray {
         let image = super::app_icon(ICON);
         let scale = if cfg!(target_os = "macos") { 2. } else { 1. };
         let icon = TrayIconBuilder::new()
-            .with_id("simpmusic")
+            .with_id("dumusic") // fork
             .with_icon(Icon::from_rgba_with_scale(
                 image.into_raw(),
                 ICON,
@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn nothing_plays_and_the_window_is_there() {
         let contents = Contents::new(None, &[], true, false);
-        assert_eq!(contents.tooltip, "SimpMusic");
+        assert_eq!(contents.tooltip, "DUMusic");
         assert!(contents.music.is_empty());
         assert_eq!(read(&contents.app), ["OpenMiniPlayer", "-", "Quit"]);
         // A player without a song is no song.

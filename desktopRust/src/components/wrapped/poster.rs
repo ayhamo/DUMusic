@@ -130,7 +130,7 @@ pub(super) fn draw(face: &mut Face, year: &WrappedYear) {
         face.put(&title, PAD, y + name.height + 5.);
     }
 
-    let brand = label(face, "SimpMusic", 0.);
+    let brand = label(face, crate::fork::NAME, 0.);
     let archetype = format!("{} {}", t!(wrapped_type_the), archetype_name(year));
     let archetype = face.words(Role::TitleSmall).text(&archetype);
     let archetype = face.lay(archetype, inner - 22. - brand.width, 1);

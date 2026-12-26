@@ -535,7 +535,7 @@ impl RenderOnce for RoomCredit {
 
 /// What goes to a friend: the code alone would mean nothing to them.
 pub fn invitation(code: &str, link: &str) -> String {
-    format!("Join my SimpMusic room with code {code}\n{link}")
+    format!("Join my DUMusic room with code {code}\n{link}")
 }
 
 /// AnimatedVisibility on this page, `gap` below what stands over it.

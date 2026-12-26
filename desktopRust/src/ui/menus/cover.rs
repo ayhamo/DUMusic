@@ -30,7 +30,7 @@ use image::{
     DynamicImage, ImageDecoder as _, ImageReader, Rgb, RgbImage, codecs::jpeg::JpegEncoder,
     imageops::FilterType,
 };
-use std::{env, fs, io::Cursor, path::PathBuf, rc::Rc, sync::Arc};
+use std::{fs, io::Cursor, path::PathBuf, rc::Rc, sync::Arc};
 
 const SIDE: u32 = 1024; // ImageCropperDialog.kt:71
 /// Enough for the stage on a screen of twice the density.
@@ -106,7 +106,7 @@ fn file_name(bytes: &[u8]) -> String {
 }
 
 fn save(jpeg: &[u8]) -> Result<String> {
-    let covers = env::home_dir()
+    let covers = crate::fork::folder::home() // fork
         .context("no home folder")?
         .join(".simpmusic/playlist_covers");
     fs::create_dir_all(&covers)?;

@@ -149,7 +149,7 @@ impl<'a> Card<'a> {
     fn signature_name(&self) -> super::drawing::Block {
         self.words(10.)
             .color(self.ink.opacity(0.68))
-            .text("SimpMusic")
+            .text(crate::fork::NAME) // fork
             .line(self.pen.window, self.pen.cx)
     }
     /// Where something `w` wide goes when it starts `x` from the side reading starts at.

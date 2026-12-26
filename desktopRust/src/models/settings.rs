@@ -150,6 +150,18 @@ pub mod keys {
         AUTO_CHECK_FOR_UPDATES: Switch = "auto_check_for_updates",
         USAGE_STATISTICS: Switch = "usage_statistics",
         UPDATE_CHANNEL: Text = "update_channel",
+        // fork
+        // own sources
+        // own library
+        // spotify
+        // canvas
+        // mix
+        // queue
+        // addons
+        // lyrics
+        // links
+        // updates
+        // end fork
     }
 
     #[cfg(test)]

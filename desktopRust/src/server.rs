@@ -129,7 +129,7 @@ pub(crate) fn hand_over(link: String) {
 /// none. One it cannot use, since the jars in `lib` or `java` itself have changed, it leaves alone, so every set of them
 /// has its own.
 fn class_archive(java: &Path, lib: &Path) -> Option<PathBuf> {
-    const NAME: &str = "simpmusic-server";
+    const NAME: &str = "dumusic-server";
     let mut parts: Vec<_> = std::fs::read_dir(lib)
         .ok()?
         .flatten()
@@ -344,7 +344,7 @@ pub fn prepare() {
     };
     // Beside the archive: on Linux the folder for temporary files is everybody's, where another account could have put
     // a folder of this name first. What a run that was cut short left goes.
-    let home = archive.with_file_name("simpmusic-prepare");
+    let home = archive.with_file_name("dumusic-prepare");
     let _ = std::fs::remove_dir_all(&home);
     if archive.exists() {
         return;
@@ -363,6 +363,7 @@ pub fn prepare() {
     let started = std::fs::create_dir(&home).and_then(|()| {
         command
             .env("JAVA_TOOL_OPTIONS", options)
+            .env_remove(crate::fork::folder::PORTABLE) // fork: that folder would win over the one above
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -486,7 +487,7 @@ impl Server {
                     inbox.send(Message::Crashed(crash.unwrap_or_else(|| Report {
                         thread: None,
                         trace: status.map_or_else(String::new, |status| {
-                            format!("The SimpMusic server ended with {status}.")
+                            format!("The DUMusic server ended with {status}.")
                         }),
                     })));
                 }

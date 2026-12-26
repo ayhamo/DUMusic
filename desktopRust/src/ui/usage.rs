@@ -85,6 +85,7 @@ pub(super) fn screen_name(route: &Route) -> &'static str {
         Route::DiscordLogin => "discord_login",
         Route::LastfmLogin => "lastfm_login",
         Route::Fullscreen => "fullscreen",
+        Route::Fork(_) => "fork", // fork
     }
 }
 

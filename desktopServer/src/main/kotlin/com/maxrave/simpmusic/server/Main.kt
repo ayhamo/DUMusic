@@ -107,6 +107,7 @@ import java.nio.file.StandardOpenOption
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.Properties
+import org.simpmusic.fork.portable.PortableFolder // fork
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -145,6 +146,7 @@ private fun awaitRelease(lock: Path) {
 }
 
 fun main() {
+    PortableFolder.install() // fork: before anything reads user.home
     installCrashHandler()
     System.setProperty("java.awt.headless", "true")
     if (System.getProperty("os.name").startsWith("Windows")) {
@@ -154,8 +156,8 @@ fun main() {
     }
     // Lines are read while a request waits, never on a UI thread (PlatformRomanizer.jvm.kt).
     System.setProperty("simpmusic.japanese-dictionary-may-leave", "true")
-    // Share the Compose Desktop lock because both processes open ~/.simpmusic.
-    SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockIdentifier = "com.maxrave.simpmusic.MainKt")
+    // fork: as DesktopApp.kt has it. Every folder is an app of its own, beside an installed SimpMusic or another folder.
+    SingleInstanceManager.configuration = SingleInstanceManager.Configuration(lockFilesDir = Path.of(System.getProperty("user.home")))
     val link = System.getenv("SIMPMUSIC_LINK")
     if (link == null) awaitRelease(SingleInstanceManager.configuration.lockFilePath)
     // Kept until the app listens: the Compose app may be started while this one still starts.
@@ -180,7 +182,7 @@ fun main() {
     configLastfm(services.getProperty("LASTFM_API_KEY", ""), services.getProperty("LASTFM_SECRET", ""))
     val identity =
         AppIdentity(
-            applicationId = "com.maxrave.simpmusic",
+            applicationId = "app.dumusic", // fork
             versionName = Class.forName(MAIN_CLASS).getPackage().implementationVersion ?: "dev",
             platform = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
             isDevBuild = System.getProperty("simpmusic.dev") == "true",
@@ -281,6 +283,18 @@ private fun Application.serverRoutes(
             notificationEvents(common),
             homeEvents(dataStore, koin.get()),
             notifications.posted,
+            // fork
+            // own sources
+            // own library
+            // spotify
+            // canvas
+            // mix
+            // queue
+            // addons
+            // lyrics
+            // links
+            // updates
+            // end fork
         )
     val menus = Menus(koin.get(), koin.get(), dataStore, songs, localPlaylists, playlists, artists, koin.get(), room)
     routing {
@@ -317,6 +331,18 @@ private fun Application.serverRoutes(
         coverRoutes()
         analyticsRoutes(analytics, songs, artists, albums, dataStore, accountRepository)
         tasteRoutes(taste, analytics, songs, artists, albums, dataStore)
+        // fork
+        // own sources
+        // own library
+        // spotify
+        // canvas
+        // mix
+        // queue
+        // addons
+        // lyrics
+        // links
+        // updates
+        // end fork
         eventRoutes(bridge, preferences, libraryEvents, menus)
     }
 }

@@ -47,6 +47,7 @@ pub mod entry_card;
 pub mod equalizer;
 pub mod equalizer_presets;
 pub mod expressive;
+pub mod fork; // fork
 pub mod glow;
 pub mod grid;
 pub mod handover;

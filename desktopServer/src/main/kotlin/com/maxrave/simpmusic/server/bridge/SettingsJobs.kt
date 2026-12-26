@@ -65,6 +65,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import org.simpmusic.fork.portable.PortableFolder // fork
 
 /** The app starts the server again when it ends with this (server.rs, RESTART). */
 private const val RESTART_EXIT_CODE = 10
@@ -154,7 +155,7 @@ internal class SettingsJobs(
     suspend fun backup() =
         withContext(Dispatchers.IO) {
             val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-            ZipOutputStream(File(System.getProperty("user.home"), "SimpMusic_$stamp.backup").outputStream().buffered()).use { zip ->
+            ZipOutputStream(File(PortableFolder.userHome, "DUMusic_$stamp.backup").outputStream().buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry(SETTINGS_ENTRY))
                 settingsFile().inputStream().use { it.copyTo(zip) }
                 common.databaseDaoCheckpoint()

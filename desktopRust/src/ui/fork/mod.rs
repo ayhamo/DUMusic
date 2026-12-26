@@ -1,0 +1,81 @@
+/*
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
+ *
+ * Licensed under the GNU General Public License v3.0 with the additional terms in
+ * SimpMusic's LICENSE. See LICENSE and NOTICES.md.
+ */
+//! Our pages, sheets and rows, a folder for each part.
+
+mod settings;
+// own sources
+// own library
+// spotify
+// canvas
+// mix
+// queue
+// addons
+// lyrics
+// links
+// updates
+
+use super::session;
+use gpui_kit::*;
+
+pub(crate) use settings::{GROUPS, group};
+
+/// Our pages, which `nav::open(Route::Fork(..))` opens.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Page {
+    // own sources
+    // own library
+    // spotify
+    // canvas
+    // mix
+    // queue
+    // addons
+    // lyrics
+    // links
+    // updates
+}
+
+pub(super) fn build(page: &Page, _window: &mut Window, _cx: &mut App) -> Option<AnyView> {
+    match *page {
+        // own sources
+        // own library
+        // spotify
+        // canvas
+        // mix
+        // queue
+        // addons
+        // lyrics
+        // links
+        // updates
+    }
+}
+
+/// Says that something of a part is another now.
+#[derive(Default)]
+pub(crate) struct Parts;
+struct Changed(String);
+impl EventEmitter<Changed> for Parts {}
+
+pub(crate) fn changed(part: String, cx: &mut App) {
+    let parts = session::parts(cx);
+    parts.update(cx, |_, cx| cx.emit(Changed(part)));
+}
+
+/// Calls `read` each time the server says that something of `part` is another now.
+pub(crate) fn on_change<T: 'static>(
+    part: &'static str,
+    cx: &mut Context<T>,
+    read: fn(&mut T, &mut Context<T>),
+) {
+    let parts = session::parts(cx);
+    cx.subscribe(&parts, move |view, _, Changed(changed), cx| {
+        if changed == part {
+            read(view, cx);
+        }
+    })
+    .detach();
+}
