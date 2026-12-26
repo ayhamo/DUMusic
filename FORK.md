@@ -283,3 +283,12 @@ Look here first at every merge. Theirs is in: ours goes out. Theirs covers only 
 
 | File | Fault |
 |---|---|
+| `core/` `domain/.../DownloadHandler.kt`, `media/media3/.../DownloadUtils.kt`, `androidApp/.../MainActivity.kt` | Downloads a force stop left unfinished stood still until another download started |
+| `core/` `media/media3/.../CrossfadeExoPlayerAdapter.kt` | "Skip silence" was saved but never reached the player. Off in a Listen Together room |
+| `composeApp/.../SearchViewModel.kt`, `SearchScreen.kt` | A slow old search replaced a newer one, another filter showed old results, no connection said "No results found", and Retry forgot the filter (uses `fork/LatestRequest.kt`) |
+| `composeApp/.../ui/screen/MiniPlayer.kt` | A cancelled swipe changed the song, swipe limits were in pixels, the row went against the finger from right to left, and the spinner didn't take the pause tap |
+| `composeApp/.../FullWidthItems.kt` | A cancelled swipe left the row moved, its limit was in pixels, and it went the wrong way from right to left |
+| `composeApp/.../App.kt`, `androidApp/.../AndroidManifest.xml` | `/embed/` and `/v/` links opened the app and nothing happened; `/live/` was not taken (`fork/links/VideoLink.kt`) |
+| `composeApp/.../ArtistScreen.kt`, `ArtistViewModel.kt` | Shuffle and Radio only said "Error" for artists YouTube gives none |
+| `composeApp/.../SongSelectionViewModel.kt`, `strings.xml` | Adding or removing several songs stopped when the page was left, and said it was done even if some failed (`fork/Worked.kt`) |
+| `composeApp/.../HomeScreen.kt` | Song rows had one height at every text size, so large text was cut (`fork/home/SongRowHeight.kt`) |

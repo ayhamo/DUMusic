@@ -53,6 +53,7 @@ import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LOCATION
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.mediaservice.handler.DownloadHandler // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
@@ -88,6 +89,7 @@ class MainActivity : AppCompatActivity() {
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
     private val librarySync: LibrarySyncPhoneRepository by inject()
+    private val downloads: DownloadHandler by inject() // fork
 
     private var mBound = false
     private var shouldUnbind = false
@@ -115,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
         viewModel.runPlaylistUpdatesIfDue()
+        downloads.resumeUnfinished() // fork
         syncLibraryIfDue()
     }
 

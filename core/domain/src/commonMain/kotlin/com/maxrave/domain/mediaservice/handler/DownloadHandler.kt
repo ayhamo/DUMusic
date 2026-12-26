@@ -44,6 +44,11 @@ interface DownloadHandler {
     /** Asks again for every download recorded as failed. */
     suspend fun retryFailed()
 
+    // fork
+    /** Goes on with the downloads an ended process left unfinished. Called when the app comes onto the screen. */
+    fun resumeUnfinished() {}
+    // end fork
+
     val downloads: StateFlow<Map<String, Pair<Download?, Download?>>>
 
     val downloadTask: StateFlow<Map<String, Int>>

@@ -707,7 +707,7 @@ fun ArtistScreen(
                                                     val param = state.data.radioParam
                                                     if (param != null) {
                                                         viewModel.onRadioClick(param)
-                                                    } else {
+                                                    } else if (!viewModel.playPageRadio()) { // fork
                                                         viewModel.makeToast(runBlocking { getString(Res.string.error) })
                                                     }
                                                 },
@@ -733,7 +733,7 @@ fun ArtistScreen(
                                                     val param = state.data.shuffleParam
                                                     if (param != null) {
                                                         viewModel.onShuffleClick(param)
-                                                    } else {
+                                                    } else if (!viewModel.shufflePage()) { // fork
                                                         viewModel.makeToast(runBlocking { getString(Res.string.error) })
                                                     }
                                                 },

@@ -815,6 +815,7 @@ fun SearchScreen(
                                 )
                             },
                         ) {
+                            val searching = uiState is SearchScreenUIState.Loading // fork
                             Crossfade(targetState = uiState) { uiState ->
                                 when (uiState) {
                                     is SearchScreenUIState.Loading -> {
@@ -986,6 +987,7 @@ fun SearchScreen(
                                                         modifier = Modifier.padding(top = searchBarHeight, bottom = DesktopMiniPlayerClearance),
                                                     )
                                                 } else {
+                                                    if (searching) return@Crossfade // fork: the old list fading out, not an answer
                                                     if (ownSearchOnly(searchText, searchScreenState.searchType, searchBarHeight, navController)) return@Crossfade // fork
                                                     Box(
                                                         modifier = Modifier.fillMaxSize(),
@@ -1021,7 +1023,7 @@ fun SearchScreen(
                                                 Spacer(modifier = Modifier.height(10.dp))
                                                 Button(onClick = {
                                                     if (searchText.isNotEmpty()) {
-                                                        searchViewModel.searchAll(searchText)
+                                                        searchViewModel.search(searchText) // fork: with the chosen filter
                                                     }
                                                 }) {
                                                     Text(text = stringResource(Res.string.retry))
@@ -1258,6 +1260,7 @@ fun SearchScreen(
                                     backdrop = chipBackdrop,
                                 ) {
                                     searchViewModel.setSearchType(id)
+                                    if (!isSelected && searchText.isNotBlank()) searchViewModel.search(searchText.trim()) // fork
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
                             }
