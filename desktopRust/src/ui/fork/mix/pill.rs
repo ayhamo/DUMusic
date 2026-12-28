@@ -73,7 +73,7 @@ fn now(cx: &App) -> Queue {
 const LEAST_TRACK: f32 = 140.;
 
 /// How much wider the button makes the capsule, and how much narrower the song in it is where the capsule does not fit
-/// into `room`, so that the button isn't cut off. Without the button SimpMusic's capsule stays as it is.
+/// into `room`, down to [`LEAST_TRACK`]: in a still smaller window the last buttons are cut off, as without ours. Without the button SimpMusic's capsule stays as it is.
 pub(crate) fn widths(room: f32, cx: &App) -> (f32, f32) {
     let offered = now(cx).is_offered;
     if offered {

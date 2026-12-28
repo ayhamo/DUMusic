@@ -23,6 +23,7 @@ import com.maxrave.domain.data.player.AudioEffects
 import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.EightDOrbit
 import com.maxrave.logger.Logger
+import com.simpmusic.media_jvm.fork.automix.clockLateSec // fork
 import com.simpmusic.media_jvm.fork.automix.songLengthMs // fork
 import com.simpmusic.media_jvm.fork.PassthroughState // fork
 import com.simpmusic.media_jvm.fork.SurroundOutput // fork
@@ -945,7 +946,14 @@ class MpvPlayer private constructor(
 
     /** The song's second that leaves the sound device now, or null while there is none. */
     internal val heardSec: Double?
-        get() = if (isReleased) null else getPropertyDouble("audio-pts").takeIf { it > 0 }?.let { it - copyOffsetSec }
+        get() =
+            if (isReleased) {
+                null
+            } else {
+                getPropertyDouble("audio-pts").takeIf { it > 0 }?.let {
+                    it + clockLateSec(getPropertyDouble("audio-params/samplerate"), getPropertyDouble("audio-out-params/samplerate")) - copyOffsetSec
+                }
+            }
 
     /** Nothing is heard for want of data, or because the file could not be opened. */
     internal val waitsForData: Boolean

@@ -442,7 +442,7 @@ internal class Automix(
         const val READINGS = 25
         const val MEASURE_MS = 800L
         const val SETTLE_MS = 1200L
-        const val MAX_TRIES = 8
+        const val MAX_TRIES = 4
         const val IN_STEP_SEC = 0.0015
 
         /** Further off than this, the player jumps instead of dropping what it has. */

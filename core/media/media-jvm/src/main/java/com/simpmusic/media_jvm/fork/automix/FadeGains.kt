@@ -12,7 +12,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** How much both songs give way in the middle of a crossfade: two loud ones together would go over full level. */
-private const val ROOM = 0.17
+private const val ROOM = 0.2
 
 /** The gains of the outgoing and the incoming song at [progress] (0..1) of a crossfade: together as loud as one song. */
 internal fun fadeGains(progress: Float): Pair<Double, Double> {

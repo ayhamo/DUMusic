@@ -51,6 +51,8 @@ use gpui_kit::{
 use std::{rc::Rc, time::Duration};
 
 pub const TRACK_WIDTH: f32 = 300.; // MiniPlayer.kt:732
+/// The shortest song with room for its quality between the two times.
+const QUALITY_TRACK: f32 = 200.; // fork
 pub const WIDTH: f32 = 16. * 2. + 200. + 29. * 2. + TRACK_WIDTH + 40. + 48. * 4.; // MiniPlayer.kt:683–1230
 
 pub fn divider(ink: Hsla) -> Div {
@@ -245,6 +247,7 @@ impl RenderOnce for Track {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .when(self.length < TRACK_WIDTH, |d| d.overflow_hidden()) // fork
                     .child(
                         Text::new(self.title)
                             .role(Role::LabelSmall)
@@ -282,8 +285,10 @@ impl RenderOnce for Track {
                 .color(ink.opacity(alpha))
                 .lines(1)
         };
-        // fork: the way to the best part takes the place of the quality
-        let quality = self.quality.filter(|_| self.best_part.skip.is_none());
+        // fork: the way to the best part takes the place of the quality, which needs room between the times
+        let quality = self
+            .quality
+            .filter(|_| self.best_part.skip.is_none() && self.length >= QUALITY_TRACK);
         let best_part = self.best_part.button(Role::BodySmall, Some(ink));
         let best_part = best_part.map(|button| {
             let middle = div().absolute().inset_0().flex();

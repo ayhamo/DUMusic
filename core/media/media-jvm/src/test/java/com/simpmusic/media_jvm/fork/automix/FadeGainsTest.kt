@@ -21,13 +21,13 @@ class FadeGainsTest {
     }
 
     @Test
-    fun `it dips by no more than 1,7 dB and leaves loud songs room`() {
+    fun `it dips by no more than 2 dB and leaves loud songs room`() {
         for (step in 0..100) {
             val (from, to) = fadeGains(step / 100f)
             val dB = 20 * log10(hypot(from, to))
-            assertTrue("$dB dB at $step%", dB in -1.7..0.001)
-            // two loud songs, whose peaks added up to 1.18 in the middle of a fade without room
-            assertTrue("too loud at $step%", (from + to) / 1.4142 * 1.18 < 1)
+            assertTrue("$dB dB at $step%", dB in -2.0..0.001)
+            // two loud songs, whose peaks added up to 1.22 in the middle of a fade without room
+            assertTrue("too loud at $step%", (from + to) / 1.4142 * 1.22 < 1)
         }
     }
 }
