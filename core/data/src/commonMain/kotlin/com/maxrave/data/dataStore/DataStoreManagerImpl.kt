@@ -29,6 +29,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SponsorBlockType
+import com.maxrave.data.fork.contentCountry // fork
 import com.maxrave.data.fork.aiKeyOf // fork
 import com.maxrave.data.fork.isSkipped // fork
 import com.maxrave.domain.data.model.discord.DiscordSession
@@ -117,7 +118,7 @@ internal class DataStoreManagerImpl(
 
     override val location: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[LOCATION] ?: "VN"
+            preferences[LOCATION] ?: contentCountry() // fork: was "VN"
         }
 
     override suspend fun setLocation(location: String) {
