@@ -34,8 +34,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
 /** The overview and the editor on two made songs, from the analysis to the preview's file. */
@@ -302,6 +304,28 @@ class SavedTransitionsTest {
                 val shown = assertNotNull(studio.look(steadyPair, plays.plan.mixOutTrackTime + 1))
                 assertEquals(plays.plan.durationSec, shown.seconds)
                 assertEquals("none", shown.preset, "what was picked is for the next time")
+                assertNull(studio.heardSec(steadyPair), "the player doesn't say")
+                ForkV2Playing.now!!.second = { plays.mix.t0 + 7 }
+                assertEquals(7.0, studio.heardSec(steadyPair)!!, 1e-9)
+            } finally {
+                ForkV2Playing.now = null
+            }
+        }
+
+    @Test
+    fun theMixMadeReadyIsShownUntilAnEditOutdatesIt() =
+        withSteadySongs { studio ->
+            val (from, to) = steadySongs
+            // made with what was known then: another length than one planned now
+            val plays = ForkV2Automix.planBlend(steadyPair.from, steadyPair.to, from, to, from.durationSec, 0.0, ForkV2MixOverride().apply { preset = "blend"; bars = 4 })
+            ForkV2Playing.now = ForkV2Playing.Mix(steadyPair.from, steadyPair.to, plays, null)
+            try {
+                assertEquals(plays.plan.durationSec, assertNotNull(studio.look(steadyPair, 30.0)).seconds)
+                val before = studio.changes.value
+                ForkV2Playing.now = ForkV2Playing.Mix(steadyPair.from, steadyPair.to, plays, null)
+                withTimeout(5_000) { studio.changes.first { it != before } } // the overview hears of another one
+                studio.change(steadyPair, TransitionChange.Bars(8))
+                assertEquals(8, assertNotNull(studio.look(steadyPair, 30.0)).bars, "the player is planning another")
             } finally {
                 ForkV2Playing.now = null
             }

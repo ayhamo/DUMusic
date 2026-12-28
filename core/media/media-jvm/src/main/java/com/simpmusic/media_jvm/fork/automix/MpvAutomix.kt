@@ -31,6 +31,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -263,8 +265,7 @@ internal class MpvAutomix(
         saved: ForkV2MixOverride?,
     ): ForkV2Transition? {
         missing = true
-        val from = analysis(fromItem.mediaId)
-        val to = analysis(toItem.mediaId)
+        val (from, to) = coroutineScope { listOf(fromItem, toItem).map { async { analysis(it.mediaId) } }.awaitAll() }
         missing = from == null || to == null
         val planned =
             withContext(Dispatchers.Default) {
@@ -291,7 +292,7 @@ internal class MpvAutomix(
                 val mix =
                     try {
                         val job = currentCoroutineContext()
-                        withContext(Dispatchers.Default) { RenderedMix.render(first, second, plan, file) { job.ensureActive() } }
+                        withContext(Dispatchers.Default) { RenderedMix.render(first, second, plan, file, floats = true) { job.ensureActive() } }
                     } catch (e: Throwable) {
                         file.delete() // also a half one, for want of room
                         throw e
@@ -331,6 +332,7 @@ internal class MpvAutomix(
         val off = InStep.bring(deck, ::fileSecond, timeLeft, stretched = mix.pace != 1.0) { Logger.i(TAG, "mix: $it") } ?: return Logger.w(TAG, "no mix: not in step in time")
         val stopped = { current.isReleased || current.isPaused || current.seeks.get() != seeks }
         if (stopped()) return askAgain()
+        told?.second = { beside.heardSecond.takeIf { it > 0 }?.let(mix::mixSecondOf) }
         told?.heard = true
         heard = true // before the first step: [drop] then gives the outgoing song its sound back
         InStep.pass(out, deck, off)

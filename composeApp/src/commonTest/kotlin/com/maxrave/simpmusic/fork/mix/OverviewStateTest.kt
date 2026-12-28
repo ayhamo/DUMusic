@@ -99,12 +99,13 @@ class OverviewStateTest {
         picture: TransitionPicture?,
         to: String = "b",
         unsaved: MixesUnsaved? = null,
+        heardSec: Double? = null,
     ) = MixOverview(
         from = song("a"),
         to = song(to),
         picture = picture,
         fault = null,
-        heard = false,
+        heard = heardSec != null,
         steps = 0,
         last = false,
         edited = false,
@@ -113,7 +114,13 @@ class OverviewStateTest {
         ofNext = false,
         queue = null,
         unsaved = unsaved,
+        now = { heardSec },
     )
+
+    @Test
+    fun aLoopDoesNotTakeTheMarkerBack() {
+        assertEquals(21.0, overview(aPicture(), heardSec = 21.0).at("b", 5.0))
+    }
 
     @Test
     fun theSamePictureAgainLeavesADragAlone() {

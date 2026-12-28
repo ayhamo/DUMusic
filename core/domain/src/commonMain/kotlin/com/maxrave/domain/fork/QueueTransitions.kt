@@ -164,6 +164,7 @@ class QueueTransitions(private val player: MediaPlayerHandler) {
             ofNext = ofFrom == null,
             queue = studio?.queueAnalysis(),
             unsaved = studio?.unsaved(),
+            now = { pair?.let { studio?.heardSec(it) } },
         )
     }
 

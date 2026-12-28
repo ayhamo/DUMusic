@@ -3974,6 +3974,7 @@
                     "seconds": 1.5
                 },
                 "isHeard": true,
+                "heardSec": 1.5,
                 "steps": 1,
                 "isLast": true,
                 "isEdited": true,
@@ -4125,6 +4126,7 @@
             ".transition.to.camelot",
             ".transition.to.key",
             ".transition.to.seconds",
+            ".transition.heardSec",
             ".transition.picture",
             ".transition.picture.from.bar",
             ".transition.picture.to.bar",
@@ -8924,6 +8926,7 @@
                 "seconds": 1.5
             },
             "isHeard": true,
+            "heardSec": 1.5,
             "steps": 1,
             "isLast": true,
             "isEdited": true,
@@ -9073,6 +9076,7 @@
             ".to.camelot",
             ".to.key",
             ".to.seconds",
+            ".heardSec",
             ".picture",
             ".picture.from.bar",
             ".picture.to.bar",

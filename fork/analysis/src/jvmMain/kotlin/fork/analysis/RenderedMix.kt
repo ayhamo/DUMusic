@@ -48,6 +48,9 @@ class RenderedMix private constructor(
     /** The file's second at mix second [mixSec]. */
     fun secondOf(mixSec: Double) = takeover + (mixSec - OnePlayerMixer.START_SEC) * pace
 
+    /** The mix second at the file's second [sec]. */
+    fun mixSecondOf(sec: Double) = OnePlayerMixer.START_SEC + (sec - takeover) / pace
+
     /** The incoming song's second at the file's second [sec], past [settled]. */
     fun incomingAt(sec: Double) = incomingAtSettled + (sec - settled) * incomingStep
 
@@ -62,8 +65,11 @@ class RenderedMix private constructor(
         /** The incoming song alone at the end: 20 s for its own player to load, the rest to get it in step. */
         const val ROOM_SEC = OnePlayerMixer.HAND_OVER_ROOM_SEC
 
-        /** The file has the outgoing song's rate. Null when they don't hold what the plan needs. */
-        fun render(from: SongAudio, to: SongAudio, plan: ForkV2Transition, file: File, wanted: StillWanted): RenderedMix? {
+        /**
+         * The file has the outgoing song's rate. Null when they don't hold what the plan needs. [floats]: its samples keep
+         * the peaks over full scale that the songs have; in 16 bits they are cut off.
+         */
+        fun render(from: SongAudio, to: SongAudio, plan: ForkV2Transition, file: File, floats: Boolean = false, wanted: StillWanted): RenderedMix? {
             val rate = from.rate
             val parts = SongParts(plan)
             fun decoded(part: SongPart) =
@@ -80,7 +86,7 @@ class RenderedMix private constructor(
             var incomingAtSettled = 0.0
             file.outputStream().buffered(1 shl 16).use { out ->
                 out.write(ByteArray(WAV_HEADER))
-                val wav = Samples(out)
+                val wav = Samples(out, floats)
                 val block = FloatArray(rate / 4 * 2)
                 var at = start
                 fun next(most: Long): Int {
@@ -107,7 +113,7 @@ class RenderedMix private constructor(
                 }
                 frames = mixer.position - start
             }
-            java.io.RandomAccessFile(file, "rw").use { it.write(header(rate, frames)) }
+            java.io.RandomAccessFile(file, "rw").use { it.write(header(rate, frames, floats)) }
             return RenderedMix(
                 file = file,
                 outgoingAtStart = start.toDouble() / rate,
@@ -138,19 +144,25 @@ class RenderedMix private constructor(
 
         private const val WAV_HEADER = 44
 
-        private fun header(rate: Int, frames: Long): ByteArray =
+        private fun header(rate: Int, frames: Long, floats: Boolean): ByteArray =
             ByteBuffer.allocate(WAV_HEADER).order(ByteOrder.LITTLE_ENDIAN).apply {
-                val bytes = (frames * 4).toInt()
+                val sample = if (floats) 4 else 2
+                val bytes = (frames * 2 * sample).toInt()
                 put("RIFF".toByteArray()).putInt(36 + bytes).put("WAVEfmt ".toByteArray()).putInt(16)
-                putShort(1).putShort(2).putInt(rate).putInt(rate * 4).putShort(4).putShort(16)
+                putShort(if (floats) 3 else 1).putShort(2).putInt(rate).putInt(rate * 2 * sample).putShort((2 * sample).toShort()).putShort((8 * sample).toShort())
                 put("data".toByteArray()).putInt(bytes)
             }.array()
     }
 
-    private class Samples(private val out: OutputStream) {
+    private class Samples(private val out: OutputStream, private val floats: Boolean) {
         private var bytes = ByteArray(0)
 
         fun write(stereo: FloatArray, frames: Int) {
+            if (floats) {
+                if (bytes.size < frames * 8) bytes = ByteArray(frames * 8)
+                ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().put(stereo, 0, frames * 2)
+                return out.write(bytes, 0, frames * 8)
+            }
             if (bytes.size < frames * 4) bytes = ByteArray(frames * 4)
             for (i in 0 until frames * 2) {
                 val v = (stereo[i] * 32768f).roundToInt().coerceIn(-32768, 32767)

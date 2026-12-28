@@ -17,7 +17,7 @@ import kotlin.math.sqrt
 
 /**
  * One song played along a plan's beat knots with its pitch kept: a WSOLA whose grains are placed from the knots, never
- * from each other, so an error can't add up. Each grain may move [tolerance] frames to continue the one before it. At
+ * from each other, so an error can't add up. Each grain may move [reach] frames to continue the one before it. At
  * rate 1 the output is the source sample for sample, which is what makes both hand-overs clean.
  *
  * Frames are at [rate]; mix frame 0 is the plan's mix second 0. What is rendered is
@@ -36,6 +36,7 @@ class TempoDeck(
     val hop = (rate / 48).coerceAtLeast(64)
     private val window = FloatArray(hop * 2) { (0.5 - 0.5 * cos(PI * it / hop)).toFloat() }
     private val tolerance = (rate * TOLERANCE_SEC).toInt().coerceAtLeast(8)
+    private val reach = (rate * REACH_SEC).toInt().coerceAtLeast(8)
 
     // the two newest grains: [k - 1, k], and where each reads from. A grain reads straight on, also past a loop's end:
     // the loop starts again with the next grain, faded in as every grain is
@@ -49,11 +50,11 @@ class TempoDeck(
     /** The first song frame not needed to play up to mix frame [t]. */
     fun needs(t: Long): Long {
         val jump = deck.jumps.firstOrNull()?.at
-        if (jumpsHeld && jump != null && jump <= (t + 2 * hop) / perSec) return (deck.unwrappedAt(jump) * rate).toLong() + 2 * hop + 2 * tolerance
+        if (jumpsHeld && jump != null && jump <= (t + 2 * hop) / perSec) return (deck.unwrappedAt(jump) * rate).toLong() + 2 * hop + 2 * reach
         // (a grain may already belong to a jump one hop after its middle)
         val last = max(wanted((t + hop).toDouble()), placed((t + hop).toDouble()))
         val loopEnd = if (deck.loopB > deck.loopA && deck.release > last / rate) deck.loopB * rate else Double.MAX_VALUE
-        return min(last, loopEnd).toLong() + 2 * hop + 2 * tolerance
+        return min(last, loopEnd).toLong() + 2 * hop + 2 * reach
     }
 
     /** The song frame really playing at the last mix frame rendered, plus one: at rate 1, what comes next. */
@@ -104,22 +105,24 @@ class TempoDeck(
         val speed = deck.rateAt((g + 1) * hop / perSec) / pace
         return when {
             gap <= 1.0 -> natural
-            abs(speed - 1.0) < 1e-6 && gap <= tolerance -> natural
-            gap > tolerance * 4.0 || speed <= 0.0 -> target.roundToLong()
-            else -> search(natural, target.roundToLong())
+            // (one more: a grain's place is rounded)
+            abs(speed - 1.0) < 1e-6 && gap <= tolerance + 1 -> natural
+            gap > JUMP_SEC * rate || speed <= 0.0 -> target.roundToLong()
+            // at its own speed only as far as it is left alone from then on: the hand-over goes by where it is now
+            else -> search(natural, target.roundToLong(), if (abs(speed - 1.0) < 1e-6) tolerance else reach)
         }
     }
 
     private val ref = FloatArray(hop)
-    private val near = FloatArray(hop + 2 * tolerance + 1)
+    private val near = FloatArray(hop + 2 * reach + 1)
 
-    /** The start within [tolerance] of [around] that best continues the last grain ([natural]); on a tie the plan's own. */
-    private fun search(natural: Long, around: Long): Long {
+    /** The start within [within] of [around] that best continues the last grain ([natural]); on a tie the plan's own. */
+    private fun search(natural: Long, around: Long, within: Int): Long {
         for (i in ref.indices) ref[i] = pcm.mono(natural + i)
-        for (i in near.indices) near[i] = pcm.mono(around - tolerance + i)
-        var best = tolerance
+        for (i in near.indices) near[i] = pcm.mono(around - reach + i)
+        var best = reach
         var bestScore = score(best, 4)
-        for (lag in 0..2 * tolerance) {
+        for (lag in reach - within..reach + within) {
             val s = score(lag, 4)
             if (s > bestScore + 1e-9) {
                 bestScore = s
@@ -128,14 +131,14 @@ class TempoDeck(
         }
         val coarse = best
         bestScore = score(best, 1)
-        for (lag in (coarse - 2).coerceAtLeast(0)..(coarse + 2).coerceAtMost(2 * tolerance)) {
+        for (lag in (coarse - 2).coerceAtLeast(reach - within)..(coarse + 2).coerceAtMost(reach + within)) {
             val s = score(lag, 1)
             if (s > bestScore + 1e-9) {
                 bestScore = s
                 best = lag
             }
         }
-        return around - tolerance + best
+        return around - reach + best
     }
 
     /** How well the grain at [lag] matches, less the further it is off the plan (at most [OFF_PLAN]). */
@@ -150,12 +153,23 @@ class TempoDeck(
             i += stride
         }
         if (energy <= 1e-12) return 0.0
-        val off = (lag - tolerance).toDouble() / tolerance
+        val off = (lag - reach).toDouble() / reach
         return dot / sqrt(energy) * (1 - OFF_PLAN * off * off)
     }
 
     private companion object {
+        /** A song at its own speed is left where it is when it is no further off the plan. */
         const val TOLERANCE_SEC = 0.005
+
+        /**
+         * Over half a wave of the deepest bass there is, about 32 Hz. With less, a deep note has no place in reach that
+         * continues the grain before: Fantastic's loop, 6% faster, jumped 9.5 times a second at 12 ms and sounded rough, the
+         * misfit 8 dB under the music; at 16 ms it is 3.5 times and 13 dB (2026-12-28).
+         */
+        const val REACH_SEC = 0.016
+
+        /** Further off than this it is a jump. More than [REACH_SEC] and the 21 ms a grain at x2, a cue's fastest, adds to it. */
+        const val JUMP_SEC = 0.04
         const val OFF_PLAN = 0.1
     }
 }

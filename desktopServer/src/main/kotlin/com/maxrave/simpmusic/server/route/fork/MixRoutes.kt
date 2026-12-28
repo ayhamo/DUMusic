@@ -63,12 +63,13 @@ internal data class HearTransitionDto(val from: String, val to: String)
 @Serializable
 internal data class MixTransitionDto(val transition: TransitionDto?)
 
-/** [to] is null when nothing comes next. [steps]: how many pairs lie before this one. [isEdited] and [canUndo] also hold without a [picture], and [fault] says why there is none. [unsaved]: why changes aren't kept. */
+/** [to] is null when nothing comes next. [steps]: how many pairs lie before this one. [isEdited] and [canUndo] also hold without a [picture], and [fault] says why there is none. [unsaved]: why changes aren't kept. [heardSec]: how far the mix that is heard is, from its start. */
 @Serializable
 internal data class TransitionDto(
     val from: MixSongDto,
     val to: MixSongDto?,
     val isHeard: Boolean,
+    val heardSec: Double?,
     val steps: Int,
     val isLast: Boolean,
     val isEdited: Boolean,
@@ -261,7 +262,7 @@ internal fun Route.mixRoutes(
     get("/fork/mix/transition") {
         val asked = call.request.queryParameters
         val of = asked["from"]?.let { from -> asked["to"]?.let { SongPair(from, it) } }
-        call.respondJson(MixTransitionDto(mix.look(of, asked["steps"]?.toIntOrNull() ?: 0, asked["by"]?.toIntOrNull() ?: 0)?.toDto()))
+        call.respondJson(MixTransitionDto(mix.look(of, asked["steps"]?.toIntOrNull() ?: 0, asked["by"]?.toIntOrNull() ?: 0)?.let { (overview, heardSec) -> overview.toDto(heardSec) }))
     }
     postCommand("/fork/mix/transition/change") { body ->
         val asked = body.decodeBody<ChangeTransitionDto>()
@@ -344,11 +345,12 @@ internal fun DrawTransitionDto.toChange(): DrawingChange {
     }
 }
 
-private fun MixOverview.toDto() =
+private fun MixOverview.toDto(heardSec: Double?) =
     TransitionDto(
         from = from.toDto(),
         to = to?.toDto(),
         isHeard = heard,
+        heardSec = heardSec,
         steps = steps,
         isLast = last,
         isEdited = edited,

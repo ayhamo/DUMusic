@@ -34,7 +34,7 @@ use crate::{
     },
 };
 use gpui_kit::{base::LayoutDirection, prelude::*, *};
-use std::{rc::Rc, time::Duration};
+use std::{rc::Rc, time::{Duration, Instant}};
 
 /// How long before the mix the button on the window belongs to the player.
 const NEAR: f64 = 25.;
@@ -129,6 +129,8 @@ pub(super) struct Overview {
     /// None until the server has answered, and Some(None) when nothing plays.
     shown: Option<Option<Transition>>,
     pub(super) picture: Option<Rc<Picture>>,
+    /// How far the mix that is heard was, and when that was told. The song's own second can't tell: a loop goes back.
+    heard: Option<(f64, Instant)>,
     /// Something was done to the picture, so the next one starts anew even if it is the same.
     stale: bool,
     /// The playing song is about to go to shortly before its mix.
@@ -172,6 +174,7 @@ impl Overview {
             by: 0,
             shown: None,
             picture: None,
+            heard: None,
             stale: false,
             hearing: false,
             preview: None,
@@ -292,6 +295,7 @@ impl Overview {
         }
         self.has_told = !is_other && self.has_told;
         self.has_told |= transition.as_ref().is_some_and(|it| it.progress.is_some());
+        self.heard = transition.as_ref().and_then(|it| it.heard_sec).map(|sec| (sec, Instant::now()));
         self.shown = Some(transition);
         if is_other {
             // What was said and done was about two other songs.
@@ -561,7 +565,10 @@ impl Overview {
         } else if playing == pair.from.id {
             Some((second - picture.from_sec) / picture.from.rate)
         } else if pair.is_heard && playing == pair.to.as_ref()?.id {
-            Some((second - picture.to_sec) / picture.to.rate)
+            Some(match self.heard {
+                Some((sec, told)) => sec + told.elapsed().as_secs_f64(),
+                None => (second - picture.to_sec) / picture.to.rate,
+            })
         } else {
             None
         }

@@ -10,10 +10,16 @@ package com.maxrave.domain.fork
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** The synced lyrics saved on this device, so that a mix knows where a song is sung. Nothing is fetched for it. */
+/** The synced lyrics saved on this device, so that a mix knows where a song is sung. */
 object SavedLyrics {
     /** A song's lines, null without synced lyrics. Set by the lyrics repository. */
     var read: (suspend (videoId: String) -> List<SavedLine>?)? = null
+
+    /**
+     * Fetches and saves a song's lyrics when none are saved, and returns once that is over: a mix into it is planned before
+     * it plays, which is when they were saved until now, and then planned otherwise the next time. Asks once for each song.
+     */
+    var fetch: (suspend (videoId: String, title: String, artist: String) -> Unit)? = null
 
     /** Goes up when lyrics are saved. */
     val changes = MutableStateFlow(0)

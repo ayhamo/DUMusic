@@ -31,6 +31,7 @@ class SungLyricsTest {
     @AfterTest
     fun tearDown() {
         SavedLyrics.read = null
+        SavedLyrics.fetch = null
         ForkV2Sung.clear()
     }
 
@@ -45,6 +46,18 @@ class SungLyricsTest {
             assertEquals(listOf(11.2, 16.3, 20.8), spans.map { Math.round(it[1] * 1000) / 1000.0 })
             assertEquals(3, ForkV2Sung.liveLoopSung("a", "b").out?.size)
             assertNull(ForkV2Sung.liveLoopSung("a", "b").`in`)
+        }
+
+    @Test
+    fun theNextSongsLyricsAreThereBeforeItsMixIsPlanned() =
+        runBlocking {
+            var saved: List<SavedLine>? = null
+            SavedLyrics.read = { saved }
+            SavedLyrics.fetch = { _, _, _ -> saved = lines }
+            SungLyrics.learn("a", "Title", "Artist")
+            assertNull(ForkV2Sung.spansFor("a"), "not looked for when it isn't about to play")
+            SungLyrics.learn("a", "Title", "Artist", fetch = true)
+            assertEquals(3, ForkV2Sung.spansFor("a")?.size)
         }
 
     @Test

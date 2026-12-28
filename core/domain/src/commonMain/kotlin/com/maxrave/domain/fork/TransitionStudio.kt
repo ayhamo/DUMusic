@@ -74,6 +74,9 @@ interface TransitionStudio {
     /** The mix that is being heard; null while there is none, or when the player can't tell. */
     fun heard(): SongPair? = null
 
+    /** How many seconds of [pair]'s mix were heard, from its window's start; null while it isn't heard. */
+    fun heardSec(pair: SongPair): Double? = null
+
     /** An overview was opened, or the last one closed: what only it needs may go. */
     fun shown(on: Boolean) = Unit
 

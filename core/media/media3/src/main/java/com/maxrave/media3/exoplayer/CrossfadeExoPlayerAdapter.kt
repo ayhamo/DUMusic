@@ -600,7 +600,7 @@ internal class CrossfadeExoPlayerAdapter(
 
     /** The mix that plays inside one player; it stands in for the crossfade where both songs are analysed. */ // fork
     private val songAnalyses = SongAnalyses(context, coroutineScope, copies.youtubeOnly, dataStoreManager, ::inQueue, ::warmMix, ::prepareMix) { it.toMedia3MediaItem() } // fork
-    private val automix = Automix(context, coroutineScope, copies.youtubeOnly, songAnalyses::get, { songAnalyses.on }) { songAnalyses.count } // fork
+    private val automix = Automix(context, coroutineScope, copies.youtubeOnly, songAnalyses::forPlan, { songAnalyses.on }) { songAnalyses.count } // fork
 
     /**
      * Update crossfade state and notify listeners when it changes.

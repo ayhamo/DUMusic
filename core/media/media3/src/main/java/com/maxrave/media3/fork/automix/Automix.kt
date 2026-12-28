@@ -32,6 +32,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -147,6 +148,7 @@ internal class Automix(
         if (at < sec(mixer.entryFrame, mixer)) return Turn.HOLD
         mixing = true
         early = null // it is played once
+        told?.second = { heardFrame(m.voice, mixer).takeIf { it != Long.MIN_VALUE }?.let { OnePlayerMixer.START_SEC + (it - mixer.startFrame) / (mixer.rate * mixer.pace) } }
         told?.heard = true
         scope.launch { untilOver(m, mixer) }
         return Turn.START
@@ -226,8 +228,10 @@ internal class Automix(
         planning =
             scope.launch {
                 missing = true
+                val next = async { analysis(toId) }
                 val from = analysis(fromId)
-                val to = analysis(toId)
+                val to = next.await()
+                val pos = player.currentPosition / 1000.0 // it played on meanwhile
                 missing = from == null || to == null
                 val saved = ForkV2OverrideStore.get(fromId, toId).takeIf { !missing || on() }
                 val t = withContext(Dispatchers.Default) { runCatching { ForkV2Automix.planPlayed(fromId, toId, from, to, duration, pos, saved) } }

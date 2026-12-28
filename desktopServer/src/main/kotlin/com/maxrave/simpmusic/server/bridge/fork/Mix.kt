@@ -100,9 +100,11 @@ internal class Mix(
     /** The app opened or closed the overview. */
     suspend fun shown(on: Boolean) = instead { TransitionStudio.show(on) }
 
-    /** As [QueueTransitions.overview]. */
-    suspend fun look(of: SongPair?, steps: Int, by: Int): MixOverview? =
-        if (by != 0) instead { transitions.overview(of, steps, by) } else withContext(Dispatchers.Main) { transitions.overview(of, steps, by) }
+    /** As [QueueTransitions.overview], and its [MixOverview.heardSec]: that asks the player, which may be asked only where it is also closed. */
+    suspend fun look(of: SongPair?, steps: Int, by: Int): Pair<MixOverview, Double?>? {
+        suspend fun seen() = transitions.overview(of, steps, by)?.let { it to it.heardSec }
+        return if (by != 0) instead { seen() } else withContext(Dispatchers.Main) { seen() }
+    }
 
     suspend fun outlook(): MixOutlook = withContext(Dispatchers.Main) { transitions.outlook() }
 

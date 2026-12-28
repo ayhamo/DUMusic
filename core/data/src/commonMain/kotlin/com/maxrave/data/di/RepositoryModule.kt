@@ -37,6 +37,9 @@ import com.maxrave.data.db.MusicDatabase // fork
 import com.maxrave.data.fork.DownloadLyrics // fork
 import com.maxrave.data.fork.LyricsServices // fork
 import com.maxrave.data.fork.SavedQueuesImpl // fork
+import com.maxrave.data.fork.UpcomingLyrics // fork
+import com.maxrave.data.db.datasource.LocalDataSource // fork
+import com.maxrave.domain.fork.SavedLyrics // fork
 import kotlinx.coroutines.IO // fork
 import kotlinx.coroutines.flow.first // fork
 import com.maxrave.domain.fork.HandlerQueue // fork
@@ -207,6 +210,18 @@ val repositoryModule =
                 save = lyrics::insertLyrics,
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             )
+        }
+        single(createdAtStart = true) {
+            val lyrics = get<LyricsCanvasRepository>()
+            val local = get<LocalDataSource>()
+            UpcomingLyrics(
+                saved = { lyrics.getSavedLyrics(it).first() },
+                song = local::getSong,
+                length = { id -> HandlerQueue(get()).tracks.first().firstOrNull { it.videoId == id }?.durationSeconds },
+                find = LyricsServices(lyrics, get())::find,
+                save = lyrics::insertLyrics,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            ).also { SavedLyrics.fetch = it::fetch }
         }
         single { QueueUndo(HandlerQueue(get()), CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
         single<SavedQueues> { SavedQueuesImpl(get<MusicDatabase>().getSavedQueueDao(), get()) }

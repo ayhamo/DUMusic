@@ -15,7 +15,8 @@ import kotlin.math.pow
  * A saved mix's cue jumps (mix-file.md rule 2 `cues`, editor.md §7 "The build-up"): how they are kept, played and
  * edited. A port of automix.js normalizeCues, isRoll, rollFits, rollEdit and plan's cue part, and of
  * automix-overview.js autoLanes. A jump is [t, s] or [t, s, l]: at mix second t the song plays from its second s, with l
- * that many of its seconds again and again until the next jump.
+ * that many of its seconds again and again until the next jump. The next song's may be [t, s, l or 0, speed]: it plays at
+ * that speed from there on, until a later jump with its own.
  */
 object ForkV2Cues {
     const val NO_ROLL = "the saved build-up doesn't fit here any more: Auto's mix instead"
@@ -24,6 +25,7 @@ object ForkV2Cues {
     private const val LAST_AT_SEC = 120.0
     private const val LAST_SONG_SEC = 3600.0
     private val LOOP_SEC = 0.05..16.0
+    private val SPEED = 0.5..2.0
     private val LENGTHS = setOf(2, 4, 8, 16, 32)
 
     /** As saved: valid, in time order and apart; null for none. Only the playing song's last one ([out]) may loop. */
@@ -31,7 +33,11 @@ object ForkV2Cues {
         val first = if (out) 0.0 else APART_SEC
         val all =
             list.orEmpty().filter { it.size >= 2 && it[0] >= first && it[0] <= LAST_AT_SEC && it[1] >= 0 && it[1] <= LAST_SONG_SEC }
-                .map { q -> if (q.size > 2 && q[2] in LOOP_SEC) doubleArrayOf(r3(q[0]), r3(q[1]), r3(q[2])) else doubleArrayOf(r3(q[0]), r3(q[1])) }
+                .map { q ->
+                    val loop = if (q.size > 2 && q[2] in LOOP_SEC) r3(q[2]) else 0.0
+                    val speed = if (!out && speedOf(q) in SPEED) jround(q[3] * 1e4) / 1e4 else 0.0
+                    if (speed > 0) doubleArrayOf(r3(q[0]), r3(q[1]), loop, speed) else if (loop > 0) doubleArrayOf(r3(q[0]), r3(q[1]), loop) else doubleArrayOf(r3(q[0]), r3(q[1]))
+                }
                 .sortedBy { it[0] }
         val kept = all.filterIndexed { i, q -> i == 0 || q[0] - all[i - 1][0] >= APART_SEC }.take(MOST)
         return if (kept.isEmpty()) null else if (out) kept.toTypedArray() else lastPlaysOn(kept)
@@ -39,14 +45,17 @@ object ForkV2Cues {
 
     internal fun fromJson(json: Any?): List<DoubleArray>? =
         (json as? List<*>)?.mapNotNull { q ->
-            (q as? List<*>)?.takeIf { it.size >= 2 }?.let { v -> DoubleArray(min(v.size, 3)) { (v[it] as? Number)?.toDouble() ?: Double.NaN } }
+            (q as? List<*>)?.takeIf { it.size >= 2 }?.let { v -> DoubleArray(min(v.size, 4)) { (v[it] as? Number)?.toDouble() ?: Double.NaN } }
         }
+
+    /** The speed a jump sets, 0 for none. */
+    internal fun speedOf(cue: DoubleArray): Double = if (cue.size > 3) cue[3] else 0.0
 
     internal fun toJson(cues: Array<DoubleArray>): List<Any?> = cues.map { it.toList() }
 
     /** "0.5 s: B 145.8 s looping 1.714 s, 13 s: B 37 s", for a list of changes. */
     internal fun text(cues: Array<DoubleArray>?, song: String): String =
-        cues?.joinToString(", ") { q -> "${forkV2Js(q[0])} s: $song ${forkV2Js(q[1])} s" + if (q.size > 2) " looping ${forkV2Js(q[2])} s" else "" } ?: "none"
+        cues?.joinToString(", ") { q -> "${forkV2Js(q[0])} s: $song ${forkV2Js(q[1])} s" + (if (q.size > 2 && q[2] > 0) " looping ${forkV2Js(q[2])} s" else "") + if (speedOf(q) > 0) " at x${forkV2Js(q[3])}" else "" } ?: "none"
 
     /** The build-up's roll among the playing song's jumps: one spot again and again, each loop half the one before. */
     fun isRoll(cues: Array<DoubleArray>?): Boolean =
@@ -91,13 +100,25 @@ object ForkV2Cues {
             if (r.size < cues.size) notes += "${cues.size - r.size} of $song's cue jumps lie outside the mix (${forkV2Format("%.1f", p.durationSec)} s): left out"
             return r.takeIf { it.isNotEmpty() }?.map { it.copyOf() }
         }
-        inMix(ov.cuesIn, "B", max(0.0, p.inDelaySec))?.let { p.cuesIn = lastPlaysOn(it) }
+        inMix(ov.cuesIn, "B", max(0.0, p.inDelaySec))?.let { cues ->
+            // a jump's speed holds until the next one with its own: written out, so that each says its speed
+            var speed = 0.0
+            p.cuesIn = lastPlaysOn(
+                cues.map { q ->
+                    if (speedOf(q) > 0) speed = q[3]
+                    if (speed > 0) doubleArrayOf(q[0], q[1], if (q.size > 2) q[2] else 0.0, speed) else q
+                },
+            )
+        }
         inMix(ov.cuesOut, "A", -1.0)?.let { p.cuesOut = it.toTypedArray() }
         if (isRoll(p.cuesOut)) p.trim?.outDb = 0.0
     }
 
     private fun lastPlaysOn(cues: List<DoubleArray>): Array<DoubleArray> =
-        Array(cues.size) { if (it == cues.lastIndex) cues[it].copyOf(2) else cues[it] }
+        Array(cues.size) {
+            val q = cues[it]
+            if (it < cues.lastIndex) q else if (speedOf(q) > 0) doubleArrayOf(q[0], q[1], 0.0, q[3]) else q.copyOf(2)
+        }
 
     /** The mix seconds the next song plays straight on from its mix-in: up to its first saved jump, else [all] of the mix. */
     internal fun firstRun(ov: ForkV2MixOverride?, all: Double): Double =

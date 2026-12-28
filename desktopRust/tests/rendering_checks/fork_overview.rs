@@ -282,6 +282,7 @@ pub fn run() -> Result<()> {
     // While it is heard the player shows the next song already; when it is over, that is read without being told.
     let mut heard = transition(port, &playing, Some(picture()), None);
     heard["transition"]["isHeard"] = true.into();
+    heard["transition"]["heardSec"] = 7.0.into();
     *answer.lock().unwrap() = heard;
     let mut next = player.clone();
     next["videoId"] = "nextsong001".into();

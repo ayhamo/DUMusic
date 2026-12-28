@@ -339,6 +339,28 @@ class OnePlayerMixerTest {
         assertEquals(planned, r.mixer.incomingAt(settled)!! / a.rate, 0.0055)
     }
 
+    /** From a jump on, the next song plays at the jump's speed: its beats are as far apart as that says. */
+    @Test
+    fun aJumpsSpeedIsHeardAndTheSongGoesOnFromIt() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        val p = blendOf(a, b, 4)
+        val speed = 1.0566
+        p.cuesIn = arrayOf(doubleArrayOf(4.0, b.beatAt(56), 0.0, speed))
+        val r = play(p, a, b)
+        val m = r.plan.mix
+        val start = m.takeoverSong + m.t0
+        for (k in 1..6) {
+            val at = start + 4 + k * b.beat / speed
+            if (at > start + m.D - 0.1) break
+            val y = clickAt(r.out, 1, a.rate, at)
+            assertTrue(y != null && abs(y - at) < 0.0075, "beat $k after the jump: $y, not $at")
+        }
+        val settled = r.mixer.settledFrame + a.rate
+        val planned = b.beatAt(56) + m.`in`.unwrappedAt(settled.toDouble() / a.rate - m.takeoverSong) - m.`in`.unwrappedAt(m.t0 + 4)
+        assertEquals(planned, r.mixer.incomingAt(settled)!! / a.rate, 0.0055)
+    }
+
     /** Far back and on in both songs, as in a DJ's mix from a file: neither player has those places at hand. */
     @Test
     fun jumpsAnywhereInBothSongsPlayOnTheBeat() {

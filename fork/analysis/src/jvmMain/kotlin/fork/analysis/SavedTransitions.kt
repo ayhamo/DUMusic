@@ -15,6 +15,7 @@ import com.maxrave.domain.fork.MoveHeld
 import com.maxrave.domain.fork.MoveStep
 import com.maxrave.domain.fork.MusicEnd
 import com.maxrave.domain.fork.QueueAnalysis
+import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.domain.fork.SongFacts
 import com.maxrave.domain.fork.SongPair
 import com.maxrave.domain.fork.TransitionChange
@@ -71,6 +72,9 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
         /** Makes [mix], the playing song's into the next, ready to be played at once. False when that fails; may take long. */
         suspend fun ready(pair: SongPair, mix: ForkV2Transition): Boolean = false
 
+        /** Whether [play] takes a file of float samples. */
+        val floats: Boolean get() = false
+
         /** The overview shows the playing song's mix, and [ready] may be asked for it soon; null: it no longer does. */
         fun warm(pair: SongPair?) = Unit
     }
@@ -96,7 +100,7 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
     @OptIn(ExperimentalCoroutinesApi::class)
     private val steps = AnalysisWatch.current.flatMapLatest { watch -> watch?.changes?.map { if (TransitionStudio.detailed) it else 0 } ?: flowOf(0) }
 
-    override val changes = combine(analysed, ForkV2OverrideStore.changes, steps, MusicEnd.changes) { a, b, c, d -> a + b + c + d }.stateIn(scope, SharingStarted.Eagerly, 0)
+    override val changes = combine(analysed, ForkV2OverrideStore.changes, steps, MusicEnd.changes, SavedLyrics.changes, ForkV2Playing.changes) { all -> all.sum() }.stateIn(scope, SharingStarted.Eagerly, 0)
 
     override fun shown(on: Boolean) {
         watch?.shown(on)
@@ -110,16 +114,32 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
             val playing = playing(pair, positionSec)
             val shown = playing ?: plan(pair, positionSec, lengthSec = lengthSec) ?: return@withContext null
             if (positionSec > 0 && TransitionStudio.detailed) app.warm(pair)
-            val saved = if (playing == null) shown.saved else folded(pair, shown.from).ov
+            val saved = if (playing == null) shown.saved else folded(pair, shown.from).ov // an edit made during it, for the next time
             TransitionPainter(shown.planned, shown.from, shown.to).paint(saved, bands(pair, shown, positionSec))
         }
 
-    /** The mix the player is in, or about to be in: too late for another one. */
+    /**
+     * The mix the player is in or has made ready, so that what is shown is what will be heard, also when lyrics or a better
+     * analysis come after it was made. Not one that an edit has just outdated: the player is planning another.
+     */
     private suspend fun playing(pair: SongPair, positionSec: Double): Look? {
-        val mix = ForkV2Playing.now?.takeIf { it.fromId == pair.from && it.toId == pair.to } ?: return null
-        if (!mix.heard && positionSec < heardFrom(mix.transition) - ForkV2Automix.LATCH_LEAD_SEC) return null
+        val mix = told(pair) ?: return null
+        if (!isLate(mix, positionSec)) return ready(pair, positionSec)
         return Look(app.analysis(pair.from), app.analysis(pair.to), mix.transition, mix.saved, note = null, passed = false)
     }
+
+    /** The mix the player has made ready, while an edit still changes it. */
+    private suspend fun ready(pair: SongPair, positionSec: Double): Look? {
+        val mix = told(pair)?.takeUnless { it.outdated || positionSec <= 0 || isLate(it, positionSec) } ?: return null
+        val from = app.analysis(pair.from) ?: return null
+        val to = app.analysis(pair.to) ?: return null
+        val saved = folded(pair, from)
+        return Look(from, to, mix.transition, saved.ov, saved.note, passed = false)
+    }
+
+    private fun told(pair: SongPair) = ForkV2Playing.now?.takeIf { it.fromId == pair.from && it.toId == pair.to }
+
+    private fun isLate(mix: ForkV2Playing.Mix, positionSec: Double) = mix.heard || positionSec >= heardFrom(mix.transition) - ForkV2Automix.LATCH_LEAD_SEC
 
     private fun bands(pair: SongPair, shown: Look, positionSec: Double): OverviewPainter.Bands {
         val bands = watch?.bands?.takeIf { TransitionStudio.detailed }
@@ -160,6 +180,8 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
     }
 
     override fun heard(): SongPair? = ForkV2Playing.now?.takeIf { it.heard }?.let { SongPair(it.fromId, it.toId) }
+
+    override fun heardSec(pair: SongPair): Double? = told(pair)?.takeIf { it.heard }?.let { mix -> mix.second()?.let { it - mix.transition.mix.t0 } }
 
     override fun isEdited(pair: SongPair): Boolean = ForkV2OverrideStore.get(pair.from, pair.to) != null
 
@@ -228,10 +250,10 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
         return Look(from, to, if (passed) planned(0.0) else now, saved.ov, saved.note, passed)
     }
 
-    /** As [plan] for an edit, which needs both songs analysed: nothing is changed, rather than an app that closes. */
+    /** What an edit starts from: the mix that is shown, else as [plan]. It needs both songs analysed: nothing is changed, rather than an app that closes. */
     private suspend fun edited(pair: SongPair, positionSec: Double, instead: ForkV2MixOverride? = null): Look? =
         try {
-            plan(pair, positionSec, instead = instead)?.takeIf { it.analysed }
+            ((if (instead == null) ready(pair, positionSec) else null) ?: plan(pair, positionSec, instead = instead))?.takeIf { it.analysed }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -481,7 +503,7 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
                     app.decode(pair.from, File(temporary, "preview-from.pcm"))?.use { a ->
                         app.decode(pair.to, File(temporary, "preview-to.pcm"))?.use { b ->
                             val job = currentCoroutineContext()
-                            RenderedMix.render(a, b, planned, file) { job.ensureActive() }
+                            RenderedMix.render(a, b, planned, file, app.floats) { job.ensureActive() }
                         }
                     }
                 if (mix == null) return@withContext false

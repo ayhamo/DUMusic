@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.fork.BestMix
+import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.domain.fork.KnownIsrcs
 import com.maxrave.domain.fork.MixLibrary
 import com.maxrave.domain.fork.MixOrder
@@ -153,7 +154,9 @@ internal class SongAnalyses(
 
     /** The songs playing now and next; called at every position update. */
     fun want(next: List<GenericMediaItem>) {
-        next.forEach { items[it.mediaId] = it }
+        next.forEach { item ->
+            if (items.put(item.mediaId, item) == null && !item.isVideo()) scope.launch { SavedLyrics.fetch?.invoke(item.mediaId, item.metadata.title.orEmpty(), item.metadata.artist.orEmpty()) } // while the song is analysed
+        }
         val ids = next.map { it.mediaId }
         items.keys.retainAll(ids.toSet())
         songs.want(ids)
@@ -161,12 +164,15 @@ internal class SongAnalyses(
 
     val count: Int get() = if (on) songs.changes.value else 0
 
-    suspend fun get(id: String): ForkV2Analysis? = AutomixTest.analysis(id) ?: if (on) songs.get(id)?.also { learnLyrics(id) } else null
+    private suspend fun get(id: String, fetch: Boolean = false): ForkV2Analysis? = AutomixTest.analysis(id) ?: if (on) songs.get(id)?.also { learnLyrics(id, fetch) } else null
+
+    /** As [get], for the plan that is played: it waits for lyrics that are being fetched. */
+    suspend fun forPlan(id: String): ForkV2Analysis? = get(id, fetch = true)
 
     /** A video's sound often isn't the song's own, whose times the lyrics have. */
-    private suspend fun learnLyrics(id: String) {
+    private suspend fun learnLyrics(id: String, fetch: Boolean) {
         val item = known(id)?.takeUnless { it.isVideo() } ?: return
-        SungLyrics.learn(id, item.metadata.title.orEmpty(), item.metadata.artist.orEmpty())
+        SungLyrics.learn(id, item.metadata.title.orEmpty(), item.metadata.artist.orEmpty(), fetch)
     }
 
     val ahead: Int get() = songs.ahead

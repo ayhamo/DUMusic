@@ -400,7 +400,7 @@ class MpvPlayerAdapter(
     private val automix: MpvAutomix = // fork
         MpvAutomix(
             scope = coroutineScope,
-            analysis = songAnalyses::get,
+            analysis = songAnalyses::forPlan,
             analysed = { songAnalyses.count },
             decode = songAnalyses::decode,
             gain = songLoudness::gain,

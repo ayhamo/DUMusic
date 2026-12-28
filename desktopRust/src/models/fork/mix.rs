@@ -69,6 +69,8 @@ pub struct Transition {
     pub to: Option<Song>,
     /// The mix that is being heard, though the player already shows the song it goes into.
     pub is_heard: bool,
+    /// How many seconds of it were heard when the server answered.
+    pub heard_sec: Option<f64>,
     /// How many pairs lie before this one.
     pub steps: usize,
     pub is_last: bool,

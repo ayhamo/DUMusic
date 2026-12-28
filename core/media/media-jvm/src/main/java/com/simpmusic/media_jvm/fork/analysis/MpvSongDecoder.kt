@@ -44,13 +44,13 @@ internal object MpvSongDecoder {
             var done = false
             try {
                 val ended = run(url, into)
-                val seconds = into.length() / 4.0 / RATE
-                done = ended != null && into.length() >= 4 && isWhole(url, seconds, ended.durationSec)
+                val seconds = into.length() / PcmFile.FLOAT_BYTES.toDouble() / RATE
+                done = ended != null && into.length() >= PcmFile.FLOAT_BYTES && isWhole(url, seconds, ended.durationSec)
                 if (ended != null && !done) Logger.w(TAG, "only $seconds of ${ended.durationSec} s came")
             } finally {
                 if (!done) into.delete()
             }
-            if (done) PcmFile(into, RATE) else null
+            if (done) PcmFile(into, RATE, floats = true) else null
         }
 
     /**
@@ -76,7 +76,7 @@ internal object MpvSongDecoder {
                     "stream-lavf-o" to "reconnect=1,reconnect_streamed=1,reconnect_delay_max=30",
                     "end" to "${SongAnalyzer.LONGEST_SEC + 1}",
                     // first_pts: silence, or a cut, up to second 0, so a sample's place in the file is its time
-                    "af" to "lavfi=[aresample=$RATE:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo]",
+                    "af" to "lavfi=[aresample=$RATE:first_pts=0,aformat=sample_fmts=flt:channel_layouts=stereo]",
                 )
             for ((name, value) in options) {
                 val rc = lib.mpv_set_option_string(ctx, name, value)

@@ -104,6 +104,14 @@ class ForkV2Mix {
             return this
         }
 
+        /** From whatever it holds at [end] back to rest over [REST_SEC]; nothing when it is there already. */
+        internal fun toRest(end: Double, geo: Boolean) {
+            val v = at(end)
+            if (v == rest) return
+            set(v, end)
+            if (geo) exp(rest, end + REST_SEC) else lin(rest, end + REST_SEC)
+        }
+
         /** Whether it ever leaves its rest value. */
         fun moves(): Boolean = pts.any { it[1] != rest }
 
@@ -247,6 +255,9 @@ class ForkV2Mix {
 
         /** A preset's outgoing fader closes this fast at the window's end (editor.md §6 "Where A ends": within 10 ms). */
         internal const val CLOSE_SEC = 0.01
+
+        /** The next song's effects go back to rest this long after the window (crossfade.js toRest). */
+        internal const val REST_SEC = 0.06
 
         /** The incoming deck's glide back to x1.0 after a blend: this much speed every [GLIDE_STEP_SEC]. */
         internal const val GLIDE_STEP = 0.0025
@@ -499,24 +510,36 @@ class ForkV2Mix {
             } else {
                 ik.add(doubleArrayOf(m.t0, mixIn))
             }
+            // (a cue jump's speed holds from there on, and the glide back starts from the last one's)
+            var end = rate
+            var since = max(0.0, late)
+            var ip = mixIn
+            for (q in p.cuesIn.orEmpty()) {
+                val speed = ForkV2Cues.speedOf(q)
+                if (!(speed > 0) || speed == end || q[0] >= m.D) continue
+                ip += (q[0] - since) * end
+                ik.add(doubleArrayOf(m.t0 + q[0], ip))
+                since = q[0]
+                end = speed
+            }
             var it = m.t0 + m.D
-            var ip = if (late > 0) mixIn + (m.D - late) * rate else mixIn + m.D * rate
+            ip += (m.D - since) * end
             ik.add(doubleArrayOf(it, ip))
             // (a song at its playlist speed glides back to it and stays there, not x1: spotify-mixes.md rule 10)
             val to = if (ForkSongSpeed.off1(p.speedIn)) p.speedIn else 1.0
-            if (kotlin.math.abs(rate - to) < 0.002) {
-                ik.add(doubleArrayOf(it + 0.5, ip + 0.5 * rate))
+            if (kotlin.math.abs(end - to) < 0.002) {
+                ik.add(doubleArrayOf(it + 0.5, ip + 0.5 * end))
                 it += 0.5
             } else {
                 // (1% a second; Sync's plan says its own, Spotify's 0.5%: editor.md §4, plan glideBackPerSec)
                 val step = if (p.glideBackPerSec > 0) p.glideBackPerSec * GLIDE_STEP_SEC else GLIDE_STEP
-                val steps = ceil(kotlin.math.abs(rate - to) / step).toInt()
-                var r = rate
+                val steps = ceil(kotlin.math.abs(end - to) / step).toInt()
+                var r = end
                 for (i in 1..steps) {
                     it += GLIDE_STEP_SEC
                     ip += GLIDE_STEP_SEC * r
                     ik.add(doubleArrayOf(it, ip))
-                    r = if (i == steps) to else rate + (to - rate) * i / steps.toDouble()
+                    r = if (i == steps) to else end + (to - end) * i / steps.toDouble()
                 }
                 // ...and on at its own speed (x1.0, or the song's) to the takeover
                 ik.add(doubleArrayOf(it + 0.5, ip + 0.5 * to))
@@ -630,6 +653,10 @@ class ForkV2Mix {
             play(m.out.midDb, c.out["midDb"], m.t0, P, m.D, false, null)
             play(m.`in`.midDb, c.`in`["midDb"], m.t0, P, m.D, false, null)
             sends(m, c, P)
+            // the next song's EQ and filters open again after the window, also from a curve that ends away from rest:
+            // it is still played from here until its own player takes over (crossfade.js toRest)
+            for (lane in listOf(m.`in`.lowDb, m.`in`.midDb, m.`in`.highDb)) lane.toRest(m.t0 + m.D, false)
+            for (lane in listOf(m.`in`.hpHz, m.`in`.lpHz)) lane.toRest(m.t0 + m.D, true)
         }
 
         /**
@@ -645,7 +672,8 @@ class ForkV2Mix {
                     val pts = side[key] ?: continue
                     if (pts.none { it[1] > 0 }) continue
                     play(lane, pts, m.t0, P, m.D, false, null)
-                    lane.set(0.0, m.t0 + m.D + 0.002)
+                    // (the next song plays on: its sends close over 60 ms, a step there clicks)
+                    if (!d && key != "noise") lane.toRest(m.t0 + m.D, false) else lane.set(0.0, m.t0 + m.D + 0.002)
                 }
             }
             m.fxTime = c.fxTime

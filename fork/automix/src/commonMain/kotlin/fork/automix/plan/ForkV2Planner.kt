@@ -180,7 +180,7 @@ object ForkV2Planner {
         /**
          * B's cue jumps (mix-file.md rule 2 `cues`, plan.schema.json `cuesIn`): each [t, s], at mix second t B jumps to its
          * song second s. From Auto's own cue to B's hook ([ForkV2Tools], rule 6) or a saved mix ([ForkV2Cues]),
-         * whose jumps may also be [t, s, loop]; null: none.
+         * whose jumps may also be [t, s, loop] or [t, s, loop or 0, speed]; null: none.
          */
         var cuesIn: Array<DoubleArray>? = null
 

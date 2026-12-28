@@ -81,6 +81,40 @@ class ForkV2CuesTest {
     }
 
     @Test
+    fun aJumpMaySetTheNextSongsSpeed() {
+        val o = override("""{"preset":"custom","bars":8,$lanes,"beatMatch":"sync","gridBpm":140,"window":{"out":{"sec":54.1},"in":{"sec":60}},"cues":{"out":[[3,52,1,1.2]],"in":[[2,70,1,1.05661],[4,80,null,3],[6,90],[8,100,2,1.0366]]}}""")!!
+        assertTrue(""""cues":{"out":[[3,52,1]],"in":[[2,70,1,1.0566],[4,80],[6,90],[8,100,0,1.0366]]}""" in o.json(), o.json())
+        val was = o.copy().also { it.cuesIn = null }
+        assertTrue(ForkV2MixFile.mixChanges(was, o).any { "2 s: B 70 s looping 1 s at x1.0566, 4 s: B 80 s, 6 s: B 90 s, 8 s: B 100 s at x1.0366" in it }, "${ForkV2MixFile.mixChanges(was, o)}")
+        // on the plan each jump says the speed it plays at
+        val p = plan(song(140.0, 263.0), song(140.0, 202.0), o)
+        assertEquals("blend", p.style)
+        assertEquals(listOf(listOf(2.0, 70.0, 1.0, 1.0566), listOf(4.0, 80.0, 0.0, 1.0566), listOf(6.0, 90.0, 0.0, 1.0566), listOf(8.0, 100.0, 0.0, 1.0366)), list(p.cuesIn))
+        val m = ForkV2Mix.blend(p, "a", "b", 263.0)
+        val b = m.`in`
+        for ((t, rate) in listOf(1.0 to p.rate, 3.0 to 1.0566, 7.0 to 1.0566, 8.5 to 1.0366, p.durationSec - 0.1 to 1.0366)) assertEquals(rate, b.rateAt(m.t0 + t), 1e-9, "at $t")
+        assertEquals(100 + (p.durationSec - 8) * 1.0366, b.trackAt(m.t0 + p.durationSec), 1e-6)
+        // the way back to its own speed starts from the last one's, without a step
+        val after = (0..40).map { b.rateAt(m.t0 + p.durationSec + 0.01 + it * 0.25) }
+        assertEquals(1.0366, after[0], 1e-9)
+        assertTrue(after.zipWithNext().all { (x, y) -> y <= x && x - y < 0.003 }, "$after")
+        assertEquals(1.0, b.rateAt(m.elementAt), 1e-9)
+    }
+
+    @Test
+    fun theNextSongsEffectsGoBackToRestAfterTheWindow() {
+        val p = plan(song(140.0, 263.0), song(140.0, 202.0), override("""{"preset":"custom","bars":8,"lanes":{"volume":"overlap","eq":{"unit":"beat","out":{},"in":{"bass":[[0,-54],[32,-12]],"high":[[0,0],[32,-9]]}},"effect":{"unit":"beat","out":{},"in":{"lp":[[0,400],[32,3000]]}}},"beatMatch":"sync","gridBpm":140}"""))
+        val m = ForkV2Mix.blend(p, "a", "b", 263.0)
+        val end = m.t0 + m.D
+        for ((lane, rest) in listOf(m.`in`.lowDb to 0.0, m.`in`.highDb to 0.0, m.`in`.lpHz to 20000.0)) {
+            val held = lane.at(end)
+            assertTrue(held < rest - 1, "ends at $held")
+            assertTrue(lane.at(end + 0.03) > held && lane.at(end + 0.03) < rest, "not in one step")
+            assertEquals(rest, lane.at(end + 0.061), 1e-9)
+        }
+    }
+
+    @Test
     fun theMixInMayLieAFirstJumpBeforeTheSongsEnd() {
         fun near(cues: String) = override("""{"preset":"custom","bars":8,$lanes,"beatMatch":"sync","gridBpm":140,"window":{"out":{"sec":102.6},"in":{"sec":146.84}}$cues}""")
         val a = song(140.0, 204.0)

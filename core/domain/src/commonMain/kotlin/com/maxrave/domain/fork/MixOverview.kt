@@ -29,17 +29,21 @@ class MixOverview(
     val ofNext: Boolean,
     val queue: QueueAnalysis?,
     val unsaved: MixesUnsaved? = null,
+    /** How far the mix that is [heard] is, asked anew each time. A song's own second can't tell: a loop goes back. */
+    private val now: () -> Double? = { null },
 ) {
     class Song(val track: Track, val facts: SongFacts?)
 
     val pair: SongPair? = to?.let { SongPair(from.track.videoId, it.track.videoId) }
+
+    val heardSec: Double? get() = if (heard) now() else null
 
     /** Where the player is, in seconds from the mix's start, with [playing] at [second]; null when that is neither song. */
     fun at(playing: String?, second: Double): Double? =
         when {
             picture == null || picture.overview.passed || steps > 0 || playing == null -> null
             playing == from.track.videoId -> (second - picture.fromSec) / picture.overview.from.rate
-            heard && playing == to?.track?.videoId -> (second - picture.toSec) / picture.overview.to.rate
+            heard && playing == to?.track?.videoId -> heardSec ?: ((second - picture.toSec) / picture.overview.to.rate)
             else -> null
         }
 

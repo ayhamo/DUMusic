@@ -14,13 +14,21 @@ import java.text.Normalizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Tells the planner where a song is sung, from its saved lyrics; without them its measured voice decides. */
 object SungLyrics {
-    /** Call it before a plan with [id]. [title] and [artist] tell the song's credits apart from what is sung. */
-    suspend fun learn(id: String, title: String, artist: String) {
+    /** How long a plan waits for lyrics that are being fetched. When they come later, the pair is planned again. */
+    private const val WAIT_MS = 10_000L
+
+    /**
+     * Call it before a plan with [id]. [title] and [artist] tell the song's credits apart from what is sung. [fetch]: lyrics
+     * that aren't saved are looked for, which is for the songs about to play only.
+     */
+    suspend fun learn(id: String, title: String, artist: String, fetch: Boolean = false) {
         try {
             val read = SavedLyrics.read ?: return
+            if (fetch) withTimeoutOrNull(WAIT_MS) { SavedLyrics.fetch?.invoke(id, title, artist) }
             val lines = read(id).orEmpty()
             val shapes = withContext(Dispatchers.Default) { ForkV2Sung.fromLines(sung(lines, title, artist)) }
             ForkV2Sung.remember(id, ForkV2Sung.sungSpansFromLines(shapes).takeIf { it.isNotEmpty() }, ForkV2Sung.loopSpansFromLines(shapes).takeIf { it.isNotEmpty() })

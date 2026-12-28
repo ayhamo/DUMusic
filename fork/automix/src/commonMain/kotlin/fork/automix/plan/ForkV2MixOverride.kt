@@ -95,7 +95,7 @@ class ForkV2MixOverride {
     var out: Position? = null
     var `in`: Position? = null
 
-    /** Cue jumps (mix-file.md rule 2 `cues`): A's and B's, each [t, s] or [t, s, l] ([ForkV2Cues]); null: none. Never changed in place. */
+    /** Cue jumps (mix-file.md rule 2 `cues`): A's and B's, each [t, s] or [t, s, l], B's also [t, s, l, speed] ([ForkV2Cues]); null: none. Never changed in place. */
     var cuesOut: Array<DoubleArray>? = null
     var cuesIn: Array<DoubleArray>? = null
     var lock = false
