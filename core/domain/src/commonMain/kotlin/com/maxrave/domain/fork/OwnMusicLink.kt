@@ -57,12 +57,13 @@ class OwnLyrics(
     val synced: Boolean,
 )
 
-/** [words], when there are any, give [text] together. */
+/** [words], when there are any, give [text] together. [singer]: who sings it, as the file names them ("v1"). */
 class OwnLyricsLine(
     val startMs: Long?,
     val endMs: Long?,
     val text: String,
     val words: List<Pair<Long, String>> = emptyList(),
+    val singer: String? = null,
 )
 
 class OwnRadioPart(

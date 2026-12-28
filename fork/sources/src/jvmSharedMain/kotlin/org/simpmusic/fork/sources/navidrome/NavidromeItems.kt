@@ -7,6 +7,7 @@
  */
 package org.simpmusic.fork.sources.navidrome
 
+import org.simpmusic.fork.sources.lyrics.sungOnly
 import org.simpmusic.fork.sources.model.ArtistCredit
 import org.simpmusic.fork.sources.model.FileFacts
 import org.simpmusic.fork.sources.model.ItemKind
@@ -93,7 +94,9 @@ internal class NavidromeItems(private val source: String, private val username: 
 
     fun genre(genre: Genre) = SourceGenre(key(ItemKind.Genre, genre.name), genre.name, genre.songCount)
 
-    fun lyrics(lyrics: SongLyrics) = Lyrics(lyrics.lines.map(::line), lyrics.synced, lyrics.language)
+    /** Null when nothing is sung in it. */
+    fun lyrics(lyrics: SongLyrics): Lyrics? =
+        lyrics.lines.map(::line).sungOnly().takeIf { it.isNotEmpty() }?.let { Lyrics(it, lyrics.synced, lyrics.language) }
 
     /** The first voice is the one that leads. */
     private fun line(line: LyricLine): LyricsLine {

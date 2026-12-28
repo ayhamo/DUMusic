@@ -148,16 +148,17 @@ impl SettingsPage {
     }
 
     fn item(&self, index: usize, rows: &Rows, cx: &mut Context<Self>) -> AnyElement {
-        // fork: ours come after Spotify's
+        // fork: ours come together, after User interface
         let index = match index {
-            ..7 => index,
-            index if index < 7 + fork::GROUPS => return fork::group(index - 7, rows, self, cx),
+            0 => index,
+            index if index <= fork::GROUPS => return fork::group(index - 1, rows, self, cx),
             index => index - fork::GROUPS,
         };
+        // end fork
         match index {
             0 => self.top(rows, cx).into_any_element(),
             1 => content::content(rows).into_any_element(),
-            2 => fork::mix::with_audio(rows, playback::playback(rows, self, cx)).into_any_element(), // fork
+            2 => playback::playback(rows, self, cx).into_any_element(),
             3 => playback::history(rows).into_any_element(),
             4 => lyrics::lyrics(rows).into_any_element(),
             5 => lyrics::ai(rows).into_any_element(),

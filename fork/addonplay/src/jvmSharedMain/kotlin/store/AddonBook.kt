@@ -67,7 +67,7 @@ internal class AddonBook(
             var twice = false
             change { old ->
                 twice = old.addons.any { one -> file.unlock(one.secret)?.let { AddonAddress.same(it, found.address) } == true }
-                if (twice) old else old.copy(addons = old.addons + savedOf(UUID.randomUUID().toString(), found.address, found.manifest))
+                if (twice) old else old.copy(addons = old.addons + savedOf(UUID.randomUUID().toString(), found.address, found.manifest, found.hasManifest))
             }
             if (twice) "this addon is already in the list" else null
         }
@@ -94,14 +94,15 @@ internal class AddonBook(
         val one = lock.withLock { load() }.addons.find { it.id == id } ?: return@told null
         val addon = addonOf(one) ?: return@told NOT_READABLE
         val manifest = resolver.manifest(addon)
-        // What is known stays. One that never had a manifest goes by its host, and nothing is wrong with it.
-        if (!manifest.published) return@told if (one.name == addon.host) null else NO_ANSWER
+        // Only one that never had a manifest gets here without one, and nothing is wrong with it.
+        if (!manifest.published) return@told null
         changeOne(id) { old ->
-            val fresh = savedOf(id, addon.base, manifest)
+            val fresh = savedOf(id, addon.base, manifest, hasManifest = true)
             old.copy(
                 name = fresh.name,
                 qualities = fresh.qualities,
                 downloads = fresh.downloads,
+                hasManifest = fresh.hasManifest,
                 quality = old.quality?.takeIf { q -> fresh.qualities.any { it.value == q } },
             )
         }
@@ -162,16 +163,17 @@ internal class AddonBook(
     private fun addonOf(one: SavedAddon): Addon? {
         val address = file.unlock(one.secret) ?: return null
         val agent = if (one.agent == AddonAgent.EDGE) UserAgents.EDGE else UserAgents.FIREFOX
-        return Addon(one.id, address, one.quality, agent, LimitChoice.valueOf(one.limits.name))
+        return Addon(one.id, address, one.quality, agent, LimitChoice.valueOf(one.limits.name), hasManifest = one.hasManifest == true)
     }
 
-    private fun savedOf(id: String, address: String, manifest: Manifest) = SavedAddon(
+    private fun savedOf(id: String, address: String, manifest: Manifest, hasManifest: Boolean) = SavedAddon(
         id = id,
         name = manifest.name,
         host = Addon(id, address).host,
         secret = file.lock(address),
         qualities = manifest.qualityOptions.map { SavedQuality(it.value, it.label) },
         downloads = manifest.allowDownloads,
+        hasManifest = hasManifest,
     )
 
     private fun rowOf(one: SavedAddon, usable: Boolean) = AddonRow(
@@ -207,7 +209,6 @@ internal class AddonBook(
     companion object {
         const val YOUTUBE = "youtube"
         private const val NOT_READABLE = "its address can't be read any more, so add it again"
-        private const val NO_ANSWER = "the addon doesn't say what it offers right now"
         private const val CHOICES_KEPT = 2000
     }
 }

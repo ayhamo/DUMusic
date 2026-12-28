@@ -12,6 +12,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
+import com.maxrave.domain.fork.MixWindow
 import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.logger.Logger
 import fork.automix.mix.DecodedPart
@@ -24,6 +25,7 @@ import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2Moves
 import fork.automix.plan.ForkV2OverrideStore
+import fork.automix.plan.ForkV2Playing
 import fork.automix.plan.ForkV2Transition
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -64,13 +66,18 @@ internal class Automix(
         START,
     }
 
-    private class Mix(val key: String, val from: ExoPlayer, val voice: AutomixVoice, val transition: ForkV2Transition) {
+    /** [of]: the pair and what it was planned by. */
+    private class Mix(val of: String, val from: ExoPlayer, val voice: AutomixVoice, val transition: ForkV2Transition) {
         var mixer: OnePlayerMixer? = null
         var decoder: SilentDecoder? = null
         var decoding: DecodedPart? = null
         val waiting = ArrayDeque<DecodedPart>()
         var armed = false
     }
+
+    /** The mix that Preview made ready: it stays through the jump to it, and is played as it was planned. */
+    private var early: Mix? = null
+    private var told: ForkV2Playing.Mix? = null
 
     private val voices = WeakHashMap<ExoPlayer, AutomixVoice>()
     private var planning: Job? = null
@@ -95,8 +102,13 @@ internal class Automix(
      */
     fun tick(player: ExoPlayer, fromId: String, item: MediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Turn {
         val voice = voices[player]
-        if (voice == null || item == null || !plainSpeed || voice.processor.sampleRate == 0) return drop()
-        val key = "$fromId>${item.mediaId}#${voice.processor.flushes}#${ForkV2OverrideStore.changes.value}#${ForkSongSpeed.key(fromId, item.mediaId)}"
+        if (voice == null || item == null || !plainSpeed || voice.processor.sampleRate == 0) {
+            asked = null // planned again once there is a next song, or the plain speed
+            ForkV2Automix.noMix()
+            return drop()
+        }
+        val of = of(fromId, item.mediaId)
+        val key = "$of#${voice.processor.flushes}"
         if (key != asked || outOfDate()) {
             drop()
             if (!mayPlan) {
@@ -106,7 +118,7 @@ internal class Automix(
             asked = key
             askedAt = analysed()
             lyricsAt = SavedLyrics.changes.value
-            plan(key, player, voice, fromId, item.mediaId)
+            plan(key, of, player, voice, fromId, item.mediaId)
         }
         val m = mix ?: return if (planning?.isActive == true) Turn.HOLD else Turn.NONE
         val at = player.currentPosition / 1000.0
@@ -134,8 +146,62 @@ internal class Automix(
         if (!voice.processor.holdsMix) return giveUp("armed too late")
         if (at < sec(mixer.entryFrame, mixer)) return Turn.HOLD
         mixing = true
+        early = null // it is played once
+        told?.heard = true
+        scope.launch { untilOver(m, mixer) }
         return Turn.START
     }
+
+    /** Says when the mix's window has ended: what follows until [handOver] is done isn't shown. */
+    private suspend fun untilOver(m: Mix, mixer: OnePlayerMixer) {
+        val end = mixer.startFrame + ((m.transition.overAt - OnePlayerMixer.START_SEC) * mixer.rate * mixer.pace).toLong()
+        while (mixing && mix === m && heardFrame(m.voice, mixer) < end) delay(SHOWN_MS)
+        if (mixing && mix === m) MixWindow.ends()
+    }
+
+    private fun of(fromId: String, toId: String) = "$fromId>$toId#${ForkV2OverrideStore.changes.value}#${ForkSongSpeed.key(fromId, toId)}"
+
+    /** Makes [transition] from [player]'s song into [item] ready now, to be played after a jump to it. Also while paused. */
+    suspend fun prepare(player: ExoPlayer, fromId: String, item: MediaItem, transition: ForkV2Transition): Boolean {
+        val voice = voices[player]
+        if (mixing || voice == null || voice.processor.sampleRate == 0) return false
+        val of = of(fromId, item.mediaId)
+        fun fits(m: Mix?) = m != null && m.from === player && m.of == of && m.transition.isAs(transition) && m.mixer?.fresh != false
+        val m = early?.takeIf(::fits) ?: mix?.takeIf(::fits) ?: Mix(of, player, voice, transition)
+        if (early !== m) letGoOfEarly()
+        if (mix !== m) {
+            drop() // a phone has little room for a second mix
+            asked = null
+        }
+        early = m
+        if (m.mixer == null) decode(m, item)
+        while (early === m) {
+            val mixer = m.mixer
+            if (mixer?.ready == true) return true
+            if (mixer == null || m.decoder?.failed != null) {
+                letGoOfEarly()
+                return false
+            }
+            if (m.decoding?.ready == true && m.waiting.isNotEmpty()) decodeNext(m, item)
+            delay(POLL_MS)
+        }
+        return false
+    }
+
+    /** Lets go of what [prepare] made, unless it is about to be played. */
+    fun forget() {
+        if (early === mix) early = null else letGoOfEarly()
+    }
+
+    private fun letGoOfEarly() {
+        val m = early ?: return
+        early = null
+        if (m !== mix) m.decoder?.release()
+    }
+
+    private fun ForkV2Transition.isAs(other: ForkV2Transition) =
+        mix.takeoverSong == other.mix.takeoverSong && plan.mixOutTrackTime == other.plan.mixOutTrackTime &&
+            plan.mixInTrackTime == other.plan.mixInTrackTime && plan.durationSec == other.plan.durationSec
 
     /** An analysis or lyrics have come since the pair was planned. A mix whose sound is being made ready stays as it is. */
     private fun outOfDate(): Boolean {
@@ -143,13 +209,20 @@ internal class Automix(
         return (missing && analysed() != askedAt) || ((mix != null || planning?.isActive == true) && SavedLyrics.changes.value != lyricsAt)
     }
 
-    private fun plan(key: String, player: ExoPlayer, voice: AutomixVoice, fromId: String, toId: String) {
+    private fun plan(key: String, of: String, player: ExoPlayer, voice: AutomixVoice, fromId: String, toId: String) {
         val pos = player.currentPosition / 1000.0
         val duration = player.duration / 1000.0
         if (duration <= 0) {
             asked = null
             return
         }
+        val ready = early?.takeIf { it.from === player && it.of == of && it.mixer?.fresh != false && pos < it.transition.mix.takeoverSong - READY_SEC }
+        if (ready != null) {
+            ready.armed = false
+            ForkV2Automix.tellLater(fromId, ForkV2OverrideStore.get(fromId, toId))
+            return use(ready, fromId, toId)
+        }
+        letGoOfEarly()
         planning =
             scope.launch {
                 missing = true
@@ -159,16 +232,21 @@ internal class Automix(
                 val saved = ForkV2OverrideStore.get(fromId, toId).takeIf { !missing || on() }
                 val t = withContext(Dispatchers.Default) { runCatching { ForkV2Automix.planPlayed(fromId, toId, from, to, duration, pos, saved) } }
                 t.onFailure { Logger.w(TAG, "no plan for $key: $it") }
-                val transition = t.getOrNull() ?: return@launch
                 if (asked != key) return@launch
+                val transition = t.getOrNull() ?: return@launch ForkV2Automix.noMix()
                 Logger.i(TAG, "plan $key: $transition")
                 val speed = player.playbackParameters.speed
                 if (abs(transition.pace - speed) > 1e-4) {
                     Logger.w(TAG, "no mix: planned at x${transition.pace}, but the song plays at x$speed")
-                    return@launch
+                    return@launch ForkV2Automix.noMix()
                 }
-                mix = Mix(key, player, voice, transition)
+                use(Mix(of, player, voice, transition), fromId, toId)
             }
+    }
+
+    private fun use(planned: Mix, fromId: String, toId: String) {
+        mix = planned
+        told = ForkV2Playing.Mix(fromId, toId, planned.transition, ForkV2OverrideStore.get(fromId, toId)).also { ForkV2Playing.now = it }
     }
 
     private fun decode(m: Mix, item: MediaItem) {
@@ -312,16 +390,20 @@ internal class Automix(
 
     /** Ends whatever is planned or playing; the incoming song's player is heard from now on. */
     fun cancel() {
+        ForkV2Automix.noMix()
         asked = null
         missing = false
         next?.processor?.open()
         next = null
         mixing = false
         drop()
+        letGoOfEarly()
     }
 
     private fun giveUp(why: String): Turn {
         Logger.w(TAG, "no mix: $why")
+        ForkV2Automix.noMix()
+        letGoOfEarly()
         return drop()
     }
 
@@ -330,9 +412,11 @@ internal class Automix(
         planning = null
         mix?.let {
             it.voice.processor.cancel()
-            it.decoder?.release()
+            if (it !== early) it.decoder?.release()
         }
         mix = null
+        if (ForkV2Playing.now === told) ForkV2Playing.now = null
+        told = null
         return Turn.NONE
     }
 
@@ -346,13 +430,19 @@ internal class Automix(
         const val DECODE_AHEAD_SEC = 45.0
         const val MAX_BYTES = 64_000_000L
 
+        /** A mix that is ready is still armed so long before it is heard. */
+        const val READY_SEC = 1.0
+
         /** Left to the rest of the app. */
         const val SPARE_BYTES = 24_000_000L
         const val POLL_MS = 20L
+
+        /** How often it is looked whether the mix's window has ended. */
+        const val SHOWN_MS = 50L
         const val READINGS = 25
         const val MEASURE_MS = 800L
         const val SETTLE_MS = 1200L
-        const val MAX_TRIES = 4
+        const val MAX_TRIES = 8
         const val IN_STEP_SEC = 0.0015
 
         /** Further off than this, the player jumps instead of dropping what it has. */

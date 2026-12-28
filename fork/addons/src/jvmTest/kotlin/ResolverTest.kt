@@ -211,6 +211,72 @@ class ResolverTest {
     }
 
     @Test
+    fun anUnusableUncachedAnswerCountsForTheHour() {
+        addon("one", row("a"), row("b"), stream = "\"format\":\"flac\",\"encrypted\":true")
+        assertNull(open(one).copy)
+        assertEquals(2, net.count("/stream/"))
+        assertEquals(2, saved["1"]?.uncached?.size)
+        addon("two", row("a"), stream = "\"format\":\"flac\",\"encrypted\":true,\"cached\":true")
+        assertNull(open(two).copy)
+        assertEquals(1, net.count("two.example/SECRETKEY/stream/"))
+        assertNull(saved["2"])
+    }
+
+    @Test
+    fun aMissingManifestIsAnErrorOnlyWhereThereWasOne() {
+        addon("one", row("a"))
+        addon("two", row("a"))
+        net.on("/manifest.json") { FakeNet.Answer(404) }
+        net.file("cdn.example/", TestFiles.flac(200))
+        val known = Addon("1", "https://one.example/SECRETKEY", hasManifest = true)
+        repeat(3) { assertNull(open(known).copy) }
+        assertEquals(0, net.count("one.example/SECRETKEY/search"))
+        assertEquals("the addon doesn't say what it offers right now", resolver.setAside(known)?.why)
+        assertEquals("a", open(two).copy?.rowId)
+    }
+
+    @Test
+    fun aManifestAtTheAddressItselfIsFoundForEverySong() {
+        net.on("one.example/SECRETKEY") { url ->
+            when {
+                "/search" in url -> FakeNet.Answer(body = """{"tracks":[${row("a")}]}""".toByteArray())
+                "/stream/" in url -> FakeNet.Answer(body = """{"url":"https://cdn.example/one/a","format":"flac"}""".toByteArray())
+                "/manifest.json" in url -> FakeNet.Answer(404)
+                else -> FakeNet.Answer(body = """{"id":"one","name":"Here","resources":["search","stream"]}""".toByteArray())
+            }
+        }
+        net.file("cdn.example/", TestFiles.flac(200))
+        val found = runBlocking { resolver.discover("https://one.example/SECRETKEY") }
+        assertEquals("Here", found.manifest.name)
+        assertEquals("a", open(Addon("1", found.address, hasManifest = found.hasManifest)).copy?.rowId)
+        assertTrue(found.hasManifest)
+    }
+
+    @Test
+    fun aManifestInAnotherFileIsNotMissedLater() {
+        addon("one", row("a"))
+        net.on("/manifest.json") { FakeNet.Answer(404) }
+        net.json("one.example/SECRETKEY/addon.json", """{"id":"one","name":"Named"}""")
+        net.file("cdn.example/", TestFiles.flac(200))
+        val found = runBlocking { resolver.discover("https://one.example/SECRETKEY/addon.json") }
+        assertEquals("Named" to false, found.manifest.name to found.hasManifest)
+        assertEquals("a", open(Addon("1", found.address, hasManifest = found.hasManifest)).copy?.rowId)
+    }
+
+    @Test
+    fun aMissingManifestIsAnErrorOnceOneWasSeen() {
+        addon("one", row("a"))
+        net.file("cdn.example/", TestFiles.flac(200))
+        assertNotNull(open(one).copy)
+        net.on("/manifest.json") { FakeNet.Answer(404) }
+        clock += 11 * 60_000
+        resolver.forget(song)
+        val later = open(one)
+        assertNull(later.copy)
+        assertTrue("doesn't say what it offers" in later.notes(), later.notes())
+    }
+
+    @Test
     fun aRowsOwnLinkIsUsedWhenThereIsNoStream() {
         addon("one", row("a", ",\"format\":\"FLAC\",\"streamURL\":\"https://cdn.example/direct\""))
         net.on("one.example/SECRETKEY/stream/") { FakeNet.Answer(404) }
@@ -310,12 +376,14 @@ class ResolverTest {
     fun discovery() = runBlocking {
         addon("one")
         assertEquals("Addon one", resolver.discover(" https://one.example/SECRETKEY/manifest.json ").manifest.name)
+        assertTrue(resolver.discover("https://ONE.example/SECRETKEY/manifest.json").hasManifest)
         assertEquals("https://one.example/SECRETKEY", resolver.discover("https://one.example/SECRETKEY/").address)
         val code = java.util.Base64.getEncoder().encodeToString("""{"url":"https://one.example/SECRETKEY"}""".toByteArray())
         assertEquals("https://one.example/SECRETKEY", resolver.discover("some-app-addon://$code").address)
 
         net.json("bare.example/search", """{"tracks":[]}""")
         assertEquals("bare.example", resolver.discover("https://bare.example").manifest.name)
+        assertFalse(resolver.discover("https://bare.example").hasManifest)
 
         net.json("own.example/manifest.json", """{"id":"x","name":"x","someAppAuth":"yes"}""")
         net.json("open.example/manifest.json", """{"id":"x","name":"Open","otherAppAuth":false,"someauth":true,"settings":[{"key":"x","innerAuth":true}]}""")

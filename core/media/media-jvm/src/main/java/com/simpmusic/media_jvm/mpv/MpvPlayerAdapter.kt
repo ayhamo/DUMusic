@@ -19,6 +19,7 @@
 
 package com.simpmusic.media_jvm.mpv
 
+import com.simpmusic.media_jvm.fork.automix.fadeGains
 import com.simpmusic.media_jvm.fork.automix.orNull // fork
 import com.simpmusic.media_jvm.fork.automix.placeOf // fork
 import com.simpmusic.media_jvm.fork.own.ownSongAddress // fork
@@ -49,6 +50,7 @@ import com.maxrave.domain.extension.now // fork
 import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.fork.AddedNext // fork
 import com.maxrave.domain.fork.ForkRecovery // fork
+import com.maxrave.domain.fork.MixWindow // fork
 import com.maxrave.domain.fork.ForkWays // fork
 import com.maxrave.domain.fork.SkipFade // fork
 import com.maxrave.domain.fork.forkSwitch // fork
@@ -62,6 +64,8 @@ import com.simpmusic.media_jvm.fork.analysis.SongAnalyses // fork
 import com.simpmusic.media_jvm.fork.automix.MpvAutomix // fork
 import com.simpmusic.media_jvm.fork.automix.PreviewPlayer // fork
 import fork.automix.plan.ForkSongSpeed // fork
+import fork.automix.plan.ForkV2Transition // fork
+import com.maxrave.domain.fork.SongPair // fork
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
 import com.simpmusic.media_jvm.fork.SongLoudness // fork
@@ -169,19 +173,6 @@ class MpvPlayerAdapter(
                     triggerPrecachingInternal()
                 }
         }
-
-        // fork
-        coroutineScope.launch {
-            dataStoreManager.forkSwitch(ForkPrefs.SURROUND_PASSTHROUGH).collect { on ->
-                if (SurroundOutput.enabled == on) return@collect
-                SurroundOutput.enabled = on
-                cancelPrecaching()
-                clearPrecacheExceptCurrentInternal()
-                triggerPrecachingInternal()
-            }
-        }
-        coroutineScope.launch { dataStoreManager.forkSwitch(ForkPrefs.CROSSFADE_ON_SKIP).collect { crossfadeOnSkip = it } }
-        // end fork
 
         coroutineScope.launch {
             RemoteOutputs.active.collectLatest { renderer ->
@@ -395,7 +386,7 @@ class MpvPlayerAdapter(
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private fun setCrossfading(value: Boolean) {
-        if (!value) automix.cancel() // fork
+        if (value) MixWindow.begins() else automix.cancel() // fork
         if (isCrossfading != value) {
             isCrossfading = value
             notifyListeners { onCrossfadeStateChanged(value) }
@@ -405,8 +396,8 @@ class MpvPlayerAdapter(
     private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository) // fork
 
     // fork: "Mix on the beat", in place of the Auto crossfade where both songs are analysed
-    private val songAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered), ::inQueue) // fork
-    private val automix = // fork
+    private val songAnalyses: SongAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered), ::inQueue, ::warmMix, ::prepareMix) // fork
+    private val automix: MpvAutomix = // fork
         MpvAutomix(
             scope = coroutineScope,
             analysis = songAnalyses::get,
@@ -722,7 +713,7 @@ class MpvPlayerAdapter(
             // During crossfade A→A+1, "next" commits A+1 as current (the UI already shows A+1)
             // and then advances to A+2. Outside a crossfade it advances normally. hasNextMediaItem()
             // is evaluated AFTER the commit so it is relative to A+1, not A.
-            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(mixedIndex(), 0) // fork
+            heardWithoutPlayerMs?.let { return@launch leaveMixFor(mixedIndex(), it) } // fork: on where the mix brought it
             val wasCrossfading = isCrossfading
             if (wasCrossfading) {
                 Logger.d(TAG, "seekToNext: committing incoming (A+1), then advancing to A+2")
@@ -741,7 +732,7 @@ class MpvPlayerAdapter(
         coroutineScope.launch {
             // Commit the incoming track (A+1) as current FIRST, so the 3-second rule below
             // evaluates against A+1's position and index rather than A's.
-            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(localCurrentMediaItemIndex, 0) // fork
+            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(mixedIndex(), 0) // fork
             val wasCrossfading = isCrossfading // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekToPrevious: committing incoming (A+1) first")
@@ -781,7 +772,7 @@ class MpvPlayerAdapter(
         coroutineScope.launch {
             // Mirror seekToPrevious(): commit the incoming track (A+1) as current first, so
             // "previous" means the track before A+1 (i.e. A), not the one before A.
-            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(localCurrentMediaItemIndex, 0) // fork
+            if (heardWithoutPlayerMs != null) return@launch leaveMixFor(mixedIndex(), 0) // fork
             val wasCrossfading = isCrossfading // fork
             if (isCrossfading) {
                 Logger.d(TAG, "seekToPreviousMediaItem: committing incoming (A+1) first")
@@ -1790,6 +1781,20 @@ class MpvPlayerAdapter(
 
     private fun inQueue(id: String): GenericMediaItem? = playlist.toList().firstOrNull { it.mediaId == id } // fork
 
+    /** The playing song and the next one when they are [pair], and a mix of them may still come. */ // fork
+    private fun nextTwo(pair: SongPair?): List<GenericMediaItem> { // fork
+        if (pair == null || isCrossfading || automix.mixing || !hasNextMediaItem()) return emptyList()
+        val two = listOfNotNull(playlist.getOrNull(localCurrentMediaItemIndex), playlist.getOrNull(getNextMediaItemIndex()))
+        return two.takeIf { it.map { song -> song.mediaId } == listOf(pair.from, pair.to) }.orEmpty()
+    } // fork
+
+    private fun warmMix(pair: SongPair?) = automix.warm(nextTwo(pair)) // fork
+
+    private suspend fun prepareMix(pair: SongPair, mix: ForkV2Transition): Boolean { // fork
+        val (from, to) = nextTwo(pair).ifEmpty { return false }
+        return automix.prepare(currentPlayer ?: return false, from, to, mix)
+    } // fork
+
     /** The song playing and the next ones, while crossfade is on Auto. */ // fork
     private fun songsToAnalyse(): List<GenericMediaItem> { // fork
         if (!crossfadeEnabled || crossfadeDurationMs != DataStoreManager.CROSSFADE_DURATION_AUTO || crossfadeSuppressed) return emptyList()
@@ -2320,6 +2325,7 @@ class MpvPlayerAdapter(
                             Logger.d(TAG, "Ignoring finished() during crossfade (old player ended)")
                             return@launch
                         }
+                        if (automix.heard) return@launch automix.afterwards { leftByMix(player, failed = false) } // fork: the mix goes on
                         if (isCutOffInternal() && retryInternal()) return@launch // fork: the link stopped, not the song
                         transitionToState(InternalState.ENDED)
                         handleTrackEndInternal()
@@ -2342,6 +2348,7 @@ class MpvPlayerAdapter(
                             Logger.w(TAG, "Ignoring error() during crossfade (old player error)")
                             return@launch
                         }
+                        if (automix.heard) return@launch automix.afterwards { leftByMix(player, failed = true) } // fork: the mix goes on
                         if (retryInternal()) return@launch // fork: was a retry of the same link from 0:00
                         // fork: ERROR reports the failure once; a second report here would skip two songs
                         transitionToState(InternalState.ERROR)
@@ -2434,6 +2441,26 @@ class MpvPlayerAdapter(
     }
 
     // fork
+    /** The song's own [player] ended or [failed] unheard beside its mix, and the mix was given up since: now it counts. */
+    private fun leftByMix(
+        player: MpvPlayer,
+        failed: Boolean,
+    ) {
+        coroutineScope.launch {
+            if (currentPlayer !== player || isCrossfading) return@launch
+            if ((failed || isCutOffInternal()) && retryInternal()) return@launch
+            when {
+                failed -> transitionToState(InternalState.ERROR)
+                // paused in the song's last moments: the next one waits, paused too
+                !internalPlayWhenReady && hasNextMediaItem() -> seekTo(getNextMediaItemIndex(), 0)
+                else -> {
+                    transitionToState(InternalState.ENDED)
+                    handleTrackEndInternal()
+                }
+            }
+        }
+    }
+
     /** Whether the song that just "ended" stopped well before its length. */
     private fun isCutOffInternal(): Boolean {
         val videoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
@@ -3108,11 +3135,11 @@ class MpvPlayerAdapter(
                 if (wait > 0) delay(wait)
 
                 val progress = (fadeStart.elapsedNow().inWholeMilliseconds.toFloat() / effectiveDurationMs).coerceIn(0f, 1f)
-                val angle = progress * Math.PI / 2.0
 
                 // fork: as loudness; mpv's volume is cubic, so setFadeVolume dipped by 6 dB in the middle
-                currentPlayer?.setFadeGain(kotlin.math.cos(angle)) // fork
-                nextPlayer.setFadeGain(kotlin.math.sin(angle)) // fork
+                val (fadeOut, fadeIn) = fadeGains(progress) // fork
+                currentPlayer?.setFadeGain(fadeOut) // fork
+                nextPlayer.setFadeGain(fadeIn) // fork
 
                 // DJ-style filter sweep, alongside the volume fade.
                 // S-curve (sigmoid) on the time axis holds both tracks near full spectrum at the
@@ -3836,6 +3863,20 @@ class MpvPlayerAdapter(
             }
         }
     private val addons = copies.attach(addonDeck, coroutineScope) { id -> waveformSourceUrl(id)?.let(StreamRelay::wrap) }
+
+    // Below every property on purpose: these answer on the player thread at once, while the constructor is still running.
+    init {
+        coroutineScope.launch {
+            dataStoreManager.forkSwitch(ForkPrefs.SURROUND_PASSTHROUGH).collect { on ->
+                if (SurroundOutput.enabled == on) return@collect
+                SurroundOutput.enabled = on
+                cancelPrecaching()
+                clearPrecacheExceptCurrentInternal()
+                triggerPrecachingInternal()
+            }
+        }
+        coroutineScope.launch { dataStoreManager.forkSwitch(ForkPrefs.CROSSFADE_ON_SKIP).collect { crossfadeOnSkip = it } }
+    }
     // end fork
 
     /**

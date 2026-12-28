@@ -20,4 +20,7 @@ internal fun badgeOf(format: AudioFormat): QualityBadge? = when {
     else -> null
 }
 
+/** Whether nothing of the recording was left out. */
+internal fun AudioFormat.isLossless(): Boolean = badgeOf(this).let { it == QualityBadge.HI_RES || it == QualityBadge.LOSSLESS }
+
 private const val HIGH_KBPS = 256

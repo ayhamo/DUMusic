@@ -161,13 +161,6 @@ pub fn lyrics(rows: &Rows) -> SettingGroup {
             )
             .on_click(rows.page(|page, _, cx| page.open(|_| Panel::Sheet(Sheet::Sources), cx))),
         )
-        // fork
-        .row(rows.switch(
-            keys::DUET_SIDES,
-            t!(lyrics_duet_sides),
-            t!(lyrics_duet_sides_description),
-        ))
-        // end fork
         .row(offset(rows))
         .row(language(
             rows,

@@ -20,6 +20,7 @@
 package com.maxrave.data.mediaservice
 
 import com.simpmusic.media_jvm.fork.own.openableCover // fork
+import com.maxrave.data.fork.MixedSkips // fork
 import com.maxrave.data.fork.RoomGuest // fork
 import com.maxrave.data.fork.isNearTheEnd // fork
 import com.maxrave.data.fork.isSkipped // fork
@@ -375,6 +376,7 @@ class JvmMediaPlayerHandlerImpl(
     // reads (one for the switch plus one per category) kept landing in the middle of the 5 s position
     // save on Windows (see ReadsWaitForWritesStorage).
     private val sponsorBlockCategories = MutableStateFlow<Set<String>?>(null)
+    private val mixedSkips = MixedSkips() // fork
 
     private val _format: MutableStateFlow<NewFormatEntity?> = MutableStateFlow<NewFormatEntity?>(null)
     override val format: StateFlow<NewFormatEntity?> = _format.asStateFlow()
@@ -655,6 +657,7 @@ class JvmMediaPlayerHandlerImpl(
                         .collect { current ->
                             val categories = sponsorBlockCategories.value.takeUnless { RoomGuest.follows } // fork: takeUnless
                             val skipSegments = skipSegments.value
+                            if (!mixedSkips.maySkip(player.currentMediaItem?.mediaId, current, player.duration, mixedSkips.parts(skipSegments, categories))) return@collect // fork
                             if (categories != null && player.duration > 0L && skipSegments != null) {
                                 for (skip in skipSegments) {
                                     if (categories.contains(skip.category)) {

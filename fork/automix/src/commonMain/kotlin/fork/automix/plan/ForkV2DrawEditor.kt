@@ -6,6 +6,7 @@
  */
 package fork.automix.plan
 
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -29,11 +30,14 @@ object ForkV2DrawEditor {
         fun x(t: Double, unit: String = this.unit): Double = ForkV2Drawing.drawX(t, unit, beatSec, glide)
     }
 
-    /** A beat-matched plan counts the mix's beat of A (or the glide's steps); else A's own beat, and the editor draws in seconds. */
+    /**
+     * A beat-matched plan counts the mix's beat of A (or the glide's steps); else the beat the plan plays its drawings on (a
+     * mix file's own), or A's, and the editor draws in seconds.
+     */
     fun ctx(plan: ForkV2Planner.Plan, gridOut: ForkV2EditorGeometry.EditorGrid?): Ctx {
         val beat = plan.style != "crossfade" && plan.barSec > 0
         return Ctx(
-            if (beat) plan.barSec / 4 else gridOut?.beatSec?.takeIf { it > 0 } ?: 0.5,
+            if (beat) plan.barSec / 4 else plan.drawBeatSec.takeIf { it > 0 } ?: gridOut?.beatSec?.takeIf { it > 0 } ?: 0.5,
             if (beat) plan.glide else null,
             if (plan.style == "crossfade") "sec" else "beat",
         )
@@ -170,9 +174,25 @@ object ForkV2DrawEditor {
     /**
      * One Undo step: the pair's preset and lanes before a drawing edit, its length then and the one the edit set.
      * [whole]: a shape or preset that replaced a drawing (editor.md §10 "Replacing a drawing"): Undo puts the
-     * whole override from before it back.
+     * whole override from before it back. [placed]: the window the edit pinned (A's, B's), when the pair had none.
      */
-    class Step(val pair: String, val before: ForkV2MixOverride?, val barsBefore: Int, val barsAfter: Int, val whole: Boolean = false)
+    class Step(
+        val pair: String,
+        val before: ForkV2MixOverride?,
+        val barsBefore: Int,
+        val barsAfter: Int,
+        val whole: Boolean = false,
+        val placed: Pair<ForkV2MixOverride.Position, ForkV2MixOverride.Position>? = null,
+    )
+
+    /** The window [after] has and [before] had not. */
+    fun placedBy(before: ForkV2MixOverride?, after: ForkV2MixOverride?): Pair<ForkV2MixOverride.Position, ForkV2MixOverride.Position>? {
+        if (before?.out != null || before?.`in` != null) return null
+        return (after?.out ?: return null) to (after.`in` ?: return null)
+    }
+
+    private fun same(now: ForkV2MixOverride.Position?, then: ForkV2MixOverride.Position) =
+        now != null && now.delaySec == then.delaySec && abs(now.sec - then.sec) < 0.005
 
     /** The drawn lanes a choice would replace: [lane]'s for a shape in its dropdown, every drawn one for a preset (null). */
     fun replacedDrawings(ov: ForkV2MixOverride?, lane: String?): List<String> =
@@ -201,7 +221,7 @@ object ForkV2DrawEditor {
 
     /**
      * [now] with [step] undone: the preset and lanes back; the length back only if this edit set it (a
-     * length picked by hand since stays).
+     * length picked by hand since stays), and the place the same way.
      */
     fun undone(now: ForkV2MixOverride?, step: Step): ForkV2MixOverride? {
         if (step.whole) return step.before?.copy()
@@ -219,6 +239,17 @@ object ForkV2DrawEditor {
                 effect = null
                 fx = null
                 looping = null
+                // Auto's build-up, which this edit saved
+                if (b?.cuesOut == null && b?.cuesIn == null) {
+                    cuesOut = null
+                    cuesIn = null
+                }
+            }
+            step.placed?.let { (a, b) ->
+                if (same(out, a) && same(`in`, b)) {
+                    out = null
+                    `in` = null
+                }
             }
             bars = if (nowBars == step.barsAfter) step.barsBefore else nowBars
         }

@@ -47,7 +47,7 @@ internal class StreamLimiter(private val store: LimitStore, private val now: () 
         counts[addonId]?.sent?.removeLastOrNull()
     }
 
-    /** The addon gave a file its service had to fetch. */
+    /** The addon answered without saying that its service already had the file. */
     @Synchronized
     fun gaveUncached(addonId: String) {
         val t = now()

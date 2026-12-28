@@ -62,7 +62,7 @@ fun MixFilesSettings(viewModel: MixFilesViewModel = koinViewModel()) {
 }
 
 @Composable
-private fun ImportedDialog(
+internal fun ImportedDialog(
     imported: MixFiles.Imported,
     viewModel: MixFilesViewModel,
 ) {

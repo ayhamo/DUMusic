@@ -80,7 +80,7 @@ class MixFilesTest {
             saved += replace
         }
 
-        override suspend fun export(names: suspend (videoId: String) -> Pair<String, String>?) = text
+        override suspend fun export(pair: SongPair?, names: suspend (videoId: String) -> Pair<String, String>?) = text
     }
 
     private fun noSongs() =

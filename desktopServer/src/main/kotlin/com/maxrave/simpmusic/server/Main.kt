@@ -318,7 +318,7 @@ private fun Application.serverRoutes(
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
     val undo = koin.get<QueueUndo>() // fork
     val queueTools = QueueTools(undo, koin.get(), dataStore) // fork
-    val mix = Mix(koin.get(), dataStore, koin.get(), songs) // fork
+    val mix = Mix(koin.get(), dataStore, koin.get(), songs, this) // fork
     val spotify = Spotify(koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
     val own = Own(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
     val updater = koin.getOrNull<ForkUpdater>() // fork

@@ -28,7 +28,10 @@ import com.maxrave.domain.data.player.ModulationType
 import com.maxrave.domain.data.player.NightLevel
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.fork.ForkPrefs // fork
+import com.maxrave.domain.fork.automixOn // fork
 import com.maxrave.domain.fork.forkSwitch // fork
+import com.maxrave.domain.fork.rememberCrossfade // fork
+import com.maxrave.domain.fork.setAutomixOn // fork
 import com.maxrave.domain.fork.setForkSwitch // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
@@ -126,8 +129,8 @@ internal val settingsTable: List<Setting> =
         flag("skip_disliked_songs", { skipDislikedSongs }, { setSkipDislikedSongs(it) }),
         flag("pause_when_muted", { pauseWhenMuted }, { setPauseWhenMuted(it) }),
         flag("resume_long_tracks", { resumeLongTracks }, { setResumeLongTracks(it) }),
-        switch("crossfade_enabled", { crossfadeEnabled }, { setCrossfadeEnabled(it) }),
-        whole("crossfade_duration", { crossfadeDuration }, { setCrossfadeDuration(it) }),
+        switch("crossfade_enabled", { crossfadeEnabled }, { rememberCrossfade(); setCrossfadeEnabled(it) }), // fork: rememberCrossfade
+        whole("crossfade_duration", { crossfadeDuration }, { rememberCrossfade(); setCrossfadeDuration(it) }), // fork: rememberCrossfade
         switch("crossfade_dj_mode", { crossfadeDjMode }, { setCrossfadeDjMode(it) }),
         switch("crossfade_skip_album", { crossfadeSkipAlbum }, { setCrossfadeSkipAlbum(it) }),
         switch("local_tracking", { localTrackingEnabled }, { setLocalTrackingEnabled(it) }),
@@ -178,7 +181,7 @@ internal val settingsTable: List<Setting> =
         stored("fork_canvas_video", byDefault = true),
         stored("fork_best_part", byDefault = true),
         // mix
-        flag("automix_v2", { automixV2 }, { setAutomixV2(it) }),
+        flag("automix_v2", { automixOn }, { setAutomixOn(it) }),
         flag("automix_apple_beats", { automixAppleBeats }, { setAutomixAppleBeats(it) }),
         switch("normalize_volume", { normalizeVolume }, { setNormalizeVolume(it) }),
         flag("fork_surround_passthrough", { forkSwitch(ForkPrefs.SURROUND_PASSTHROUGH) }, { setForkSwitch(ForkPrefs.SURROUND_PASSTHROUGH, it) }),

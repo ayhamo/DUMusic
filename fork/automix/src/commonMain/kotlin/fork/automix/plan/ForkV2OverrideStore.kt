@@ -6,6 +6,7 @@
  */
 package fork.automix.plan
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +54,22 @@ object ForkV2OverrideStore {
      */
     const val NOTHING_TO_LOCK = "Nothing to lock: these two songs mix on Auto"
 
+    /** What is said to a change while the saved mixes can't be read: they would be lost under it. */
+    const val CANNOT_READ = "Your saved mixes can't be read, so nothing is saved over them"
+
+    /** What is wrong with the place the map is kept in. */
+    enum class Trouble {
+        /** It holds something that can't be read. Nothing is changed or written until it can. */
+        UNREADABLE,
+
+        /** The last write failed: the change plays, and is gone when the app closes unless a later write works. */
+        NOT_WRITTEN,
+    }
+
+    @Volatile
+    private var _trouble: Trouble? = null
+    val trouble: Trouble? get() = _trouble
+
     /** The Automix version an override is saved under: the fork has only Automix v2 (the extension's 3). */
     const val ENGINE = 3
 
@@ -76,7 +93,7 @@ object ForkV2OverrideStore {
 
     /**
      * saves (normalized, savedAt = now, v, engine); returns null when saved, else the refusal sentence
-     * shown to the user. Nothing is refused since the caps went (2026-12-11); callers still read it.
+     * shown to the user. Only [CANNOT_READ] is refused since the caps went (2026-12-11).
      *
      * [override] is the pair's whole edit, lock included: an editor changing one field starts from
      * [get]'s copy. An override that normalizes to Auto removes the pair ([reset]).
@@ -99,6 +116,7 @@ object ForkV2OverrideStore {
      */
     fun putAll(items: List<Put>): List<String?> {
         if (items.isEmpty()) return emptyList()
+        if (!canSave()) return items.map { CANNOT_READ }
         val writes = items.map { Triple(pairKey(it.fromId, it.toId), ForkV2MixOverride.normalize(it.override), clock()) }
         var refusals: List<String?> = emptyList()
         map.update { old ->
@@ -135,7 +153,29 @@ object ForkV2OverrideStore {
     fun install(load: () -> String?, save: (String) -> Unit) {
         this.load = load
         this.save = save
-        map.value = decode(runCatching { load() }.getOrNull())
+        read()
+    }
+
+    /** False while what is saved can't be read. That may pass (a locked file), so it is tried again. */
+    fun canSave(): Boolean {
+        if (_trouble == Trouble.UNREADABLE) read()
+        return _trouble != Trouble.UNREADABLE
+    }
+
+    /** Writes again what the last write couldn't. False when it still can't be, or there is nothing to write over. */
+    fun saveAgain(): Boolean {
+        if (_trouble == Trouble.NOT_WRITTEN) {
+            persist()
+            bump()
+        }
+        return _trouble == null
+    }
+
+    private fun read() {
+        val text = runCatching { load?.invoke() }
+        val readable = text.isSuccess && (text.getOrNull().isNullOrBlank() || parse(text.getOrNull()) != null)
+        map.value = decode(text.getOrNull())
+        _trouble = if (readable) null else Trouble.UNREADABLE
         bump()
     }
 
@@ -143,6 +183,7 @@ object ForkV2OverrideStore {
     internal fun clear() {
         load = null
         save = null
+        _trouble = null
         map.value = emptyMap()
         clock = { nowMs() }
         bump()
@@ -151,6 +192,7 @@ object ForkV2OverrideStore {
     // ---------------------------------------------------------------------------------------------
 
     private fun write(key: String, ov: ForkV2MixOverride?): String? {
+        if (!canSave()) return CANNOT_READ
         var refusal: String? = null
         val now = clock()
         map.update { old ->
@@ -181,13 +223,14 @@ object ForkV2OverrideStore {
     /**
      * Writes the map out. Without a lock two writers can save out of order, so a save is repeated
      * until the map it wrote is still the current one: the last save always holds the newest map.
+     * One that fails is kept as [trouble], for the editor to say.
      */
     private fun persist() {
         val s = save ?: return
         var snap: Map<String, ForkV2MixOverride>
         do {
             snap = map.value
-            runCatching { s(encode(snap)) }
+            _trouble = if (runCatching { s(encode(snap)) }.isSuccess) null else Trouble.NOT_WRITTEN
         } while (map.value !== snap)
     }
 
@@ -198,11 +241,14 @@ object ForkV2OverrideStore {
     internal fun encode(m: Map<String, ForkV2MixOverride>): String =
         ForkV2Json.write(LinkedHashMap<String, Any?>().apply { for ((k, v) in m) put(k, v.toJson()) })
 
+    /** Null when [text] isn't a saved map at all. */
     @Suppress("UNCHECKED_CAST")
+    private fun parse(text: String?): Map<String, Any?>? = text?.let { runCatching { ForkV2Json.parse(it) }.getOrNull() } as? Map<String, Any?>
+
     internal fun decode(text: String?): Map<String, ForkV2MixOverride> {
         val out = LinkedHashMap<String, ForkV2MixOverride>()
         if (text.isNullOrBlank()) return out
-        val json = runCatching { ForkV2Json.parse(text) }.getOrNull() as? Map<String, Any?> ?: return out
+        val json = parse(text) ?: return out
         for ((k, v) in json) {
             if (idsOf(k) == null) continue
             val ov = runCatching { ForkV2MixOverride.fromJson(v) }.getOrNull() ?: continue

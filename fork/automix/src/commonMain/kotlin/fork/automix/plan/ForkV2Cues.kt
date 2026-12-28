@@ -9,6 +9,7 @@ package fork.automix.plan
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * A saved mix's cue jumps (mix-file.md rule 2 `cues`, editor.md §7 "The build-up"): how they are kept, played and
@@ -115,7 +116,7 @@ object ForkV2Cues {
     /**
      * [next], the edit [e] of [saved] already on it, with its build-up kept whole: the first edit takes Auto's lanes,
      * window, length and roll from [p], the plan shown; moving the playing song's window moves the roll along. Another
-     * length or beat match gives the pair back to Auto, another preset drops the roll. Any other mix stays as it is.
+     * length or beat match, or no place any more, gives the pair back to Auto, another preset drops the roll. Any other mix stays as it is.
      */
     fun edited(saved: ForkV2MixOverride?, next: ForkV2MixOverride, e: Edit, p: ForkV2Planner.Plan?, gridOut: ForkV2EditorGeometry.EditorGrid?, gridIn: ForkV2EditorGeometry.EditorGrid?) {
         val first = fresh(saved, p) && (e.window || (e.preset && next.preset == "custom"))
@@ -154,25 +155,38 @@ object ForkV2Cues {
         }
         val length = e.bars && next.bars != (saved?.bars ?: 0)
         val match = e.beatMatch && next.beatMatchOrAuto() != (saved?.beatMatchOrAuto() ?: "auto")
-        if (!first && !e.preset && (length || match)) return toAuto(next)
+        val unplaced = e.window && next.out == null && next.`in` == null
+        if (!first && !e.preset && (length || match || unplaced)) return toAuto(next)
         val to = next.out?.takeIf { e.window } ?: return
         val by = to.sec - (saved?.out?.sec ?: p?.mixOutTrackTime ?: return)
         if (abs(by) > 1e-6) next.cuesOut = Array(roll.size) { i -> roll[i].copyOf().also { it[1] = r3(max(0.0, it[1] + by)) } }
     }
 
     /**
-     * What a build-up plays as [ov]'s lanes, each curve drawn with as few points as show it. Its faders are a preset's, with
-     * no loudness trim on them yet, so they are taken as they are.
+     * What Auto plays in [p] as [ov]'s lanes, each curve drawn with as few points as show it. False, and [ov] as it was, for
+     * a loop mix or a plan without curves. Auto's own faders have the loudness trim on them, which a custom mix gets again,
+     * so it is taken off; those of a preset it picked ([ForkV2Planner.Plan.preset]) have none yet.
      */
-    fun autoLanes(ov: ForkV2MixOverride, p: ForkV2Planner.Plan, gridOut: ForkV2EditorGeometry.EditorGrid?) {
-        val curves = p.curves ?: return
+    fun autoLanes(ov: ForkV2MixOverride, p: ForkV2Planner.Plan, gridOut: ForkV2EditorGeometry.EditorGrid?): Boolean {
+        val curves = p.curves ?: return false
+        if (p.style == "loop" || !(p.durationSec > 0) || curves.out["gain"].isNullOrEmpty() || curves.`in`["gain"].isNullOrEmpty()) return false
         val c = ForkV2DrawEditor.ctx(p, gridOut)
+        val trim = p.trim.takeIf { p.preset == null }
+        val trimIn = 10.0.pow((trim?.inDb ?: 0.0) / 20)
+        val trimOut = 10.0.pow((trim?.outDb ?: 0.0) / 20)
+
+        fun untrimmed(key: String, out: Boolean, q: DoubleArray): Double {
+            if (key != "gain") return q[1]
+            val x = (q[0] / p.durationSec).coerceIn(0.0, 1.0)
+            val s = x * x * (3 - 2 * x)
+            return q[1] / if (out) 1 + (trimOut - 1) * s else trimIn + (1 - trimIn) * s
+        }
         for ((lane, keys) in ForkV2Drawing.KEYS) {
-            fun side(all: Map<String, Array<DoubleArray>>) =
+            fun side(all: Map<String, Array<DoubleArray>>, out: Boolean) =
                 keys.mapNotNull { key ->
                     // (the times are rounded to 0.1 ms: the last point can lie just past the end)
                     val pts = all[key].orEmpty().filter { it[0] >= -1e-6 && it[0] <= p.durationSec + 1e-3 }
-                    if (pts.isEmpty()) null else key to thin(key, pts.map { q -> doubleArrayOf(r3(c.x(max(0.0, min(q[0], p.durationSec)))), value(key, q[1])) })
+                    if (pts.isEmpty()) null else key to thin(key, pts.map { q -> doubleArrayOf(r3(c.x(max(0.0, min(q[0], p.durationSec)))), value(key, untrimmed(key, out, q))) })
                 }.toMap()
             var echo = 0.0
             var delay = 0.0
@@ -183,10 +197,19 @@ object ForkV2Cues {
                     if (t[1] > 0) delay = listOf(0.75, 0.5).minByOrNull { abs(it - t[1] / beat) }!!
                 }
             }
-            val d = ForkV2Drawing.normalize(lane, ForkV2Drawing(lane, c.unit, side(curves.out), side(curves.`in`), echo, delay))
+            val d = ForkV2Drawing.normalize(lane, ForkV2Drawing(lane, c.unit, side(curves.out, true), side(curves.`in`, false), echo, delay))
             if (d is ForkV2Drawing) ov.setLane(lane, null, d) else ov.setLane(lane, "none")
         }
-        ov.setLane("looping", null)
+        val looped = if (p.loopSec > 0 && p.beatSec > 0) jround(p.loopSec / p.beatSec).toInt() else 0
+        ov.setLane("looping", ForkV2MixOverride.LOOP_BEATS.entries.firstOrNull { it.value == looped }?.key)
+        return true
+    }
+
+    /** [d] with as few points a curve as show it: a shape read back has some too close to pick one out. */
+    fun thinned(d: ForkV2Drawing): ForkV2Drawing {
+        var r = d
+        for (out in listOf(true, false)) for ((key, pts) in d.side(out)) r = r.with(key, out, thin(key, pts.toList()))
+        return r
     }
 
     private fun value(key: String, v: Double) = if (key.endsWith("Hz")) jround(v).toDouble() else r3(if (key == "gain") min(1.0, v) else v)

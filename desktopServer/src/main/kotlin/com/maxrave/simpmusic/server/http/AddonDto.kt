@@ -7,6 +7,7 @@
  */
 package com.maxrave.simpmusic.server.http
 
+import com.maxrave.domain.fork.addons.ComingCopy
 import com.maxrave.domain.fork.addons.QualityBadge
 import kotlinx.serialization.Serializable
 
@@ -21,4 +22,9 @@ internal data class PlayingQualityDto(
     val details: String?,
     /** The add-ons can be asked for this song at all. */
     val changeable: Boolean,
+    /** A copy that is on its way, or waits for its turn. */
+    val coming: ComingCopyDto?,
 )
+
+@Serializable
+internal data class ComingCopyDto(val step: ComingCopy.Step, val lossless: Boolean)

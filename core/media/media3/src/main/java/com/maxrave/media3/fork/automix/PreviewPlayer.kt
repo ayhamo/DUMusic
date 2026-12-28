@@ -20,8 +20,8 @@ import kotlinx.coroutines.withContext
 
 /** Plays a rendered transition by itself, beside the app's own players. */
 internal class PreviewPlayer(private val context: Context) {
-    /** From [startSec] to [endSec], saying where it is. Cancel to stop. */
-    suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) =
+    /** From [startSec] to [endSec], saying where it is. Cancel to stop. Throws when it can't be played. */
+    suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit): Unit =
         withContext(Dispatchers.Main) {
             val player = ExoPlayer.Builder(context).build()
             try {
@@ -38,6 +38,7 @@ internal class PreviewPlayer(private val context: Context) {
                     at(now)
                     delay(EVERY_MS)
                 }
+                player.playerError?.let { throw it }
             } finally {
                 player.release()
             }

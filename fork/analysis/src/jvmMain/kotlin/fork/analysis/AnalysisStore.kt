@@ -28,14 +28,36 @@ class AnalysisStore(private val dir: File) {
     @Synchronized
     fun get(id: String): ForkV2Analysis? {
         recent[id]?.let { return it }
-        val file = file(id).takeIf { it.isFile } ?: return null
-        val a = runCatching { GZIPInputStream(file.inputStream()).bufferedReader().use { ForkV2Analysis.fromJsonText(it.readText()) } }.getOrNull()
+        return read(id)?.also { recent[id] = it }
+    }
+
+    /** The good files, as far as asked for. */
+    private val good = HashSet<String>()
+
+    /** Whether [get] would give one. Reads a file once at most, and keeps nothing of it: ask it of as many songs as you like. */
+    @Synchronized
+    fun isGood(id: String): Boolean = id in recent || file(id).name in good || read(id) != null
+
+    /** The files whose singing is to be looked for again, as far as asked for. */
+    private val resung = HashSet<String>()
+
+    /** An analysis of [id] that is still right but for who sings where; null when there is none. */
+    @Synchronized
+    fun withOldSinging(id: String): ForkV2Analysis? = file(id).takeIf { it.isFile }?.let(::parsed)?.takeIf(::isOld)
+
+    private fun parsed(file: File): ForkV2Analysis? =
+        runCatching { GZIPInputStream(file.inputStream()).bufferedReader().use { ForkV2Analysis.fromJsonText(it.readText()) } }.getOrNull()
+
+    private fun read(id: String): ForkV2Analysis? {
+        val file = file(id).takeIf { it.isFile && it.name !in resung } ?: return null
+        val a = parsed(file)
         if (a == null || !current(a)) {
-            file.delete()
+            if (a != null && isOld(a)) resung += file.name else file.delete()
             return null
         }
         file.setLastModified(System.currentTimeMillis())
-        return a.also { recent[id] = it }
+        good += file.name
+        return a
     }
 
     @Synchronized
@@ -47,7 +69,15 @@ class AnalysisStore(private val dir: File) {
         Files.move(part.toPath(), file(id).toPath(), StandardCopyOption.REPLACE_EXISTING)
         recent[id] = a
         val all = dir.listFiles { f -> f.name.endsWith(TYPE) }.orEmpty()
-        if (all.size > ON_DISK) all.sortedBy { it.lastModified() }.take(all.size - ON_DISK).forEach { it.delete() }
+        good += file(id).name
+        resung -= file(id).name
+        if (all.size > ON_DISK) {
+            for (old in all.sortedBy { it.lastModified() }.take(all.size - ON_DISK)) {
+                old.delete()
+                good -= old.name
+                resung -= old.name
+            }
+        }
     }
 
     private fun file(id: String) = File(dir, URLEncoder.encode(id, "UTF-8").replace("*", "%2A").takeLast(150) + TYPE)
@@ -55,11 +85,13 @@ class AnalysisStore(private val dir: File) {
     private companion object {
         const val TYPE = ".json.gz"
         const val IN_MEMORY = 12
-        const val ON_DISK = 2000
+        
+        /** Room for the longest queue that can be analysed whole, and some more. */
+        const val ON_DISK = 12_000
         val VERSIONS = setOf(SongAnalyzer.VERSION, SongAnalyzer.VERSION + AppleTimes.VERSION)
 
         /** Before the new singing model: still good where Apple said who sings. */
-        const val APPLE_BEFORE = "simp.1+apple3"
+        const val APPLE_BEFORE = SongAnalyzer.SINGER_BEFORE + AppleTimes.VERSION
 
         fun current(a: ForkV2Analysis) =
             !endForgotten(a) &&
@@ -67,6 +99,8 @@ class AnalysisStore(private val dir: File) {
                     a.analysisVersion in VERSIONS ||
                         (a.analysisVersion == APPLE_BEFORE && a.vocals.isNotEmpty() && a.vocals.all { it.fps == AppleTimes.VOICE_FPS })
                 )
+
+        fun isOld(a: ForkV2Analysis) = !current(a) && !endForgotten(a) && (a.analysisVersion == SongAnalyzer.SINGER_BEFORE || a.analysisVersion == APPLE_BEFORE)
 
         /** Short songs with Apple's beats were once saved without a grid for their end; a new analysis with beats always has it. */
         private fun endForgotten(a: ForkV2Analysis) = a.durationSec <= SongAnalyzer.BEATS_SEC && a.headBeats != null && a.tailGrid == null

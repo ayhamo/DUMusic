@@ -12,7 +12,7 @@ use crate::{
     api,
     components::{
         Act,
-        fork::canvas::{Note, SaveButton, StartRow},
+        fork::canvas::{Note, SaveButton, StartBar, StartRow},
         sheet::{Sheet, SheetRow},
         sheet_lists::SheetTitle,
     },
@@ -93,9 +93,11 @@ impl Menu for BestPartSheet {
 }
 
 impl Render for BestPartSheet {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let me = self.me;
-        let own = playing(cx).part.is_some_and(|part| part.own);
+        let own = playing(cx).part.filter(|part| part.own);
+        let length_ms = player::state(cx).read(cx).timeline.duration_ms;
+        let sheet = cx.weak_entity();
         div()
             .id("best-part-sheet")
             .child(SheetTitle::new(t!(your_best_part), move |_, cx| {
@@ -111,6 +113,14 @@ impl Render for BestPartSheet {
                 forward: self.act(|sheet, cx| sheet.start(sheet.start_ms + STEP_MS, cx), cx),
                 now: self.act(|sheet, cx| sheet.start(position(cx), cx), cx),
             })
+            .child(StartBar {
+                start_ms: self.start_ms,
+                length_ms,
+                width: Sheet::content_width(f32::from(window.viewport_size().width), cx),
+                pick: Rc::new(move |at, _, cx| {
+                    let _ = sheet.update(cx, |sheet, cx| sheet.start(at, cx));
+                }),
+            })
             .child(
                 SheetRow::new("best-part-listen", Icon::PlayArrow, t!(best_part_listen)).on_click(
                     cx.listener(|sheet, _, _, cx| {
@@ -118,8 +128,13 @@ impl Render for BestPartSheet {
                     }),
                 ),
             )
-            .children(own.then(|| {
-                SheetRow::new("best-part-forget", Icon::RestartAlt, t!(best_part_forget))
+            .children(own.map(|part| {
+                let forget = if part.has_other {
+                    t!(best_part_forget)
+                } else {
+                    t!(best_part_remove)
+                };
+                SheetRow::new("best-part-forget", Icon::RestartAlt, forget)
                     .on_click(cx.listener(|sheet, _, _, cx| sheet.forget(cx)))
             }))
             .child(SaveButton(self.act(Self::save, cx)))

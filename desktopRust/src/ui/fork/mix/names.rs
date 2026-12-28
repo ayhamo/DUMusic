@@ -25,6 +25,17 @@ pub(super) fn kind(name: &str) -> &str {
     }
 }
 
+/// As it stands after "Auto · ".
+pub(super) fn short_kind(name: &str) -> &str {
+    match name {
+        "glide" => t!(transition_beat_match_glide),
+        "loop" => t!(transition_style_loop),
+        "filter" => t!(automix_ov_short_filter),
+        "bridge" => t!(automix_ov_short_bridge),
+        _ => kind(name),
+    }
+}
+
 pub(super) fn style(name: &str) -> &str {
     match name {
         "auto" => t!(transition_style_auto),

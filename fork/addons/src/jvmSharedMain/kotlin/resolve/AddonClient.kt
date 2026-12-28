@@ -25,7 +25,9 @@ import org.simpmusic.fork.addons.protocol.Manifest
 import org.simpmusic.fork.addons.protocol.RequestParams
 import org.simpmusic.fork.addons.protocol.SearchRow
 import org.simpmusic.fork.addons.protocol.StreamAnswer
+import org.simpmusic.fork.addons.protocol.flag
 import org.simpmusic.fork.addons.protocol.objects
+import java.util.concurrent.ConcurrentHashMap
 
 /** The three questions an addon is asked, their answers kept as the rulebook says (§6). */
 internal class AddonClient(
@@ -48,14 +50,28 @@ internal class AddonClient(
     private val searches = SharedCalls<Key, List<JsonObject>>(scope, 10 * MINUTE, now)
     private val streams = SharedCalls<Key, StreamAnswer.Offer>(scope, 5 * MINUTE, now)
 
-    /** One without a readable manifest was added because it answers a search, and is taken as it is. */
+    /** The bases that gave a manifest since the app began. */
+    private val published = ConcurrentHashMap.newKeySet<String>()
+
+    /** One that never had a readable manifest was added because it answers a search, and is taken as it is. */
     suspend fun manifest(addon: Addon): Manifest = manifests.get(Key(addon.base, addon.userAgent, emptyList())) {
-        try {
-            val answer = json.get(addon, AddonAddress.endpoint(addon.base, listOf("manifest.json"), emptyList()))
-            Manifest.read(answer) ?: Manifest.unpublished(addon.host)
+        val answer = try {
+            json.get(addon, AddonAddress.endpoint(addon.base, listOf("manifest.json"), emptyList()))
         } catch (e: AddonFailure) {
-            if (e.status == 404 || e.status in 200..299) Manifest.unpublished(addon.host) else throw e
+            if (e.status == 404 || e.status in 200..299) null else throw e
         }
+        val known = addon.hasManifest || addon.base in published
+        val manifest = answer?.let { Manifest.read(it) } ?: if (known) atItsAddress(addon) else null
+        if (manifest == null && known) throw AddonFailure.error(NO_MANIFEST)
+        manifest?.also { published += addon.base } ?: Manifest.unpublished(addon.host)
+    }
+
+    /** The manifest of an addon that answers with it at the pasted address itself, as [Discovery] takes it too. */
+    private suspend fun atItsAddress(addon: Addon): Manifest? = try {
+        json.get(addon, AddonAddress.endpoint(addon.base, emptyList(), emptyList())).takeIf { Manifest.looksLike(it) }?.let { Manifest.read(it) }
+    } catch (e: AddonFailure) {
+        if (e.kind == AddonFailure.Kind.LIMIT) throw e
+        null
     }
 
     /**
@@ -114,9 +130,9 @@ internal class AddonClient(
             val perMinute = limiter.askedTooOften(addon.id, e.retryAfterSec)
             throw AddonFailure.limit("asked too often, $perMinute a minute from now on")
         }
-        val offer = usable(StreamAnswer.read(answer, manifest.limits.cachedMarker, row.atmos))
-        if (!offer.cached) limiter.gaveUncached(addon.id)
-        return offer
+        // Counted before it is judged: the addon's service did the work for one that can't be used too.
+        if (answer[manifest.limits.cachedMarker].flag() != true) limiter.gaveUncached(addon.id)
+        return usable(StreamAnswer.read(answer, manifest.limits.cachedMarker, row.atmos))
     }
 
     private fun usable(answer: StreamAnswer): StreamAnswer.Offer = when (answer) {
@@ -137,6 +153,7 @@ internal class AddonClient(
     private companion object {
         const val MINUTE = 60_000L
         const val NOTHING = 404
+        const val NO_MANIFEST = "the addon doesn't say what it offers right now"
     }
 }
 

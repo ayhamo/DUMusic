@@ -14,7 +14,7 @@ use serde::Deserialize;
 pub struct Playing {
     /// Whether a song can have a canvas at all.
     pub has_sources: bool,
-    /// Whether best parts are on.
+    /// Whether the button to the best part is on.
     pub best_parts: bool,
     pub part: Option<BestPart>,
 }
@@ -25,6 +25,8 @@ pub struct BestPart {
     pub start_ms: i64,
     /// The listener chose it.
     pub own: bool,
+    /// One was found besides the listener's own.
+    pub has_other: bool,
     /// Its place on the seek bar, 0 to 1.
     pub mark_at: Option<f32>,
     pub button_until_ms: i64,

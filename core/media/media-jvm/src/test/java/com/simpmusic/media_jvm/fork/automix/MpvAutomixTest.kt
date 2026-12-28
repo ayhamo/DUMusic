@@ -15,11 +15,14 @@ import fork.analysis.OnnxModels
 import fork.analysis.SongAnalyzer
 import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2MixOverride
+import fork.automix.plan.ForkV2Moves
 import fork.automix.plan.ForkV2OverrideStore
+import fork.automix.plan.ForkV2Planner
 import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +52,10 @@ import org.simpmusic.fork.addons.Transport
  * first song from an addon's copy, the file a-copy.wav, which starts that many seconds later. `fork.mix.speeds` gives
  * both songs a playlist speed, such as "1.03 0.97". `fork.mix.late` serves the next song's player nothing for that many
  * seconds after it is first heard in the mix; `fork.mix.stop` presses pause that many seconds after the same moment.
+ * `fork.mix.match` picks a beat match (sync, glide or off), `fork.mix.level` both songs' level in dB, and `fork.mix.heard` a
+ * style heard on the last two mixes, which Auto then avoids: after two filter mixes comes an echo out.
+ * `fork.mix.from` starts the first song at that second instead of at 20 s.
+ * `fork.mix.device` plays to that device of mpv instead of nowhere, for a recording: only ever a PulseAudio null sink.
  */
 class MpvAutomixTest {
     private val folder = System.getProperty("fork.mix.test")?.let(::File)
@@ -63,6 +70,13 @@ class MpvAutomixTest {
 
     private val lateSec = System.getProperty("fork.mix.late")?.toDouble()
     private val stopSec = System.getProperty("fork.mix.stop")?.toDouble()
+
+    private val device = System.getProperty("fork.mix.device") ?: "null"
+    private val fromSec = System.getProperty("fork.mix.from")?.toDouble() ?: 20.0
+
+    /** Both songs' level under "Normalize volume". */
+    private val levelDb = System.getProperty("fork.mix.level")?.toFloat() ?: -6f
+    private val driver = device.substringBefore('/')
 
     /** [file] over http, held back until [lateSec] after the first request. */
     private fun late(file: File): Pair<HttpServer, String> {
@@ -91,10 +105,11 @@ class MpvAutomixTest {
         return ReadyCopy(Song(fromId, fromId), file, laterSec, 0.0, wav, 0)
     }
 
-    private fun open(file: String, startSec: Double, copy: ReadyCopy? = null): MpvPlayer {
+    private fun open(file: String, startSec: Double, copy: ReadyCopy? = null, ofMix: Boolean = false): MpvPlayer {
         val p = checkNotNull(MpvPlayer.create())
-        p.setAudioDevice("null")
+        p.setAudioDevice(device)
         p.setFadeGain(0.0)
+        if (!ofMix) p.setLoudnessGain(levelDb) // the mix has it in its file
         copy?.let(p::playCopy)
         p.loadFile(file, startPaused = true, startMs = (startSec * 1000).toLong())
         return p
@@ -102,7 +117,7 @@ class MpvAutomixTest {
 
     private suspend fun ready(p: MpvPlayer) {
         while (p.length <= 0 || p.currentAudioOutputDriver() == null) delay(20)
-        assertEquals("no sound may come out", "null", p.currentAudioOutputDriver())
+        assertEquals("no sound may come out", driver, p.currentAudioOutputDriver())
     }
 
     @Test
@@ -110,7 +125,11 @@ class MpvAutomixTest {
         assumeTrue("no libmpv or no songs", folder != null && System.getProperty("mpv.bundled.path") != null)
         val service = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(SupervisorJob() + service)
-        System.getProperty("fork.mix.style")?.let { style -> ForkV2OverrideStore.put(fromId, toId, ForkV2MixOverride().apply { preset = style }) }
+        val style = System.getProperty("fork.mix.style")
+        val match = System.getProperty("fork.mix.match")
+        if (style != null || match != null) ForkV2OverrideStore.put(fromId, toId, ForkV2MixOverride().apply { preset = style; beatMatch = match })
+        ForkV2Moves.clear()
+        System.getProperty("fork.mix.heard")?.let { heard -> repeat(2) { ForkV2Moves.heard(ForkV2Planner.Plan().apply { this.style = heard }) } }
         if (speeds != listOf(1.0, 1.0)) {
             val saved = ForkV2OverrideStore.get(fromId, toId) ?: ForkV2MixOverride()
             ForkV2OverrideStore.put(fromId, toId, saved.apply { speedOut = speeds[0]; speedIn = speeds[1] })
@@ -134,8 +153,8 @@ class MpvAutomixTest {
                         analysis = analyses::get,
                         analysed = { 1 },
                         decode = { item, into -> MpvSongDecoder.decode(file(item.mediaId), into) },
-                        gain = { 0.5 },
-                        open = { f, at -> open(f.absolutePath, at) },
+                        gain = { 10.0.pow(levelDb / 20.0) },
+                        open = { f, at -> open(f.absolutePath, at, ofMix = true) },
                         temporary = temporary,
                         enter = {
                             scope.launch {
@@ -169,7 +188,7 @@ class MpvAutomixTest {
                             }
                         },
                     )
-                val first = copyLaterSec?.let { copy(it) }.let { open(it?.copy?.url ?: file(fromId), 20.0, it) }
+                val first = copyLaterSec?.let { copy(it) }.let { open(it?.copy?.url ?: file(fromId), fromSec, it) }
                 first.songSpeed = speeds[0].toFloat()
                 first.setFadeGain(1.0)
                 ready(first)
@@ -185,7 +204,7 @@ class MpvAutomixTest {
                     while (!over.isCompleted) {
                         if (!automix.mixing) automix.tick(first, a, b, plainSpeed = true)
                         automix.player?.takeIf { !automix.mixing }?.let { assertTrue("its player opened before it said so", first.time + 100 >= automix.startsAtMs!!) }
-                        automix.player?.currentAudioOutputDriver()?.let { assertEquals("null", it) }
+                        automix.player?.currentAudioOutputDriver()?.let { assertEquals(driver, it) }
                         delay(100)
                     }
                 }

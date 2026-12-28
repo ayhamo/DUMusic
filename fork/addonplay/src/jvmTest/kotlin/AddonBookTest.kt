@@ -114,6 +114,40 @@ class AddonBookTest {
     }
 
     @Test
+    fun `an addon that gave a manifest is known to have one`() = runBlocking {
+        net.json("bare.example/search", """{"tracks":[]}""")
+        val book = book()
+        assertNull(book.add("https://two.example"))
+        assertNull(book.add("https://bare.example"))
+        assertEquals(listOf(true, false), book.active.value.map { it.addon.hasManifest })
+    }
+
+    @Test
+    fun `a manifest in a file of another name is not expected again`() = runBlocking {
+        net.json("bare.example/search", """{"tracks":[]}""")
+        net.json("bare.example/addon.json", manifest("Bare"))
+        val book = book()
+        assertNull(book.add("https://bare.example/addon.json"))
+        assertEquals("Bare", book.active.value.single().name)
+        assertFalse(book.active.value.single().addon.hasManifest)
+        assertNull(book.refresh(book.addons.value.single().id))
+    }
+
+    @Test
+    fun `an addon saved before the flag is known by the manifest it gives`() = runBlocking {
+        book().add("https://two.example")
+        val old = list.readText().replace(Regex(""",\s*"hasManifest":\s*true"""), "")
+        assertFalse("hasManifest" in old)
+        list.writeText(old)
+
+        val book = book()
+        withTimeout(5000) { while (book.active.value.isEmpty()) delay(5) }
+        assertFalse(book.active.value.single().addon.hasManifest)
+        assertNull(book.refresh(book.addons.value.single().id))
+        assertTrue(book.active.value.single().addon.hasManifest)
+    }
+
+    @Test
     fun `what can't be an addon is refused in words without the address`() = runBlocking {
         val book = book()
         assertNotNull(book.add(""))

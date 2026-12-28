@@ -166,6 +166,16 @@ class JellyfinSourceTest {
     }
 
     @Test
+    fun `lines of notes are no lyrics`() {
+        fun lyrics(vararg lines: String) = """{"Metadata":{},"Lyrics":[${lines.withIndex().joinToString { (i, text) -> """{"Text":"$text","Start":${(i + 1) * 10_000_000}}""" }}]}"""
+        withServer({ Reply(lyrics("la", "♪", "♪ li ♪")) }) { source, _ ->
+            val lines = source.lyrics.lyrics(key(ItemKind.Song, 1))!!.lines
+            assertEquals(listOf("la" to 2_000L, "♪ li ♪" to null), lines.map { it.text to it.endMs })
+        }
+        withServer({ Reply(lyrics("♪", "♫ ♫")) }) { source, _ -> assertNull(source.lyrics.lyrics(key(ItemKind.Song, 1))) }
+    }
+
+    @Test
     fun `failures keep their meaning`() {
         withServer({ Reply(401) }) { source, _ -> assertProblem(Problem.Login) { source.check() } }
         withServer({ Reply("<html>") }) { source, _ -> assertProblem(Problem.Server) { source.check() } }

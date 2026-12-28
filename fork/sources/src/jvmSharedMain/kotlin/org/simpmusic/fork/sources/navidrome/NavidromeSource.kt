@@ -177,7 +177,7 @@ internal class NavidromeSource(
 
     override val lyrics = object : LyricsReader {
         override suspend fun lyrics(song: SourceKey): Lyrics? = translated {
-            client.lyrics.lyrics(itemOf(song, ItemKind.Song)).firstOrNull()?.takeIf { it.lines.isNotEmpty() }?.let(items::lyrics)
+            client.lyrics.lyrics(itemOf(song, ItemKind.Song)).firstOrNull()?.let(items::lyrics)
         }
     }
 

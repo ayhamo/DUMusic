@@ -29,7 +29,7 @@ class ForkMixShelfEchoTest {
     fun theBeatBeforeTheCatchRepeatsUnderTheDecay() {
         val shelf = ForkMixShelf()
         shelf.echoRecord()
-        val before = FloatArray(300) { (it + 1) * 0.0003f } // under the limiter's ceiling with the dry (ForkMixLimiter)
+        val before = FloatArray(300) { (it + 1) * 0.0003f } // quieter than the dry
         val heard = before.copyOf()
         shelf.process(heard, heard.size, 1, rate)
         for (i in heard.indices) near(heard[i], before[i].toDouble(), "untouched before the catch, frame $i")
@@ -59,7 +59,7 @@ class ForkMixShelfEchoTest {
     }
 
     @Test
-    fun aLoudCatchStaysUnderTheCeilingAndTheRepeatsAfterItAreUntouched() {
+    fun aLoudCatchIsLeftToTheMixersLimiter() {
         val shelf = ForkMixShelf()
         shelf.echoRecord()
         val before = FloatArray(200) { 0.95f }
@@ -67,9 +67,9 @@ class ForkMixShelfEchoTest {
         shelf.echoCatch(beat, 8, 0.53, 0.01)
         val after = FloatArray(800) { 0.95f }
         shelf.process(after, after.size, 1, rate)
-        // the 10 ms overlap would sum to 1.9 (+5.6 dB) unlimited
-        for (n in 0 until 10) assertTrue(after[n] <= ForkMixLimiter.CEILING + 1e-6f, "frame $n: ${after[n]} over the ceiling")
-        // a 100 ms release, then the repeats as they are: the last pass is 0.95 · 0.53^7
+        // the 10 ms overlap sums to 1.9 (+5.6 dB): OnePlayerMixer's limiter sees it coming (OnePlayerMixerTest)
+        for (n in 0 until 10) near(after[n], 0.95 * (1 - n / 10.0) + 0.95, "frame $n")
+        // then the repeats as they are: the last pass is 0.95 · 0.53^7
         for (n in 700 until 750) near(after[n], 0.95 * 0.53.pow(7), "repeat frame $n")
     }
 

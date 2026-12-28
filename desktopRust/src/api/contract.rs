@@ -309,7 +309,9 @@ fn answers() -> Vec<(&'static str, &'static str, Lacking)> {
         "WrappedYearDto" => models::fork::queue::WrappedYear, // fork
         "MixQueueDto" => models::fork::mix::Queue, // fork
         "MixSortedDto" => models::fork::mix::Sorted, // fork
+        "MixDoneDto" => models::fork::mix::Done, // fork
         "MixTransitionDto" => models::fork::mix::Upcoming, // fork
+        "DrawnDto" => models::fork::mix::Drawn, // fork
         "TransitionMovedDto" => models::fork::mix::Moved, // fork
         "TransitionPreviewDto" => models::fork::mix::Preview, // fork
         "MixImportDto" => models::fork::mix::Import, // fork

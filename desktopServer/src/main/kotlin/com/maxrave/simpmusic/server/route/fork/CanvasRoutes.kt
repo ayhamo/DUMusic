@@ -26,11 +26,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
-/** [markAt] is its place on the seek bar, from 0 to 1; the button shows until [buttonUntilMs]. */
+/** [hasOther]: one was found besides the listener's own. [markAt] is its place on the seek bar, from 0 to 1; the button shows until [buttonUntilMs]. */
 @Serializable
-internal data class BestPartDto(val startMs: Long, val own: Boolean, val markAt: Float?, val buttonUntilMs: Long)
+internal data class BestPartDto(val startMs: Long, val own: Boolean, val hasOther: Boolean, val markAt: Float?, val buttonUntilMs: Long)
 
-/** [hasSources]: a song can have a canvas. [bestParts]: best parts are on. */
+/** [hasSources]: a song can have a canvas. [bestParts]: the button to the best part is on. */
 @Serializable
 internal data class PlayingCanvasDto(val hasSources: Boolean, val bestParts: Boolean, val part: BestPartDto?)
 
@@ -86,7 +86,7 @@ internal fun Route.canvasRoutes(canvas: CanvasBridge, durationMs: () -> Long) {
                 bestParts = canvas.settings.bestPart.first(),
                 part =
                     part?.let {
-                        BestPartDto(it.startMs, it.own, BestPart.markAt(it.startMs, durationMs()), BestPart.buttonUntilMs(it.startMs, it.knownAtMs))
+                        BestPartDto(it.startMs, it.own, it.hasOther, BestPart.markAt(it.startMs, durationMs()), BestPart.buttonUntilMs(it.startMs, it.knownAtMs))
                     },
             ),
         )

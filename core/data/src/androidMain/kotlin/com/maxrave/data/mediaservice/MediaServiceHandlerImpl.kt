@@ -19,6 +19,7 @@
 
 package com.maxrave.data.mediaservice
 
+import com.maxrave.data.fork.MixedSkips // fork
 import com.maxrave.data.fork.RoomGuest // fork
 import com.maxrave.data.fork.isNearTheEnd // fork
 import com.maxrave.data.fork.isSkipped // fork
@@ -276,6 +277,7 @@ internal class MediaServiceHandlerImpl(
     // off or not loaded yet. The per-tick skip check reads this instead of asking DataStore on every progress tick (one
     // read for the switch plus one per category). Kept identical to JvmMediaPlayerHandlerImpl.
     private val sponsorBlockCategories = MutableStateFlow<Set<String>?>(null)
+    private val mixedSkips = MixedSkips() // fork
 
     private val _format: MutableStateFlow<NewFormatEntity?> = MutableStateFlow<NewFormatEntity?>(null)
     override val format: StateFlow<NewFormatEntity?> = _format.asStateFlow()
@@ -548,6 +550,7 @@ internal class MediaServiceHandlerImpl(
                         .collect { current ->
                             val categories = sponsorBlockCategories.value.takeUnless { RoomGuest.follows } // fork: takeUnless
                             val skipSegments = skipSegments.value
+                            if (!mixedSkips.maySkip(player.currentMediaItem?.mediaId, current, player.duration, mixedSkips.parts(skipSegments, categories))) return@collect // fork
                             if (categories != null && player.duration > 0L && skipSegments != null) {
                                 for (skip in skipSegments) {
                                     if (categories.contains(skip.category)) {

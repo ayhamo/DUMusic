@@ -7,6 +7,7 @@
  */
 package com.maxrave.domain.fork
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,16 +21,15 @@ interface TransitionStudio {
     /** Goes up when a song is analysed or a transition is saved: what [look] gave is old then. */
     val changes: StateFlow<Int>
 
-    /** The transition as it would play with the first song at [positionSec]; null while one of the songs isn't analysed. */
-    suspend fun look(pair: SongPair, positionSec: Double): TransitionPicture?
-
-    suspend fun change(pair: SongPair, change: TransitionChange)
-
     /**
-     * Lets one song be [bySec] further on at the mix's start, on a bar line, or by exactly that much with [exact].
-     * False: it can't go further.
+     * The transition as it would play with the first song, [lengthSec] long, at [positionSec]; the one that plays while it
+     * does. Null while one of the songs isn't analysed, unless the user's own mix plays all the same. Throws when it can't
+     * be planned.
      */
-    suspend fun move(pair: SongPair, positionSec: Double, outgoing: Boolean, bySec: Double, exact: Boolean): Boolean
+    suspend fun look(pair: SongPair, positionSec: Double, lengthSec: Double = 0.0): TransitionPicture?
+
+    /** What is changed is the mix that [look] shows at [positionSec]. */
+    suspend fun change(pair: SongPair, change: TransitionChange, positionSec: Double = 0.0)
 
     /**
      * Plays the transition by itself, saying where it is in seconds from the mix's start, and returns at its end.
@@ -37,7 +37,57 @@ interface TransitionStudio {
      */
     suspend fun preview(pair: SongPair, at: (Double) -> Unit): Boolean
 
+    /**
+     * Makes the coming mix ready and says from which second of the first song to play for it to be heard soon; null when
+     * there is none ahead.
+     */
+    suspend fun hearFrom(pair: SongPair, positionSec: Double): Double? = null
+
+    /** Null when it was done, or there was nothing to do. */
+    suspend fun draw(pair: SongPair, change: DrawingChange, positionSec: Double = 0.0): DrawingRefusal? = null
+
+    /** Null while the song isn't analysed. */
+    suspend fun facts(id: String): SongFacts? = null
+
+    /** Null once the song is analysed, and for one that isn't to be. */
+    suspend fun progress(id: String): AnalysisProgress? = null
+
+    /** Analyses all coming songs of the queue, or only the next few again. */
+    fun analyseQueue(on: Boolean) = Unit
+
+    suspend fun queueAnalysis(): QueueAnalysis? = null
+
+    /**
+     * Lets one song be [bySec] further on at the mix's start, by [step]: whole beats are counted from where the song is, so
+     * an earlier nudge stays. Null when it got there.
+     */
+    suspend fun place(pair: SongPair, positionSec: Double, outgoing: Boolean, bySec: Double, step: MoveStep): MoveHeld? = null
+
+    /** Whether the user changed how [pair] mixes; also known when there is nothing to look at. */
+    fun isEdited(pair: SongPair): Boolean = false
+
+    fun canUndo(pair: SongPair): Boolean = false
+
+    /** Why changes aren't kept; null when they are. */
+    fun unsaved(): MixesUnsaved? = null
+
+    /** The mix that is being heard; null while there is none, or when the player can't tell. */
+    fun heard(): SongPair? = null
+
+    /** An overview was opened, or the last one closed: what only it needs may go. */
+    fun shown(on: Boolean) = Unit
+
     companion object {
+        /** Whether an overview is open: only then are the songs' bands read and made for songs that lack them. */
+        @Volatile
+        var detailed = false
+            private set
+
+        fun show(on: Boolean) {
+            detailed = on
+            instance?.shown(on)
+        }
+
         private val current = MutableStateFlow<TransitionStudio?>(null)
 
         var instance: TransitionStudio?
@@ -46,11 +96,14 @@ interface TransitionStudio {
                 current.value = value
             }
 
-        /** [TransitionStudio.changes] of the one there is; the player sets it only while Mix on the beat is on. */
+        /** [TransitionStudio.changes] of the one there is; the player sets it only while Automix is on. */
         @OptIn(ExperimentalCoroutinesApi::class)
         val changes: Flow<Any?> = current.flatMapLatest { it?.changes?.map { count -> it to count } ?: flowOf(null) }
     }
 }
+
+/** UNREADABLE: the saved mixes can't be read, and nothing is changed. NOT_WRITTEN: a change plays, but only until the app closes. */
+enum class MixesUnsaved { UNREADABLE, NOT_WRITTEN }
 
 data class SongPair(val from: String, val to: String)
 
@@ -66,7 +119,13 @@ sealed interface TransitionChange {
     /** One curve of the transition: [lane] is one of [TransitionPicture.Choice.lane]. */
     data class Shape(val lane: String, val name: String) : TransitionChange
 
-    /** A locked transition can't be changed here. */
+    /** The next song comes in [sec] after the mix's start; 0: with it. */
+    data class Late(val sec: Double) : TransitionChange
+
+    /** Lets Automix choose again where the two songs meet. */
+    data object Unplace : TransitionChange
+
+    /** Marks a transition as one to keep. */
     data class Lock(val on: Boolean) : TransitionChange
 
     data object Reset : TransitionChange
@@ -83,31 +142,19 @@ class TransitionPicture(
     /** The song seconds at the mix's start. */
     val fromSec: Double,
     val toSec: Double,
-    /** What the pictures cover, in seconds from the mix's start. */
-    val start: Double,
-    val end: Double,
-    val from: Deck,
-    val to: Deck,
-    /** Bar lines, in seconds from the mix's start. */
-    val barLines: List<Double>,
-    /** Why it is like this and what couldn't be done, in English. */
-    val notes: List<String>,
     /** The user's settings; "auto" and 0 where nothing is set. */
     val preset: String,
     val length: Int,
     val beatMatch: String,
-    val edited: Boolean,
     val locked: Boolean,
     val shapes: List<Choice>,
+    val overview: TransitionOverview,
 ) {
-    /** One song over the picture, all from 0 to 1 and evenly spaced: the sound itself, its fader and its bass. */
-    class Deck(val sound: FloatArray, val volume: FloatArray, val bass: FloatArray)
-
     /** A curve and the shapes it can have. */
     class Choice(val lane: String, val now: String, val names: List<String>)
 
     companion object {
-        val PRESETS = listOf("auto", "smooth", "rise", "blend", "wave", "melt", "slam", "afterglow", "surge", "dissolve", "none", "loop", "custom")
+        val PRESETS = listOf("auto", "custom", "smooth", "rise", "wave", "blend", "slam", "melt", "afterglow", "surge", "dissolve", "none", "loop")
         val LENGTHS = listOf(0, 2, 4, 8, 16, 32)
         val BEAT_MATCHES = listOf("auto", "sync", "glide", "off")
     }

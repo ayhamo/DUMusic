@@ -246,6 +246,60 @@ class OnePlayerMixerTest {
         preset = "custom"
     }
 
+    /**
+     * The mix [change] makes of two loud songs with a hit on the same beats, against the same mix played ten times
+     * quieter, which is not limited. The songs' other side is steady, so the two tell the limiter's gain on every frame.
+     */
+    private fun turnsDownWithoutAClick(change: ForkV2Planner.Plan.() -> Unit = {}) {
+        fun mixed(level: Float): Run {
+            val a = ClickSong(120.0, 44_100, 0, 0.21)
+            val b = ClickSong(120.0, 44_100, 1, 0.37)
+            for (song in listOf(a, b)) {
+                for (f in 0 until song.frames) {
+                    song.stereo[2 * f] = 0f
+                    song.stereo[2 * f + 1] = 0.2f * level
+                }
+                for (k in 0 until 280) {
+                    val at = (song.beatAt(k) * song.rate).roundToInt()
+                    for (i in 0 until 1323) {
+                        val t = i.toDouble() / song.rate
+                        song.stereo[2 * (at + i)] = (0.6 * level * kotlin.math.cos(2 * kotlin.math.PI * 1000 * t) * kotlin.math.exp(-t / 0.01)).toFloat()
+                    }
+                }
+            }
+            return play(blendOf(a, b, 64).apply(change), a, b)
+        }
+        val loud = mixed(1.4f) // either song alone stays under the ceiling
+        val quiet = mixed(0.14f)
+        val mix = loud.plan.mix
+        val from = ((mix.takeoverSong + mix.t0) * 44_100).toInt()
+        var gain = 1.0
+        var steepest = 0.0
+        var lowest = 1.0
+        // from before the blend's first sample: the gain may have to be down on it
+        for (f in from - 2 * loud.mixer.blockFrames until from + (mix.D * 44_100).toInt()) {
+            assertTrue(abs(loud.out[2 * f]) <= 0.8913f && abs(loud.out[2 * f + 1]) <= 0.8913f, "over the ceiling at ${f - from}")
+            assertTrue(quiet.out[2 * f + 1] > 0.001f, "nothing to tell the gain by at ${f - from}")
+            val now = loud.out[2 * f + 1] / (10.0 * quiet.out[2 * f + 1])
+            steepest = maxOf(steepest, gain - now)
+            lowest = minOf(lowest, now)
+            gain = now
+        }
+        assertTrue(lowest < 0.8, "the limiter had too little to do: $lowest")
+        assertTrue(steepest < 0.005, "falls by $steepest in one sample")
+    }
+
+    @Test
+    fun twoLoudSongsAreTurnedDownWithoutAClick() = turnsDownWithoutAClick()
+
+    /** An echo out's catch: for 10 ms the cut song, its last beat again and the next song sound at once. */
+    @Test
+    fun aLoudEchosCatchIsTurnedDownWithoutAClick() =
+        turnsDownWithoutAClick {
+            shape = "echo"
+            echo = ForkV2Planner.Echo(4, beatSec, 0.53, 0.01)
+        }
+
     @Test
     fun aRolledBeatStartsOnEveryRepeatAndCleanly() {
         val a = ClickSong(120.0, 48_000, 0, 0.21)

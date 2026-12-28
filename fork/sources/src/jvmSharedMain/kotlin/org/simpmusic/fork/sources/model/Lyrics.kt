@@ -23,6 +23,9 @@ data class LyricsLine(
     val text: String,
     val endMs: Long? = null,
     val words: List<LyricsWord> = emptyList(),
+    /** Who sings the line, as the file names them ("v1"). */
+    val singer: String? = null,
 )
 
-data class LyricsWord(val startMs: Long, val endMs: Long?, val text: String)
+/** [background]: sung behind the line. Such words come after the line's own. */
+data class LyricsWord(val startMs: Long, val endMs: Long?, val text: String, val background: Boolean = false)

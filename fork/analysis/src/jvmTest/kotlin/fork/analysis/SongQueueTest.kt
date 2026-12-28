@@ -46,6 +46,39 @@ class SongQueueTest {
     private fun queue(songs: Songs) =
         SongQueue(AnalysisStore(File(dir, "kept")), ModelFiles(modelFolder()), songs, File(dir, "temporary"), ::println)
 
+    /** The singing model changed after these: beats, bars and key stay as they were saved. */
+    @Test
+    fun onlyTheSingingIsLookedForAgain() =
+        runBlocking {
+            val kept = File(dir, "kept")
+            val songs = Songs()
+            val first = queue(songs)
+            first.want(listOf("a"))
+            until("analysed") { first.changes.value == 1 }
+            val saved = first.get("a")!!.copy()
+            saved.analysisVersion = SongAnalyzer.SINGER_BEFORE
+            saved.keyName = "as it was"
+            saved.vocals = ArrayList()
+            AnalysisStore(kept).put("a", saved)
+
+            val store = AnalysisStore(kept)
+            assertNull(store.get("a"))
+            assertTrue(!store.isGood("a") && store.withOldSinging("a") != null, "not used, and not thrown away")
+            val again = SongQueue(AnalysisStore(kept), ModelFiles(modelFolder()), songs, File(dir, "temporary"), ::println)
+            again.want(listOf("a"))
+            until("sung again") { again.changes.value == 1 }
+            val now = assertNotNull(AnalysisStore(kept).get("a"))
+            assertEquals(listOf(SongAnalyzer.VERSION, "as it was"), listOf(now.analysisVersion, now.keyName))
+            assertEquals(1, now.vocals.size)
+
+            saved.analysisVersion = "simp.0"
+            AnalysisStore(kept).put("a", saved)
+            assertNull(AnalysisStore(kept).get("a"))
+            assertTrue(kept.listFiles()!!.isEmpty(), "an older one is of no use")
+            dir.deleteRecursively()
+            Unit
+        }
+
     private suspend fun until(what: String, met: () -> Boolean) = withTimeout(120_000) { while (!met()) kotlinx.coroutines.delay(20) }.also { println("QUEUE $what") }
 
     @Test

@@ -28,6 +28,13 @@ class Chorus(
         if (error || syncType == null || syncType == "UNSYNCED") {
             emptyList()
         } else {
-            lines.orEmpty().mapNotNull { line -> line.startTimeMs.toLongOrNull()?.let { TimedLine(it, line.words) } }
+            lines.orEmpty().mapNotNull { line -> line.startTimeMs.toLongOrNull()?.let { TimedLine(it, sung(line.words)) } }
         }
+
+    /** Word by word lyrics keep each word's time in the text, which would make every line another one. */
+    private fun sung(words: String): String = words.replace(WORD_TIMES, " ").trim()
+
+    private companion object {
+        val WORD_TIMES = Regex("""\s*<\d{2,}:\d{2}\.\d{2,3}>\s*""")
+    }
 }

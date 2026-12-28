@@ -75,7 +75,7 @@ internal class OwnLink(
 }
 
 internal fun Lyrics.toOwnLyrics() =
-    OwnLyrics(lines.map { line -> OwnLyricsLine(line.startMs, line.endMs, line.text, line.words.map { it.startMs to it.text }) }, synced)
+    OwnLyrics(lines.map { line -> OwnLyricsLine(line.startMs, line.endMs, line.text, line.words.map { it.startMs to it.text }, line.singer) }, synced)
 
 /** Null instead of a failure of the source or of this device's storage, for what the user didn't ask for just now. */
 internal suspend fun <T> quietly(action: suspend () -> T): T? = try {

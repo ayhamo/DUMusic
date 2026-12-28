@@ -28,6 +28,8 @@ pub mod controls;
 pub mod desktop;
 pub mod early;
 pub mod fork_addons; // fork
+pub mod fork_automix; // fork
+pub mod fork_overview; // fork
 pub mod kept;
 pub mod layers;
 pub mod library;

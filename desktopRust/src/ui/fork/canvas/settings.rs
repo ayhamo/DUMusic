@@ -106,7 +106,7 @@ pub(in crate::ui::fork) fn group(
         megabytes(settings.limit_mb)
     };
     let loops = megabytes(settings.loops_bytes / (1024 * 1024));
-    rows.group(t!(canvas))
+    rows.group(t!(fork_artwork_canvas))
         .row(rows.switch(
             keys::MUSIC_VIDEO_CANVAS,
             t!(music_video_canvas),
@@ -116,7 +116,7 @@ pub(in crate::ui::fork) fn group(
             SettingItem::new("canvas-order", t!(canvas_order), names.join(", "))
                 .on_click(move |_, _, cx| open_order(order.clone(), cx)),
         )
-        .row(rows.switch(keys::BEST_PART, t!(best_part), t!(best_part_info)))
+        .row(rows.switch(keys::BEST_PART, t!(best_part_switch), t!(best_part_info)))
         .row(
             SettingItem::new("canvas-limit", t!(canvas_cache_limit), limit).on_click(rows.asks(
                 move |rows| {

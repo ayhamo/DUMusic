@@ -13,6 +13,7 @@ import org.jellyfin.sdk.model.api.LyricDto
 import org.jellyfin.sdk.model.api.LyricLine
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.NameGuidPair
+import org.simpmusic.fork.sources.lyrics.sungOnly
 import org.simpmusic.fork.sources.model.ArtistCredit
 import org.simpmusic.fork.sources.model.FileFacts
 import org.simpmusic.fork.sources.model.ItemKind
@@ -81,8 +82,8 @@ internal class JellyfinItems(private val source: String) {
     fun genre(item: BaseItemDto) = SourceGenre(key(ItemKind.Genre, item.id.toString()), item.name.orEmpty(), item.songCount)
 
     fun lyrics(lyrics: LyricDto): Lyrics? {
-        val lines = lyrics.lyrics.mapIndexed { i, line -> line(line, lyrics.lyrics.getOrNull(i + 1)?.start) }
-        return if (lines.all { it.text.isBlank() }) null else Lyrics(lines, synced = lines.any { it.startMs != null })
+        val lines = lyrics.lyrics.mapIndexed { i, line -> line(line, lyrics.lyrics.getOrNull(i + 1)?.start) }.sungOnly()
+        return if (lines.isEmpty()) null else Lyrics(lines, synced = lines.any { it.startMs != null })
     }
 
     /** Word times name a range of the line's text; what isn't in it any more is left out. */

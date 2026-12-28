@@ -41,6 +41,7 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.metadata.SimpMusicLyrics
 import com.maxrave.domain.data.model.metadata.lyricsContentId
 import com.maxrave.domain.fork.CanvasMatch // fork
+import com.maxrave.domain.fork.FailedClips // fork
 import com.maxrave.data.fork.isrcOf // fork
 import com.maxrave.domain.fork.KnownIsrcs // fork
 import com.maxrave.domain.fork.NO_CANVAS // fork
@@ -302,7 +303,7 @@ internal class LyricsCanvasRepositoryImpl(
             // canvas, so only an HLS url is taken back — an `.mp4` left there by that path would
             // pin the track to it and this source would never be asked. Without this the number of
             // requests grows with plays rather than with tracks, against an API that is not ours.
-            val cached = song.canvasUrl?.takeIf { it.contains(".m3u8") }
+            val cached = song.canvasUrl?.takeIf { it.contains(".m3u8") && !FailedClips.has(it) } // fork: not one that just failed to play
             if (cached != null) {
                 // Logged because a cache hit returns without touching the network: without this
                 // line a stale url looks identical to a fresh mismatch in the log.
@@ -335,6 +336,7 @@ internal class LyricsCanvasRepositoryImpl(
             Logger.d(AM_ARTWORK_TAG, "resolving $videoId — album=$albumName title=${song.title} artist=$artist")
 
             var searchFailed = false // fork
+            val title = CanvasMatch.withoutVideoTags(song.title) // fork
             try {
                 // Tier 1 — the album name, which is what AM indexes one animated artwork against.
                 // Only an exact answer is taken: see pickAlbumMatch for why a near-miss is worse
@@ -355,13 +357,13 @@ internal class LyricsCanvasRepositoryImpl(
                 // several albums a track can legitimately appear on.
                 val album =
                     byAlbum ?: simpMusicLyrics
-                        .searchAMSongsWithAlbums("${song.title} $artist".cleanForSearch(), limit = AM_SEARCH_LIMIT)
+                        .searchAMSongsWithAlbums("$title $artist".cleanForSearch(), limit = AM_SEARCH_LIMIT) // fork: title
                         .onFailure { Logger.e(AM_ARTWORK_TAG, "song search failed: ${it.message}") }
                         .onFailure { searchFailed = true } // fork
                         .getOrNull()
                         ?.filter { CanvasMatch.appleLength(song.durationSeconds * 1000L, it.durationInMillis) } // fork
                         ?.pickSongMatch(
-                            title = song.title,
+                            title = title, // fork
                             artist = artist,
                             durationSeconds = song.durationSeconds,
                             albumHint = albumName,

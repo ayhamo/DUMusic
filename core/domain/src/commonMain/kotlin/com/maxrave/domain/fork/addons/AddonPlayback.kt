@@ -42,7 +42,15 @@ data class PlayingQuality(
     val details: String?,
     /** False for songs addons don't touch, such as downloads and the user's own files. */
     val changeable: Boolean,
+    /** How far the copy is that will take over from YouTube; null when none is on its way, or it is heard. */
+    val coming: ComingCopy? = null,
 )
+
+/** [lossless]: false also while no copy is known yet. */
+data class ComingCopy(val step: Step, val lossless: Boolean) {
+    /** [READY]: it waits for the paused song to play. */
+    enum class Step { ASKING, GETTING, FITTING, SWITCHING, READY }
+}
 
 enum class QualityBadge { ATMOS, HI_RES, LOSSLESS, HIGH }
 

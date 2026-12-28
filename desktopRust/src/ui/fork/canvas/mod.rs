@@ -21,7 +21,10 @@ use crate::{
         Act,
         fork::canvas::{BestPart, MovingCover},
     },
-    models::{fork::canvas::Playing, player::Timeline},
+    models::{
+        fork::{canvas::Playing, own::is_own},
+        player::Timeline,
+    },
     t,
     theme::metrics::ARTWORK_RADIUS,
     ui::{
@@ -100,7 +103,8 @@ impl Known {
     fn is_ahead(&self, cx: &App) -> bool {
         let now = self.now.read(cx);
         let part = self.playing.part.as_ref();
-        part.is_some_and(|part| is_ahead(part.button_until_ms, now.timeline))
+        self.playing.best_parts // off, only the button goes
+            && part.is_some_and(|part| is_ahead(part.button_until_ms, now.timeline))
             && !now.player.is_live
             && !now.player.is_crossfading
     }
@@ -162,16 +166,16 @@ pub(in crate::ui) fn actions(menu: &mut SongMenu, cx: &App) {
     let Some(song) = state.player.video_id.clone() else {
         return;
     };
-    let playing = playing(cx);
-    if playing.has_sources && !state.player.is_video {
+    if state.player.is_video || is_own(&song) {
+        return;
+    }
+    if playing(cx).has_sources {
         let song = song.clone();
         menu.canvas = Some(Rc::new(move |_, cx| song_sheet::open(song.clone(), cx)));
     }
-    if playing.best_parts {
-        menu.best_part = Some(Rc::new(move |_, cx| {
-            best_part_sheet::open(song.clone(), cx)
-        }));
-    }
+    menu.best_part = Some(Rc::new(move |_, cx| {
+        best_part_sheet::open(song.clone(), cx)
+    }));
 }
 
 fn source_name(id: &str) -> &'static str {

@@ -18,6 +18,8 @@ data class AddonOptions(
     val slackSec: Double = 5.0,
     /** Take a Dolby Atmos mix first. Without a decoder for it nothing changes. */
     val atmos: Boolean = false,
+    /** With [atmos]: a mix was already found and waits for a stereo copy, so only stereo rows are opened. */
+    val atmosWaits: Boolean = false,
     val forDownload: Boolean = false,
     /** The bitrate YouTube plays now: a lossy copy must be well over it. */
     val youtubeKbps: Int? = null,

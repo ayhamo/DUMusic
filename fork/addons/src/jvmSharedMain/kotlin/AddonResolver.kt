@@ -86,7 +86,7 @@ class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, stor
     suspend fun open(addons: List<Addon>, song: Song, options: AddonOptions = AddonOptions()): AddonOutcome {
         if (refused.enough(song.id)) return AddonOutcome(null, emptyList(), limited = false)
         val lanes = lanes(addons, song, options)
-        val atmos = if (atmosWanted(options)) Race.first(lanes.map { lane -> suspend { lane.open(atmos = true) } }) else null
+        val atmos = if (atmosWanted(options) && !options.atmosWaits) Race.first(lanes.map { lane -> suspend { lane.open(atmos = true) } }) else null
         val copy = atmos ?: Race.first(lanes.map { lane -> suspend { lane.open(atmos = false) } })
         return AddonOutcome(copy, lanes.map { it.report() }, limited = copy == null && lanes.any { it.limited })
     }

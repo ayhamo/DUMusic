@@ -67,6 +67,7 @@ import com.maxrave.domain.fork.AiFailureNotice // fork
 import com.maxrave.domain.fork.AiTranslationFailure // fork
 import com.maxrave.domain.fork.StationTitles // fork
 import com.maxrave.domain.fork.freshForLink // fork
+import com.maxrave.domain.fork.shownState // fork
 import com.maxrave.simpmusic.fork.textFor // fork
 import com.maxrave.domain.fork.withStationTitle // fork
 import com.maxrave.domain.extension.decodeHtmlEntities
@@ -950,7 +951,7 @@ class SharedViewModel(
             val controllerJob =
                 launch {
                     Logger.w(tag, "ControllerJob is running")
-                    mediaPlayerHandler.controlState.collectLatest {
+                    mediaPlayerHandler.shownState.collectLatest { // fork
                         Logger.w(tag, "ControlState is $it")
                         _controllerState.value = it
                         // Propagate crossfade state to timeline so UI can react

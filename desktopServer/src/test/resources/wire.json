@@ -304,6 +304,25 @@
             ".albums.[].artwork"
         ]
     },
+    "AnalyseQueueDto": {
+        "sample": {
+            "on": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "AnalysisProgressDto": {
+        "sample": {
+            "stage": "WAITING",
+            "percent": 1,
+            "reason": "2026-12-25T10:00:00",
+            "ofNext": true
+        },
+        "optional": [],
+        "nullable": [
+            ".reason"
+        ]
+    },
     "AnalyticsSettingsDto": {
         "sample": {
             "dayRange": "2026-12-25T10:00:00",
@@ -791,6 +810,7 @@
         "sample": {
             "startMs": 1,
             "own": true,
+            "hasOther": true,
             "markAt": 1.5,
             "buttonUntilMs": 1
         },
@@ -1307,6 +1327,14 @@
         "optional": [],
         "nullable": []
     },
+    "ComingCopyDto": {
+        "sample": {
+            "step": "ASKING",
+            "lossless": true
+        },
+        "optional": [],
+        "nullable": []
+    },
     "CommentActionDto": {
         "sample": {
             "action": "2026-12-25T10:00:00"
@@ -1626,6 +1654,65 @@
         "optional": [],
         "nullable": []
     },
+    "DrawTransitionDto": {
+        "sample": {
+            "from": "2026-12-25T10:00:00",
+            "to": "2026-12-25T10:00:00",
+            "step": "START",
+            "curve": "2026-12-25T10:00:00",
+            "outgoing": true,
+            "index": 1,
+            "points": [
+                {
+                    "sec": 1.5,
+                    "height": 1.5
+                }
+            ],
+            "start": 1.5,
+            "length": 1.5
+        },
+        "optional": [],
+        "nullable": [
+            ".curve",
+            ".index",
+            ".points",
+            ".start",
+            ".length"
+        ]
+    },
+    "DrawnDto": {
+        "sample": {
+            "refused": "TOO_MANY_POINTS"
+        },
+        "optional": [],
+        "nullable": [
+            ".refused"
+        ]
+    },
+    "DrawnLineDto": {
+        "sample": {
+            "curve": "2026-12-25T10:00:00",
+            "lane": "2026-12-25T10:00:00",
+            "outgoing": true,
+            "points": [
+                {
+                    "sec": 1.5,
+                    "height": 1.5
+                }
+            ],
+            "byHand": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "DrawnPointDto": {
+        "sample": {
+            "sec": 1.5,
+            "height": 1.5
+        },
+        "optional": [],
+        "nullable": []
+    },
     "EndlessQueueDto": {
         "sample": {
             "enabled": true
@@ -1774,6 +1861,18 @@
         },
         "optional": [],
         "nullable": []
+    },
+    "ExportMixesDto": {
+        "sample": {
+            "path": "2026-12-25T10:00:00",
+            "from": "2026-12-25T10:00:00",
+            "to": "2026-12-25T10:00:00"
+        },
+        "optional": [],
+        "nullable": [
+            ".from",
+            ".to"
+        ]
     },
     "FollowDto": {
         "sample": {
@@ -2039,6 +2138,14 @@
                 }
             ],
             "coveragePercent": 1
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "HearTransitionDto": {
+        "sample": {
+            "from": "2026-12-25T10:00:00",
+            "to": "2026-12-25T10:00:00"
         },
         "optional": [],
         "nullable": []
@@ -3750,6 +3857,13 @@
             ".next"
         ]
     },
+    "MixDoneDto": {
+        "sample": {
+            "done": true
+        },
+        "optional": [],
+        "nullable": []
+    },
     "MixExportDto": {
         "sample": {
             "exported": true
@@ -3793,14 +3907,45 @@
     "MixQueueDto": {
         "sample": {
             "isOffered": true,
-            "canRestore": true
+            "canRestore": true,
+            "outlook": "NOTHING_PLAYS"
         },
         "optional": [],
         "nullable": []
     },
+    "MixShownDto": {
+        "sample": {
+            "on": true
+        },
+        "optional": [],
+        "nullable": []
+    },
+    "MixSongDto": {
+        "sample": {
+            "id": "2026-12-25T10:00:00",
+            "title": "2026-12-25T10:00:00",
+            "artists": "2026-12-25T10:00:00",
+            "artwork": "2026-12-25T10:00:00",
+            "bpm": 1.5,
+            "camelot": "2026-12-25T10:00:00",
+            "key": "2026-12-25T10:00:00",
+            "seconds": 1.5
+        },
+        "optional": [],
+        "nullable": [
+            ".artwork",
+            ".bpm",
+            ".camelot",
+            ".key",
+            ".seconds"
+        ]
+    },
     "MixSortedDto": {
         "sample": {
-            "sorted": true
+            "state": "SORTED",
+            "sorted": 1,
+            "checked": 1,
+            "onTheBeat": 1
         },
         "optional": [],
         "nullable": []
@@ -3808,12 +3953,31 @@
     "MixTransitionDto": {
         "sample": {
             "transition": {
-                "from": "2026-12-25T10:00:00",
-                "to": "2026-12-25T10:00:00",
-                "fromTitle": "2026-12-25T10:00:00",
-                "toTitle": "2026-12-25T10:00:00",
-                "isFirst": true,
+                "from": {
+                    "id": "2026-12-25T10:00:00",
+                    "title": "2026-12-25T10:00:00",
+                    "artists": "2026-12-25T10:00:00",
+                    "artwork": "2026-12-25T10:00:00",
+                    "bpm": 1.5,
+                    "camelot": "2026-12-25T10:00:00",
+                    "key": "2026-12-25T10:00:00",
+                    "seconds": 1.5
+                },
+                "to": {
+                    "id": "2026-12-25T10:00:00",
+                    "title": "2026-12-25T10:00:00",
+                    "artists": "2026-12-25T10:00:00",
+                    "artwork": "2026-12-25T10:00:00",
+                    "bpm": 1.5,
+                    "camelot": "2026-12-25T10:00:00",
+                    "key": "2026-12-25T10:00:00",
+                    "seconds": 1.5
+                },
+                "isHeard": true,
+                "steps": 1,
                 "isLast": true,
+                "isEdited": true,
+                "canUndo": true,
                 "picture": {
                     "kind": "2026-12-25T10:00:00",
                     "bars": 1,
@@ -3825,37 +3989,88 @@
                     "start": 1.5,
                     "end": 1.5,
                     "from": {
-                        "sound": [
+                        "low": [
                             1.5
                         ],
-                        "volume": [
+                        "mid": [
                             1.5
                         ],
-                        "bass": [
+                        "high": [
                             1.5
-                        ]
+                        ],
+                        "curves": [
+                            {
+                                "name": "2026-12-25T10:00:00",
+                                "heights": [
+                                    1.5
+                                ]
+                            }
+                        ],
+                        "rate": 1.5,
+                        "bar": 1,
+                        "firstBar": 1.5,
+                        "barSec": 1.5,
+                        "least": 1.5,
+                        "most": 1.5,
+                        "lateSec": 1.5
                     },
                     "to": {
-                        "sound": [
+                        "low": [
                             1.5
                         ],
-                        "volume": [
+                        "mid": [
                             1.5
                         ],
-                        "bass": [
+                        "high": [
                             1.5
-                        ]
+                        ],
+                        "curves": [
+                            {
+                                "name": "2026-12-25T10:00:00",
+                                "heights": [
+                                    1.5
+                                ]
+                            }
+                        ],
+                        "rate": 1.5,
+                        "bar": 1,
+                        "firstBar": 1.5,
+                        "barSec": 1.5,
+                        "least": 1.5,
+                        "most": 1.5,
+                        "lateSec": 1.5
                     },
-                    "barLines": [
+                    "beats": [
                         1.5
                     ],
-                    "notes": [
+                    "isPlaced": true,
+                    "unit": "2026-12-25T10:00:00",
+                    "lines": [
+                        {
+                            "curve": "2026-12-25T10:00:00",
+                            "lane": "2026-12-25T10:00:00",
+                            "outgoing": true,
+                            "points": [
+                                {
+                                    "sec": 1.5,
+                                    "height": 1.5
+                                }
+                            ],
+                            "byHand": true
+                        }
+                    ],
+                    "reason": "2026-12-25T10:00:00",
+                    "warnings": [
                         "2026-12-25T10:00:00"
                     ],
+                    "noLoop": "2026-12-25T10:00:00",
+                    "isPassed": true,
+                    "isAnalysed": true,
+                    "hasBuildUp": true,
+                    "heardFrom": 1.5,
                     "preset": "2026-12-25T10:00:00",
                     "length": 1,
                     "beatMatch": "2026-12-25T10:00:00",
-                    "isEdited": true,
                     "isLocked": true,
                     "shapes": [
                         {
@@ -3875,13 +4090,51 @@
                     "beatMatches": [
                         "2026-12-25T10:00:00"
                     ]
-                }
+                },
+                "fault": "2026-12-25T10:00:00",
+                "progress": {
+                    "stage": "WAITING",
+                    "percent": 1,
+                    "reason": "2026-12-25T10:00:00",
+                    "ofNext": true
+                },
+                "queue": {
+                    "state": "IDLE",
+                    "before": 1,
+                    "now": 1,
+                    "failed": 1,
+                    "tooLong": 1,
+                    "all": 1,
+                    "most": 1,
+                    "waiting": true
+                },
+                "unsaved": "UNREADABLE"
             }
         },
         "optional": [],
         "nullable": [
             ".transition",
-            ".transition.picture"
+            ".transition.from.artwork",
+            ".transition.from.bpm",
+            ".transition.from.camelot",
+            ".transition.from.key",
+            ".transition.from.seconds",
+            ".transition.to",
+            ".transition.to.artwork",
+            ".transition.to.bpm",
+            ".transition.to.camelot",
+            ".transition.to.key",
+            ".transition.to.seconds",
+            ".transition.picture",
+            ".transition.picture.from.bar",
+            ".transition.picture.to.bar",
+            ".transition.picture.reason",
+            ".transition.picture.noLoop",
+            ".transition.fault",
+            ".transition.progress",
+            ".transition.progress.reason",
+            ".transition.queue",
+            ".transition.unsaved"
         ]
     },
     "Mood": {
@@ -4205,10 +4458,9 @@
         "sample": {
             "from": "2026-12-25T10:00:00",
             "to": "2026-12-25T10:00:00",
-            "ahead": 1,
             "outgoing": true,
             "bySec": 1.5,
-            "exact": true
+            "step": "BEATS"
         },
         "optional": [],
         "nullable": []
@@ -5487,7 +5739,11 @@
                 "looking": true,
                 "fromAddon": true,
                 "details": "2026-12-25T10:00:00",
-                "changeable": true
+                "changeable": true,
+                "coming": {
+                    "step": "ASKING",
+                    "lossless": true
+                }
             }
         },
         "optional": [
@@ -5502,7 +5758,8 @@
             ".sampleRate",
             ".addon",
             ".addon.badge",
-            ".addon.details"
+            ".addon.details",
+            ".addon.coming"
         ]
     },
     "PlayingCanvasDto": {
@@ -5512,6 +5769,7 @@
             "part": {
                 "startMs": 1,
                 "own": true,
+                "hasOther": true,
                 "markAt": 1.5,
                 "buttonUntilMs": 1
             }
@@ -5529,12 +5787,17 @@
             "looking": true,
             "fromAddon": true,
             "details": "2026-12-25T10:00:00",
-            "changeable": true
+            "changeable": true,
+            "coming": {
+                "step": "ASKING",
+                "lossless": true
+            }
         },
         "optional": [],
         "nullable": [
             ".badge",
-            ".details"
+            ".details",
+            ".coming"
         ]
     },
     "PlaylistPageDto": {
@@ -5788,6 +6051,20 @@
             ".lyricsBackgroundPulse",
             ".relayCovers"
         ],
+        "nullable": []
+    },
+    "QueueAnalysisDto": {
+        "sample": {
+            "state": "IDLE",
+            "before": 1,
+            "now": 1,
+            "failed": 1,
+            "tooLong": 1,
+            "all": 1,
+            "most": 1,
+            "waiting": true
+        },
+        "optional": [],
         "nullable": []
     },
     "QueueDto": {
@@ -8582,29 +8859,75 @@
             ".tracks.[].views"
         ]
     },
-    "TransitionDeckDto": {
+    "TransitionCurveDto": {
         "sample": {
-            "sound": [
-                1.5
-            ],
-            "volume": [
-                1.5
-            ],
-            "bass": [
+            "name": "2026-12-25T10:00:00",
+            "heights": [
                 1.5
             ]
         },
         "optional": [],
         "nullable": []
     },
+    "TransitionDeckDto": {
+        "sample": {
+            "low": [
+                1.5
+            ],
+            "mid": [
+                1.5
+            ],
+            "high": [
+                1.5
+            ],
+            "curves": [
+                {
+                    "name": "2026-12-25T10:00:00",
+                    "heights": [
+                        1.5
+                    ]
+                }
+            ],
+            "rate": 1.5,
+            "bar": 1,
+            "firstBar": 1.5,
+            "barSec": 1.5,
+            "least": 1.5,
+            "most": 1.5,
+            "lateSec": 1.5
+        },
+        "optional": [],
+        "nullable": [
+            ".bar"
+        ]
+    },
     "TransitionDto": {
         "sample": {
-            "from": "2026-12-25T10:00:00",
-            "to": "2026-12-25T10:00:00",
-            "fromTitle": "2026-12-25T10:00:00",
-            "toTitle": "2026-12-25T10:00:00",
-            "isFirst": true,
+            "from": {
+                "id": "2026-12-25T10:00:00",
+                "title": "2026-12-25T10:00:00",
+                "artists": "2026-12-25T10:00:00",
+                "artwork": "2026-12-25T10:00:00",
+                "bpm": 1.5,
+                "camelot": "2026-12-25T10:00:00",
+                "key": "2026-12-25T10:00:00",
+                "seconds": 1.5
+            },
+            "to": {
+                "id": "2026-12-25T10:00:00",
+                "title": "2026-12-25T10:00:00",
+                "artists": "2026-12-25T10:00:00",
+                "artwork": "2026-12-25T10:00:00",
+                "bpm": 1.5,
+                "camelot": "2026-12-25T10:00:00",
+                "key": "2026-12-25T10:00:00",
+                "seconds": 1.5
+            },
+            "isHeard": true,
+            "steps": 1,
             "isLast": true,
+            "isEdited": true,
+            "canUndo": true,
             "picture": {
                 "kind": "2026-12-25T10:00:00",
                 "bars": 1,
@@ -8616,37 +8939,88 @@
                 "start": 1.5,
                 "end": 1.5,
                 "from": {
-                    "sound": [
+                    "low": [
                         1.5
                     ],
-                    "volume": [
+                    "mid": [
                         1.5
                     ],
-                    "bass": [
+                    "high": [
                         1.5
-                    ]
+                    ],
+                    "curves": [
+                        {
+                            "name": "2026-12-25T10:00:00",
+                            "heights": [
+                                1.5
+                            ]
+                        }
+                    ],
+                    "rate": 1.5,
+                    "bar": 1,
+                    "firstBar": 1.5,
+                    "barSec": 1.5,
+                    "least": 1.5,
+                    "most": 1.5,
+                    "lateSec": 1.5
                 },
                 "to": {
-                    "sound": [
+                    "low": [
                         1.5
                     ],
-                    "volume": [
+                    "mid": [
                         1.5
                     ],
-                    "bass": [
+                    "high": [
                         1.5
-                    ]
+                    ],
+                    "curves": [
+                        {
+                            "name": "2026-12-25T10:00:00",
+                            "heights": [
+                                1.5
+                            ]
+                        }
+                    ],
+                    "rate": 1.5,
+                    "bar": 1,
+                    "firstBar": 1.5,
+                    "barSec": 1.5,
+                    "least": 1.5,
+                    "most": 1.5,
+                    "lateSec": 1.5
                 },
-                "barLines": [
+                "beats": [
                     1.5
                 ],
-                "notes": [
+                "isPlaced": true,
+                "unit": "2026-12-25T10:00:00",
+                "lines": [
+                    {
+                        "curve": "2026-12-25T10:00:00",
+                        "lane": "2026-12-25T10:00:00",
+                        "outgoing": true,
+                        "points": [
+                            {
+                                "sec": 1.5,
+                                "height": 1.5
+                            }
+                        ],
+                        "byHand": true
+                    }
+                ],
+                "reason": "2026-12-25T10:00:00",
+                "warnings": [
                     "2026-12-25T10:00:00"
                 ],
+                "noLoop": "2026-12-25T10:00:00",
+                "isPassed": true,
+                "isAnalysed": true,
+                "hasBuildUp": true,
+                "heardFrom": 1.5,
                 "preset": "2026-12-25T10:00:00",
                 "length": 1,
                 "beatMatch": "2026-12-25T10:00:00",
-                "isEdited": true,
                 "isLocked": true,
                 "shapes": [
                     {
@@ -8666,19 +9040,59 @@
                 "beatMatches": [
                     "2026-12-25T10:00:00"
                 ]
-            }
+            },
+            "fault": "2026-12-25T10:00:00",
+            "progress": {
+                "stage": "WAITING",
+                "percent": 1,
+                "reason": "2026-12-25T10:00:00",
+                "ofNext": true
+            },
+            "queue": {
+                "state": "IDLE",
+                "before": 1,
+                "now": 1,
+                "failed": 1,
+                "tooLong": 1,
+                "all": 1,
+                "most": 1,
+                "waiting": true
+            },
+            "unsaved": "UNREADABLE"
         },
         "optional": [],
         "nullable": [
-            ".picture"
+            ".from.artwork",
+            ".from.bpm",
+            ".from.camelot",
+            ".from.key",
+            ".from.seconds",
+            ".to",
+            ".to.artwork",
+            ".to.bpm",
+            ".to.camelot",
+            ".to.key",
+            ".to.seconds",
+            ".picture",
+            ".picture.from.bar",
+            ".picture.to.bar",
+            ".picture.reason",
+            ".picture.noLoop",
+            ".fault",
+            ".progress",
+            ".progress.reason",
+            ".queue",
+            ".unsaved"
         ]
     },
     "TransitionMovedDto": {
         "sample": {
-            "moved": true
+            "held": "PLAYED_ALREADY"
         },
         "optional": [],
-        "nullable": []
+        "nullable": [
+            ".held"
+        ]
     },
     "TransitionPictureDto": {
         "sample": {
@@ -8692,37 +9106,88 @@
             "start": 1.5,
             "end": 1.5,
             "from": {
-                "sound": [
+                "low": [
                     1.5
                 ],
-                "volume": [
+                "mid": [
                     1.5
                 ],
-                "bass": [
+                "high": [
                     1.5
-                ]
+                ],
+                "curves": [
+                    {
+                        "name": "2026-12-25T10:00:00",
+                        "heights": [
+                            1.5
+                        ]
+                    }
+                ],
+                "rate": 1.5,
+                "bar": 1,
+                "firstBar": 1.5,
+                "barSec": 1.5,
+                "least": 1.5,
+                "most": 1.5,
+                "lateSec": 1.5
             },
             "to": {
-                "sound": [
+                "low": [
                     1.5
                 ],
-                "volume": [
+                "mid": [
                     1.5
                 ],
-                "bass": [
+                "high": [
                     1.5
-                ]
+                ],
+                "curves": [
+                    {
+                        "name": "2026-12-25T10:00:00",
+                        "heights": [
+                            1.5
+                        ]
+                    }
+                ],
+                "rate": 1.5,
+                "bar": 1,
+                "firstBar": 1.5,
+                "barSec": 1.5,
+                "least": 1.5,
+                "most": 1.5,
+                "lateSec": 1.5
             },
-            "barLines": [
+            "beats": [
                 1.5
             ],
-            "notes": [
+            "isPlaced": true,
+            "unit": "2026-12-25T10:00:00",
+            "lines": [
+                {
+                    "curve": "2026-12-25T10:00:00",
+                    "lane": "2026-12-25T10:00:00",
+                    "outgoing": true,
+                    "points": [
+                        {
+                            "sec": 1.5,
+                            "height": 1.5
+                        }
+                    ],
+                    "byHand": true
+                }
+            ],
+            "reason": "2026-12-25T10:00:00",
+            "warnings": [
                 "2026-12-25T10:00:00"
             ],
+            "noLoop": "2026-12-25T10:00:00",
+            "isPassed": true,
+            "isAnalysed": true,
+            "hasBuildUp": true,
+            "heardFrom": 1.5,
             "preset": "2026-12-25T10:00:00",
             "length": 1,
             "beatMatch": "2026-12-25T10:00:00",
-            "isEdited": true,
             "isLocked": true,
             "shapes": [
                 {
@@ -8744,7 +9209,12 @@
             ]
         },
         "optional": [],
-        "nullable": []
+        "nullable": [
+            ".from.bar",
+            ".to.bar",
+            ".reason",
+            ".noLoop"
+        ]
     },
     "TransitionPreviewDto": {
         "sample": {

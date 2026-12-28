@@ -105,6 +105,24 @@ pub struct PlayingQuality {
     pub details: Option<String>,
     /// The add-ons can be asked for this song at all.
     pub changeable: bool,
+    /// A copy that is on its way, or waits for its turn.
+    pub coming: Option<Coming>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CopyStep {
+    Asking,
+    Getting,
+    Fitting,
+    Switching,
+    Ready,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub struct Coming {
+    pub step: CopyStep,
+    pub lossless: bool,
 }
 
 impl PlayingQuality {
@@ -208,6 +226,7 @@ mod tests {
             from_addon,
             details: details.map(str::to_owned),
             changeable: true,
+            coming: None,
         }
     }
 

@@ -7,6 +7,8 @@
  */
 package org.simpmusic.fork.addonplay.play
 
+import com.maxrave.domain.fork.addons.ComingCopy
+import com.maxrave.domain.fork.addons.ComingCopy.Step
 import com.maxrave.domain.fork.addons.PlayingQuality
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
@@ -52,6 +54,9 @@ internal class AddonFollower(
 
         @Volatile var job: Job? = null
 
+        /** What the running search does. */
+        @Volatile var coming: ComingCopy? = null
+
         @Volatile var tryAt = 0L
 
         @Volatile var searched = false
@@ -77,6 +82,9 @@ internal class AddonFollower(
     @Volatile var shownTrack: Track? = null
         private set
     private val _quality = MutableStateFlow<PlayingQuality?>(null)
+
+    /** How much of [shownTrack] was left when the player last spoke of it. */
+    private var leftSec = 0.0
 
     /** Null while no addon is on. */
     val quality: StateFlow<PlayingQuality?> = _quality.asStateFlow()
@@ -121,7 +129,9 @@ internal class AddonFollower(
     suspend fun renew(ready: ReadyCopy): Boolean {
         val addon = book.active.value.find { it.addon.id == ready.copy.addonId }?.addon ?: return false
         resolver.forgetLinks(ready.song)
-        val copy = resolver.open(listOf(addon), ready.song, options(ready.format.atmos, null)).copy ?: return false
+        val atmos = ready.format.atmos
+        val options = options(atmos || book.atmos.value, null).copy(atmosWaits = !atmos)
+        val copy = resolver.open(listOf(addon), ready.song, options).copy ?: return false
         if (copy.rowId != ready.copy.rowId || copy.transport != ready.copy.transport) return false
         ready.copy = copy
         return true
@@ -151,7 +161,11 @@ internal class AddonFollower(
         // Nothing to say while songs change over; what was said names its song.
         if (now != null) {
             shownTrack = now.track
+            leftSec = now.leftSec
             _quality.value = shown(now)
+        } else {
+            // The PC's player says nothing of a song that is paused; its copy may be ready meanwhile.
+            _quality.value?.let { said -> _quality.value = said.copy(coming = coming(said.videoId, said.addonId != null, playing = false, leftSec)) }
         }
     }
 
@@ -163,8 +177,7 @@ internal class AddonFollower(
             return
         }
         if (now.stalled) return
-        val left = now.durationSec - now.positionSec
-        if (!now.track.usable || now.positionSec < SETTLE_SEC || left < WORTH_SEC) return
+        if (!now.track.usable || now.positionSec < SETTLE_SEC || now.leftSec < WORTH_SEC) return
         val choice = book.choice(song.id)
         if (choice == AddonBook.YOUTUBE) {
             if (now.source != null && player.swap(song.id, null) == Swap.FAILED) player.reload()
@@ -178,6 +191,8 @@ internal class AddonFollower(
             return
         }
         val work = work(song.id)
+        // Read before the copy: a search that ends in between has left one, and must not begin again.
+        val busy = work.busy
         val ready = work.ready?.takeIf(::isAllowed)
         val asked = asked(addons, choice)
         // The lyrics came after the search and told the ISRC: the kept answers are matched once more.
@@ -188,8 +203,12 @@ internal class AddonFollower(
         when {
             // The very file that plays was found again.
             ready != null && source != null && ready !== source && ready.copy.isSameFile(source.copy) -> work.ready = source
-            ready != null && ready !== source -> take(work, ready)
-            work.busy || now() < work.tryAt -> Unit
+            ready != null && ready !== source -> {
+                shownTrack = now.track
+                _quality.value = shown(now) // taking over takes a while
+                take(work, ready)
+            }
+            busy || now() < work.tryAt -> Unit
             work.wanted -> {
                 work.wanted = false
                 look(work, now.track, asked, Quality.LOSSY)
@@ -246,8 +265,14 @@ internal class AddonFollower(
                 // Also for a search that fails: it may have cost one of the addon's requests.
                 work.tryAt = now() + MISS_MS
                 val song = track.song.withIsrc()
-                val found = finder.find(asked, song, options)
-                work.tryAt = now() + if (found.limited) LIMITED_MS else MISS_MS
+                val found = finder.find(asked, song, options) { work.coming = it }
+                work.tryAt = when {
+                    found.ready != null -> 0 // the look for something better may follow at once
+                    found.limited -> now() + LIMITED_MS
+                    else -> now() + MISS_MS
+                }
+                // A request limit was in its way, so that look is still to come.
+                if (found.limited && minRank > Quality.LOSSY) work.lookedHigher = false
                 work.missedWithoutIsrc = found.ready == null && !found.limited && song.isrc == null
                 if (found.ready != null) {
                     work.ready = found.ready
@@ -272,8 +297,18 @@ internal class AddonFollower(
             addonName = source?.copy?.addonName,
             details = source?.format?.summary,
             changeable = now.track.usable,
+            coming = if (now.track.usable) coming(now.track.song.id, source != null, now.playing, now.leftSec) else null,
         )
     }
+
+    private fun coming(videoId: String, isHeard: Boolean, playing: Boolean, leftSec: Double): ComingCopy? {
+        if (leftSec < WORTH_SEC) return null // it won't take over any more
+        val work = known(videoId)?.takeUnless { isHeard } ?: return null
+        val ready = work.ready?.takeIf(::isAllowed)
+        return if (ready != null) ComingCopy(if (playing) Step.SWITCHING else Step.READY, ready.format.isLossless()) else work.coming?.takeIf { work.busy }
+    }
+
+    private val Now.leftSec get() = durationSec - positionSec
 
     private fun known(videoId: String): Work? = synchronized(works) { works[videoId] }
 

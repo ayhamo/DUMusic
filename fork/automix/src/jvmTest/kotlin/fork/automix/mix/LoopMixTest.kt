@@ -69,6 +69,18 @@ class LoopMixTest {
         }
     }
 
+    /** The apps stop showing the mix where its window ends: the outgoing song ends there too, and the hand-over is still to come. */
+    @Test
+    fun theMixIsOverWhereItsWindowEnds() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 44_100, 1, 0.37)
+        for (t in listOf(plan(a, b), ForkV2Automix.planBlend("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0, null))) {
+            assertEquals(t.mix.out.stopAt, t.overAt, 0.21, t.plan.style)
+            assertTrue(t.enterAt < t.overAt, t.plan.style)
+            assertTrue(t.overAt < t.mix.`in`.knotT.last() + 0.1, t.plan.style)
+        }
+    }
+
     private class Run(val out: FloatArray, val mixer: OnePlayerMixer, val incoming: IncomingSong)
 
     private fun run(a: ClickSong, b: ClickSong, plan: ForkV2Transition): Run {

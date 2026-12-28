@@ -14,6 +14,7 @@ use crate::{
         button::{Button, ButtonKind, Clickable},
         icon_button::IconButton,
         progress::Progress,
+        slider::Slider,
         take_click,
         text::Text,
     },
@@ -23,6 +24,7 @@ use crate::{
     theme::{Theme, typography::Role},
 };
 use gpui_kit::{base::LayoutDirection, prelude::*, *};
+use std::rc::Rc;
 
 const DOT: f32 = 6.;
 
@@ -278,6 +280,34 @@ impl RenderOnce for StartRow {
                     .kind(ButtonKind::Text)
                     .on_click(move |_, window, cx| now(window, cx)),
             )
+    }
+}
+
+/// A bar over the whole song to pick where the best part starts.
+#[derive(IntoElement)]
+pub struct StartBar {
+    pub start_ms: i64,
+    pub length_ms: i64,
+    pub width: f32,
+    pub pick: Rc<dyn Fn(i64, &mut Window, &mut App)>,
+}
+
+impl RenderOnce for StartBar {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let (length, pick) = (self.length_ms, self.pick);
+        let at = if length > 0 {
+            self.start_ms as f32 / length as f32
+        } else {
+            0.
+        };
+        div().w_full().px(px(20.)).pb(px(8.)).child(
+            Slider::new("best-part-bar", t!(your_best_part), at)
+                .length(self.width - 40.)
+                .disabled(length <= 0)
+                .on_change(move |part, window, cx| {
+                    pick((f64::from(part) * length as f64) as i64, window, cx)
+                }),
+        )
     }
 }
 

@@ -76,6 +76,7 @@ class OnePlayerMixer(
     val settledFrame = clock(mix.`in`.knotT.last() + 0.1)
 
     private val outgoing = PcmWindow(((SongParts.KEPT_SEC + 0.5 + mix.out.loopB - mix.out.loopA + (mix.out.jumps.maxOfOrNull { it.loop } ?: 0.0)) * rate).toInt())
+    @Volatile
     private var listening = false
     private var outgoingOver = false
     private val outDeck = TempoDeck(with(outgoing, true), mix.out, rate, pace, jumpsHeld = others.any { it.part.outgoing })
@@ -87,7 +88,7 @@ class OnePlayerMixer(
     private val frame = ForkV2Transition.Frame()
     private val late = mix.`in`.startAt > mix.t0
 
-    /** Frames in a [render] block: about 20 ms, which is also what the limiter sees ahead. */
+    /** Frames in a [render] block: about 20 ms. */
     val blockFrames = max(1, rate / 50 / CONTROL) * CONTROL
 
     private val a = FloatArray(CONTROL * 2)
@@ -96,6 +97,15 @@ class OnePlayerMixer(
     private var gainIn = 0f
     private var noiseOut = 0f
     private var noiseIn = 0f
+
+    /** The block [render] writes, and after it the one made ahead: the limiter must see a peak before it comes. */
+    private val blocks = FloatArray(blockFrames * 2 * 2)
+    private val coming = FloatArray(blockFrames * 2)
+    private var made = startFrame
+
+    /** Whether two sounds add up in the block [render] writes, and in the one after it. */
+    private var sums = false
+    private var sumsNext = false
 
     /** The next frame [render] writes. */
     @Volatile
@@ -140,6 +150,9 @@ class OnePlayerMixer(
     /** Whether the whole mix can be played from what is decoded. */
     val ready: Boolean get() = (incoming.decodedTo >= incomingUntil || (incoming.complete && incoming.decodedTo >= transition.incomingLast)) && others.all { it.ready }
 
+    /** Whether it has heard nothing yet, and can still be played from the start. */
+    val fresh: Boolean get() = !listening
+
     /** The outgoing song's own [frames] stereo frames from its frame [at]; they must follow each other. */
     fun listen(at: Long, samples: FloatArray, from: Int, frames: Int) {
         if (!listening) {
@@ -151,7 +164,7 @@ class OnePlayerMixer(
 
     /** Whether [render] needs more of the outgoing song first. */
     fun wantsOutgoing(): Boolean =
-        !outgoingOver && position < outgoingEnd && outgoing.end < outDeck.needs(position - origin + blockFrames)
+        !outgoingOver && made < outgoingEnd && outgoing.end < outDeck.needs(position - origin + 2 * blockFrames)
 
     /** The outgoing song has no more samples: what is missing is silence. */
     fun endOutgoing() {
@@ -165,23 +178,44 @@ class OnePlayerMixer(
 
     /** The next [blockFrames] stereo frames into [out]. */
     fun render(out: FloatArray) {
-        out.fill(0f, 0, blockFrames * 2)
+        val size = blockFrames * 2
+        while (made < position + 2 * blockFrames) {
+            blocks.copyInto(blocks, 0, size, 2 * size)
+            sums = sumsNext
+            make()
+        }
+        // the block before a sum counts as well: the gain falls before the peak, so up to a block of one song alone is limited
+        val active =
+            when {
+                sumsNext -> 2 * blockFrames
+                sums -> blockFrames
+                else -> 0
+            }
+        limiter.process(blocks, size, 2, rate, active, ahead = blockFrames)
+        blocks.copyInto(out, 0, 0, size)
+        fadeOut(out)
+        position += blockFrames
+    }
+
+    /** The block at [made], into the second half of [blocks]. */
+    private fun make() {
+        val out = coming
+        out.fill(0f)
         fx.begin(blockFrames, 2, rate)
         val noiseOutWas = noiseOut
         val noiseInWas = noiseIn
         var n = 0
         while (n < blockFrames) {
-            control(position + n, n, out)
+            control(made + n, n, out)
             n += CONTROL
         }
         if (transition.effects || fx.ringing) fx.render(out, blockFrames, noiseOutWas, noiseOut, noiseInWas, noiseIn)
-        val summing = position + blockFrames > blendStart && (position < blendEnd || fx.ringing)
-        limiter.process(out, blockFrames * 2, 2, rate, active = if (summing) blockFrames else 0)
-        fadeOut(out)
-        position += blockFrames
-        if (settled == null && position > settledFrame) {
+        out.copyInto(blocks, blockFrames * 2)
+        sumsNext = made + blockFrames > blendStart && (made < blendEnd || fx.ringing)
+        made += blockFrames
+        if (settled == null && made > settledFrame) {
             // a stretched song wavers by some ms around its plan, so the plan says where it is
-            settled = Settled(position, if (incomingStep == 1.0) inDeck.next.toDouble() else inDeck.wanted((position - origin).toDouble()))
+            settled = Settled(made, if (incomingStep == 1.0) inDeck.next.toDouble() else inDeck.wanted((made - origin).toDouble()))
         }
     }
 

@@ -23,8 +23,7 @@ class LrcTest {
         val lyrics = assertNotNull(parseLyrics("[ar:Someone]\n[la:en]\n[00:12.5]one\n[01:02.03] two\n[01:05.004]\n"))
         assertTrue(lyrics.synced)
         assertEquals("en", lyrics.language)
-        assertEquals(listOf(12_500L, 62_030L, 65_004L), lyrics.lines.map { it.startMs })
-        assertEquals(LyricsLine(12_500, "one", 62_030), lyrics.lines.first())
+        assertEquals(listOf(LyricsLine(12_500, "one", 62_030), LyricsLine(62_030, "two", 65_004)), lyrics.lines)
     }
 
     @Test
@@ -72,5 +71,28 @@ class LrcTest {
         assertEquals(listOf("Hello world", "Bye"), lines.map { it.text })
         assertEquals(listOf(LyricsWord(1_000, 1_500, "Hello "), LyricsWord(1_500, 3_000, "world")), lines.first().words)
         assertEquals(listOf(LyricsWord(3_000, 4_000, "Bye")), lines.last().words)
+        val early = parseLyrics("[00:05.75]Come <00:05.50>back<00:06.20>")!!.lines.single()
+        assertEquals(5_750, early.startMs)
+        assertEquals(listOf(LyricsWord(5_500, 5_500, "Come "), LyricsWord(5_500, 6_200, "back")), early.words)
+    }
+
+    @Test
+    fun `a background voice comes without its brackets`() {
+        val line = parseLyrics("[00:01.00]v2: <00:01.00>Stay<00:02.00> [bg:oh <00:01.50>yeah<00:02.50>]\n[00:04.00]x")!!.lines.first()
+        assertEquals("Stay oh yeah", line.text)
+        assertEquals("v2", line.singer)
+        assertEquals(
+            listOf(LyricsWord(1_000, 2_000, "Stay"), LyricsWord(1_000, 1_500, " oh ", true), LyricsWord(1_500, 2_500, "yeah", true)),
+            line.words,
+        )
+        assertEquals(LyricsLine(1_000, "Stay (oh)"), parseLyrics("[00:01.00]Stay [bg:(oh)]")!!.lines.single())
+    }
+
+    @Test
+    fun `lines of notes are left out, and the line before ends where they begin`() {
+        val lines = parseLyrics("[00:04.00]hey\n[00:07.00]♪\n[00:15.00]♪ you ♪\n[00:18.00]\uD83C\uDFB5")!!.lines
+        assertEquals(listOf(LyricsLine(4_000, "hey", 7_000), LyricsLine(15_000, "♪ you ♪", 18_000)), lines)
+        assertNull(parseLyrics("[00:02.00]♫\n[00:05.00]♪ ♪"))
+        assertNull(parseLyrics("♪"))
     }
 }

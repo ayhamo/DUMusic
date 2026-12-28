@@ -20,7 +20,6 @@
 package com.maxrave.simpmusic.ui.screen.home
 
 import com.maxrave.simpmusic.fork.SHOWS_SIMPMUSIC_MESSAGES // fork
-import com.maxrave.simpmusic.fork.own.OwnMusicSettings // fork
 import com.maxrave.simpmusic.ui.tips.FeatureTip
 import simpmusic.composeapp.generated.resources.android_auto_summary_none
 import simpmusic.composeapp.generated.resources.android_auto
@@ -144,10 +143,9 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
 import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
-import com.maxrave.domain.fork.ForkPrefs // fork
 import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.simpmusic.fork.ForkSwitchItem // fork
 import com.maxrave.simpmusic.fork.ForkUpdateItems // fork
+import com.maxrave.simpmusic.fork.forkSettings // fork
 import com.maxrave.simpmusic.fork.OFFERS_SIMPMUSIC_RELEASES // fork
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
 import com.maxrave.domain.repository.ImportProgress
@@ -172,9 +170,6 @@ import com.maxrave.simpmusic.extension.displayString
 import com.maxrave.simpmusic.extension.isTwoLetterCode
 import com.maxrave.simpmusic.extension.isValidProxyHost
 import com.maxrave.simpmusic.extension.titleMarquee
-import com.maxrave.simpmusic.fork.spotify.SpotifySettingsGroup // fork
-import com.maxrave.simpmusic.fork.addons.AddonsSettingsGroup // fork
-import com.maxrave.simpmusic.fork.canvas.CanvasSettingsGroup // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.AmbientThemeGlow
@@ -190,7 +185,6 @@ import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingGroupShape
 import com.maxrave.simpmusic.ui.component.settingGroupBackground
-import com.maxrave.simpmusic.ui.component.MixFilesSettings // fork
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
@@ -373,10 +367,6 @@ import simpmusic.composeapp.generated.resources.content
 import simpmusic.composeapp.generated.resources.content_country
 import simpmusic.composeapp.generated.resources.contributor_email
 import simpmusic.composeapp.generated.resources.contributor_name
-import simpmusic.composeapp.generated.resources.automix_apple_beats // fork
-import simpmusic.composeapp.generated.resources.automix_apple_beats_description // fork
-import simpmusic.composeapp.generated.resources.automix_v2 // fork
-import simpmusic.composeapp.generated.resources.automix_v2_description // fork
 import simpmusic.composeapp.generated.resources.crossfade
 import simpmusic.composeapp.generated.resources.crossfade_auto
 import simpmusic.composeapp.generated.resources.crossfade_description
@@ -487,8 +477,6 @@ import simpmusic.composeapp.generated.resources.lyrics_background_pulse
 import simpmusic.composeapp.generated.resources.lyrics_background_pulse_description
 import simpmusic.composeapp.generated.resources.lyrics_background_pulse_needs_animated
 import simpmusic.composeapp.generated.resources.lyrics_style
-import simpmusic.composeapp.generated.resources.lyrics_duet_sides // fork
-import simpmusic.composeapp.generated.resources.lyrics_duet_sides_description // fork
 import simpmusic.composeapp.generated.resources.lyrics_offset
 import simpmusic.composeapp.generated.resources.lyrics_offset_invalid
 import simpmusic.composeapp.generated.resources.lyrics_offset_message
@@ -516,10 +504,6 @@ import simpmusic.composeapp.generated.resources.maxrave_dev
 import simpmusic.composeapp.generated.resources.monthly
 import simpmusic.composeapp.generated.resources.never
 import simpmusic.composeapp.generated.resources.no_account
-import simpmusic.composeapp.generated.resources.fork_crossfade_on_skip // fork
-import simpmusic.composeapp.generated.resources.fork_crossfade_on_skip_description // fork
-import simpmusic.composeapp.generated.resources.fork_surround // fork
-import simpmusic.composeapp.generated.resources.fork_surround_description // fork
 import simpmusic.composeapp.generated.resources.normalize_volume
 import simpmusic.composeapp.generated.resources.not_available_while_casting
 import simpmusic.composeapp.generated.resources.now_playing_style
@@ -748,9 +732,6 @@ fun SettingScreen(
     val youtubeSubtitleLanguage by viewModel.youtubeSubtitleLanguage.collectAsStateWithLifecycle()
     val youtubeTranscriptForVideos by viewModel.youtubeTranscriptForVideos.collectAsStateWithLifecycle()
     val youtubeAutoCaptions by viewModel.youtubeAutoCaptions.collectAsStateWithLifecycle()
-    val duetSides by viewModel.duetSides.collectAsStateWithLifecycle() // fork
-    val automixV2 by viewModel.automixV2.collectAsStateWithLifecycle() // fork
-    val automixAppleBeats by viewModel.automixAppleBeats.collectAsStateWithLifecycle() // fork
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val spotifyLoggedIn by viewModel.spotifyLogIn.collectAsStateWithLifecycle()
     val spotifyLyrics by viewModel.spotifyLyrics.collectAsStateWithLifecycle()
@@ -1353,6 +1334,14 @@ fun SettingScreen(
                     }
                 }
             }
+            // fork: all our groups together, after User interface
+            forkSettings(
+                viewModel = viewModel,
+                navController = navController,
+                casting = castState.isRemote,
+                searching = searchText.isNotEmpty(),
+            )
+            // end fork
             item(key = "content") {
                 SettingGroup(title = stringResource(Res.string.content)) {
                     SettingItem(
@@ -1792,24 +1781,6 @@ fun SettingScreen(
                     }
                 }
             }
-            // fork
-            if (getPlatform() == Platform.Desktop) {
-                item(key = "audio") {
-                    SettingGroup(title = stringResource(Res.string.audio)) {
-                        SettingItem(
-                            title = stringResource(Res.string.normalize_volume),
-                            subtitle = stringResource(Res.string.balance_media_loudness),
-                            switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
-                        )
-                        ForkSwitchItem(
-                            key = ForkPrefs.SURROUND_PASSTHROUGH,
-                            title = stringResource(Res.string.fork_surround),
-                            subtitle = stringResource(Res.string.fork_surround_description),
-                        )
-                    }
-                }
-            }
-            // end fork
             if (getPlatform() == Platform.Android) {
                 item(key = "audio") {
                     SettingGroup(title = stringResource(Res.string.audio)) {
@@ -2113,25 +2084,6 @@ fun SettingScreen(
                                     )
                                 },
                             )
-                            if (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO && getPlatform() != Platform.iOS) { // fork
-                                SettingItem(
-                                    title = stringResource(Res.string.automix_v2),
-                                    subtitle = stringResource(Res.string.automix_v2_description),
-                                    smallSubtitle = true,
-                                    switch = (automixV2 to { viewModel.setAutomixV2(it) }),
-                                    isEnable = !castState.isRemote,
-                                )
-                                if (automixV2) {
-                                    SettingItem(
-                                        title = stringResource(Res.string.automix_apple_beats),
-                                        subtitle = stringResource(Res.string.automix_apple_beats_description),
-                                        smallSubtitle = true,
-                                        switch = (automixAppleBeats to { viewModel.setAutomixAppleBeats(it) }),
-                                        isEnable = !castState.isRemote,
-                                    )
-                                    MixFilesSettings()
-                                }
-                            } // fork
     //                        if (getPlatform() == Platform.Android) {
                             SettingItem(
                                 title = stringResource(Res.string.crossfade_dj_mode),
@@ -2157,21 +2109,6 @@ fun SettingScreen(
                                 switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
                                 isEnable = !castState.isRemote,
                             )
-                            // fork: iOS has its own player, without this
-                            if (getPlatform() != Platform.iOS) {
-                                ForkSwitchItem(
-                                    key = ForkPrefs.CROSSFADE_ON_SKIP,
-                                    title = stringResource(Res.string.fork_crossfade_on_skip),
-                                    subtitle =
-                                        if (castState.isRemote) {
-                                            stringResource(Res.string.not_available_while_casting)
-                                        } else {
-                                            stringResource(Res.string.fork_crossfade_on_skip_description)
-                                        },
-                                    enabled = !castState.isRemote,
-                                )
-                            }
-                            // end fork
     //                        }
                         }
                     }
@@ -2217,13 +2154,6 @@ fun SettingScreen(
                         subtitle = lyricsSources.summary(spotifyLoggedIn),
                         onClick = { showLyricsSources = true },
                     )
-                    // fork
-                    SettingItem(
-                        title = stringResource(Res.string.lyrics_duet_sides),
-                        subtitle = stringResource(Res.string.lyrics_duet_sides_description),
-                        switch = (duetSides to { viewModel.setDuetSides(it) }),
-                    )
-
                     SettingItem(
                         title = stringResource(Res.string.lyrics_offset),
                         subtitle =
@@ -2592,15 +2522,6 @@ fun SettingScreen(
                     )
                 }
             }
-            item(key = "addons") { AddonsSettingsGroup() } // fork
-            // fork
-            item(key = "own_music") { OwnMusicSettings() } // fork
-            // fork
-            item(key = "canvas") {
-                CanvasSettingsGroup(onAlert = viewModel::setAlertData, onConfirm = viewModel::setBasicAlertData)
-            }
-            // fork
-            item(key = "spotify_library") { SpotifySettingsGroup(navController) }
             item(key = "discord") {
                 SettingGroup(title = stringResource(Res.string.discord_integration)) {
                     SettingItem(

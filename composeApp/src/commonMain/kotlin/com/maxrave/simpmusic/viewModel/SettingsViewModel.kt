@@ -28,6 +28,9 @@ import com.maxrave.common.Config
 import com.maxrave.common.QUALITY
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.VIDEO_QUALITY
+import com.maxrave.domain.fork.automixOn // fork
+import com.maxrave.domain.fork.rememberCrossfade // fork
+import com.maxrave.domain.fork.setAutomixOn // fork
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.EqualizerPresetEntity
 import com.maxrave.domain.data.entities.GoogleAccountEntity
@@ -281,7 +284,7 @@ class SettingsViewModel(
     val youtubeAutoCaptions: StateFlow<Boolean> = _youtubeAutoCaptions
     private val _duetSides = MutableStateFlow(true) // fork
     val duetSides: StateFlow<Boolean> = _duetSides // fork
-    val automixV2 = dataStoreManager.automixV2.stateIn(viewModelScope, SharingStarted.Eagerly, false) // fork
+    val automixOn = dataStoreManager.automixOn.stateIn(viewModelScope, SharingStarted.Eagerly, false) // fork
     val automixAppleBeats = dataStoreManager.automixAppleBeats.stateIn(viewModelScope, SharingStarted.Eagerly, false) // fork
     private val _lyricsOffsetMs = MutableStateFlow<Int>(0)
     val lyricsOffsetMs: StateFlow<Int> = _lyricsOffsetMs
@@ -664,6 +667,7 @@ class SettingsViewModel(
 
     fun setCrossfadeEnabled(enabled: Boolean) {
         viewModelScope.launch {
+            dataStoreManager.rememberCrossfade() // fork
             dataStoreManager.setCrossfadeEnabled(enabled)
             getCrossfadeEnabled()
         }
@@ -679,6 +683,7 @@ class SettingsViewModel(
 
     fun setCrossfadeDuration(duration: Int) {
         viewModelScope.launch {
+            dataStoreManager.rememberCrossfade() // fork
             dataStoreManager.setCrossfadeDuration(duration)
             getCrossfadeDuration()
         }
@@ -1703,8 +1708,8 @@ class SettingsViewModel(
     }
 
     // fork
-    fun setAutomixV2(on: Boolean) {
-        viewModelScope.launch { dataStoreManager.setAutomixV2(on) }
+    fun setAutomixOn(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.setAutomixOn(on) }
     }
 
     // fork

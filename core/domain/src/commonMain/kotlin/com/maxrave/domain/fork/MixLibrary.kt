@@ -15,8 +15,8 @@ interface MixLibrary {
     /** Saves [file]'s mixes; the ones that would change a saved mix only with [replace]. */
     fun save(file: MixImport, replace: Boolean)
 
-    /** All saved mixes as a file, or null when there are none. [names]: a song's title and artist. */
-    suspend fun export(names: suspend (videoId: String) -> Pair<String, String>?): String?
+    /** All saved mixes as a file, or only [pair]'s; null when there are none. [names]: a song's title and artist. */
+    suspend fun export(pair: SongPair? = null, names: suspend (videoId: String) -> Pair<String, String>?): String?
 
     companion object {
         var instance: MixLibrary? = null

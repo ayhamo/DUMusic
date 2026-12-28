@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException // fork
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
@@ -89,6 +90,7 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.domain.data.model.ui.ScreenSizeInfo
 import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.fork.ClipFraming // fork
+import com.maxrave.domain.fork.FailedClips // fork
 import com.maxrave.logger.Logger
 import com.maxrave.media3.ui.extension.KeepScreenOn
 import org.koin.compose.koinInject
@@ -121,9 +123,12 @@ fun MediaPlayerView(
         mutableStateOf(false)
     }
 
+    val currentUrl by rememberUpdatedState(url) // fork
     val playerListener =
         remember {
             object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) = FailedClips.report(currentUrl) // fork: another source is asked
+
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     super.onVideoSizeChanged(videoSize)
                     Logger.w("MediaPlayerView", "Video size changed: ${videoSize.width} / ${videoSize.height}")

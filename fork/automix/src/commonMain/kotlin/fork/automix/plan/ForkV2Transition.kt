@@ -104,6 +104,9 @@ class ForkV2Transition internal constructor(
             else -> mix.`in`.unwrappedAt(enterAt)
         }
 
+    /** The mix second where its window ends, and the mix with it for what is shown. */
+    val overAt: Double get() = mix.t0 + plan.durationSec
+
     /** Both decks at one moment. Hz are the cut-offs [fork.automix.dsp.ForkMixShelf] takes. */
     class Frame {
         var gainOut = 1f

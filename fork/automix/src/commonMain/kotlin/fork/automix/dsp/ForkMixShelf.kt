@@ -342,13 +342,6 @@ class ForkMixShelf {
     private var echoGain = 1f
     private var echoWet = false
 
-    /**
-     * The catch's 10 ms overlap: the dry cut still sounding under the repeat at full sums to up to 2×
-     * (+5.4 dB peaks measured on the phones, 2026-11-24). Limited to −1 dBFS on those frames only;
-     * the repeats alone are the one source and pass untouched once it has released.
-     */
-    private val echoLimiter = ForkMixLimiter()
-
     private fun echoBusy() = echoRecording || ringing || echoCommand.load() != null
 
     /**
@@ -366,7 +359,9 @@ class ForkMixShelf {
 
     /**
      * The catch: from the next block the dry sound is cut over [cutSec] and the last [beatSec] passed
-     * plays [beats] beats long, each pass [feedback] of the last. Once.
+     * plays [beats] beats long, each pass [feedback] of the last. Once. The dry cut under the first repeat sums to up to
+     * twice the level: the mixer's limiter turns that down, as it hears the catch before it comes. One in here saw no
+     * further than its own 64 frames and fell by over 2 dB in one sample (2026-12-28).
      */
     fun echoCatch(beatSec: Double, beats: Int, feedback: Double, cutSec: Double) {
         // non-finite: a NaN feedback made every repeat NaN, an infinite beat rang Int.MAX_VALUE frames
@@ -414,7 +409,6 @@ class ForkMixShelf {
             echoFrom = if (echoWet) (tailWrite - echoBeat + tailFrames) % tailFrames else 0
             echoN = 0
             echoGain = 1f
-            echoLimiter.reset()
             ringing = true
         }
         if (!ringing) {
@@ -424,7 +418,6 @@ class ForkMixShelf {
             }
             return
         }
-        val caughtAt = echoN
         for (f in 0 until frames) {
             val base = f * channelCount
             val n = echoN
@@ -443,7 +436,6 @@ class ForkMixShelf {
             }
             echoN = n + 1
         }
-        if (echoWet) echoLimiter.process(samples, sampleCount, channelCount, sampleRate, active = (echoCut - caughtAt).coerceIn(0, frames))
     }
 
     private fun clearHistory() {

@@ -47,6 +47,7 @@ pub struct Chip {
     animated: bool,
     over_content: bool,
     disabled: bool,
+    bold: bool, // fork
     click: Option<Click>,
 }
 impl Chip {
@@ -59,6 +60,7 @@ impl Chip {
             animated: false,
             over_content: false,
             disabled: false,
+            bold: false, // fork
             click: None,
         }
     }
@@ -82,6 +84,10 @@ impl Chip {
         self.disabled = disabled;
         self
     }
+    pub fn bold(mut self, bold: bool) -> Self {
+        self.bold = bold; // fork
+        self
+    }
     pub fn on_click(
         mut self,
         click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -96,19 +102,21 @@ impl RenderOnce for Chip {
         let c = &theme.scheme;
         let glass = self.over_content && theme.appearance.liquid_glass && !self.selected;
         let ink = if self.disabled {
-            c.on_surface.opacity(0.38)
+            c.on_surface.opacity(if self.selected { 0.6 } else { 0.38 }) // fork: a chosen one stays readable
         } else if self.selected {
             c.on_primary
         } else {
             c.on_surface_variant
         };
-        let fill = if self.selected {
+        let fill = if self.selected && self.disabled {
+            c.on_surface.opacity(0.12) // fork
+        } else if self.selected {
             c.primary
         } else {
             c.primary.opacity(0.)
         };
         let height = if self.compact { 28. } else { HEIGHT }; // ChipGroup.kt:242
-        let mut face = body(self.label.clone(), height, ink).bg(fill);
+        let mut face = weighted(self.label.clone(), height, ink, self.bold).bg(fill);
         if !glass && !self.selected {
             face = face.child(
                 super::state_shape(height / 2.)
@@ -134,10 +142,18 @@ impl RenderOnce for Chip {
 }
 
 fn body(label: SharedString, height: f32, ink: Hsla) -> Div {
+    weighted(label, height, ink, false) // fork
+}
+
+// fork: the chosen one of several may be bold
+fn weighted(label: SharedString, height: f32, ink: Hsla, bold: bool) -> Div {
     let mut text = Text::new(label).role(Role::LabelLarge).color(ink).lines(1);
     if height < HEIGHT {
         text = text.size(12.).line_height(16.);
     } // ChipGroup.kt:268
+    if bold {
+        text = text.bold(); // fork
+    }
     div()
         .relative()
         .rounded_full()

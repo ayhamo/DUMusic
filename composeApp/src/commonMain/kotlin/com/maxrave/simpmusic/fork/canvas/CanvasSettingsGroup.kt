@@ -23,10 +23,10 @@ import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.best_part
 import simpmusic.composeapp.generated.resources.best_part_info
+import simpmusic.composeapp.generated.resources.best_part_switch
 import simpmusic.composeapp.generated.resources.cancel
-import simpmusic.composeapp.generated.resources.canvas
+import simpmusic.composeapp.generated.resources.fork_artwork_canvas
 import simpmusic.composeapp.generated.resources.canvas_cache_limit
 import simpmusic.composeapp.generated.resources.canvas_order
 import simpmusic.composeapp.generated.resources.change
@@ -57,7 +57,7 @@ fun CanvasSettingsGroup(
     val cancelLabel = stringResource(Res.string.cancel)
     val sources = order.filter { it != CanvasSource.MUSIC_VIDEO || viewModel.makesLoops }
 
-    SettingGroup(title = stringResource(Res.string.canvas)) {
+    SettingGroup(title = stringResource(Res.string.fork_artwork_canvas)) {
         if (viewModel.makesLoops) {
             SettingItem(
                 title = stringResource(Res.string.music_video_canvas),
@@ -71,7 +71,7 @@ fun CanvasSettingsGroup(
             onClick = { showOrder = true },
         )
         SettingItem(
-            title = stringResource(Res.string.best_part),
+            title = stringResource(Res.string.best_part_switch),
             subtitle = stringResource(Res.string.best_part_info),
             switch = (bestPart to { viewModel.setBestPart(it) }),
         )

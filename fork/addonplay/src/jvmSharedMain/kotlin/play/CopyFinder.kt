@@ -7,6 +7,8 @@
  */
 package org.simpmusic.fork.addonplay.play
 
+import com.maxrave.domain.fork.addons.ComingCopy
+import com.maxrave.domain.fork.addons.ComingCopy.Step
 import com.maxrave.logger.Logger
 import org.simpmusic.fork.addons.Addon
 import org.simpmusic.fork.addons.AddonCopy
@@ -24,18 +26,27 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
     /** @param limited nothing now, but an addon's request limit was in the way. */
     class Found(val ready: ReadyCopy?, val limited: Boolean)
 
-    suspend fun find(addons: List<Addon>, song: Song, options: AddonOptions): Found {
+    /** Says with [at] what it is doing. */
+    suspend fun find(addons: List<Addon>, song: Song, options: AddonOptions, at: (ComingCopy) -> Unit = {}): Found {
         // An Atmos mix that waits for a stereo copy to say where it lies.
         var atmos: AddonCopy? = null
         var asked = addons
         repeat(MAX_COPIES) {
-            val outcome = resolver.open(asked, song, if (atmos == null) options else options.copy(atmos = false))
+            at(ComingCopy(Step.ASKING, lossless = false))
+            val outcome = resolver.open(asked, song, if (atmos == null) options else options.copy(atmosWaits = true))
             val copy = outcome.copy ?: return Found(null, outcome.limited).also { log(song, outcome.reports.joinToString { "${it.addonName}: ${it.notes}" }) }
-            when (val verdict = check(copy, song, options.slackSec)) {
+            when (val verdict = check(copy, song, options.slackSec, at)) {
                 is Verdict.Good -> {
                     val mix = atmos ?: copy.takeIf { it.format.atmos }
-                    val ready = mix?.let { placed(it, song, verdict.ready.offsetSec) } ?: verdict.ready
-                    return Found(ready, false).also { log(song, "takes $ready") }
+                    val best = mix?.let { placed(it, song, verdict.ready.offsetSec) } ?: verdict
+                    val refusal = wrongLength(best, song, options.slackSec)
+                    if (refusal != null) {
+                        log(song, "refuses ${best.ready}: ${refusal.why}")
+                        resolver.refuse(song, best.ready.copy, refusal)
+                    }
+                    // The stereo copy that placed a refused mix plays itself.
+                    val ready = if (refusal == null) best.ready else verdict.ready.takeIf { !it.format.atmos }
+                    if (ready != null) return Found(ready, false).also { log(song, "takes $ready") }
                 }
 
                 is Verdict.Bad -> if (copy.format.atmos && verdict.refusal == ANOTHER) atmos = copy else {
@@ -58,7 +69,8 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
     }
 
     private sealed interface Verdict {
-        class Good(val ready: ReadyCopy) : Verdict
+        /** @param durationSec the file's length, when known. */
+        class Good(val ready: ReadyCopy, val durationSec: Double?) : Verdict
 
         class Bad(val refusal: Refusal) : Verdict
 
@@ -67,10 +79,12 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
         data object Unknown : Verdict
     }
 
-    private suspend fun check(copy: AddonCopy, song: Song, slackSec: Double): Verdict {
+    private suspend fun check(copy: AddonCopy, song: Song, slackSec: Double, say: (ComingCopy) -> Unit): Verdict {
+        val lossless = copy.format.isLossless()
         val length = copy.durationSec ?: song.durationSec ?: 0.0
         for (part in PARTS) {
             val at = max(0.0, length * part - WindowFit.WINDOW_SEC / 2)
+            say(ComingCopy(Step.GETTING, lossless))
             // A slow server looks the same as a broken file, so once more before it is refused for good.
             val ours = try {
                 reader.copy(copy, at, WindowFit.WINDOW_SEC) ?: reader.copy(copy, at, WindowFit.WINDOW_SEC)
@@ -81,6 +95,7 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
             // A pause in the song says nothing about it.
             if (isQuiet(ours.mono) && part != PARTS.last()) continue
 
+            say(ComingCopy(Step.FITTING, lossless))
             val (from, seconds) = WindowFit.youtubePart(at)
             val theirs = reader.youtube(song.id, from, seconds) ?: return Verdict.Unknown
             val match = WindowFit.match(theirs.mono, from, ours.mono, at) ?: return Verdict.Bad(ANOTHER)
@@ -90,19 +105,26 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
                 bitDepth = ours.bitDepth ?: copy.format.bitDepth,
                 channels = ours.channels ?: copy.format.channels,
             )
-            return Verdict.Good(ReadyCopy(song, copy, match.offsetSec, match.gainDb, format, now()))
+            return Verdict.Good(ReadyCopy(song, copy, match.offsetSec, match.gainDb, format, now()), ours.durationSec ?: copy.durationSec)
         }
         return Verdict.Unknown
     }
 
-    private suspend fun placed(mix: AddonCopy, song: Song, nearSec: Double): ReadyCopy? {
+    private suspend fun placed(mix: AddonCopy, song: Song, nearSec: Double): Verdict.Good? {
         val length = mix.durationSec ?: song.durationSec ?: return null
         val place = try {
             MixPlace(reader).find(song.id, mix, length, nearSec)
         } catch (_: NotReached) {
             null
         } ?: return null
-        return ReadyCopy(song, mix, place.offsetSec, place.gainDb, mix.format, now())
+        return Verdict.Good(ReadyCopy(song, mix, place.offsetSec, place.gainDb, mix.format, now()), place.durationSec ?: mix.durationSec)
+    }
+
+    /** An Atmos mix's length is judged once more when it is known where the song begins in it. */
+    private fun wrongLength(found: Verdict.Good, song: Song, slackSec: Double): Refusal? {
+        val ready = found.ready.takeIf { it.format.atmos } ?: return null
+        val length = found.durationSec?.minus(ready.offsetSec)
+        return CopyVerdict.refusal(ready.format, codec = null, hasVideo = false, length, song.durationSec, slackSec)
     }
 
     private fun isQuiet(sound: FloatArray): Boolean {

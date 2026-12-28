@@ -51,11 +51,11 @@ class MixFiles(private val songs: SongRepository) {
         return Imported(file, if (saved) State.SAVED else State.FAILED)
     }
 
-    /** Hands all saved mixes to [write]. False when there are none; null when they can't be written. */
-    suspend fun export(write: suspend (String) -> Unit): Boolean? =
+    /** Hands all saved mixes, or only [pair]'s, to [write]. False when there are none; null when they can't be written. */
+    suspend fun export(pair: SongPair? = null, write: suspend (String) -> Unit): Boolean? =
         withContext(Dispatchers.IO) {
             runCatching {
-                val text = MixLibrary.instance?.export { id -> songs.getSongById(id).firstOrNull()?.let { it.title to it.artistName.orEmpty().joinToString() } }
+                val text = MixLibrary.instance?.export(pair) { id -> songs.getSongById(id).firstOrNull()?.let { it.title to it.artistName.orEmpty().joinToString() } }
                 text?.let { write(it) } != null
             }.getOrNull()
         }

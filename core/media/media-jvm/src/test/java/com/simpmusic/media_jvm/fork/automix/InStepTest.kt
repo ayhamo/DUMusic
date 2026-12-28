@@ -99,6 +99,97 @@ class InStepTest {
         }
 
     @Test
+    fun aMillisecondOffIsCorrectedWhileThereIsTime() =
+        runBlocking {
+            val deck = Stretched(0.0009) { 0.0 }
+            val off = InStep.bring(deck, { 10 + now }, { 60.0 }) {}
+            assertTrue("$off", abs(off!!) < 0.0004)
+            assertTrue("${deck.corrections}", deck.corrections in 1..3)
+            // no time for a correction: it will do
+            val end = now + 2.0
+            val late = Stretched(0.0009) { 0.0 }
+            assertEquals(0.0009, InStep.bring(late, { 10 + now }, { end - now }) {}!!, 0.0003)
+            assertEquals(0, late.corrections)
+        }
+
+    /** 0.9 ms off is good enough for a mix when the time runs out. It was corrected without the time to look again, and lost. */
+    @Test
+    fun whatIsNearEnoughIsNotLostForWantOfTime() =
+        runBlocking {
+            // a round would just fit on paper: taken as it is
+            val short = Stretched(0.0009) { 0.0 }
+            assertEquals(0.0009, InStep.bring(short, { 10 + now }, { if (short.corrections == 0) 2.2 else 0.9 }) {}!!, 0.0003)
+            assertEquals(0, short.corrections)
+            // corrected, and then the time went faster than planned
+            val late = Stretched(0.0009) { 0.0 }
+            assertEquals(0.0009, InStep.bring(late, { 10 + now }, { if (late.corrections == 0) 3.0 else 0.9 }) {}!!, 0.0003)
+            assertEquals(1, late.corrections)
+            // but not when the leader is gone, and not when it was too far off
+            val gone = Stretched(0.0009) { 0.0 }
+            assertNull(InStep.bring(gone, { 10 + now }, { if (gone.corrections == 0) 3.0 else 0.0 }) {})
+            val far = Stretched(0.02) { 0.0 }
+            assertNull(InStep.bring(far, { 10 + now }, { if (far.corrections == 0) 3.0 else 0.9 }) {})
+        }
+
+    @Test
+    fun twoCopiesThatAreNotExactlyInStepAreHeardTogetherOnlyBriefly() =
+        runBlocking {
+            class Heard : Deck {
+                val gains = ArrayList<Double>()
+                override val position = 1.0
+
+                override fun speed(x: Double) = Unit
+
+                override fun seek(second: Double) = Unit
+
+                override fun gain(x: Double) {
+                    gains += x
+                }
+            }
+
+            suspend fun steps(off: Double?): Int {
+                val from = Heard()
+                val to = Heard()
+                InStep.pass(from, to, off)
+                for (i in to.gains.indices) assertEquals(1.0, from.gains[i] + to.gains[i], 1e-9)
+                assertEquals(1.0, to.gains.last(), 0.0)
+                return to.gains.size
+            }
+            assertEquals(10, steps(0.00005))
+            assertEquals(5, steps(0.0009))
+            assertEquals(5, steps(null))
+        }
+
+    /** A player's volume is heard [LATE_SEC] after it is set, and a player that is let go of is silent at once. */
+    private inner class Buffered(first: Double) : Deck {
+        private val set = Collections.synchronizedList(mutableListOf(-1.0 to first))
+        override val position get() = 10 + now
+
+        override fun speed(x: Double) = Unit
+
+        override fun seek(second: Double) = Unit
+
+        override fun gain(x: Double) {
+            set += now to x
+        }
+
+        fun heardAt(second: Double) = synchronized(set) { set.last { it.first <= second - LATE_SEC }.second }
+    }
+
+    @Test
+    fun thePlayerPassedFromIsNeededNoMoreOnceItIsLetGoOf() =
+        runBlocking {
+            for (off in listOf(0.0, 0.0009, null)) {
+                val from = Buffered(1.0)
+                val to = Buffered(0.0)
+                InStep.passOn(from, to, off)
+                val letGo = now
+                assertEquals("still heard, and cut off", 0.0, from.heardAt(letGo), 0.0)
+                assertEquals("not up yet", 1.0, to.heardAt(letGo), 0.0)
+            }
+        }
+
+    @Test
     fun aStretchedPlayerThatNeverSettlesIsTakenWhenNear() =
         runBlocking {
             var n = 0
@@ -183,4 +274,9 @@ class InStepTest {
             val from = now
             assertTrue(withTimeout(20_000) { InStep.reach(Made { if (now - from < 4) 5.0 else 9.0 }, 9.0) { true } })
         }
+
+    private companion object {
+        /** What the sound system held back in the recordings, and some more. */
+        const val LATE_SEC = 0.25
+    }
 }

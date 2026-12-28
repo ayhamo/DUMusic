@@ -49,6 +49,7 @@ pub struct PlayerBar {
     track_hovered: bool,
     artwork_hovered: bool,
     pending_volume: Option<f32>,
+    room: f32, // fork
     #[cfg(feature = "capture")]
     pub render_count: usize,
 }
@@ -67,10 +68,21 @@ impl PlayerBar {
             track_hovered: false,
             artwork_hovered: false,
             pending_volume: None,
+            room: f32::INFINITY, // fork
             #[cfg(feature = "capture")]
             render_count: 0,
         }
     }
+
+    // fork
+    /// How wide the window is without Now Playing.
+    pub(super) fn room(&mut self, room: f32, cx: &mut Context<Self>) {
+        if self.room != room {
+            self.room = room;
+            cx.notify();
+        }
+    }
+    // end fork
 
     pub fn player(&mut self, player: Player, cx: &mut Context<Self>) {
         let visible = player.video_id.is_some();
@@ -168,6 +180,7 @@ impl Render for PlayerBar {
             time.position_ms
         };
         let weak = cx.weak_entity();
+        let (extra_width, given_up) = super::fork::mix::pill::widths(self.room, cx); // fork
         let track = Track {
             id: p.video_id.clone().unwrap_or_default().into(),
             artwork: p.artwork_url.as_deref().map_or(Picture::None, |url| {
@@ -202,6 +215,7 @@ impl Render for PlayerBar {
             },
             quality: p.quality_label(),
             best_part: super::fork::canvas::best_part(cx), // fork
+            length: capsule::TRACK_WIDTH - given_up,       // fork
             hovering: Rc::new({
                 let weak = weak.clone();
                 move |inside, _, cx| {
@@ -405,6 +419,13 @@ impl Render for PlayerBar {
                 })
                 .color(ink),
             ))
+            // fork
+            .children(super::fork::mix::pill::button(
+                ink,
+                p.is_crossfading.then_some(active),
+                cx,
+            ))
+            // end fork
             .child(capsule::control(
                 "close-player",
                 IconButton::new("close-player", Icon::Close, t!(close_miniplayer))
@@ -429,6 +450,7 @@ impl Render for PlayerBar {
                 .child(Capsule {
                     visible: self.visible && !nav::is_fullscreen(cx),
                     controls,
+                    extra_width: extra_width - given_up, // fork
                     line: self.line.clone(),
                     open: Box::new(|_, _, cx| player::open_panel(cx)),
                 }),

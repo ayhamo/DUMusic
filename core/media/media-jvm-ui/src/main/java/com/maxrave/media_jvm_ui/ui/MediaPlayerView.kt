@@ -65,6 +65,7 @@ import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.repository.LyricsOffsetRepository // fork
 import com.maxrave.domain.fork.ClipFraming // fork
 import com.simpmusic.media_jvm.fork.localPath // fork
+import com.simpmusic.media_jvm.fork.reportFailure // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import com.simpmusic.media_jvm.mpv.MpvPlayerAdapter
@@ -98,6 +99,7 @@ fun MediaPlayerViewWithUrl(
                 // mpv loops natively, so no end-of-file listener is needed.
                 player.setLooping(true)
                 frameSource = player.videoFrames
+                player.reportFailure(url) // fork
                 player.loadFile(localPath(url), startPaused = !AppOnScreen.onScreen.value) // fork
             }
         }

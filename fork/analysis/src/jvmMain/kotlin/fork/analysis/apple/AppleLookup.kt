@@ -28,7 +28,7 @@ class AppleLookup(client: OkHttpClient) {
         }
 
     private companion object {
-        /** For each of the at most four requests. */
+        /** For each of the at most six requests, one more when the token has run out. */
         const val LONGEST_SEC = 5L
     }
 }

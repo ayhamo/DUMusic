@@ -8,13 +8,23 @@
 package com.simpmusic.media_jvm.fork
 
 import com.maxrave.domain.fork.ClipFraming
+import com.maxrave.domain.fork.FailedClips
 import com.simpmusic.media_jvm.mpv.MpvPlayer
+import com.simpmusic.media_jvm.mpv.MpvPlayerEventAdapter
 import java.io.File
 import java.net.URI
 
 /** mpv takes a plain path for a loop on disk. */
 fun localPath(url: String): String =
     if (ClipFraming.of(url) == null) url else File(URI(ClipFraming.withoutFraming(url))).path
+
+/** Has the next source asked when the clip at [url] will not play. To be called before it is loaded. */
+fun MpvPlayer.reportFailure(url: String) =
+    setEventListener(
+        object : MpvPlayerEventAdapter() {
+            override fun error(player: MpvPlayer) = FailedClips.report(url)
+        },
+    )
 
 /** Keeps a loop's picture filling a box of this size without its black bars. Runs until cancelled. */
 suspend fun MpvPlayer.fill(

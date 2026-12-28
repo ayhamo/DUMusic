@@ -7,14 +7,18 @@
  */
 package fork.analysis
 
+import com.maxrave.domain.fork.SongPair
 import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Test
 
 class SavedMixesTest {
@@ -27,6 +31,9 @@ class SavedMixesTest {
             {"from":{"videoId":"$a","title":"One"},"to":{"videoId":"$b"},"override":{"bars":$bars}},
             {"from":{"videoId":"$b"},"to":{"videoId":"$c"},"override":{"bars":8}},
             {"from":{"videoId":"$c"},"to":{"videoId":"$c"},"override":{"bars":8}}]}"""
+
+    @After
+    fun forget() = EditUndo.clear()
 
     @Test
     fun aFailedSaveIsToldAndTriedAgain() {
@@ -50,6 +57,44 @@ class SavedMixesTest {
     }
 
     @Test
+    fun aFileThatCannotBeReadIsLeftAlone() {
+        val dir = Files.createTempDirectory("mixes").toFile()
+        try {
+            val saved = File(dir, "mixes.json").apply { writeText("""{"$a>$b":{"bars":1""") }
+            val mixes = SavedMixes(saved)
+            assertFails { mixes.save(mixes.read(file(16)), replace = true) }
+            assertFails { runBlocking { mixes.export { null } } }
+            assertEquals("""{"$a>$b":{"bars":1""", saved.readText())
+            assertFalse(EditUndo.has(SongPair(a, b)))
+
+            val unread = mixes.read(file(16))
+            saved.writeText("""{"$a>$b":{"bars":4}}""") // put right by hand
+            assertEquals(1, mixes.read(file(16)).changes.size)
+            assertFails("it was compared with nothing") { mixes.save(unread, replace = false) }
+            assertEquals(4, ForkV2OverrideStore.get(a, b)?.bars)
+        } finally {
+            ForkV2OverrideStore.reset(a, b)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aMixWhoseTempoDoesNotFitIsTold() {
+        fun file(bpm: Int) = """{"format":"vivi-mix","version":1,"mixes":[{"from":{"videoId":"$a","title":"One"},"to":{"videoId":"$b"},"override":{"bars":8,"gridBpm":$bpm}}]}"""
+        val dir = Files.createTempDirectory("mixes").toFile()
+        try {
+            val mixes = SavedMixes(File(dir, "mixes.json")) { id -> 100.0.takeIf { id == a } }
+            assertEquals(emptyList(), mixes.read(file(100)).notes)
+            assertEquals(emptyList(), mixes.read(file(50)).notes)
+            val note = mixes.read(file(130)).notes.single()
+            assertTrue(note.startsWith("One > ") && "drawn at 130 BPM, this song reads 100 BPM" in note, note)
+            assertEquals(emptyList(), SavedMixes(File(dir, "mixes.json")).read(file(130)).notes, "the song isn't analysed")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun importsAsksBeforeReplacingAndExports() {
         val dir = Files.createTempDirectory("mixes").toFile()
         try {
@@ -58,7 +103,8 @@ class SavedMixesTest {
             assertNull(runBlocking { first.export { null } })
             val read = first.read(file(16))
             assertEquals(listOf(2, 0, 0), listOf(read.new, read.same, read.changes.size))
-            assertEquals(1, read.notes.size)
+            // one left out, and two that don't say which tempo their beats go by
+            assertEquals(3, read.notes.size)
             assertEquals(listOf(a, b, c), read.songs.map { it.videoId })
             first.save(read, replace = false)
 
@@ -67,7 +113,11 @@ class SavedMixesTest {
             assertEquals(listOf(0, 1, 1), listOf(other.new, other.same, other.changes.size))
             again.save(other, replace = false)
             assertEquals(2, again.read(file(16)).same)
+            val pair = SongPair(a, b)
+            assertFalse(EditUndo.has(pair))
             again.save(other, replace = true)
+            assertEquals(16, assertNotNull(EditUndo.take(pair)).before?.bars, "Undo brings back what was replaced")
+            assertFalse(EditUndo.has(SongPair(b, c)), "it stayed the same")
             assertEquals(2, again.read(file(4)).same)
 
             val out = assertNotNull(runBlocking { again.export { if (it == a) "One" to "Someone" else null } })

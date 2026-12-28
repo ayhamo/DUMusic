@@ -25,7 +25,8 @@ object ForkV2Automix {
     /**
      * The blend to play, with the pair's saved pick [ov] (null: none): as [planShown], but refused with an
      * [IllegalStateException] when too little of the playing song is left for it. Played, such a mix would begin after
-     * the song's end, with silence before it; the players' own transition runs instead.
+     * the song's end, with silence before it; the players' own transition runs instead. Also refused for a song followed
+     * by itself: the players' own transition, or none, takes it back to its start.
      */
     fun planBlend(
         fromId: String,
@@ -37,8 +38,9 @@ object ForkV2Automix {
         ov: ForkV2MixOverride?,
         phraseBars: Int = 0,
     ): ForkV2Transition {
+        check(fromId != toId) { SAME_SONG }
         val t = planShown(fromId, toId, from, to, durationSec, pos, ov, phraseBars)
-        check(t.plan.durationSec > 0 && t.plan.mixOutTrackTime < durationSec) { "too close to the end of the song for a mix" }
+        check(t.plan.durationSec > 0 && t.plan.mixOutTrackTime < endOf(fromId, durationSec, ov)) { "too close to the end of the song for a mix" }
         return t
     }
 
@@ -55,10 +57,41 @@ object ForkV2Automix {
         pos: Double,
         ov: ForkV2MixOverride?,
     ): ForkV2Transition? {
+        tellLater(fromId, ov)
         val analysed = from != null && to != null
         if (!analysed && ov == null) return null
         return planBlend(fromId, toId, from, to, durationSec, pos, ov).takeIf { analysed || it.plan.unanalysed }
     }
+
+    const val SAME_SONG = "a song isn't mixed into itself"
+
+    /** Where the music of a song ends when its last part is none; null when it doesn't, or that isn't known. Must answer from memory. */
+    @Volatile
+    var musicEnd: ((id: String) -> Double?)? = null
+
+    /** Told by [planPlayed], [tellLater] and [noMix]: the playing song when the user placed its mix after [musicEnd], else null. */
+    @Volatile
+    var mixedLater: ((id: String?) -> Unit)? = null
+
+    /** For a mix of [fromId] with the saved pick [ov] that is played without being planned again. */
+    fun tellLater(fromId: String, ov: ForkV2MixOverride?) {
+        mixedLater?.invoke(fromId.takeIf { isLater(ov, musicEnd?.invoke(it)) })
+    }
+
+    /** The playing song's mix isn't coming after all. */
+    fun noMix() {
+        mixedLater?.invoke(null)
+    }
+
+    private fun isLater(ov: ForkV2MixOverride?, end: Double?) = end != null && (ov?.out?.sec ?: 0.0) >= end - 1
+
+    /** Where song [id], [durationSec] long, ends for a mix. One the user placed later ([ov]) keeps its place. */
+    fun endOf(id: String, durationSec: Double, ov: ForkV2MixOverride?): Double {
+        val end = musicEnd?.invoke(id) ?: return durationSec
+        return if (end > SHORTEST_SEC && end < durationSec && !isLater(ov, end)) end else durationSec
+    }
+
+    private const val SHORTEST_SEC = 30.0
 
     /** Only to look at or compare, never refused: the blend from [from] to [to] with the playhead at [pos]. A song not analysed (null) gets a plain crossfade; a saved loop mix ([ov]) that finds no loop plays as Auto. [history]: whether the mixes heard before count. */
     fun planShown(
@@ -72,6 +105,8 @@ object ForkV2Automix {
         phraseBars: Int = 0,
         history: Boolean = true,
     ): ForkV2Transition {
+        @Suppress("NAME_SHADOWING")
+        val durationSec = endOf(fromId, durationSec, ov)
         val s = settings(phraseBars)
         s.history = history
         var noLoop: String? = null
@@ -81,6 +116,13 @@ object ForkV2Automix {
         val p = kickLocked(planned, fromId, toId, pos).copy()
         noLoop?.let { p.warnings = p.warnings.orEmpty() + it }
         return ForkV2Transition(p, ForkV2Mix.blend(p, fromId, toId, durationSec))
+    }
+
+    /** Why these songs can't play a loop mix, wherever the playhead is; null when they can. */
+    fun noLoop(fromId: String, toId: String, from: ForkV2Analysis, to: ForkV2Analysis): String? {
+        var why: String? = null
+        val asked = ForkV2MixOverride().apply { preset = "loop" }
+        return if (ForkV2Loop.plan(fromId, toId, from, to, from.durationSec, 0.0, asked, settings()) { why = it } != null) null else why?.removePrefix("no loop mix: ")
     }
 
     /** A pair's kick lock measured from the decoded audio, or null while it isn't. Must answer from memory. */

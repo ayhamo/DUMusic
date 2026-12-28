@@ -26,6 +26,7 @@ import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.fork.automix.songLengthMs // fork
 import com.simpmusic.media_jvm.fork.PassthroughState // fork
 import com.simpmusic.media_jvm.fork.SurroundOutput // fork
+import com.simpmusic.media_jvm.fork.addons.raisedCopyGraph // fork
 import com.simpmusic.media_jvm.fork.mpvVolumeFactor // fork
 import org.simpmusic.fork.addonplay.play.ReadyCopy // fork
 import com.sun.jna.Memory
@@ -155,6 +156,8 @@ class MpvPlayer private constructor(
 
         /** Scratch buffer for get/set_property with a native format. One per calling thread. */
         private val scratch = ThreadLocal.withInitial { Memory(8) }
+
+        private const val COPY_LABEL = "simpCopy" // fork
 
         /** `@label:` of the DJ sweep entry, so `af-command` can retune it mid-fade. */
         private const val SWEEP_LABEL = "simpDjSweep"
@@ -308,6 +311,13 @@ class MpvPlayer private constructor(
             // surfaces as MPV_EVENT_END_FILE instead of MPV_EVENT_SHUTDOWN.
             option("idle", "yes")
             option("audio-client-name", "DUMusic") // fork
+            // fork
+            // mpv's usual short filter dulls the highs wherever it resamples: 8 dB above 17 kHz at 44.1 kHz, 4 dB at
+            // 48 kHz. After [catchUp] it does so for the rest of the song. The longest one it takes leaves them whole.
+            // Set here, not then: a change while it plays makes mpv open the sound device anew.
+            option("audio-resample-filter-size", "32")
+            option("audio-resample-cutoff", "0.99")
+            // end fork
 
             // macOS only: keep mpv off ao_coreaudio, which leaks a process-wide CoreAudio
             // listener pointing at a freed `struct ao` and takes the whole JVM down the next
@@ -917,13 +927,20 @@ class MpvPlayer private constructor(
     private val copyOffsetSec: Double get() = copy?.offsetSec ?: 0.0
     private var copyFactor = 1.0
 
+    /** Raises a copy that is quieter than YouTube's audio; first in the chain, as the level of the song itself. */
+    @Volatile
+    private var copyEntry: String? = null
+
     /** Call before [loadFile]: the file is [copy], which is brought to YouTube's clock and level. */
     internal fun playCopy(copy: ReadyCopy) {
         this.copy = copy
         synchronized(volumeLock) {
-            copyFactor = mpvVolumeFactor(copy.gainDb.toFloat())
+            copyFactor = mpvVolumeFactor(copy.gainDb.toFloat().coerceAtMost(0f))
             applyVolume()
         }
+        if (copy.gainDb <= 0 || isReleased) return
+        copyEntry = graphEntry(COPY_LABEL, raisedCopyGraph(copy.gainDb))
+        if (!applyAudioFilters()) copyEntry = null // it then plays as quiet as it is
     }
 
     /** The song's second that leaves the sound device now, or null while there is none. */
@@ -987,6 +1004,7 @@ class MpvPlayer private constructor(
     /**
      * [setRate] for a silent player that has to move by a few ms. mpv's own way of keeping the pitch simply plays on
      * through so small a change; plain resampling follows it exactly. 1 puts the pitch back under mpv's care.
+     * The resampling stays on after that, for the rest of the song: see `audio-resample-filter-size` in [create].
      */
     fun catchUp(rate: Float) {
         if (isReleased || isPassedThrough) return
@@ -1331,7 +1349,7 @@ class MpvPlayer private constructor(
      */
     private fun applyAudioFilters(): Boolean {
         if (isPassedThrough) return true // fork
-        val others = listOfNotNull(eqEntry) + fxEntries + crossfadeEntries
+        val others = listOfNotNull(copyEntry, eqEntry) + fxEntries + crossfadeEntries // fork: copyEntry
         val last = listOfNotNull(outputMixEntry)
         val eightD = eightDEntries()
         if (writeAf((others + eightD + last).joinToString(","))) {
@@ -1613,6 +1631,7 @@ class MpvPlayer private constructor(
     /** @param timeMs milliseconds, matching `VlcPlayer.seekTo`. mpv's `time-pos` is seconds. */
     fun seekTo(timeMs: Long) {
         if (isReleased) return
+        seeks.incrementAndGet() // fork
         // The seek's reset rebuilds the 8D graph from its string with n = 0 (see [syncEightD]).
         // Writing the live phase first makes that rebuild start on it, before any audio refills.
         if (eightDInstalled && eightDOrbit != null && eightDFadeOutEffect == null) applyAudioFilters()
@@ -1623,6 +1642,9 @@ class MpvPlayer private constructor(
         waitTurnsAt = 0
         setPropertyDouble("time-pos", second) // fork
     }
+
+    /** How often this player was sought. Tells a seek from a song that stalls, which its position can't. */ // fork
+    internal val seeks = java.util.concurrent.atomic.AtomicInteger() // fork
 
     /** Where a file that is not open yet will start. */ // fork
     internal val opensAtMs: Long get() = secondsToMs((getPropertyString("start")?.toDoubleOrNull() ?: 0.0) - copyOffsetSec).coerceAtLeast(0L) // fork

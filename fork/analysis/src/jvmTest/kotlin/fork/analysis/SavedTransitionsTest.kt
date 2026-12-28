@@ -7,6 +7,8 @@
  */
 package fork.analysis
 
+import com.maxrave.domain.fork.DrawingChange
+import com.maxrave.domain.fork.MoveStep
 import com.maxrave.domain.fork.SongPair
 import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.fork.TransitionPicture
@@ -15,6 +17,7 @@ import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2Cues
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
+import fork.automix.plan.ForkV2Playing
 import fork.automix.plan.ForkV2Transition
 import java.io.File
 import java.nio.file.Files
@@ -144,13 +147,18 @@ class SavedTransitionsTest {
         }
     }
 
+    /** One song's curve over the mix. */
+    private fun TransitionPicture.curve(name: String, outgoing: Boolean) = (if (outgoing) overview.from else overview.to).curves.single { it.name == name }.heights
+
     @Test
-    fun aMoveNearTheEndKeepsTheMixOut() =
+    fun aMoveNearTheEndIsOfTheMixThatIsShown() =
         withSteadySongs { studio ->
             val auto = assertNotNull(studio.look(steadyPair, 0.0))
-            assertTrue(assertNotNull(studio.look(steadyPair, 197.0)).fromSec > 200, "the playhead pushes the mix-out past the end")
+            val late = assertNotNull(studio.look(steadyPair, 197.0))
+            assertTrue(late.overview.passed && !auto.overview.passed, "that mix is over for this time")
+            assertEquals(auto.fromSec, late.fromSec, 0.0011)
             for (outgoing in listOf(false, true)) {
-                assertTrue(studio.move(steadyPair, 197.0, outgoing, bySec = 0.01, exact = true))
+                assertNull(studio.place(steadyPair, 197.0, outgoing, bySec = 0.01, step = MoveStep.NUDGE))
                 val saved = assertNotNull(ForkV2OverrideStore.get(steadyPair.from, steadyPair.to))
                 assertEquals(auto.fromSec + if (outgoing) 0.01 else 0.0, saved.out!!.sec, 0.0011)
                 assertEquals(auto.toSec + if (outgoing) 0.0 else 0.01, saved.`in`!!.sec, 0.0011)
@@ -167,15 +175,17 @@ class SavedTransitionsTest {
             studio.change(steadyPair, TransitionChange.Bars(8))
             val auto = look()
             studio.change(steadyPair, TransitionChange.Shape("eq", "none"))
-            val roll = assertNotNull(roll(), "${auto.kind}, ${auto.bars} bars, ${auto.fromSec} > ${auto.toSec} ${auto.notes}")
+            val roll = assertNotNull(roll(), "${auto.kind}, ${auto.bars} bars, ${auto.fromSec} > ${auto.toSec} ${auto.overview.warnings}")
             assertTrue(ForkV2Cues.isRoll(saved()!!.cuesOut))
             val edited = look()
             assertEquals(auto.fromSec, edited.fromSec, 0.0011)
             assertEquals(auto.toSec, edited.toSec, 0.0011)
             assertEquals(auto.bars, edited.bars)
-            assertTrue(edited.notes.none { "build-up" in it || "cue" in it }, "${edited.notes}")
-            for (i in auto.from.volume.indices) if (auto.from.volume[i] == 1f) assertTrue(edited.from.volume.slice((i - 1).coerceAtLeast(0)..(i + 1).coerceAtMost(edited.from.volume.lastIndex)).max() > 0.95f, "A's fader at point $i")
-            assertTrue(studio.move(steadyPair, 0.0, outgoing = true, bySec = -2.0, exact = true))
+            assertTrue(edited.overview.warnings.none { "build-up" in it || "cue" in it }, "${edited.overview.warnings}")
+            assertTrue(edited.overview.buildUp)
+            val (was, now) = auto.curve("volume", true) to edited.curve("volume", true)
+            for (i in was.indices) if (was[i] == 1f) assertTrue(now.slice((i - 1).coerceAtLeast(0)..(i + 1).coerceAtMost(now.lastIndex)).max() > 0.95f, "A's fader at point $i")
+            assertNull(studio.place(steadyPair, 0.0, outgoing = true, bySec = -2.0, step = MoveStep.FREE))
             assertEquals(roll.map { it[1] - 2 }, roll()!!.map { it[1] })
             studio.change(steadyPair, TransitionChange.Bars(4))
             assertNull(roll())
@@ -183,7 +193,7 @@ class SavedTransitionsTest {
             studio.change(steadyPair, TransitionChange.Reset)
             // moved first
             studio.change(steadyPair, TransitionChange.Bars(8))
-            assertTrue(studio.move(steadyPair, 0.0, outgoing = false, bySec = 0.01, exact = true))
+            assertNull(studio.place(steadyPair, 0.0, outgoing = false, bySec = 0.01, step = MoveStep.NUDGE))
             assertEquals(roll, roll())
             studio.change(steadyPair, TransitionChange.Preset("blend"))
             assertNull(roll())
@@ -210,11 +220,111 @@ class SavedTransitionsTest {
                 studio.change(steadyPair, TransitionChange.Reset)
             }
             // placed by the user: the next curve changed leaves it there
-            assertTrue(studio.move(steadyPair, 0.0, outgoing = true, bySec = -8.0, exact = true))
+            assertNull(studio.place(steadyPair, 0.0, outgoing = true, bySec = -8.0, step = MoveStep.FREE))
             val placed = saved()!!.out!!.sec
             studio.change(steadyPair, TransitionChange.Shape("eq", "none"))
             assertEquals(placed, saved()!!.out!!.sec)
         }
+
+    @Test
+    fun aBuildUpThatGoesTakesItsDrawingAlongAndUndoBringsBothBack() =
+        withSteadySongs(droppingSongs()) { studio ->
+            fun saved() = ForkV2OverrideStore.get(steadyPair.from, steadyPair.to)
+            for (change in listOf(TransitionChange.Bars(4), TransitionChange.BeatMatch("off"), TransitionChange.Unplace)) {
+                studio.change(steadyPair, TransitionChange.Bars(8))
+                studio.draw(steadyPair, DrawingChange.Start("volume"))
+                assertNull(studio.draw(steadyPair, DrawingChange.Line("gain", true, listOf(0.0 to 1.0, 4.0 to 0.2, 8.0 to 0.0))))
+                val drawn = assertNotNull(saved())
+                assertTrue(ForkV2Cues.isRoll(drawn.cuesOut), "$change")
+                studio.change(steadyPair, change)
+                assertTrue(saved()?.cuesOut == null && saved()?.volume == null && saved()?.out == null, "$change")
+                studio.draw(steadyPair, DrawingChange.Undo)
+                assertEquals(drawn.volume, saved()?.volume, "$change")
+                assertTrue(ForkV2Cues.isRoll(saved()!!.cuesOut), "$change")
+                studio.change(steadyPair, TransitionChange.Reset)
+                EditUndo.clear()
+            }
+        }
+
+    @Test
+    fun anImportedMixIsShownAsItPlays() =
+        withSteadySongs { studio ->
+            val file = mapOf("v" to 1.0, "preset" to "blend", "bars" to 8.0, "gridBpm" to 60.0)
+            ForkV2OverrideStore.put(steadyPair.from, steadyPair.to, assertNotNull(ForkV2MixOverride.fromJson(file)))
+            val shown = assertNotNull(studio.look(steadyPair, 0.0))
+            assertEquals("sync", shown.beatMatch)
+            assertEquals(16, shown.length, "8 bars at 60 BPM are 16 of this song's")
+            assertEquals(16, shown.bars)
+            studio.change(steadyPair, TransitionChange.Shape("fx", "none"))
+            val edited = assertNotNull(studio.look(steadyPair, 0.0))
+            assertEquals(listOf(16, 16), listOf(edited.length, edited.bars), "not counted twice")
+            assertEquals(120.0, ForkV2OverrideStore.get(steadyPair.from, steadyPair.to)!!.gridBpm)
+            studio.change(steadyPair, TransitionChange.BeatMatch("auto"))
+            assertEquals("auto", assertNotNull(studio.look(steadyPair, 0.0)).beatMatch)
+        }
+
+    @Test
+    fun aPlaceInSecondsAloneShowsNoBar() =
+        withSteadySongs { studio ->
+            val file = mapOf("v" to 1.0, "preset" to "blend", "bars" to 8.0, "window" to mapOf("out" to mapOf("sec" to 150.4), "in" to mapOf("sec" to 0.4)))
+            ForkV2OverrideStore.put(steadyPair.from, steadyPair.to, assertNotNull(ForkV2MixOverride.fromJson(file)))
+            val shown = assertNotNull(studio.look(steadyPair, 0.0)).overview
+            assertEquals(listOf(null, null), listOf(shown.from.bar, shown.to.bar))
+            assertEquals(2.0, shown.from.barSec, 1e-6)
+        }
+
+    @Test
+    fun aSavedMixIsShownBeforeItsSongsAreAnalysed() {
+        val unknown = SongPair(steadyPair.from, "eeeeeeeeeee")
+        withSteadySongs { studio ->
+            assertNull(studio.look(unknown, 0.0, 200.0))
+            ForkV2OverrideStore.put(unknown.from, unknown.to, ForkV2MixOverride().apply { preset = "blend"; bars = 8 })
+            try {
+                val shown = assertNotNull(studio.look(unknown, 0.0, 200.0))
+                assertEquals("blend", shown.preset)
+                assertFalse(shown.overview.analysed)
+                assertNull(studio.place(unknown, 0.0, outgoing = true, bySec = -2.0, step = MoveStep.BEATS))
+                assertNull(ForkV2OverrideStore.get(unknown.from, unknown.to)!!.out, "nothing to move it by")
+            } finally {
+                ForkV2OverrideStore.reset(unknown.from, unknown.to)
+            }
+        }
+    }
+
+    @Test
+    fun theMixThatPlaysIsShownAndNotAnEditMadeDuringIt() =
+        withSteadySongs { studio ->
+            val (from, to) = steadySongs
+            val plays = ForkV2Automix.planBlend(steadyPair.from, steadyPair.to, from, to, from.durationSec, 0.0, null)
+            ForkV2Playing.now = ForkV2Playing.Mix(steadyPair.from, steadyPair.to, plays, null).also { it.heard = true }
+            try {
+                studio.change(steadyPair, TransitionChange.Preset("none"))
+                val shown = assertNotNull(studio.look(steadyPair, plays.plan.mixOutTrackTime + 1))
+                assertEquals(plays.plan.durationSec, shown.seconds)
+                assertEquals("none", shown.preset, "what was picked is for the next time")
+            } finally {
+                ForkV2Playing.now = null
+            }
+        }
+
+    @Test
+    fun aSongWithoutAnEndGridHasItsMainTempo() =
+        withSteadySongs(steadySongs.also { (from, _) -> from.tailGrid = null }) { studio ->
+            assertEquals(120.0, assertNotNull(studio.look(steadyPair, 0.0)).fromBpm, 0.01)
+        }
+
+    @Test
+    fun aKeyHasItsPlaceOnTheWheel() {
+        val keys = listOf("A minor" to "8A", "C major" to "8B", "F# minor" to "11A", "Bb major" to "6B", "D♭ major" to "3B", "C♯ minor" to "12A", "Cb major" to "1B", "b Minor" to "10A")
+        for ((key, code) in keys) assertEquals(code, camelotOf(key), key)
+        for (none in listOf(null, "", "H major", "C", "C dorian")) assertNull(camelotOf(none), "$none")
+    }
+
+    @Test
+    fun aReasonNamesAutomixAndNoVersion() {
+        assertEquals("tempos 37% apart (Automix stretches at most 12%)", told("tempos 37% apart (v2 stretches at most 12%)"))
+        assertEquals("(an Automix loop mix stretches at most 8%)", told("(a v2 loop mix stretches at most 8%)"))
+    }
 
     @Test
     fun twoQuickEditsAreBothKept() =
@@ -233,11 +343,12 @@ class SavedTransitionsTest {
         }
 
     @Test
-    fun aPlannerThatFailsShowsNothing() =
+    fun aPlannerThatFailsSaysSoAndChangesNothing() =
         withSteadySongs { studio ->
             ForkV2Automix.kickLock = { _, _, _, _ -> error("broken") }
-            assertNull(studio.look(steadyPair, 30.0))
-            assertFalse(studio.move(steadyPair, 30.0, outgoing = true, bySec = 0.01, exact = true))
+            assertEquals("broken", assertFailsWith<IllegalStateException> { studio.look(steadyPair, 30.0) }.message)
+            assertNull(studio.place(steadyPair, 30.0, outgoing = true, bySec = 0.01, step = MoveStep.NUDGE))
+            assertNull(ForkV2OverrideStore.get(steadyPair.from, steadyPair.to))
             assertFalse(studio.preview(steadyPair) {})
             ForkV2Automix.kickLock = { _, _, _, _ -> throw CancellationException("stopped") }
             assertFailsWith<CancellationException> { studio.look(steadyPair, 30.0) }
@@ -254,20 +365,20 @@ class SavedTransitionsTest {
                 assertNull(studio.look(SongPair(pair.from, "ccccccccccc"), 30.0))
 
                 val auto = look()
-                println("SHOWN ${auto.kind}, ${auto.bars} bars, ${auto.fromBpm} > ${auto.toBpm}, ${auto.seconds} s, notes ${auto.notes}")
-                assertFalse(auto.edited)
+                println("SHOWN ${auto.kind}, ${auto.bars} bars, ${auto.fromBpm} > ${auto.toBpm}, ${auto.seconds} s, ${auto.overview.warnings}")
+                assertFalse(studio.isEdited(pair))
                 assertEquals("auto", auto.preset)
-                assertTrue(auto.from.volume.first() > 0.99f && auto.from.volume.last() == 0f)
-                assertTrue(auto.to.volume.first() == 0f && auto.to.volume.last() > 0.99f)
-                assertTrue(auto.from.sound.max() > 0.5f && auto.to.sound.max() > 0.5f)
-                assertTrue(auto.barLines.isNotEmpty())
+                assertTrue(auto.curve("volume", true).let { it.first() > 0.9f && it.last() < it.first() })
+                assertTrue(auto.curve("volume", false).let { it.first() < it.last() && it.last() > 0.9f })
+                assertTrue(auto.overview.from.mid.max() > 0.5f && auto.overview.to.mid.max() > 0.5f, "without its bands a song shows its loudness")
+                assertTrue(auto.overview.beats.isNotEmpty())
 
                 for (style in TransitionPicture.PRESETS) {
                     studio.change(pair, TransitionChange.Preset(style))
                     val p = look()
-                    println("STYLE $style: ${p.kind}, ${p.bars} bars, ${"%.1f".format(p.seconds)} s ${p.notes}")
+                    println("STYLE $style: ${p.kind}, ${p.bars} bars, ${"%.1f".format(p.seconds)} s ${p.overview.warnings}")
                     assertEquals(style, p.preset)
-                    assertTrue((p.from.volume + p.to.volume + p.from.bass + p.to.bass).all { it in 0f..1f })
+                    assertTrue((p.overview.from.curves + p.overview.to.curves).all { c -> c.heights.all { it in 0f..1f } })
                 }
 
                 studio.change(pair, TransitionChange.Preset("blend"))
@@ -280,18 +391,20 @@ class SavedTransitionsTest {
                 assertTrue(custom.shapes.all { it.now in it.names })
 
                 // one bar earlier, then 10 ms
-                assertTrue(studio.move(pair, 30.0, outgoing = true, bySec = -2.0, exact = false))
+                assertNull(studio.place(pair, 30.0, outgoing = true, bySec = -2.0, step = MoveStep.BEATS))
                 assertEquals(custom.fromSec - 2, look().fromSec, 0.05)
                 val before = look().toSec
-                assertTrue(studio.move(pair, 30.0, outgoing = false, bySec = 0.01, exact = true))
+                assertNull(studio.place(pair, 30.0, outgoing = false, bySec = 0.01, step = MoveStep.NUDGE))
                 assertEquals(before + 0.01, look().toSec, 0.0011)
-                assertFalse(studio.move(pair, 30.0, outgoing = true, bySec = 500.0, exact = false))
 
                 studio.change(pair, TransitionChange.Lock(true))
                 val locked = look()
                 assertTrue(locked.locked)
-                studio.change(pair, TransitionChange.Bars(16))
-                assertFalse(studio.move(pair, 30.0, outgoing = true, bySec = -2.0, exact = false))
+                // it marks the edit as one to keep, and an edit after it still counts
+                studio.change(pair, TransitionChange.Bars(8))
+                assertEquals(8, look().length)
+                assertTrue(look().locked)
+                studio.change(pair, TransitionChange.Bars(4))
                 assertEquals(4, look().bars)
 
                 assertTrue(studio.preview(pair) { played += it })
@@ -299,7 +412,7 @@ class SavedTransitionsTest {
                 assertEquals(0, folder.listFiles()!!.size, "nothing left behind")
 
                 studio.change(pair, TransitionChange.Reset)
-                assertFalse(look().edited)
+                assertFalse(studio.isEdited(pair))
             }
         } finally {
             job.cancel()

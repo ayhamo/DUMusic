@@ -125,6 +125,20 @@ class NavidromeSourceTest {
     }
 
     @Test
+    fun `lines of notes are no lyrics`() {
+        fun lyrics(vararg lines: String) = arrayOf(
+            "getLyricsBySongId" to """"lyricsList":{"structuredLyrics":[{"lang":"en","synced":true,"line":[
+                ${lines.withIndex().joinToString { (i, text) -> """{"start":${(i + 1) * 1000},"value":"$text"}""" }}]}]}""",
+            "getOpenSubsonicExtensions" to """"openSubsonicExtensions":[{"name":"songLyrics","versions":[1]}]""",
+        )
+        withServer(*lyrics("la", "♪", "♪ li ♪")) { source, _ ->
+            val lines = source.lyrics.lyrics(key(ItemKind.Song, "s1"))!!.lines
+            assertEquals(listOf("la" to 2_000L, "♪ li ♪" to null), lines.map { it.text to it.endMs })
+        }
+        withServer(*lyrics("♪", "♫ ♫")) { source, _ -> assertNull(source.lyrics.lyrics(key(ItemKind.Song, "s1"))) }
+    }
+
+    @Test
     fun `failures keep their meaning`() {
         withServer("ping" to """"error":{"code":40,"message":"Wrong username or password"}""") { source, _ ->
             assertEquals("Wrong username or password", assertProblem(Problem.Login) { source.check() }.message)

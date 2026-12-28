@@ -8,13 +8,14 @@ package com.simpmusic.media_jvm.fork.automix
 
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.delay
 
 /** Plays a rendered transition by itself, on a player that [open] gives paused and silent. */
 internal class PreviewPlayer(private val open: (File, startSec: Double) -> MpvPlayer?) {
-    /** From [startSec] to [endSec], saying where it is. Cancel to stop. */
+    /** From [startSec] to [endSec], saying where it is. Cancel to stop. Throws when it can't be played. */
     suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) {
-        val player = open(file, startSec) ?: return
+        val player = open(file, startSec) ?: throw IOException("no player for the preview")
         try {
             player.songSpeed = speed.toFloat()
             player.setFadeGain(1.0)
@@ -29,6 +30,7 @@ internal class PreviewPlayer(private val open: (File, startSec: Double) -> MpvPl
                 last = maxOf(last, now)
                 at(last)
             }
+            if (last < endSec - NEAR_SEC) throw IOException("the preview stopped at $last of $endSec s")
         } finally {
             player.release()
         }
@@ -37,5 +39,8 @@ internal class PreviewPlayer(private val open: (File, startSec: Double) -> MpvPl
     private companion object {
         const val EVERY_MS = 50L
         const val STILL_MS = 5000L
+
+        /** The last that is heard may be said to be this long before the end. */
+        const val NEAR_SEC = 2.0
     }
 }

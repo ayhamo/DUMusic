@@ -113,6 +113,57 @@ class ForkV2OverrideStoreTest {
         assertTrue(ForkV2OverrideStore.overrides.value.isEmpty())
     }
 
+    /** Text that isn't a saved map, or a read that fails: nothing is changed or written over it until it can be read. */
+    @Test
+    fun whatCannotBeReadIsNeverWrittenOver() {
+        var saved: () -> String? = { "not json" }
+        val writes = ArrayList<String>()
+        ForkV2OverrideStore.install(load = { saved() }, save = { writes += it })
+        fun refused() {
+            assertEquals(ForkV2OverrideStore.Trouble.UNREADABLE, ForkV2OverrideStore.trouble)
+            assertEquals(ForkV2OverrideStore.CANNOT_READ, ForkV2OverrideStore.put("a", "b", preset("wave")))
+            assertEquals(listOf<String?>(ForkV2OverrideStore.CANNOT_READ), ForkV2OverrideStore.putAll(listOf(ForkV2OverrideStore.Put("a", "b", preset("wave")))))
+            ForkV2OverrideStore.reset("a", "b")
+            assertTrue(ForkV2OverrideStore.overrides.value.isEmpty() && writes.isEmpty())
+            assertFalse(ForkV2OverrideStore.saveAgain())
+        }
+        refused()
+        saved = { "[]" }
+        refused()
+        saved = { error("locked by another program") }
+        refused()
+
+        saved = { """{"c>d":{"preset":"slam"}}""" }
+        assertNull(ForkV2OverrideStore.put("a", "b", preset("wave")), "it can be read again")
+        assertEquals(setOf("c>d", "a>b"), ForkV2OverrideStore.overrides.value.keys)
+        assertNull(ForkV2OverrideStore.trouble)
+        assertTrue("c>d" in writes.single() && "a>b" in writes.single())
+    }
+
+    @Test
+    fun anEmptyFileIsNoTrouble() {
+        for (text in listOf(null, "", "{}")) {
+            val writes = installed(text)
+            assertNull(ForkV2OverrideStore.put("a", "b", preset("wave")))
+            assertEquals(1, writes.size)
+        }
+    }
+
+    @Test
+    fun aFailedWriteIsToldUntilOneWorks() {
+        var full = true
+        val writes = ArrayList<String>()
+        ForkV2OverrideStore.install(load = { null }, save = { if (full) error("disk full") else writes += it })
+        assertNull(ForkV2OverrideStore.put("a", "b", preset("wave")))
+        assertEquals(ForkV2OverrideStore.Trouble.NOT_WRITTEN, ForkV2OverrideStore.trouble)
+        assertNotNull(ForkV2OverrideStore.get("a", "b"), "it plays all the same")
+        assertFalse(ForkV2OverrideStore.saveAgain())
+        full = false
+        assertTrue(ForkV2OverrideStore.saveAgain())
+        assertNull(ForkV2OverrideStore.trouble)
+        assertTrue("a>b" in writes.single())
+    }
+
     @Test
     fun pairKeysBothWays() {
         assertEquals("a>b", ForkV2OverrideStore.pairKey("a", "b"))

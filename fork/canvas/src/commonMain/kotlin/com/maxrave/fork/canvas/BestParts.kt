@@ -12,15 +12,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlin.concurrent.Volatile
 
-/** Where the playing song's best part begins. [own]: the listener set it. [knownAtMs]: how far the song was when it was found. */
+/**
+ * Where the playing song's best part begins. [own]: the listener set it, and [hasOther] says whether one was found
+ * besides it. [knownAtMs]: how far the song was when it was found.
+ */
 data class SongPart(
     val songId: String,
     val startMs: Long,
     val own: Boolean,
     val knownAtMs: Long,
+    val hasOther: Boolean = false,
 )
 
 /** Finds the playing song's best part: the listener's own, else what people replay most, else the chorus. */
@@ -49,15 +53,14 @@ class BestParts(
     ) {
         followed = songId
         _part.value = null
-        if (!settings.bestPart.first()) return
-        settings.ownPartMs(songId)?.let {
-            _part.value = SongPart(songId, it, own = true, knownAtMs = positionMs())
-            return
-        }
+        settings.ownPartMs(songId)?.let { _part.value = SongPart(songId, it, own = true, knownAtMs = positionMs()) }
         val replayed = mostReplayedMs(songId, durationMs)
         chorus.lines(songId).collect { lines ->
-            if (_part.value?.own == true) return@collect
             val start = BestPart.find(replayed, lines, durationMs)
+            if (_part.value?.own == true) {
+                _part.update { it?.copy(hasOther = start != null) }
+                return@collect
+            }
             if (start != _part.value?.startMs) {
                 _part.value = start?.let { SongPart(songId, it, own = false, knownAtMs = positionMs()) }
             }
@@ -69,7 +72,8 @@ class BestParts(
         startMs: Long,
     ) {
         settings.setOwnPartMs(songId, startMs)
-        if (songId == followed) _part.value = SongPart(songId, startMs, own = true, knownAtMs = 0)
+        if (songId != followed) return
+        _part.update { SongPart(songId, startMs, own = true, knownAtMs = 0, hasOther = it != null && (!it.own || it.hasOther)) }
     }
 
     /** Back to the part that is found; [follow] has to run again for it. */

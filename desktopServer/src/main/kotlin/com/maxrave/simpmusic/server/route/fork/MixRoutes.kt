@@ -7,10 +7,20 @@
  */
 package com.maxrave.simpmusic.server.route.fork
 
+import com.maxrave.domain.fork.AnalysisProgress
+import com.maxrave.domain.fork.BestMixResult
+import com.maxrave.domain.fork.DrawingChange
+import com.maxrave.domain.fork.DrawingRefusal
 import com.maxrave.domain.fork.MixFiles
-import com.maxrave.domain.fork.QueueTransition
+import com.maxrave.domain.fork.MixOutlook
+import com.maxrave.domain.fork.MixOverview
+import com.maxrave.domain.fork.MixesUnsaved
+import com.maxrave.domain.fork.MoveHeld
+import com.maxrave.domain.fork.MoveStep
+import com.maxrave.domain.fork.QueueAnalysis
 import com.maxrave.domain.fork.SongPair
 import com.maxrave.domain.fork.TransitionChange
+import com.maxrave.domain.fork.TransitionOverview
 import com.maxrave.domain.fork.TransitionPicture
 import com.maxrave.simpmusic.server.bridge.PlayQueueDto
 import com.maxrave.simpmusic.server.bridge.QueueKind
@@ -34,25 +44,68 @@ import io.ktor.server.routing.route
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class MixQueueDto(val isOffered: Boolean, val canRestore: Boolean)
+internal data class MixQueueDto(val isOffered: Boolean, val canRestore: Boolean, val outlook: MixOutlook)
 
-/** [sorted]: false when too few of the coming songs are analysed. */
 @Serializable
-internal data class MixSortedDto(val sorted: Boolean)
+internal data class MixSortedDto(val state: BestMixResult.State, val sorted: Int, val checked: Int, val onTheBeat: Int)
 
-/** [transition] is null when nothing comes next. */
+/** [done]: false when it can't be now: a mix is playing, or none is ahead. */
+@Serializable
+internal data class MixDoneDto(val done: Boolean)
+
+@Serializable
+internal data class MixShownDto(val on: Boolean)
+
+@Serializable
+internal data class HearTransitionDto(val from: String, val to: String)
+
+/** [transition] is null while nothing plays. */
 @Serializable
 internal data class MixTransitionDto(val transition: TransitionDto?)
 
+/** [to] is null when nothing comes next. [steps]: how many pairs lie before this one. [isEdited] and [canUndo] also hold without a [picture], and [fault] says why there is none. [unsaved]: why changes aren't kept. */
 @Serializable
 internal data class TransitionDto(
-    val from: String,
-    val to: String,
-    val fromTitle: String,
-    val toTitle: String,
-    val isFirst: Boolean,
+    val from: MixSongDto,
+    val to: MixSongDto?,
+    val isHeard: Boolean,
+    val steps: Int,
     val isLast: Boolean,
+    val isEdited: Boolean,
+    val canUndo: Boolean,
     val picture: TransitionPictureDto?,
+    val fault: String?,
+    val progress: AnalysisProgressDto?,
+    val queue: QueueAnalysisDto?,
+    val unsaved: MixesUnsaved?,
+)
+
+/** [bpm], [camelot] and [key] are null while they aren't known. */
+@Serializable
+internal data class MixSongDto(
+    val id: String,
+    val title: String,
+    val artists: String,
+    val artwork: String?,
+    val bpm: Double?,
+    val camelot: String?,
+    val key: String?,
+    val seconds: Double?,
+)
+
+@Serializable
+internal data class AnalysisProgressDto(val stage: AnalysisProgress.Stage, val percent: Int, val reason: String?, val ofNext: Boolean)
+
+@Serializable
+internal data class QueueAnalysisDto(
+    val state: QueueAnalysis.State,
+    val before: Int,
+    val now: Int,
+    val failed: Int,
+    val tooLong: Int,
+    val all: Int,
+    val most: Int,
+    val waiting: Boolean,
 )
 
 @Serializable
@@ -68,12 +121,20 @@ internal data class TransitionPictureDto(
     val end: Double,
     val from: TransitionDeckDto,
     val to: TransitionDeckDto,
-    val barLines: List<Double>,
-    val notes: List<String>,
+    val beats: List<Double>,
+    val isPlaced: Boolean,
+    val unit: String,
+    val lines: List<DrawnLineDto>,
+    val reason: String?,
+    val warnings: List<String>,
+    val noLoop: String?,
+    val isPassed: Boolean,
+    val isAnalysed: Boolean,
+    val hasBuildUp: Boolean,
+    val heardFrom: Double,
     val preset: String,
     val length: Int,
     val beatMatch: String,
-    val isEdited: Boolean,
     val isLocked: Boolean,
     val shapes: List<TransitionShapeDto>,
     val presets: List<String>,
@@ -82,13 +143,34 @@ internal data class TransitionPictureDto(
 )
 
 @Serializable
-internal data class TransitionDeckDto(val sound: List<Float>, val volume: List<Float>, val bass: List<Float>)
+internal data class TransitionDeckDto(
+    val low: List<Float>,
+    val mid: List<Float>,
+    val high: List<Float>,
+    val curves: List<TransitionCurveDto>,
+    val rate: Double,
+    val bar: Int?,
+    val firstBar: Double,
+    val barSec: Double,
+    val least: Double,
+    val most: Double,
+    val lateSec: Double,
+)
+
+@Serializable
+internal data class TransitionCurveDto(val name: String, val heights: List<Float>)
+
+@Serializable
+internal data class DrawnLineDto(val curve: String, val lane: String, val outgoing: Boolean, val points: List<DrawnPointDto>, val byHand: Boolean)
+
+@Serializable
+internal data class DrawnPointDto(val sec: Double, val height: Double)
 
 @Serializable
 internal data class TransitionShapeDto(val lane: String, val now: String, val names: List<String>)
 
 @Serializable
-internal enum class TransitionPart { PRESET, BARS, BEAT_MATCH, SHAPE, LOCK, RESET }
+internal enum class TransitionPart { PRESET, BARS, BEAT_MATCH, SHAPE, LATE, UNPLACE, LOCK, RESET }
 
 /** [lane] is the curve a SHAPE is for. */
 @Serializable
@@ -98,14 +180,37 @@ internal data class ChangeTransitionDto(val from: String, val to: String, val pa
 internal data class MoveTransitionDto(
     val from: String,
     val to: String,
-    val ahead: Int,
     val outgoing: Boolean,
     val bySec: Double,
-    val exact: Boolean,
+    val step: MoveStep,
+)
+
+/** [held]: why the song didn't get as far as asked. */
+@Serializable
+internal data class TransitionMovedDto(val held: MoveHeld?)
+
+@Serializable
+internal enum class DrawingStep { START, LINE, DELETE, REPEAT, UNDO }
+
+/** [curve] is the lane for START. What a step doesn't need is null. */
+@Serializable
+internal data class DrawTransitionDto(
+    val from: String,
+    val to: String,
+    val step: DrawingStep,
+    val curve: String?,
+    val outgoing: Boolean,
+    val index: Int?,
+    val points: List<DrawnPointDto>?,
+    val start: Double?,
+    val length: Double?,
 )
 
 @Serializable
-internal data class TransitionMovedDto(val moved: Boolean)
+internal data class DrawnDto(val refused: DrawingRefusal?)
+
+@Serializable
+internal data class AnalyseQueueDto(val on: Boolean)
 
 /** [at] is null while the preview is being prepared. */
 @Serializable
@@ -113,6 +218,10 @@ internal data class TransitionPreviewDto(val at: Double?, val failed: Boolean)
 
 @Serializable
 internal data class MixFileDto(val path: String)
+
+/** Only the mix of [from] and [to], or all without them. */
+@Serializable
+internal data class ExportMixesDto(val path: String, val from: String?, val to: String?)
 
 @Serializable
 internal data class MixImportDto(val imported: ImportedMixesDto?)
@@ -144,22 +253,32 @@ internal fun Route.mixRoutes(
     mix: Mix,
     play: (PlayQueueDto) -> Unit,
 ) {
-    get("/fork/mix/queue") { call.respondJson(MixQueueDto(mix.isOffered(), mix.canRestore())) }
-    post("/fork/mix/best") { call.respondJson(MixSortedDto(mix.sort())) }
-    postCommand("/fork/mix/best/restore") { mix.restore() }
+    get("/fork/mix/queue") { call.respondJson(MixQueueDto(mix.isOffered(), mix.canRestore(), mix.outlook())) }
+    post("/fork/mix/best") { call.respondJson(mix.sort().let { MixSortedDto(it.state, it.sorted, it.checked, it.onTheBeat) }) }
+    post("/fork/mix/best/restore") { call.respondJson(MixDoneDto(mix.restore())) }
+    postCommand("/fork/mix/shown") { body -> mix.shown(body.decodeBody<MixShownDto>().on) }
 
     get("/fork/mix/transition") {
-        val ahead = call.request.queryParameters["ahead"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-        call.respondJson(MixTransitionDto(mix.look(ahead)?.toDto()))
+        val asked = call.request.queryParameters
+        val of = asked["from"]?.let { from -> asked["to"]?.let { SongPair(from, it) } }
+        call.respondJson(MixTransitionDto(mix.look(of, asked["steps"]?.toIntOrNull() ?: 0, asked["by"]?.toIntOrNull() ?: 0)?.toDto()))
     }
     postCommand("/fork/mix/transition/change") { body ->
         val asked = body.decodeBody<ChangeTransitionDto>()
         mix.change(SongPair(asked.from, asked.to), asked.toChange())
     }
+    post("/fork/mix/transition/draw") {
+        val asked = call.receiveText().decodeBody<DrawTransitionDto>()
+        call.respondJson(DrawnDto(mix.draw(SongPair(asked.from, asked.to), asked.toChange())))
+    }
+    postCommand("/fork/mix/queue/analyse") { body -> mix.analyseQueue(body.decodeBody<AnalyseQueueDto>().on) }
     post("/fork/mix/transition/move") {
         val asked = call.receiveText().decodeBody<MoveTransitionDto>()
-        val moved = mix.move(SongPair(asked.from, asked.to), asked.ahead.coerceAtLeast(0), asked.outgoing, asked.bySec, asked.exact)
-        call.respondJson(TransitionMovedDto(moved))
+        call.respondJson(TransitionMovedDto(mix.move(SongPair(asked.from, asked.to), asked.outgoing, asked.bySec, asked.step)))
+    }
+    post("/fork/mix/transition/hear") {
+        val asked = call.receiveText().decodeBody<HearTransitionDto>()
+        call.respondJson(MixDoneDto(mix.hear(SongPair(asked.from, asked.to))))
     }
     // Closing the request ends the preview.
     route("/fork/mix/transition/preview") {
@@ -190,8 +309,9 @@ internal fun Route.mixRoutes(
         if (tracks.isNotEmpty()) play(PlayQueueDto(tracks, 0, null, name ?: asked.name, QueueKind.PLAYLIST, null))
     }
     post("/fork/mix/files/export") {
-        val file = call.receiveText().decodeBody<MixFileDto>()
-        call.respondJson(MixExportDto(mix.export(file.path)))
+        val asked = call.receiveText().decodeBody<ExportMixesDto>()
+        val pair = asked.from?.let { from -> asked.to?.let { SongPair(from, it) } }
+        call.respondJson(MixExportDto(mix.export(asked.path, pair)))
     }
 }
 
@@ -204,6 +324,8 @@ internal fun ChangeTransitionDto.toChange(): TransitionChange {
         TransitionPart.BARS -> TransitionChange.Bars(oneOf(TransitionPicture.LENGTHS.map { it.toString() }).toInt())
         TransitionPart.BEAT_MATCH -> TransitionChange.BeatMatch(oneOf(TransitionPicture.BEAT_MATCHES))
         TransitionPart.SHAPE -> TransitionChange.Shape(lane ?: throw noSuchChange(), value)
+        TransitionPart.LATE -> TransitionChange.Late(value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: throw noSuchChange())
+        TransitionPart.UNPLACE -> TransitionChange.Unplace
         TransitionPart.LOCK -> TransitionChange.Lock(value.toBooleanStrictOrNull() ?: throw noSuchChange())
         TransitionPart.RESET -> TransitionChange.Reset
     }
@@ -211,18 +333,46 @@ internal fun ChangeTransitionDto.toChange(): TransitionChange {
 
 private fun noSuchChange() = HttpFailure(HttpStatusCode.BadRequest, "Unknown change")
 
-private fun QueueTransition.toDto() =
+internal fun DrawTransitionDto.toChange(): DrawingChange {
+    fun <T> T?.needed(): T = this ?: throw noSuchChange()
+    return when (step) {
+        DrawingStep.START -> DrawingChange.Start(curve.needed())
+        DrawingStep.LINE -> DrawingChange.Line(curve.needed(), outgoing, points.needed().map { it.sec to it.height })
+        DrawingStep.DELETE -> DrawingChange.Delete(curve.needed(), outgoing, index.needed())
+        DrawingStep.REPEAT -> DrawingChange.Repeat(curve.needed(), start.needed(), length.needed())
+        DrawingStep.UNDO -> DrawingChange.Undo
+    }
+}
+
+private fun MixOverview.toDto() =
     TransitionDto(
-        from = from.videoId,
-        to = to.videoId,
-        fromTitle = from.title,
-        toTitle = to.title,
-        isFirst = first,
+        from = from.toDto(),
+        to = to?.toDto(),
+        isHeard = heard,
+        steps = steps,
         isLast = last,
-        picture = picture?.toDto(),
+        isEdited = edited,
+        canUndo = canUndo,
+        picture = picture?.let { it.toDto(it.overview) },
+        fault = fault,
+        progress = progress?.let { AnalysisProgressDto(it.stage, it.stage.percent, it.reason, ofNext) },
+        queue = queue?.let { QueueAnalysisDto(it.state, it.before, it.now, it.failed, it.tooLong, it.all, it.most, it.waiting) },
+        unsaved = unsaved,
     )
 
-private fun TransitionPicture.toDto() =
+private fun MixOverview.Song.toDto() =
+    MixSongDto(
+        id = track.videoId,
+        title = track.title,
+        artists = track.artists.orEmpty().joinToString { it.name },
+        artwork = track.thumbnails?.lastOrNull()?.url,
+        bpm = facts?.bpm?.takeIf { it > 0 },
+        camelot = facts?.camelot,
+        key = facts?.key,
+        seconds = facts?.seconds ?: track.durationSeconds?.toDouble(),
+    )
+
+private fun TransitionPicture.toDto(more: TransitionOverview) =
     TransitionPictureDto(
         kind = kind,
         bars = bars,
@@ -231,16 +381,24 @@ private fun TransitionPicture.toDto() =
         seconds = seconds,
         fromSec = fromSec,
         toSec = toSec,
-        start = start,
-        end = end,
-        from = from.toDto(),
-        to = to.toDto(),
-        barLines = barLines,
-        notes = notes,
+        start = more.start,
+        end = more.end,
+        from = more.from.toDto(),
+        to = more.to.toDto(),
+        beats = more.beats,
+        isPlaced = more.placed,
+        unit = more.unit,
+        lines = more.lines.map { line -> DrawnLineDto(line.curve, line.lane, line.outgoing, line.points.map { DrawnPointDto(it.first, it.second) }, line.byHand) },
+        reason = more.reason,
+        warnings = more.warnings,
+        noLoop = more.noLoop,
+        isPassed = more.passed,
+        isAnalysed = more.analysed,
+        hasBuildUp = more.buildUp,
+        heardFrom = more.heardFrom,
         preset = preset,
         length = length,
         beatMatch = beatMatch,
-        isEdited = edited,
         isLocked = locked,
         shapes = shapes.map { TransitionShapeDto(it.lane, it.now, it.names) },
         presets = TransitionPicture.PRESETS,
@@ -248,7 +406,20 @@ private fun TransitionPicture.toDto() =
         beatMatches = TransitionPicture.BEAT_MATCHES,
     )
 
-private fun TransitionPicture.Deck.toDto() = TransitionDeckDto(sound.asList(), volume.asList(), bass.asList())
+private fun TransitionOverview.Side.toDto() =
+    TransitionDeckDto(
+        low = low.asList(),
+        mid = mid.asList(),
+        high = high.asList(),
+        curves = curves.map { TransitionCurveDto(it.name, it.heights.asList()) },
+        rate = rate,
+        bar = bar,
+        firstBar = firstBar,
+        barSec = barSec,
+        least = least,
+        most = most,
+        lateSec = lateSec,
+    )
 
 private fun MixFiles.Imported.toDto() =
     ImportedMixesDto(state, file.name, file.refused, file.new, file.same, file.changes, file.notes, file.songs.isNotEmpty())

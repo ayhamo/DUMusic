@@ -7,6 +7,7 @@
  */
 package com.maxrave.data.fork.own
 
+import com.maxrave.domain.data.model.metadata.LineSide
 import com.maxrave.domain.fork.OwnLyrics
 import com.maxrave.domain.fork.OwnLyricsLine
 import kotlin.test.Test
@@ -27,6 +28,13 @@ class OwnLyricsTextTest {
         assertEquals("RICH_SYNCED", lyrics.syncType)
         assertEquals(listOf("<00:01.00>Hello <00:01.50>world", "<00:03.00>all at once", "♫"), lyrics.lines?.map { it.words })
         assertEquals(listOf("3000", "4000", "0"), lyrics.lines?.map { it.endTimeMs })
+    }
+
+    @Test
+    fun `two singers stand on two sides`() {
+        val duet = listOf(OwnLyricsLine(1_000, null, "one", singer = "v1"), OwnLyricsLine(2_000, null, "two", singer = "v2"), OwnLyricsLine(3_000, null, "three"))
+        assertEquals(listOf(LineSide.LEFT, LineSide.RIGHT, null), OwnLyrics(duet, synced = true).toLyrics().lines?.map { it.side })
+        assertEquals(listOf(null, null), OwnLyrics(duet.drop(1), synced = true).toLyrics().lines?.map { it.side })
     }
 
     @Test

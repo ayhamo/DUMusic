@@ -24,6 +24,8 @@ class Addon(
     val quality: String? = null,
     val userAgent: String = UserAgents.FIREFOX,
     val limits: LimitChoice = LimitChoice.AUTOMATIC,
+    /** It gave a manifest before, so one that is missing now is an error. */
+    val hasManifest: Boolean = false,
 ) {
     val base: String = AddonAddress.baseOf(address)
     val host: String get() = Links.shownHost(base)

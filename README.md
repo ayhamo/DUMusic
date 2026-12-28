@@ -15,7 +15,7 @@ It has its own app ID, so you can install it next to SimpMusic.
 ## What it adds
 
 **Mixing**
-- "Mix on the beat" lines up the beats of two songs and blends them, with loops, filters and tempo changes where they fit.
+- Automix lines up the beats of two songs and blends them, with loops, filters and tempo changes where they fit.
 - See the planned mix for the next songs, change it, preview it and lock it.
 - Reorder the coming songs so they mix better, and undo it.
 - Import a Spotify mix export, or save your own mixes to a file.
@@ -64,7 +64,7 @@ There are no iOS, macOS or Linux builds.
 
 ## Privacy
 
-We collect nothing, and the app sends no crash reports. It contacts the services you use: YouTube Music, your lyrics sources, and any server, addon or account you add. "Use Apple Music's beats" sends a song's title and artist to Apple. The Android app contains Google's Cast library, for playing on Cast devices.
+We collect nothing, and the app sends no crash reports. It contacts the services you use: YouTube Music, your lyrics sources, and any server, addon or account you add. "Use Apple Music's analysis" sends a song's title and artist to Apple. The Android app contains Google's Cast library, for playing on Cast devices.
 
 ## Build
 
@@ -80,7 +80,7 @@ You need JDK 21 and the Android SDK.
 
 - [SimpMusic](https://github.com/maxrave-dev/SimpMusic) by maxrave-dev and its contributors: the app this one is built on
 - [Metrolist](https://github.com/MetrolistGroup/Metrolist): the library that finds YouTube's audio, and some smaller pieces of code
-- [AutoMix](https://github.com/heydavidf/automix) by heydavidf: the base of "Mix on the beat"
+- [AutoMix](https://github.com/heydavidf/automix) by heydavidf: the base of Automix
 - [Beat This!](https://github.com/CPJKU/beat_this) and [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD): the models for beats and vocals
 - [Prism](https://github.com/Yigder/Prism): parts of the canvas, lyrics, Spotify matching and database code
 

@@ -65,6 +65,10 @@ internal fun List<Lyrics.LyricsX.Line>.withSides(singers: List<Singer?>): List<L
     return mapIndexed { index, line -> line.copy(side = sides[index]) }
 }
 
+/** The same for a file of the user's own, which names its singers "v1", "v2" and so on. */
+fun List<Lyrics.LyricsX.Line>.withSidesOf(singerIds: List<String?>): List<Lyrics.LyricsX.Line> =
+    withSides(singerIds.map { id -> id?.let { Singer(it) } })
+
 private fun LineSide.opposite(): LineSide =
     when (this) {
         LineSide.LEFT -> LineSide.RIGHT

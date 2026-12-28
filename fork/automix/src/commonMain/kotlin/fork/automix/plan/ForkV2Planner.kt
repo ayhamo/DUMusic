@@ -152,6 +152,9 @@ object ForkV2Planner {
         /** The Looping lane (editor.md §13): curves.loopBeats of A's beats in A's own seconds, looped from the mix-out; 0: none. */
         var loopSec = 0.0
 
+        /** The seconds of a drawing's beat in a mix without beat match (editor.md §10 rule 4); 0 without an override. */
+        var drawBeatSec = 0.0
+
         /** The songs' playlist speeds (plan.schema.json speedOut, speedIn; rule 10), 1: none. */
         var speedOut = 1.0
         var speedIn = 1.0
@@ -196,6 +199,7 @@ object ForkV2Planner {
             p.reason = reason
             p.preset = preset
             p.loopSec = loopSec
+            p.drawBeatSec = drawBeatSec
             p.speedOut = speedOut
             p.speedIn = speedIn
             p.warnings = warnings
@@ -522,6 +526,7 @@ object ForkV2Planner {
             // 2026-12-08 [all], the extension's 8270292), else A's own beat, else 0.5 s; over A's playlist speed, as the length
             val beatMatched = p.style != "crossfade" && p.barSec > 0
             val drawBeat = if (beatMatched) p.barSec / 4 else (if (ov.gridBpm > 0) 60 / ov.gridBpm else ForkV2EditorGeometry.editorGrid(from, true)?.beatSec ?: 0.5) / s.outSpeed
+            p.drawBeatSec = drawBeat
             val pc = if (!(p.fallback && !both)) {
                 ForkV2MixOverride.presetCurves(ov, p.durationSec, if (p.style == "crossfade") Double.NaN else p.beatSec, drawBeat, if (beatMatched) p.glide else null)
             } else null

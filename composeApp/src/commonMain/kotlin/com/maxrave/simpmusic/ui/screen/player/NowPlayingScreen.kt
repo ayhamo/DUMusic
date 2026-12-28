@@ -82,6 +82,7 @@ import com.maxrave.domain.fork.QueueUndo // fork
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
+import com.maxrave.common.fork.isOwnSong // fork
 import com.maxrave.simpmusic.fork.SettledCover // fork
 import com.maxrave.simpmusic.expect.ui.rememberVideoAspectRatio
 import com.maxrave.simpmusic.extension.GradientAngle
@@ -96,6 +97,8 @@ import com.maxrave.simpmusic.fork.addons.addonBadge // fork
 import com.maxrave.simpmusic.fork.addons.qualityLine // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasMenuRows // fork
 import com.maxrave.simpmusic.fork.canvas.CanvasSheets // fork
+import com.maxrave.simpmusic.fork.mix.AutomixMenuRow // fork
+import com.maxrave.simpmusic.fork.mix.TransitionSheet // fork
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
@@ -443,6 +446,7 @@ fun NowPlayingScreenContent(
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
     // The same for Find other lyrics, with the first artist only: a source searched for all of them finds less.
     // fork: the songs the canvas and best part sheets are open for
+    var showAutomix by remember { mutableStateOf(false) } // fork
     var canvasFor by rememberSaveable { mutableStateOf<String?>(null) }
     var bestPartFor by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceFor by rememberSaveable { mutableStateOf<String?>(null) } // fork
@@ -895,8 +899,14 @@ fun NowPlayingScreenContent(
                                 hide = hide,
                             )
                         }
+                        AutomixMenuRow(
+                            onOpen = {
+                                hide()
+                                showAutomix = true
+                            },
+                        )
                         CanvasMenuRows(
-                            isSong = !screenDataState.isVideo,
+                            isSong = !screenDataState.isVideo && !isOwnSong(songId),
                             onCanvas = {
                                 hide()
                                 canvasFor = songId
@@ -921,6 +931,7 @@ fun NowPlayingScreenContent(
 
     // fork: each closes once another song plays
     val playingId = nowPlayingState?.songEntity?.videoId
+    if (showAutomix) TransitionSheet(onDismiss = { showAutomix = false }) // fork
     CanvasSheets(
         canvasFor = canvasFor?.takeIf { it == playingId },
         bestPartFor = bestPartFor?.takeIf { it == playingId },

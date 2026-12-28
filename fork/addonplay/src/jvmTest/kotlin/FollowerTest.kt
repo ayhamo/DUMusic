@@ -8,6 +8,8 @@
 package org.simpmusic.fork.addonplay
 
 import com.maxrave.domain.fork.KnownIsrcs
+import com.maxrave.domain.fork.addons.AddonLimits
+import com.maxrave.domain.fork.addons.ComingCopy
 import com.maxrave.domain.fork.addons.QualityBadge
 import com.maxrave.domain.fork.addons.SaveFailure
 import com.maxrave.domain.fork.addons.SavingSong
@@ -18,6 +20,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -122,6 +125,9 @@ class FollowerTest {
         var copyIsAnother = false
         var broken = false
 
+        /** How long an Atmos mix is. */
+        var atmosSec = 200.0
+
         /** The addons whose server has no connection. */
         var notReached = emptySet<String>()
 
@@ -135,8 +141,8 @@ class FollowerTest {
             if (copy.addonName in notReached) throw NotReached()
             return when {
                 broken -> null
-                copy.format.atmos -> Sound(noise(1, fromSec - shiftSec - 0.03, seconds, mix = 3, volume = 0.25f), "eac3-joc", 200.0, 48_000, 16, 2)
-                else -> Sound(noise(if (copyIsAnother) 2 else 1, fromSec - shiftSec, seconds), "flac", 200.0, 44_100, 16, 2)
+                copy.format.atmos -> Sound(noise(1, fromSec - shiftSec - 0.03, seconds, mix = 3, volume = 0.25f), "eac3-joc", atmosSec, 48_000, 16, 2)
+                else -> Sound(noise(if (copyIsAnother) 2 else 1, fromSec - shiftSec, seconds), copy.format.codec ?: "flac", 200.0, 44_100, 16, 2)
             }
         }
 
@@ -177,6 +183,32 @@ class FollowerTest {
         assertNull(book.add("https://$name.example"))
     }
 
+    /** The addon has the song in Atmos and in stereo. */
+    private suspend fun addonWithAtmos(name: String, atmosSec: Double = 200.0) {
+        addon(name)
+        net.on("$name.example/search") {
+            "application/json" to """{"tracks":[
+                {"id":"dolby","title":"${first.title}","artist":"${first.artist}","duration":$atmosSec,"atmos":true},
+                {"id":"plain","title":"${first.title}","artist":"${first.artist}","duration":200}]}""".toByteArray()
+        }
+        net.json("$name.example/stream/dolby", """{"url":"https://cdn.example/dolby","codec":"eac3"}""")
+        net.on("cdn.example/dolby") { "audio/mp4" to byteArrayOf(0, 0, 0, 16) + "ftypmp42".toByteArray() + ByteArray(8_000_000) }
+    }
+
+    /** The addon lists a lossy file before the lossless one. */
+    private suspend fun addonWithLossyFirst(name: String) {
+        addon(name)
+        net.on("$name.example/search") {
+            "application/json" to """{"tracks":[
+                {"id":"lossy","title":"${first.title}","artist":"${first.artist}","duration":200},
+                {"id":"best","title":"${first.title}","artist":"${first.artist}","duration":200}]}""".toByteArray()
+        }
+        net.json("$name.example/stream/lossy", """{"url":"https://cdn.example/lossy","codec":"mp3","format":"MP3 320 kbps"}""")
+        net.on("cdn.example/lossy") { "audio/mpeg" to ByteArray(8_000_000) }
+    }
+
+    private fun urls(part: String) = net.asked.map { it.url.toString() }.filter { part in it }
+
     /** Looks at the player, as every second, for long enough that something would have happened. */
     private suspend fun follow() = repeat(300) {
         follower.tick(book.active.value.map { it.addon })
@@ -189,6 +221,39 @@ class FollowerTest {
             follower.tick(book.active.value.map { it.addon })
             delay(10)
         }
+    }
+
+    @Test
+    fun `it says what it does for the playing song's copy`() = runBlocking<Unit> {
+        addon("one")
+        val said = LinkedHashSet<ComingCopy.Step>()
+        val steps = scope.launch { follower.quality.collect { it?.coming?.let { coming -> said += coming.step } } }
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        steps.cancel()
+        assertTrue(ComingCopy.Step.SWITCHING in said, "$said")
+        assertEquals(said.sorted(), said.toList(), "in their order")
+        follow { follower.quality.value?.coming == null }
+    }
+
+    @Test
+    fun `a copy ready for a paused song is only told while it can still take over`() = runBlocking<Unit> {
+        addon("one")
+        val addons = { book.active.value.map { it.addon } }
+        player.track = Track(first, usable = true)
+        player.answer = Swap.LATER
+        follow { player.swaps.isNotEmpty() }
+        player.paused = true
+        follower.tick(addons())
+        assertEquals(ComingCopy.Step.READY, follower.quality.value?.coming?.step)
+
+        player.paused = false
+        player.at = 180.0
+        follower.tick(addons())
+        player.paused = true
+        follower.tick(addons())
+        assertEquals("v1", follower.quality.value?.videoId)
+        assertNull(follower.quality.value?.coming)
     }
 
     @Test
@@ -401,14 +466,7 @@ class FollowerTest {
 
     @Test
     fun `an Atmos mix is placed by the stereo copy, and only wanted when switched on`() = runBlocking<Unit> {
-        addon("one")
-        net.on("one.example/search") {
-            "application/json" to """{"tracks":[
-                {"id":"dolby","title":"${first.title}","artist":"${first.artist}","duration":200,"atmos":true},
-                {"id":"plain","title":"${first.title}","artist":"${first.artist}","duration":200}]}""".toByteArray()
-        }
-        net.json("one.example/stream/dolby", """{"url":"https://cdn.example/dolby","codec":"eac3"}""")
-        net.on("cdn.example/dolby") { "audio/mp4" to byteArrayOf(0, 0, 0, 16) + "ftypmp42".toByteArray() + ByteArray(8_000_000) }
+        addonWithAtmos("one")
         player.track = Track(first, usable = true)
         follow { player.source != null }
         assertEquals("plain", player.source?.copy?.rowId)
@@ -429,6 +487,68 @@ class FollowerTest {
         assertNull(player.source)
         follow { player.source != null }
         assertEquals("plain", player.source?.copy?.rowId)
+    }
+
+    @Test
+    fun `with Atmos on, a stereo file is asked for as stereo`() = runBlocking<Unit> {
+        addonWithAtmos("one")
+        book.setAtmos(true)
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        assertEquals("dolby", player.source?.copy?.rowId)
+        assertTrue(urls("/stream/dolby").single().contains("atmos=true"))
+        assertTrue(urls("/stream/plain").single().contains("atmos=false"))
+        // The stereo row comes from the search that found the mix.
+        assertTrue(urls("one.example/search").single().contains("atmos=true"))
+    }
+
+    @Test
+    fun `an Atmos mix too short from where the song begins leaves the stereo copy`() = runBlocking<Unit> {
+        // 4.8 s short as a file, 5.2 s short once placed.
+        addonWithAtmos("one", atmosSec = 195.2)
+        reader.atmosSec = 195.2
+        book.setAtmos(true)
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        val copy = assertNotNull(player.source)
+        assertEquals("plain", copy.copy.rowId)
+        assertEquals(0.4, copy.offsetSec, 0.001)
+        assertEquals(1, net.count("/stream/dolby"))
+
+        // A newer link for it is asked for as stereo too.
+        assertTrue(follower.renew(copy))
+        assertEquals(2, net.count("/stream/plain"))
+        assertTrue(urls("/stream/plain").all { "atmos=false" in it })
+    }
+
+    @Test
+    fun `a lossy copy is followed at once by one look for a lossless one`() = runBlocking<Unit> {
+        addonWithLossyFirst("one")
+        player.track = Track(first, usable = true)
+        follow { player.swaps.size == 2 } // the clock stands still
+        assertEquals(listOf("lossy", "best"), player.swaps.map { it?.copy?.rowId })
+        repeat(30) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertEquals(2, player.swaps.size)
+        assertEquals(2, net.count("/stream/"))
+        assertEquals(1, net.count("/search?"))
+    }
+
+    @Test
+    fun `the look for a lossless copy waits for the addon's request limit`() = runBlocking<Unit> {
+        addonWithLossyFirst("one")
+        net.json("one.example/manifest.json", """{"id":"one","name":"one","resources":["search","stream"],"limits":{"streamsPerMinute":1}}""")
+        player.track = Track(first, usable = true)
+        follow { player.source != null }
+        repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertEquals("lossy", player.source?.copy?.rowId)
+        assertEquals(1, net.count("/stream/"))
+
+        book.setLimits(book.addons.value.single().id, AddonLimits.NONE)
+        follow {
+            clock += 1000
+            player.source?.copy?.rowId == "best"
+        }
+        assertEquals(2, net.count("/stream/"))
     }
 
     @Test

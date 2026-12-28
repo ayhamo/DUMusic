@@ -9,6 +9,18 @@ package com.maxrave.simpmusic.fork.mix
 
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.automix_ov_curve_bass
+import simpmusic.composeapp.generated.resources.automix_ov_curve_delay
+import simpmusic.composeapp.generated.resources.automix_ov_curve_echo
+import simpmusic.composeapp.generated.resources.automix_ov_curve_high
+import simpmusic.composeapp.generated.resources.automix_ov_curve_highpass
+import simpmusic.composeapp.generated.resources.automix_ov_curve_lowpass
+import simpmusic.composeapp.generated.resources.automix_ov_curve_mid
+import simpmusic.composeapp.generated.resources.automix_ov_curve_noise
+import simpmusic.composeapp.generated.resources.automix_ov_curve_reverb
+import simpmusic.composeapp.generated.resources.automix_ov_curve_volume
+import simpmusic.composeapp.generated.resources.automix_ov_short_bridge
+import simpmusic.composeapp.generated.resources.automix_ov_short_filter
 import simpmusic.composeapp.generated.resources.transition_beat_match_auto
 import simpmusic.composeapp.generated.resources.transition_beat_match_glide
 import simpmusic.composeapp.generated.resources.transition_beat_match_off
@@ -188,3 +200,40 @@ internal val transitionShapes: Map<String, StringResource> =
         "loop16" to Res.string.transition_shape_loop16,
         "draw" to Res.string.transition_shape_draw,
     )
+
+/** As a kind stands after "Auto · ". */
+private val shortKinds: Map<String, StringResource> =
+    mapOf(
+        "glide" to Res.string.transition_beat_match_glide,
+        "loop" to Res.string.transition_style_loop,
+        "filter" to Res.string.automix_ov_short_filter,
+        "bridge" to Res.string.automix_ov_short_bridge,
+    )
+
+/** The curves of a lane that can be drawn. */
+internal val drawnCurves: Map<String, List<String>> =
+    mapOf(
+        "volume" to listOf("gain"),
+        "eq" to listOf("bassDb", "midDb", "highDb"),
+        "effect" to listOf("lowpassHz", "highpassHz", "noise"),
+        "fx" to listOf("echoSend", "reverbSend", "delaySend"),
+    )
+
+internal val curveNames: Map<String, StringResource> =
+    mapOf(
+        "gain" to Res.string.automix_ov_curve_volume,
+        "bassDb" to Res.string.automix_ov_curve_bass,
+        "midDb" to Res.string.automix_ov_curve_mid,
+        "highDb" to Res.string.automix_ov_curve_high,
+        "lowpassHz" to Res.string.automix_ov_curve_lowpass,
+        "highpassHz" to Res.string.automix_ov_curve_highpass,
+        "noise" to Res.string.automix_ov_curve_noise,
+        "echoSend" to Res.string.automix_ov_curve_echo,
+        "reverbSend" to Res.string.automix_ov_curve_reverb,
+        "delaySend" to Res.string.automix_ov_curve_delay,
+    )
+
+/** What one of the mix file's own names is called; the name itself when it has none here. */
+internal fun Map<String, StringResource>.said(name: String): Said = this[name]?.let { say(it) } ?: Said.Plain(name)
+
+internal fun shortKind(name: String): Said = shortKinds[name]?.let { say(it) } ?: transitionKinds.said(name)

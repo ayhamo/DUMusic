@@ -21,9 +21,9 @@ class SongAnalyzer(beats: BeatModel, vocals: VocalModel) {
 
     /**
      * [apple]: the same song's analysis from Apple Music. It stands in for our models where its beats prove to lie on
-     * this copy; [note] is told whether they did.
+     * this copy; [note] is told whether they did. [measured] is called before the beats, the key and the vocals are looked for.
      */
-    fun analyse(id: String, song: SongAudio, apple: AppleSong? = null, note: (String) -> Unit = {}, wanted: StillWanted = {}): ForkV2Analysis {
+    fun analyse(id: String, song: SongAudio, apple: AppleSong? = null, note: (String) -> Unit = {}, measured: () -> Unit = {}, wanted: StillWanted = {}): ForkV2Analysis {
         require(song.seconds <= LONGEST_SEC) { "longer than ${LONGEST_SEC / 60} minutes" }
         val a = ForkV2Analysis()
         a.fileKey = id
@@ -42,6 +42,7 @@ class SongAnalyzer(beats: BeatModel, vocals: VocalModel) {
         }
         low.finish(a)
         pitches.finish(a)
+        measured()
 
         val windows = VocalSinger.windows(song.seconds)
         if (apple != null && onsets != null) {
@@ -59,6 +60,18 @@ class SongAnalyzer(beats: BeatModel, vocals: VocalModel) {
         }
         levels.finish(a)
         return ForkV2BarPhase.apply(a)
+    }
+
+    /** [before], made with the singing model before this one, with only who sings looked for again. */
+    fun singAgain(before: ForkV2Analysis, song: SongAudio, wanted: StillWanted = {}): ForkV2Analysis {
+        val a = before.copy()
+        a.vocals = ArrayList()
+        for (from in VocalSinger.windows(song.seconds)) {
+            wanted()
+            a.vocals.add(singer.voice(song, from))
+        }
+        a.analysisVersion = before.analysisVersion?.replaceFirst(SINGER_BEFORE, VERSION)
+        return a
     }
 
     /** Fills the opening's and the end's beats, each only where it is missing. */
@@ -96,6 +109,9 @@ class SongAnalyzer(beats: BeatModel, vocals: VocalModel) {
     companion object {
         /** A change to what is measured raises this, and saved analyses are made again. */
         const val VERSION = "simp.2"
+
+        /** The same but for the singing model. The next change to anything else has to drop it. */
+        const val SINGER_BEFORE = "simp.1"
 
         /** Longer recordings (DJ sets, whole albums) aren't analysed. */
         const val LONGEST_SEC = 900.0

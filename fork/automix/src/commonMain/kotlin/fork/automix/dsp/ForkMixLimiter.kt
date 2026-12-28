@@ -11,21 +11,24 @@ import kotlin.math.exp
 
 /**
  * Fork: a soft limiter for where two sources sum into one stream during a mix: the PC's blend
- * (both decks summed in software) and, on the phone, an Automix v2 echo
+ * (both decks summed in software) and an Automix v2 echo
  * out's catch, where for its 10 ms the dry cut still sounds under the repeat starting at full
  * ([ForkMixShelf]). The phones' playback found +5.4 dB peaks there (owner via the master,
  * 2026-11-24); a gain trim (`1 / sqrt(out + in)`, what both apps already apply) is sized on the
  * faders, not on the samples, and can't see two transients landing together.
  *
  * Ceiling −1 dBFS, [LOOKAHEAD_SEC] lookahead, [RELEASE_SEC] release. The lookahead is taken from the
- * block in hand rather than by delaying the audio, so a limiter that isn't limiting adds no latency
+ * block in hand, and from what the caller already has of the next one, rather than by delaying the
+ * audio, so a limiter that isn't limiting adds no latency
  * and no change: the gain only ever drops on the frames the caller marks as summing ([process]'s
- * `active`), and outside them it only recovers. A single deck playing alone is never touched.
+ * `active`), and outside them it only recovers. The mixer marks whole blocks, and the one before a sum along with it
+ * so the gain can start down in time: up to one block (about 20 ms) of a single deck is limited too.
  *
  * How: each frame's need is `ceiling / peak` (1 when under the ceiling); a backward pass starts the
  * gain falling a lookahead before each peak, linearly, so it reaches the need on the peak itself; a forward pass recovers towards 1 at the release rate and never above the need. The
  * output is therefore never above the ceiling on an active frame, even for a peak at a block's very
- * start (the gain then simply falls faster than the lookahead would have it).
+ * start. Unless [process] was shown that peak with the block before (its `ahead`), the gain then falls in one sample:
+ * a click, up to 3.7 dB on two loud songs (2026-12-28).
  */
 class ForkMixLimiter(
     private val ceiling: Float = CEILING,
@@ -41,16 +44,18 @@ class ForkMixLimiter(
     /**
      * Limits [samples] (interleaved, [sampleCount] samples of [channelCount] channels) in place. Only
      * the first [active] frames may pull the gain down (the frames where two sources sum); the rest
-     * of the block only recovers. Default: the whole block.
+     * of the block only recovers. Default: the whole block. After them [samples] may hold [ahead] frames of what comes
+     * next: those are looked at, not changed.
      */
-    fun process(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int, active: Int = Int.MAX_VALUE) {
+    fun process(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int, active: Int = Int.MAX_VALUE, ahead: Int = 0) {
         val channels = channelCount.coerceAtLeast(1)
         val frames = sampleCount / channels
-        if (frames <= 0 || sampleRate <= 0 || samples.size < frames * channels) return
-        val live = active.coerceIn(0, frames)
+        val seen = frames + ahead.coerceAtLeast(0)
+        if (frames <= 0 || sampleRate <= 0 || samples.size < seen * channels) return
+        val live = active.coerceIn(0, seen)
         if (live == 0 && idle) return
-        if (need.size < frames) need = FloatArray(frames)
-        for (f in 0 until frames) {
+        if (need.size < seen) need = FloatArray(seen)
+        for (f in 0 until seen) {
             if (f >= live) { need[f] = 1f; continue }
             var peak = 0f
             val base = f * channels

@@ -30,6 +30,8 @@ internal data class SavedAddon(
     val agent: AddonAgent = AddonAgent.FIREFOX,
     val limits: AddonLimits = AddonLimits.AUTOMATIC,
     val downloads: Boolean = true,
+    /** Whether its manifest is where the app looks for it. Null in lists saved before this was kept. */
+    val hasManifest: Boolean? = null,
 )
 
 @Serializable

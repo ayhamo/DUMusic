@@ -18,16 +18,20 @@ import kotlin.math.max
  * sound as a whole: a stereo copy that fits says about where it lies, and four places in the song say exactly where.
  */
 internal class MixPlace(private val reader: SoundReader) {
-    class Place(val offsetSec: Double, val gainDb: Double)
+    /** @param durationSec the copy's length, when its decoder said it. */
+    class Place(val offsetSec: Double, val gainDb: Double, val durationSec: Double?)
 
     /** @param nearSec the offset of the stereo copy. Null: the file or YouTube's sound couldn't be read. */
     suspend fun find(videoId: String, copy: AddonCopy, lengthSec: Double, nearSec: Double): Place? {
         val found = ArrayList<Double>()
         var theirs = 0.0
         var ours = 0.0
+        var durationSec: Double? = null
         for (part in PARTS) {
             val at = max(0.0, lengthSec * part - WINDOW_SEC / 2)
-            val mix = reader.copy(copy, at, WINDOW_SEC)?.mono ?: return null
+            val sound = reader.copy(copy, at, WINDOW_SEC) ?: return null
+            val mix = sound.mono
+            durationSec = sound.durationSec ?: durationSec
             val from = max(0.0, at - nearSec - SPARE_SEC)
             val youtube = reader.youtube(videoId, from, WINDOW_SEC + 2 * SPARE_SEC)?.mono ?: return null
             WindowFit.near(youtube, from, mix, at, nearSec)?.let(found::add)
@@ -37,7 +41,7 @@ internal class MixPlace(private val reader: SoundReader) {
         val middle = found.sorted().let { if (it.isEmpty()) nearSec else (it[(it.size - 1) / 2] + it[it.size / 2]) / 2 }
         val agree = found.size == PARTS.size && found.all { abs(it - middle) <= SAME_SEC }
         val gain = if (ours > 0 && theirs > 0) 10 * log10(theirs / ours) else 0.0
-        return Place(if (agree) middle else nearSec, gain.coerceAtMost(MAX_BOOST_DB))
+        return Place(if (agree) middle else nearSec, gain.coerceAtMost(MAX_BOOST_DB), durationSec)
     }
 
     private fun power(sound: FloatArray) = if (sound.isEmpty()) 0.0 else sound.sumOf { it.toDouble() * it } / sound.size

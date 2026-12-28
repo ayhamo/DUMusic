@@ -19,7 +19,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.canvas_on_this_song
 import simpmusic.composeapp.generated.resources.your_best_part
 
-/** Two rows in the playing song's menu. Each closes the menu and opens its sheet over the player. */
+/** Two rows in the playing song's menu, for a song of YouTube's. Each closes the menu and opens its sheet over the player. */
 @Composable
 fun CanvasMenuRows(
     isSong: Boolean,
@@ -27,10 +27,10 @@ fun CanvasMenuRows(
     onBestPart: () -> Unit,
     settings: CanvasSettingsViewModel = koinViewModel(),
 ) {
-    val bestPart by settings.bestPart.collectAsStateWithLifecycle()
     val sources by settings.sources.collectAsStateWithLifecycle()
-    if (isSong && sources.isNotEmpty()) ActionButton(icon = SimpIcons.Movie, text = Res.string.canvas_on_this_song, onClick = onCanvas)
-    if (bestPart) ActionButton(icon = SimpIcons.Star, text = Res.string.your_best_part, onClick = onBestPart)
+    if (!isSong) return
+    if (sources.isNotEmpty()) ActionButton(icon = SimpIcons.Movie, text = Res.string.canvas_on_this_song, onClick = onCanvas)
+    ActionButton(icon = SimpIcons.Star, text = Res.string.your_best_part, onClick = onBestPart)
 }
 
 /** The open one of the two sheets; it closes when another song plays. */

@@ -24,6 +24,7 @@ import com.eygraber.uri.Uri
 import com.maxrave.common.Config
 import com.maxrave.domain.fork.MixFiles
 import com.maxrave.domain.fork.MixImport
+import com.maxrave.domain.fork.SongPair
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.SongRepository
@@ -49,14 +50,24 @@ class MixFilesViewModel(
     /** The file read last. */
     val imported: StateFlow<MixFiles.Imported?> = shown
 
+    /** The saved mixes that [imported] changes were replaced. */
+    var replaced = false
+        private set
+
     fun import(uri: Uri) {
         viewModelScope.launch {
-            show(files.import { readPickedFile(uri).decodeToString() } ?: return@launch makeToast(getString(Res.string.mix_files_cannot_read)))
+            val read = files.import { readPickedFile(uri).decodeToString() } ?: return@launch makeToast(getString(Res.string.mix_files_cannot_read))
+            replaced = false
+            show(read)
         }
     }
 
     fun save(file: MixImport, replace: Boolean) {
-        viewModelScope.launch { show(files.save(file, replace)) }
+        viewModelScope.launch {
+            val saved = files.save(file, replace)
+            replaced = replace
+            show(saved)
+        }
     }
 
     private fun show(imported: MixFiles.Imported) {
@@ -67,11 +78,12 @@ class MixFilesViewModel(
         shown.value = null
     }
 
-    fun export(uri: Uri) {
+    /** All mixes, or only [pair]'s. */
+    fun export(uri: Uri, pair: SongPair? = null) {
         viewModelScope.launch {
             makeToast(
                 getString(
-                    when (files.export { writePickedFile(uri, it) }) {
+                    when (files.export(pair) { writePickedFile(uri, it) }) {
                         true -> Res.string.mix_files_saved
                         false -> Res.string.mix_files_none
                         null -> Res.string.mix_files_cannot_save

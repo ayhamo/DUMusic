@@ -7,7 +7,9 @@
 package com.simpmusic.media_jvm.fork.automix
 
 import com.maxrave.domain.data.player.GenericMediaItem
+import com.maxrave.domain.fork.MixWindow
 import com.maxrave.domain.fork.SavedLyrics
+import com.maxrave.domain.fork.SongPair
 import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import fork.analysis.PcmFile
@@ -16,15 +18,19 @@ import fork.analysis.at
 import fork.automix.plan.ForkSongSpeed
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
+import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2Moves
 import fork.automix.plan.ForkV2OverrideStore
+import fork.automix.plan.ForkV2Playing
 import fork.automix.plan.ForkV2Transition
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -62,8 +68,28 @@ internal class MpvAutomix(
     private var transition: ForkV2Transition? = null
     private var leaving: MpvPlayer? = null
     private var number = 0
-    private var seenAt = 0.0
-    private var seenPos = 0.0
+    private var seeksSeen = 0
+
+    /** A mix's file, being made or there. [of]: what it was planned for, as [tick] asks. */
+    private class Made(val of: String, val plan: ForkV2Transition, val file: Deferred<RenderedMix?>)
+
+    private var made: Made? = null
+
+    /** The mix that Preview made ready: it stays through the jump to it, and is played as it was planned. */
+    private var early: Made? = null
+    private val songs = SongsAhead(scope, decode, temporary)
+    private var told: ForkV2Playing.Mix? = null
+
+    /** The mix's player failed before the incoming song came in: nothing of that one was heard. */
+    private var lost = false
+
+    /** What to do once the mix no longer plays on in place of the outgoing song, whose player has ended or failed. */
+    private var afterwards: (() -> Unit)? = null
+
+    /** Leaves [act] for when the mix is given up. Forgotten when it goes on into the incoming song. */
+    fun afterwards(act: () -> Unit) {
+        afterwards = act
+    }
 
     /** The player with the mix, while there is one: volume and output changes go to it too. */
     var player: MpvPlayer? = null
@@ -87,13 +113,14 @@ internal class MpvAutomix(
     var incomingSec: Double? = null
         get() {
             val mix = rendered?.takeIf { mixing } ?: return field
+            if (lost) return transition?.incomingCue
             field = mix.incomingAt(if (ended) mix.end else player?.heardSecond?.takeIf { it > 0 } ?: return field)
             return field
         }
         private set
 
     /** The mix is over, and what is heard is silence unless the incoming song's own player plays. */
-    val ended: Boolean get() = mixing && player?.run { heardSecond == 0.0 && time == 0L } != false
+    val ended: Boolean get() = mixing && (lost || player?.run { heardSecond == 0.0 && time == 0L } != false)
 
     /**
      * Asked at every position update while a transition from [current]'s song would be allowed. True: a mix is planned or
@@ -101,15 +128,17 @@ internal class MpvAutomix(
      * over, and the mix would begin beside a player that is about to go.
      */
     fun tick(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Boolean {
-        if (to == null || !plainSpeed) return drop()
-        val key = "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}#${current.songSpeed}#${ForkSongSpeed.key(from.mediaId, to.mediaId)}"
+        if (to == null || !plainSpeed) {
+            cancel() // planned again once there is a next song, or the plain speed
+            return false
+        }
+        val key = keyOf(current, from, to)
         val pos = current.time / 1000.0
         val duration = current.length / 1000.0
         if (duration <= 0) return drop()
-        val now = System.nanoTime() / 1e9
-        if (now - seenAt < 1 && abs(pos - seenPos - (now - seenAt)) > JUMP_SEC && !heard) asked = null
-        seenAt = now
-        seenPos = pos
+        val seeks = current.seeks.get()
+        if (seeks != seeksSeen && !heard) asked = null // sought: another part of the song may be left to mix
+        seeksSeen = seeks
         if (leaving !== current || key != asked || outOfDate(pos)) {
             drop()
             if (!mayPlan) {
@@ -126,6 +155,7 @@ internal class MpvAutomix(
         val takeover = transition?.mix?.takeoverSong
         if (!heard && takeover != null && pos > takeover + 1) {
             Logger.w(TAG, "no mix: not ready in time")
+            ForkV2Automix.noMix()
             return drop()
         }
         return job?.isActive == true
@@ -138,27 +168,74 @@ internal class MpvAutomix(
         return (missing && analysed() != askedAt) || (job?.isActive == true && SavedLyrics.changes.value != lyricsAt)
     }
 
+    private fun keyOf(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem) =
+        "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}#${current.songSpeed}#${ForkSongSpeed.key(from.mediaId, to.mediaId)}"
+
+    /** Decodes the playing song and the next one ahead, or lets go of what is kept for a mix to come. */
+    fun warm(items: List<GenericMediaItem>) {
+        songs.keep(items)
+        if (items.isEmpty()) letGoOfEarly()
+    }
+
+    /** Makes [plan] from [current]'s song into [to] ready now, to be played after a jump to it. */
+    suspend fun prepare(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem, plan: ForkV2Transition): Boolean {
+        if (heard || mixing) return false
+        val key = keyOf(current, from, to)
+        val ready = early?.takeIf { it.of == key && it.plan.isAs(plan) } ?: make(key, plan, from, to)
+        if (early !== ready) letGoOfEarly()
+        early = ready
+        return try {
+            ready.file.await() != null
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            false // another mix took its place
+        }
+    }
+
+    private fun ForkV2Transition.isAs(other: ForkV2Transition) =
+        mix.takeoverSong == other.mix.takeoverSong && plan.mixOutTrackTime == other.plan.mixOutTrackTime &&
+            plan.mixInTrackTime == other.plan.mixInTrackTime && plan.durationSec == other.plan.durationSec
+
+    private fun letGoOfEarly() {
+        val was = early ?: return
+        early = null
+        if (was !== made) delete(was)
+    }
+
+    /** The file of [plan]: the one that is there or on its way, or a new one. */
+    private fun make(key: String, plan: ForkV2Transition, from: GenericMediaItem, to: GenericMediaItem): Made {
+        listOfNotNull(made, early).firstOrNull { it.of == key && it.plan.isAs(plan) }?.let { return it }
+        val file =
+            scope.async {
+                try {
+                    render(plan, from, to)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.w(TAG, "no mix: $e")
+                    null
+                }
+            }
+        return Made(key, plan, file)
+    }
+
     private suspend fun run(key: String, current: MpvPlayer, fromItem: GenericMediaItem, toItem: GenericMediaItem, duration: Double) {
         try {
-            missing = true
-            val from = analysis(fromItem.mediaId)
-            val to = analysis(toItem.mediaId)
-            missing = from == null || to == null
             val saved = ForkV2OverrideStore.get(fromItem.mediaId, toItem.mediaId)
-            val planned =
-                withContext(Dispatchers.Default) {
-                    runCatching { ForkV2Automix.planPlayed(fromItem.mediaId, toItem.mediaId, from, to, duration, current.time / 1000.0, saved) }
-                }
-            planned.onFailure { Logger.w(TAG, "no plan for $key: $it") }
-            val plan = planned.getOrNull() ?: return stop()
+            val ready = early?.takeIf { it.of == key && current.time / 1000.0 < it.plan.mix.takeoverSong - READY_SEC }
+            if (ready == null) letGoOfEarly() else ForkV2Automix.tellLater(fromItem.mediaId, saved)
+            val plan = ready?.plan ?: plan(key, current, fromItem, toItem, duration, saved) ?: return noMix()
             Logger.i(TAG, "plan $key: $plan")
             if (abs(plan.pace - current.songSpeed) > 1e-4) {
                 Logger.w(TAG, "no mix: planned at x${plan.pace}, but the song plays at x${current.songSpeed}")
-                return stop()
+                return noMix()
             }
             transition = plan
+            told = ForkV2Playing.Mix(fromItem.mediaId, toItem.mediaId, plan, saved).also { ForkV2Playing.now = it }
             while (current.time / 1000.0 < plan.mix.takeoverSong - PREPARE_SEC) delay(200)
-            val mix = render(plan, fromItem, toItem) ?: return stop()
+            val file = ready ?: make(key, plan, fromItem, toItem)
+            made = file
+            val mix = file.file.await() ?: return noMix()
             rendered = mix
             lead(current, mix)
             if (mixing) return
@@ -168,7 +245,33 @@ internal class MpvAutomix(
             Logger.w(TAG, "no mix: $e")
         }
         current.setFadeGain(1.0)
+        if (asked == null) stop() else noMix()
+    }
+
+    /** This song's mix isn't coming; after [askAgain] another may. */
+    private fun noMix() {
+        ForkV2Automix.noMix()
         stop()
+    }
+
+    private suspend fun plan(
+        key: String,
+        current: MpvPlayer,
+        fromItem: GenericMediaItem,
+        toItem: GenericMediaItem,
+        duration: Double,
+        saved: ForkV2MixOverride?,
+    ): ForkV2Transition? {
+        missing = true
+        val from = analysis(fromItem.mediaId)
+        val to = analysis(toItem.mediaId)
+        missing = from == null || to == null
+        val planned =
+            withContext(Dispatchers.Default) {
+                runCatching { ForkV2Automix.planPlayed(fromItem.mediaId, toItem.mediaId, from, to, duration, current.time / 1000.0, saved) }
+            }
+        planned.onFailure { Logger.w(TAG, "no plan for $key: $it") }
+        return planned.getOrNull()
     }
 
     /** The user paused or sought: the next [tick] plans anew. */
@@ -179,10 +282,8 @@ internal class MpvAutomix(
     private suspend fun render(plan: ForkV2Transition, from: GenericMediaItem, to: GenericMediaItem): RenderedMix? {
         temporary.mkdirs()
         val n = number++
-        val a = decode(from, File(temporary, "mix$n-from.pcm")) ?: return null.also { Logger.w(TAG, "no mix: ${from.mediaId} can't be decoded") }
-        a.use {
-            val b = decode(to, File(temporary, "mix$n-to.pcm")) ?: return null.also { Logger.w(TAG, "no mix: ${to.mediaId} can't be decoded") }
-            b.use {
+        return decoded(from, "mix$n-from.pcm") { a ->
+            decoded(to, "mix$n-to.pcm") { b ->
                 val file = File(temporary, "mix$n.wav")
                 val first = a.at(gain(from.mediaId))
                 val second = b.at(gain(to.mediaId))
@@ -197,37 +298,58 @@ internal class MpvAutomix(
                     }
                 if (mix == null) file.delete()
                 Logger.i(TAG, "rendered ${mix?.end} s in ${System.currentTimeMillis() - started} ms")
-                return mix
+                mix
             }
         }
     }
 
-    /** Plays the mix silently beside the outgoing song, takes over from it, and waits for the incoming song's entry. */
+    /** [use]s [item] as it is decoded ahead, or decodes it into [name] for this once. */
+    private suspend fun decoded(item: GenericMediaItem, name: String, use: suspend (PcmFile) -> RenderedMix?): RenderedMix? {
+        if (songs.holds(item.mediaId)) songs.with(item.mediaId, use)?.let { return it }
+        val song = decode(item, File(temporary, name)) ?: return null.also { Logger.w(TAG, "no mix: ${item.mediaId} can't be decoded") }
+        return song.use { use(it) }
+    }
+
+    /** Plays the mix silently beside the outgoing song, takes over from it, and waits for the incoming song's entry, then for the window's end. */
     private suspend fun lead(current: MpvPlayer, mix: RenderedMix) {
         val out = HandleDeck(current)
         fun fileSecond() = out.position - mix.outgoingAtStart
         while (fileSecond() < 0 || current.isPaused) delay(50)
+        val seeks = current.seeks.get()
         val from = fileSecond() + HEAD_START_SEC
         val beside = open(mix.file, from) ?: return
         player = beside
         beside.songSpeed = mix.pace.toFloat()
-        val deck = HandleDeck(beside)
+        var reached = 0.0
+        val deck =
+            object : Deck by HandleDeck(beside) {
+                override val position get() = beside.heardSecond.also { if (it > 0) reached = it }
+            }
         while (fileSecond() < from) delay(5)
         beside.play()
         val timeLeft = { fileSecond().let { if (it < 0) 0.0 else (mix.takeover - it) / mix.pace - 0.3 } } // none after a seek back
-        InStep.bring(deck, ::fileSecond, timeLeft, stretched = mix.pace != 1.0) { Logger.i(TAG, "mix: $it") } ?: return Logger.w(TAG, "no mix: not in step in time")
-        if (current.isPaused) return askAgain()
+        val off = InStep.bring(deck, ::fileSecond, timeLeft, stretched = mix.pace != 1.0) { Logger.i(TAG, "mix: $it") } ?: return Logger.w(TAG, "no mix: not in step in time")
+        val stopped = { current.isReleased || current.isPaused || current.seeks.get() != seeks }
+        if (stopped()) return askAgain()
+        told?.heard = true
         heard = true // before the first step: [drop] then gives the outgoing song its sound back
-        val end = current.length / 1000.0
-        InStep.pass(out, deck)
+        InStep.pass(out, deck, off)
         Logger.i(TAG, "the mix is heard from ${deck.position} s of it")
-        while (deck.position < mix.entry) {
-            // paused or sought: the outgoing song's own player is right again
-            if (current.isReleased || current.isPaused || sought(out.position, deck.position + mix.outgoingAtStart, end)) return askAgain()
-            delay(10)
+        if (!InStep.playsTo(deck, mix.entry, out, stopped)) {
+            // paused, sought, or the mix's own player failed: the outgoing song's is right again
+            Logger.i(TAG, "the mix is given up at $reached s of it")
+            if (!current.isReleased && current.seeks.get() == seeks) InStep.catchUp(out, reached + mix.outgoingAtStart, current.length / 1000.0)
+            return askAgain()
         }
+        lost = reached < mix.entry
+        if (lost) Logger.w(TAG, "the mix's player failed at $reached s of it, and its first song is over: on to the next")
+        afterwards = null
+        early = null // it is played once
         mixing = true
         enter()
+        val end = transition?.let { mix.secondOf(it.overAt) } ?: return
+        while (mixing && !ended && beside.heardSecond < end) delay(SHOWN_MS)
+        if (mixing) MixWindow.ends()
     }
 
     /**
@@ -241,6 +363,11 @@ internal class MpvAutomix(
         val to = HandleDeck(incoming)
         var passed = false
         try {
+            if (lost) {
+                transition?.let { to.seek(it.incomingCue) }
+                passed = true
+                return InStep.passOn(from, to)
+            }
             val there = !ended && InStep.reach(from, mix.settled) { player?.run { !isReleased && isPaused } == true }
             if (!there) Logger.w(TAG, "the mix stopped on the way")
             if (there) transition?.let { ForkV2Moves.ended(it, it.plan, reachedEnd = true) }
@@ -251,10 +378,10 @@ internal class MpvAutomix(
                 passed = true
                 if (!ended && !time.atEnd) { // it stands still: on from where it was heard
                     to.seek(incomingSec ?: mix.incomingAt(mix.end))
-                    return InStep.pass(from, to)
+                    return InStep.passOn(from, to)
                 }
                 to.seek(mix.incomingAt(mix.end))
-                if (!ended && InStep.reach(from, mix.end - FADE_SEC) { false }) InStep.pass(from, to)
+                if (!ended && InStep.reach(from, mix.end - FADE_SEC) { false }) InStep.passOn(from, to)
                 return
             }
             val off = InStep.bring(to, { mix.incomingAt(from.position) }, timeLeft, stretched = mix.pace != 1.0 || incoming.songSpeed != 1f) { Logger.i(TAG, "next song: $it") }
@@ -263,10 +390,10 @@ internal class MpvAutomix(
                 incomingSec?.let { if (abs(to.position - it) > LOST_SEC) to.seek(it) }
             }
             passed = true
-            InStep.pass(from, to)
+            InStep.passOn(from, to, off)
             Logger.i(TAG, "handed over at ${to.position} s of the next song")
         } finally {
-            if (!passed && !incoming.isReleased) incomingSec?.let { if (abs(to.position - it) > LOST_SEC) to.seek(it) }
+            if (!passed && !lost && !incoming.isReleased) incomingSec?.let { if (abs(to.position - it) > LOST_SEC) to.seek(it) }
             leaving = null // stays silent: its player is on its way out
             cancel()
         }
@@ -274,6 +401,7 @@ internal class MpvAutomix(
 
     /** Ends whatever is planned or playing. */
     fun cancel() {
+        ForkV2Automix.noMix()
         asked = null
         drop()
     }
@@ -293,17 +421,30 @@ internal class MpvAutomix(
         heard = false
         player?.release()
         player = null
-        rendered?.let { mix ->
+        rendered = null
+        if (ForkV2Playing.now === told) ForkV2Playing.now = null
+        told = null
+        made?.takeIf { it !== early }?.let(::delete)
+        made = null
+        lost = false
+        afterwards?.let {
+            afterwards = null
+            it()
+        }
+    }
+
+    private fun delete(what: Made) {
+        if (!what.file.isCompleted) return what.file.cancel() // it leaves nothing behind
+        if (what.file.isCancelled) return
+        scope.launch(Dispatchers.IO) {
+            val mix = what.file.await() ?: return@launch
             // Windows can't delete it before the player has let go
-            scope.launch(Dispatchers.IO) {
-                repeat(20) {
-                    mix.close()
-                    if (!mix.file.exists()) return@launch
-                    delay(500)
-                }
+            repeat(20) {
+                mix.close()
+                if (!mix.file.exists()) return@launch
+                delay(500)
             }
         }
-        rendered = null
     }
 
     private class HandleDeck(private val player: MpvPlayer) : Deck {
@@ -322,21 +463,16 @@ internal class MpvAutomix(
         /** Decoding and rendering take some seconds, a slow connection more. */
         const val PREPARE_SEC = 75.0
         const val HEAD_START_SEC = 1.0
-        const val JUMP_SEC = 1.5
 
-        /** Before the mix's file ends: the passing on takes 80 ms, and the last bit is never reported. */
+        /** How often it is looked whether the mix's window has ended. */
+        const val SHOWN_MS = 50L
+
+        /** A mix that is ready is still joined so long before it is heard. */
+        const val READY_SEC = 3.0
+
+        /** Before the mix's file ends: the passing on takes 60 ms, and the last bit is never reported. */
         const val FADE_SEC = 0.5
     }
 }
 
-private const val LOST_SEC = 0.15
-
-/** How far a song's length may be off. */
-private const val END_SEC = 1.0
-
-/**
- * Whether the outgoing song's player, heard at second [own] of it (0: nowhere), was moved away from the mix, which plays
- * second [inMix]. A song that has ended before the next one enters is nowhere too: the mix plays on without it.
- */
-internal fun sought(own: Double, inMix: Double, end: Double): Boolean =
-    abs(own - inMix) > LOST_SEC && !(own == 0.0 && inMix > end - END_SEC)
+private const val LOST_SEC = InStep.LOST_SEC

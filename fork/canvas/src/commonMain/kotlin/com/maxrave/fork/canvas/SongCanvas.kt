@@ -8,9 +8,12 @@
 package com.maxrave.fork.canvas
 
 import com.maxrave.common.Config
+import com.maxrave.common.fork.isOwnSong
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.canvas.CanvasResult
 import com.maxrave.domain.data.player.AppOnScreen
+import com.maxrave.domain.fork.CanvasMatch
+import com.maxrave.domain.fork.FailedClips
 import com.maxrave.domain.fork.NO_CANVAS
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CacheRepository
@@ -60,17 +63,24 @@ class SongCanvas(
         _shown.value = null
     }
 
-    /** The song's canvas, or null. Remembers what it answered in [shown]. */
+    /**
+     * The song's canvas, or null. Remembers what it answered in [shown]. [keepShown]: what shows now stays, without
+     * asking for it again, unless a source before it has something.
+     */
     suspend fun find(
         song: SongEntity,
         durationSeconds: Int,
+        keepShown: Boolean = false,
     ): CanvasResult? {
         val songId = song.videoId
-        _shown.value = null
+        val before = _shown.value?.takeIf { keepShown && it.songId == songId && !FailedClips.has(it.picture.canvasUrl) }
+        if (before == null) _shown.value = null
+        if (isOwnSong(songId)) return null
         val on = settings.sourcesOn()
         val choice = settings.choice(songId)
         val failed = mutableSetOf<CanvasSource>()
         for (source in choice.order(settings.order.first()).filter { it in on }) {
+            if (source == before?.source) return before.picture
             val key = missKey(source, songId, choice)
             if (settings.misses().has(key, now())) continue
             val found =
@@ -87,11 +97,12 @@ class SongCanvas(
                 settings.changeMisses { add(key, now()) }
                 continue
             }
+            if (FailedClips.has(found.picture.canvasUrl)) continue
             _shown.value = found
             trimCaches()
             return found.picture
         }
-        return savedPicture(song, failed)?.also { _shown.value = it }?.picture
+        return savedPicture(song, failed).also { _shown.value = it }?.picture
     }
 
     /** Makes the loop of a song that comes up soon, when its music video would be asked first. */
@@ -100,6 +111,7 @@ class SongCanvas(
         durationSeconds: Int,
     ) {
         val maker = loops ?: return
+        if (isOwnSong(song.videoId)) return
         val on = settings.sourcesOn()
         val choice = settings.choice(song.videoId)
         if (choice.order(settings.order.first()).firstOrNull { it in on } != CanvasSource.MUSIC_VIDEO) return
@@ -197,7 +209,7 @@ class SongCanvas(
             if (answer.message == NO_CANVAS) return null
             error(answer.message ?: "no answer")
         }
-        if (picture.isVideo) repository.updateCanvasUrl(songId, picture.canvasUrl)
+        if (picture.isVideo && !FailedClips.has(picture.canvasUrl)) repository.updateCanvasUrl(songId, picture.canvasUrl)
         picture.canvasThumbUrl?.let { repository.updateCanvasThumbUrl(songId, it) }
         return ShownCanvas(songId, source, picture)
     }
@@ -209,7 +221,8 @@ class SongCanvas(
     ): ShownCanvas? {
         val url = song.canvasUrl ?: return null
         val source = if (".m3u8" in url) CanvasSource.APPLE else CanvasSource.SPOTIFY
-        if (source !in failed) return null
+        if (source !in failed || FailedClips.has(url)) return null
+        if (source == CanvasSource.SPOTIFY && !CanvasMatch.trustedSpotifyMedia(url)) return null
         val isVideo = ".mp4" in url || ".m3u8" in url
         return ShownCanvas(song.videoId, source, CanvasResult(isVideo, url, song.canvasThumbUrl))
     }

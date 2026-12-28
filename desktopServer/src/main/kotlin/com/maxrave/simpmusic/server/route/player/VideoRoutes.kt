@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.server.route.player
 
 import com.maxrave.domain.data.model.canvas.CanvasResult
+import com.maxrave.domain.fork.FailedClips // fork
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.simpmusic.server.bridge.fork.CanvasBridge // fork
@@ -97,7 +98,7 @@ internal fun Route.videoRoutes(
             val clip =
                 when (query["source"]) {
                     "player" -> null
-                    "canvas" -> canvas.canvasOf(call.listId())?.canvasUrl ?: songs.getSongById(call.listId()).first()?.canvasUrl ?: throw noVideo() // fork
+                    "canvas" -> canvas.canvasOf(call.listId())?.canvasUrl ?: songs.getSongById(call.listId()).first()?.canvasUrl?.takeUnless { FailedClips.has(it) } ?: throw noVideo() // fork
                     "artist" -> artists.getArtistMotion(call.listId())?.let { it.wideVideoUrl ?: it.squareVideoUrl } ?: throw noVideo()
                     else -> throw HttpFailure(HttpStatusCode.BadRequest, "Unknown source")
                 }

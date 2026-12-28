@@ -8,13 +8,16 @@
 //! Best Mix and the transitions of the queue, and the files they come from and go to.
 
 mod buttons;
+mod controls;
 mod files;
 mod names;
+pub(crate) mod pill;
 mod settings;
 mod sheet;
+mod words;
 
 pub(crate) use buttons::QueueButtons;
-pub(crate) use settings::{CrossfadeRows, with_audio};
+pub(crate) use settings::group;
 
 use crate::{api::Request, ui::session};
 use gpui_kit::*;
@@ -27,8 +30,9 @@ impl Global for Mix {}
 
 fn mix(cx: &mut App) -> &Mix {
     if !cx.has_global::<Mix>() {
-        let transitions = cx.new(sheet::TransitionSheet::new);
         let files = cx.new(|_| files::MixFiles::default());
+        let of = files.clone();
+        let transitions = cx.new(|cx| sheet::TransitionSheet::new(&of, cx));
         cx.set_global(Mix { transitions, files });
     }
     cx.global::<Mix>()
@@ -41,7 +45,7 @@ pub(super) fn sheets(cx: &mut App) -> [AnyView; 2] {
 }
 
 /// The transition into the next song, and from there those after it.
-fn show_transitions(cx: &mut App) {
+pub(crate) fn show_transitions(cx: &mut App) {
     let sheet = mix(cx).transitions.clone();
     sheet.update(cx, sheet::TransitionSheet::show);
 }

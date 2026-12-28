@@ -16,6 +16,8 @@ pub mod own_library;
 pub mod canvas;
 // mix
 pub mod mix;
+mod mix_line;
+pub mod mix_parts;
 // queue
 pub mod queue;
 // addons

@@ -35,7 +35,6 @@ internal object ForkV2SpotifyMix {
         14 to "hpHalfOut", 15 to "noiseOutEnd",
     )
 
-    /** (fx 3, 4, 5, 10, 11 have no name yet: each comes with a drawing, which carries it) */
     private val FX = mapOf(
         0 to "none", 1 to "reverbOutCenter", 2 to "reverbCutEnd", 3 to "reverbOutEnd", 4 to "echoHalfCutEnd", 5 to "echoHalfOutEnd",
         6 to "echo34CutEnd", 7 to "echo34OutEnd", 8 to "delayHalfCutEnd", 9 to "delay34CutEnd", 10 to "echo1CutEnd", 11 to "echo1OutEnd",
@@ -119,7 +118,6 @@ internal object ForkV2SpotifyMix {
         val notes = ArrayList<String>()
         if (lost.unnamed > 0) notes += "${lost.unnamed} lane${if (lost.unnamed == 1) "" else "s"} in a Spotify style with no match here play the default shape"
         if (lost.notCarried.isNotEmpty()) notes += "not carried: ${lost.notCarried.joinToString(", ")}"
-        // (rule 10: saved with the mix; neither app plays a song's speed yet)
         if (lost.late > 0) {
             notes += "${lost.late} mix${if (lost.late == 1) "" else "es"} bring${if (lost.late == 1) "s" else ""} B in late in an older " +
                 "export's unsigned time: here B starts with the mix"

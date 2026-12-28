@@ -71,8 +71,7 @@ impl Buttons {
                 cx.notify();
             });
             cx.update(|cx| match answer {
-                Ok(answer) if !answer.sorted => session::toast(t!(best_mix_too_few), cx),
-                Ok(_) => {}
+                Ok(answer) => session::toast(super::words::sorted(&answer), cx),
                 Err(error) => session::fail(error, cx),
             });
         })
@@ -110,7 +109,11 @@ impl Render for Buttons {
                             .disabled(self.sorting)
                             .on_click(|_, _, cx| {
                                 if let Some(client) = session::client(cx) {
-                                    answered(api::restore_order(&client), cx, |(), _| {});
+                                    answered(api::restore_order(&client), cx, |answer, cx| {
+                                        if !answer.done {
+                                            session::toast(t!(automix_ov_sort_mixing), cx);
+                                        }
+                                    });
                                 }
                             }),
                     )

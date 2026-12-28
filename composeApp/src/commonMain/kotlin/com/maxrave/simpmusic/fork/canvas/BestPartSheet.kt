@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.best_part_forget
 import simpmusic.composeapp.generated.resources.best_part_listen
 import simpmusic.composeapp.generated.resources.best_part_now
+import simpmusic.composeapp.generated.resources.best_part_remove
 import simpmusic.composeapp.generated.resources.best_part_sheet_info
 import simpmusic.composeapp.generated.resources.save
 import simpmusic.composeapp.generated.resources.your_best_part
@@ -77,9 +79,16 @@ internal fun BestPartSheet(
             }
             TextButton(onClick = { startMs = viewModel.positionMs }) { Text(stringResource(Res.string.best_part_now)) }
         }
+        Slider(
+            value = if (durationMs > 0) (startMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
+            onValueChange = { startMs = (it * durationMs).toLong() },
+            enabled = durationMs > 0,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        )
         ActionButton(icon = SimpIcons.PlayArrow, text = Res.string.best_part_listen) { onSeek(startMs) }
         if (known?.own == true) {
-            ActionButton(icon = SimpIcons.RestartAlt, text = Res.string.best_part_forget) {
+            val forget = if (known.hasOther) Res.string.best_part_forget else Res.string.best_part_remove
+            ActionButton(icon = SimpIcons.RestartAlt, text = forget) {
                 viewModel.forgetPart(songId)
                 onDismiss()
             }

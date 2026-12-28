@@ -72,6 +72,7 @@ import com.maxrave.domain.data.player.PlayerError
 import com.maxrave.domain.extension.isVideo
 import com.maxrave.domain.fork.AddedNext // fork
 import com.maxrave.domain.fork.ForkRecovery // fork
+import com.maxrave.domain.fork.MixWindow // fork
 import com.maxrave.domain.fork.ForkWays // fork
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
@@ -90,6 +91,8 @@ import com.maxrave.media3.fork.automix.Automix // fork
 import com.maxrave.media3.fork.automix.AutomixTest // fork
 import com.maxrave.media3.fork.automix.AutomixVoice // fork
 import fork.automix.plan.ForkSongSpeed // fork
+import fork.automix.plan.ForkV2Transition // fork
+import com.maxrave.domain.fork.SongPair // fork
 import com.maxrave.media3.audio.BiquadFilter
 import com.maxrave.media3.waveform.WaveformReader
 import com.maxrave.media3.audio.ConvolutionReverbAudioProcessor
@@ -596,14 +599,14 @@ internal class CrossfadeExoPlayerAdapter(
     private val pairsWithoutPlan: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The mix that plays inside one player; it stands in for the crossfade where both songs are analysed. */ // fork
-    private val songAnalyses = SongAnalyses(context, coroutineScope, copies.youtubeOnly, dataStoreManager, ::inQueue) { it.toMedia3MediaItem() } // fork
+    private val songAnalyses = SongAnalyses(context, coroutineScope, copies.youtubeOnly, dataStoreManager, ::inQueue, ::warmMix, ::prepareMix) { it.toMedia3MediaItem() } // fork
     private val automix = Automix(context, coroutineScope, copies.youtubeOnly, songAnalyses::get, { songAnalyses.on }) { songAnalyses.count } // fork
 
     /**
      * Update crossfade state and notify listeners when it changes.
      */
     private fun setCrossfading(value: Boolean) {
-        if (!value) automix.cancel() // fork
+        if (value) MixWindow.begins() else automix.cancel() // fork
         if (isCrossfading != value) {
             isCrossfading = value
             listeners.forEach { it.onCrossfadeStateChanged(value) }
@@ -678,6 +681,19 @@ internal class CrossfadeExoPlayerAdapter(
     }
 
     private fun inQueue(id: String): GenericMediaItem? = playlist.toList().firstOrNull { it.mediaId == id } // fork
+
+    /** A phone makes a mix ready only when it is asked for: its memory and decoders are few. */ // fork
+    private fun warmMix(pair: SongPair?) { // fork
+        if (pair == null) automix.forget()
+    } // fork
+
+    private suspend fun prepareMix(pair: SongPair, mix: ForkV2Transition): Boolean { // fork
+        val player = currentPlayer ?: return false
+        if (isCrossfading || isCastActive || !hasNextMediaItem()) return false
+        if (playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId != pair.from) return false
+        val next = playlist.getOrNull(getNextMediaItemIndex())?.takeIf { it.mediaId == pair.to } ?: return false
+        return automix.prepare(player, pair.from, next.toMedia3MediaItem(), mix)
+    } // fork
 
     /** The song playing and the next ones, while crossfade is on Auto and something plays on this phone. */ // fork
     private fun songsToAnalyse(): List<GenericMediaItem> { // fork
@@ -2828,7 +2844,7 @@ internal class CrossfadeExoPlayerAdapter(
                 )
 
                 // Perform crossfade animation with effective duration and AutoMix parameters
-                performCrossfade(nextIndex, nextPlayer, effectiveCrossfadeDurationMs, bpmSpeedRatio, keyPitchRatio)
+                performCrossfade(nextIndex, nextPlayer, effectiveCrossfadeDurationMs, bpmSpeedRatio, keyPitchRatio, waits = skip) // fork: waits
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Logger.e(TAG, "Crossfade error: ${e.message}", e)
@@ -2892,6 +2908,7 @@ internal class CrossfadeExoPlayerAdapter(
         effectiveDurationMs: Int,
         targetSpeedRatio: Float = 1.0f,
         targetPitchRatio: Float = 1.0f,
+        waits: Boolean = false, // fork: for a chosen song that still loads
     ) {
         val steps = 50 // 50 steps for smooth transition
         val delayPerStep = (effectiveDurationMs / steps).coerceAtLeast(20) // min 20ms per step
@@ -2932,6 +2949,12 @@ internal class CrossfadeExoPlayerAdapter(
         crossfadeJob =
             coroutineScope.launch {
                 try {
+                    if (waits && !(SkipFade.loads { nextPlayer.playbackState == Player.STATE_BUFFERING } && nextPlayer.playbackState == Player.STATE_READY)) { // fork
+                        return@launch finalizeCrossfade(nextIndex, nextPlayer) // fork: too slow, or it failed: a plain skip
+                    } // fork
+                    val old = currentPlayer // fork
+                    val effectiveDurationMs = // fork: some of it may have gone by
+                        if (waits && old != null) SkipFade.fits(effectiveDurationMs, old.currentPosition, old.duration, old.playbackParameters.speed.coerceAtLeast(0.1f)) else effectiveDurationMs // fork
                     // Each step waits for its own mark from the fade's start, not a fixed delay after the previous
                     // step's work, so the time spent retuning the players never adds up and the fade ends at
                     // effectiveDurationMs, where the plan lands the incoming drop. Waiting a full step after every

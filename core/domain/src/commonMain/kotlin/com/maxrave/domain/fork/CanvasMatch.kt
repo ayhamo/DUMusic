@@ -18,7 +18,13 @@ object CanvasMatch {
     private const val SPOTIFY_SLACK_MS = 10_000L
     private const val APPLE_SLACK_MS = 5_000L
     private val NOISE = setOf("feat", "ft", "featuring", "official", "video", "audio")
-    private val ARTIST_SPLIT = Regex("""\s*(,|&| x | X |\bfeat\.?|\bft\.?)\s*""")
+    private val ARTIST_SPLIT = Regex("""\s*[,&]\s*|\s+(×|x|with)\s+|\s*\b(featuring|feat|ft)\b\.?\s*""", RegexOption.IGNORE_CASE)
+
+    /** A bracket with nothing in it but words YouTube uploaders add. */
+    private val VIDEO_TAGS =
+        """(official|audio|video|music|videoclip|clip|lyrics?|visuali[sz]er|hd|hq|4k|mv|m/v)""".let {
+            Regex("""\s*(\(\s*$it(\s+$it)*\s*\)|\[\s*$it(\s+$it)*\s*])""", RegexOption.IGNORE_CASE)
+        }
 
     /** A song as one side knows it. Null, blank or 0 means not known, and is then not checked. */
     data class Song(
@@ -51,6 +57,9 @@ object CanvasMatch {
 
     /** The first name in an artist line. */
     fun primaryArtist(artists: String): String = artists.split(ARTIST_SPLIT).first().trim()
+
+    /** A song's title without "(Official Video)" and the like. One that is nothing else stays as it is. */
+    fun withoutVideoTags(title: String): String = title.replace(VIDEO_TAGS, "").trim().ifEmpty { title }
 
     /** Only Spotify's own media host over https is played. */
     fun trustedSpotifyMedia(url: String?): Boolean {

@@ -15,6 +15,7 @@ import com.maxrave.domain.fork.addons.PlayingQuality
 import com.maxrave.domain.fork.addons.badgeWith
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.utils.Resource
+import com.maxrave.simpmusic.server.http.ComingCopyDto
 import com.maxrave.simpmusic.server.http.PlayingQualityDto
 import com.maxrave.simpmusic.server.http.ToastDto
 import java.io.File
@@ -25,7 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import org.simpmusic.fork.portable.PortableFolder
 
 internal fun PlayingQuality.toDto(format: NewFormatEntity?) =
-    PlayingQualityDto(videoId, badgeWith(format), looking, fromAddon = addonId != null, details, changeable)
+    PlayingQualityDto(videoId, badgeWith(format), looking, fromAddon = addonId != null, details, changeable, coming?.let { ComingCopyDto(it.step, it.lossless) })
 
 /** The person's own, not one inside the app's folder. */
 internal fun downloadsFolder(): String = File(PortableFolder.userHome, "Downloads").path

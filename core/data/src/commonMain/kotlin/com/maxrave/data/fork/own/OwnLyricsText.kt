@@ -11,6 +11,7 @@ import com.maxrave.data.mapping.toLyrics
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.fork.OwnLyrics
 import com.maxrave.domain.fork.OwnLyricsLine
+import org.simpmusic.lyrics.fork.withSidesOf
 import org.simpmusic.lyrics.parser.TimedPiece
 import org.simpmusic.lyrics.parser.toRichSyncWords
 import org.simpmusic.lyrics.domain.Lyrics as SourceLyrics
@@ -29,7 +30,7 @@ internal fun OwnLyrics.toLyrics(): Lyrics {
                 syllables = emptyList(),
                 words = if (wordByWord) line.timedWords() else line.text.ifBlank { if (synced) EMPTY_LINE else "" },
             )
-        }
+        }.withSidesOf(lines.map { it.singer })
     val sync = if (wordByWord) "RICH_SYNCED" else if (synced) "LINE_SYNCED" else "UNSYNCED"
     return SourceLyrics(lyrics = SourceLyrics.LyricsX(lines = rows, syncType = sync)).toLyrics()
 }

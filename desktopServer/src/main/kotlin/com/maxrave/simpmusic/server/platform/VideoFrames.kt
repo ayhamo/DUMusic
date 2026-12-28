@@ -24,6 +24,7 @@ import com.maxrave.domain.fork.ClipFraming // fork
 import com.maxrave.logger.Logger
 import com.simpmusic.media_jvm.fork.fill // fork
 import com.simpmusic.media_jvm.fork.localPath // fork
+import com.simpmusic.media_jvm.fork.reportFailure // fork
 import com.simpmusic.media_jvm.mpv.MpvPlayer
 import com.simpmusic.media_jvm.mpv.MpvPlayerAdapter
 import com.simpmusic.media_jvm.mpv.MpvVideoFrameSource
@@ -132,6 +133,7 @@ internal suspend fun loop(
         player.setLooping(true)
         val framing = ClipFraming.of(url) // fork: a loop fills every place without its black bars
         player.setPanscan(if (crop && framing == null) 1.0 else 0.0) // fork
+        player.reportFailure(url) // fork
         player.loadFile(localPath(url), startPaused = !AppOnScreen.onScreen.value) // fork
         coroutineScope {
             launch { AppOnScreen.onScreen.collect { onScreen -> if (onScreen) player.play() else player.pause() } }

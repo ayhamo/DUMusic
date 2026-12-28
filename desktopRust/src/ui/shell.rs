@@ -382,8 +382,10 @@ impl Shell {
                 }
                 self.sidebar
                     .update(cx, |this, _| this.client = Some(client.clone()));
-                self.player
-                    .update(cx, |this, _| this.client = Some(client.clone()));
+                self.player.update(cx, |this, cx| {
+                    this.client = Some(client.clone());
+                    super::fork::mix::pill::follow(cx); // fork
+                });
                 self.now.update(cx, NowPlaying::connected);
                 self.open_urls(cx);
                 platform::server_ready(cx);
@@ -719,6 +721,7 @@ impl Render for Shell {
         // All that is left of Now Playing, the capsule in its middle.
         let left = whole - (now_playing * shown).round();
         // The page keeps its place and its corners; what stands beside it goes (App.kt:563).
+        self.player.update(cx, |bar, cx| bar.room(left, cx)); // fork
         let taken = if alone { 16. } else { width + 24. };
         let panel_width = (left - taken).max(0.);
         let page = self

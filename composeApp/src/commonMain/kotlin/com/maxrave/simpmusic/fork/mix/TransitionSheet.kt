@@ -7,90 +7,109 @@
  */
 package com.maxrave.simpmusic.fork.mix
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.maxrave.domain.fork.QueueTransition
+import coil3.compose.AsyncImage
+import com.maxrave.domain.fork.MixOverview
+import com.maxrave.domain.fork.MoveStep
+import com.maxrave.domain.fork.SongPair
 import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.fork.TransitionPicture
-import com.maxrave.simpmusic.ui.component.Chip
+import com.maxrave.domain.fork.addons.ComingCopy
+import com.maxrave.simpmusic.fork.addons.playingQuality
+import com.maxrave.simpmusic.fork.spotify.ConfirmDialog
 import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
 import com.maxrave.simpmusic.ui.component.SheetHandle
 import com.maxrave.simpmusic.ui.component.SheetSurface
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowLeft
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowRight
+import com.maxrave.simpmusic.ui.icon.PlayArrow
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.icon.Stop
 import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.automix_ov_high
+import simpmusic.composeapp.generated.resources.automix_ov_loop_length
+import simpmusic.composeapp.generated.resources.automix_ov_low
+import simpmusic.composeapp.generated.resources.automix_ov_mid
+import simpmusic.composeapp.generated.resources.automix_ov_nothing_queued
+import simpmusic.composeapp.generated.resources.automix_ov_pause
+import simpmusic.composeapp.generated.resources.automix_ov_play
+import simpmusic.composeapp.generated.resources.automix_ov_replace
+import simpmusic.composeapp.generated.resources.automix_ov_replace_many
+import simpmusic.composeapp.generated.resources.automix_ov_replace_text
+import simpmusic.composeapp.generated.resources.mix_files_replace
 import simpmusic.composeapp.generated.resources.transition_bars
-import simpmusic.composeapp.generated.resources.transition_beat_match
 import simpmusic.composeapp.generated.resources.transition_bpm
-import simpmusic.composeapp.generated.resources.transition_bpm_change
-import simpmusic.composeapp.generated.resources.transition_drag
-import simpmusic.composeapp.generated.resources.transition_earlier
-import simpmusic.composeapp.generated.resources.transition_later
 import simpmusic.composeapp.generated.resources.transition_length
 import simpmusic.composeapp.generated.resources.transition_length_auto
-import simpmusic.composeapp.generated.resources.transition_lock
-import simpmusic.composeapp.generated.resources.transition_lock_description
 import simpmusic.composeapp.generated.resources.transition_next_pair
-import simpmusic.composeapp.generated.resources.transition_no_loop
-import simpmusic.composeapp.generated.resources.transition_no_next
-import simpmusic.composeapp.generated.resources.transition_not_analysed
-import simpmusic.composeapp.generated.resources.transition_places
 import simpmusic.composeapp.generated.resources.transition_preview
 import simpmusic.composeapp.generated.resources.transition_preview_preparing
 import simpmusic.composeapp.generated.resources.transition_preview_stop
 import simpmusic.composeapp.generated.resources.transition_previous_pair
-import simpmusic.composeapp.generated.resources.transition_reset
-import simpmusic.composeapp.generated.resources.transition_seconds
-import simpmusic.composeapp.generated.resources.transition_style
 import simpmusic.composeapp.generated.resources.transition_title
 
-/** What is planned between two songs of the queue, and the controls to change it. */
+/** The mix between two songs of the queue: to look at, to change and to listen to. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransitionSheet(
     onDismiss: () -> Unit,
     viewModel: TransitionViewModel = koinViewModel(),
 ) {
-    val shown by viewModel.shown.collectAsStateWithLifecycle()
-    val preview by viewModel.preview.collectAsStateWithLifecycle()
-    DisposableEffect(viewModel) { onDispose { viewModel.closed() } }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) {
+        viewModel.opened()
+        onDispose { viewModel.closed() }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -101,200 +120,293 @@ fun TransitionSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         SheetSurface(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SheetHandle()
-                val pair = shown
-                if (pair == null) {
-                    Note(stringResource(Res.string.transition_no_next))
-                } else {
-                    Songs(pair, viewModel::step)
-                    val picture = pair.picture
-                    if (picture == null) {
-                        Note(stringResource(Res.string.transition_not_analysed))
-                    } else {
-                        Overview(picture, preview, viewModel)
-                        Editor(picture, viewModel::change)
-                    }
-                }
+                Head(state, viewModel::step)
+                Card(state, viewModel)
+                TransitionControls(state, viewModel)
                 EndOfModalBottomSheet()
             }
         }
     }
+    val asked = state.asked ?: return
+    ConfirmDialog(
+        title = stringResource(if (asked.several) Res.string.automix_ov_replace_many else Res.string.automix_ov_replace),
+        text = stringResource(Res.string.automix_ov_replace_text),
+        confirm = stringResource(Res.string.mix_files_replace),
+        onConfirm = { viewModel.answer(true) },
+        onDismiss = { viewModel.answer(false) },
+    )
 }
 
+/** What the mix is and why, and the way to the other pairs. */
 @Composable
-private fun Songs(
-    pair: QueueTransition,
+private fun Head(
+    state: OverviewState,
     onStep: (Int) -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(enabled = !pair.first, onClick = { onStep(-1) }) {
-            Icon(SimpIcons.KeyboardArrowLeft, contentDescription = stringResource(Res.string.transition_previous_pair))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(Res.string.transition_title), style = typo().titleMedium)
-            for (song in listOf(pair.from, pair.to)) Text(song.title, style = typo().bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        IconButton(enabled = !pair.last, onClick = { onStep(1) }) {
-            Icon(SimpIcons.KeyboardArrowRight, contentDescription = stringResource(Res.string.transition_next_pair))
-        }
+) = Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(Res.string.transition_title), style = typo().titleMedium)
+        Text((state.picture?.let(::headline) ?: nothing(state.answered, state.overview)).text(), style = typo().bodySmall)
+    }
+    IconButton(enabled = state.steps > 0, onClick = { onStep(-1) }) {
+        Icon(SimpIcons.KeyboardArrowLeft, contentDescription = stringResource(Res.string.transition_previous_pair))
+    }
+    IconButton(enabled = state.overview?.last == false, onClick = { onStep(1) }) {
+        Icon(SimpIcons.KeyboardArrowRight, contentDescription = stringResource(Res.string.transition_next_pair))
     }
 }
 
+/** The drawing between its two songs. */
 @Composable
-private fun Overview(
-    picture: TransitionPicture,
-    preview: TransitionViewModel.Preview?,
+private fun Card(
+    state: OverviewState,
     viewModel: TransitionViewModel,
+) = Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
 ) {
-    val movable = !picture.locked && picture.kind != "loop"
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(headline(picture), style = typo().titleSmall)
-        Text(stringResource(Res.string.transition_places, clock(picture.fromSec), clock(picture.toSec)), style = typo().bodySmall)
-        TransitionWaves(picture, preview?.at, movable) { outgoing, bySec -> viewModel.move(outgoing, bySec, exact = false) }
-        if (movable) {
-            Text(stringResource(Res.string.transition_drag), style = typo().bodySmall)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Nudge { viewModel.move(outgoing = true, bySec = it, exact = true) }
-                Nudge { viewModel.move(outgoing = false, bySec = it, exact = true) }
-            }
-        }
-        if (picture.preset == "loop" && picture.kind != "loop") Text(stringResource(Res.string.transition_no_loop), style = typo().bodySmall)
-        for (note in picture.notes) Text(note, style = typo().bodySmall)
-        TextButton(onClick = if (preview == null) viewModel::startPreview else viewModel::stopPreview) {
+    Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val overview = state.overview
+        val picture = state.picture
+        val inks = mixInks()
+        if (overview != null) SongRow(overview.from, inks.from, inks.key)
+        if (picture != null) {
+            Well(state, picture, viewModel)
+        } else {
             Text(
-                stringResource(
-                    when {
-                        preview == null -> Res.string.transition_preview
-                        preview.at == null -> Res.string.transition_preview_preparing
-                        else -> Res.string.transition_preview_stop
-                    },
-                ),
+                text = nothing(state.answered, overview).text(),
+                style = typo().bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+            )
+        }
+        if (overview != null) {
+            SongRow(overview.to, inks.to, inks.key)
+            Progress(state)
+            Legend(state, inks, viewModel)
+        }
+        // Two lines' room, so that what is under it stays while a song is dragged.
+        state.remark()?.let { Text(it.text(), style = small(), minLines = 2, modifier = Modifier.fillMaxWidth()) }
+    }
+}
+
+/** A song beside the drawing: its cover, its names, and what mixes go by. */
+@Composable
+private fun SongRow(
+    song: MixOverview.Song?,
+    color: Color,
+    key: Color,
+) = Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+) {
+    if (song == null) {
+        Text(stringResource(Res.string.automix_ov_nothing_queued), style = small())
+        return@Row
+    }
+    val track = song.track
+    val facts = song.facts
+    Box(Modifier.size(width = 3.dp, height = 32.dp).background(color, CircleShape))
+    AsyncImage(
+        model = track.thumbnails?.lastOrNull()?.url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)),
+    )
+    Column(Modifier.weight(1f)) {
+        Text(track.title, style = typo().titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(track.artists.orEmpty().joinToString { it.name }, style = small(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    if (facts != null) Text(stringResource(Res.string.transition_bpm, facts.bpm.roundToInt()), style = small(), maxLines = 1)
+    val camelot = facts?.camelot
+    if (camelot != null) {
+        val name = facts.key ?: camelot
+        Text(
+            text = camelot,
+            style = small(),
+            fontWeight = FontWeight.Bold,
+            color = key,
+            maxLines = 1,
+            modifier =
+                Modifier
+                    .background(key.copy(alpha = 0.2f), CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 2.dp)
+                    .semantics { contentDescription = name },
+        )
+    }
+    val seconds = facts?.seconds ?: track.durationSeconds?.toDouble()
+    if (seconds != null) Text(minutes(seconds), style = small(), maxLines = 1)
+}
+
+private val DRAWN = 220.dp
+
+/** The drawing, with the button and the length on the mix's window. */
+@Composable
+private fun Well(
+    state: OverviewState,
+    picture: TransitionPicture,
+    viewModel: TransitionViewModel,
+) = BoxWithConstraints(Modifier.fillMaxWidth().height(DRAWN + TOUCH / 2)) {
+    val at by viewModel.at.collectAsStateWithLifecycle()
+    TransitionWaves(
+        picture = picture,
+        playedAt = at?.takeIf { it in picture.overview.start..picture.overview.end },
+        movable = state.drawn == null && windowOff(picture, state.heard) == null,
+        drawnCurve = state.drawn,
+        selected = state.point,
+        onSelect = viewModel::select,
+        onMove = { outgoing, bySec -> viewModel.move(outgoing, bySec, MoveStep.BEATS) },
+        onDragging = viewModel::dragging,
+        onDraw = { viewModel.draw(it) },
+        modifier = Modifier.height(DRAWN),
+    )
+    val window = remember(picture, constraints.maxWidth) { windowOnScreen(picture, constraints.maxWidth.toFloat()) }
+    val middle = (window.start + window.endInclusive) / 2
+    val drawn = with(LocalDensity.current) { DRAWN.toPx() }
+    PlayButton(state, state.isNear(at), viewModel, Modifier.centredAt(middle, drawn / 2))
+    Length(picture, state.pair, viewModel, Modifier.centredAt(middle, drawn))
+}
+
+/** The player's own button while the mix is near or heard, or else the mix alone. */
+@Composable
+private fun PlayButton(
+    state: OverviewState,
+    near: Boolean,
+    viewModel: TransitionViewModel,
+    modifier: Modifier,
+) {
+    val control by viewModel.control.collectAsStateWithLifecycle()
+    val previewing = state.preview != OverviewState.Preview.NONE
+    val stops = previewing || (near && control.isPlaying)
+    val label =
+        when {
+            near -> if (control.isPlaying) Res.string.automix_ov_pause else Res.string.automix_ov_play
+            state.hearing || state.preview == OverviewState.Preview.PREPARING -> Res.string.transition_preview_preparing
+            previewing -> Res.string.transition_preview_stop
+            else -> Res.string.transition_preview
+        }
+    val enabled = near || previewing || state.canPreview
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .alpha(if (enabled) 1f else 0.5f)
+                .clickable(enabled = enabled, onClick = viewModel::press)
+                .size(width = 48.dp, height = TOUCH),
+    ) {
+        Box(Modifier.size(width = 44.dp, height = 30.dp).background(scheme.primary, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (stops) SimpIcons.Stop else SimpIcons.PlayArrow,
+                contentDescription = stringResource(label),
+                tint = scheme.onPrimary,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
 }
 
-/** 10 ms either way for one song. */
 @Composable
-private fun Nudge(onMove: (bySec: Double) -> Unit) {
-    Row {
-        TextButton(onClick = { onMove(-0.01) }) { Text(stringResource(Res.string.transition_earlier), style = typo().bodySmall) }
-        TextButton(onClick = { onMove(0.01) }) { Text(stringResource(Res.string.transition_later), style = typo().bodySmall) }
-    }
-}
-
-@Composable
-private fun Editor(
+private fun Length(
     picture: TransitionPicture,
-    onChange: (TransitionChange) -> Unit,
+    pair: SongPair?,
+    viewModel: TransitionViewModel,
+    modifier: Modifier,
 ) {
-    val open = !picture.locked
-    if (open) {
-        Choices(stringResource(Res.string.transition_style), TransitionPicture.PRESETS, picture.preset, { stringResource(transitionStyles.getValue(it)) }) {
-            onChange(TransitionChange.Preset(it))
-        }
-        if (picture.preset != "loop") {
-            Choices(
-                title = stringResource(Res.string.transition_length),
-                options = TransitionPicture.LENGTHS,
-                now = picture.length,
-                name = { if (it == 0) stringResource(Res.string.transition_length_auto) else stringResource(Res.string.transition_bars, it) },
-            ) { onChange(TransitionChange.Bars(it)) }
-            Choices(stringResource(Res.string.transition_beat_match), TransitionPicture.BEAT_MATCHES, picture.beatMatch, { stringResource(beatMatches.getValue(it)) }) {
-                onChange(TransitionChange.BeatMatch(it))
-            }
-        }
-        if (picture.preset == "custom") for (choice in picture.shapes) Shape(choice) { onChange(TransitionChange.Shape(choice.lane, it)) }
-    }
-    if (picture.edited) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.transition_lock), style = typo().titleSmall)
-                Text(stringResource(Res.string.transition_lock_description), style = typo().bodySmall)
-            }
-            Switch(checked = picture.locked, onCheckedChange = { onChange(TransitionChange.Lock(it)) })
-        }
-        if (open) {
-            TextButton(modifier = Modifier.padding(horizontal = 16.dp), onClick = { onChange(TransitionChange.Reset) }) {
-                Text(stringResource(Res.string.transition_reset))
-            }
-        }
-    }
+    val loop = picture.preset == "loop" || picture.kind == "loop"
+    Choose(
+        now = length(picture).text(),
+        label = stringResource(if (loop) Res.string.automix_ov_loop_length else Res.string.transition_length),
+        choices =
+            TransitionPicture.LENGTHS.map { bars ->
+                val name = if (bars == 0) stringResource(Res.string.transition_length_auto) else stringResource(Res.string.transition_bars, bars)
+                Choice(name, picked = bars == picture.length, enabled = !loop || bars == 0)
+            },
+        enabled = picture.preset != "none",
+        of = pair,
+        pill = true,
+        modifier = modifier,
+    ) { viewModel.ask(TransitionChange.Bars(TransitionPicture.LENGTHS[it])) }
 }
 
+/** What is being done for the mix. The row keeps its room; a mix that is heard needs none of it. */
 @Composable
-private fun <T> Choices(
-    title: String,
-    options: List<T>,
-    now: T,
-    name: @Composable (T) -> String,
-    onPick: (T) -> Unit,
-) {
-    Column(Modifier.padding(vertical = 4.dp)) {
-        Text(title, style = typo().titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (option in options) Chip(isSelected = option == now, text = name(option)) { onPick(option) }
-        }
-    }
-}
-
-/** One curve and a menu of its shapes. */
-@Composable
-private fun Shape(
-    choice: TransitionPicture.Choice,
-    onPick: (String) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+private fun Progress(state: OverviewState) {
+    val overview = state.overview ?: return
+    val coming = playingQuality()?.takeIf { it.videoId == overview.from.track.videoId }?.coming
+    val doing = if (state.heard) null else doing(state, coming)
+    if (doing == null && !state.hasTold) return
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp),
     ) {
-        Text(stringResource(transitionLanes.getValue(choice.lane)), style = typo().titleSmall)
-        Box {
-            Text(shapeName(choice.now), style = typo().bodyMedium)
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                for (name in choice.names) {
-                    DropdownMenuItem(
-                        text = { Text(shapeName(name), style = typo().bodyMedium) },
-                        onClick = {
-                            open = false
-                            onPick(name)
-                        },
-                    )
-                }
-            }
+        if (doing == null) return@Column
+        Text(doing.said.text(), style = small(), color = if (doing.failed) scheme.error else scheme.onSurfaceVariant)
+        val done = doing.done
+        val bar = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+        if (done != null) {
+            LinearProgressIndicator(progress = { done }, modifier = bar)
+        } else if (doing.goesOn) {
+            LinearProgressIndicator(modifier = bar)
         }
     }
 }
 
-@Composable
-private fun Note(text: String) = Text(text, style = typo().bodyMedium, modifier = Modifier.padding(16.dp))
-
-@Composable
-private fun shapeName(name: String): String = transitionShapes[name]?.let { stringResource(it) } ?: name
-
-/** "Blend · 8 bars · 120 → 124 BPM · 16.0 s". */
-@Composable
-private fun headline(picture: TransitionPicture): String {
-    val from = picture.fromBpm.roundToInt()
-    val to = picture.toBpm.roundToInt()
-    val bpm = if (from == to) stringResource(Res.string.transition_bpm, from) else stringResource(Res.string.transition_bpm_change, from, to)
-    return listOfNotNull(
-        stringResource(transitionKinds.getValue(picture.kind)),
-        if (picture.bars > 0) stringResource(Res.string.transition_bars, picture.bars) else null,
-        bpm.takeIf { from > 0 && to > 0 },
-        stringResource(Res.string.transition_seconds, tenths(picture.seconds)),
-    ).joinToString(" · ")
+/** The analysis first, then what the button is waiting for, then an addon's copy. */
+private fun doing(
+    state: OverviewState,
+    coming: ComingCopy?,
+): Doing? {
+    val analysis = state.overview?.progress
+    return when {
+        analysis != null -> analysing(analysis, state.overview?.ofNext == true)
+        state.hearing || state.preview == OverviewState.Preview.PREPARING -> Doing(say(Res.string.transition_preview_preparing), goesOn = true)
+        else -> coming?.let(::copying)
+    }
 }
 
-private fun tenths(sec: Double): String = (sec * 10).roundToInt().let { "${it / 10}.${it % 10}" }
+@Composable
+private fun Legend(
+    state: OverviewState,
+    inks: MixInks,
+    viewModel: TransitionViewModel,
+) {
+    val style = small().copy(fontSize = 11.sp)
 
-/** "3:12.4". */
-private fun clock(sec: Double): String {
-    val all = (sec.coerceAtLeast(0.0) * 10).roundToInt()
-    return "${all / 600}:${(all / 10 % 60).toString().padStart(2, '0')}.${all % 10}"
+    @Composable
+    fun Key(
+        name: String,
+        mark: @Composable () -> Unit,
+    ) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        mark()
+        Text(name, style = style)
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Key(stringResource(Res.string.automix_ov_low)) { Mark(inks.low, bar = false) }
+        Key(stringResource(Res.string.automix_ov_mid)) { Mark(inks.midEdge, bar = false) }
+        Key(stringResource(Res.string.automix_ov_high)) { Mark(inks.high, bar = false) }
+        for (lane in listOf("volume", "eq", "effect", "fx")) Key(transitionLanes.said(lane).text()) { LaneMark(lane) }
+        state.picture?.let { Remaining(it, state, viewModel) }
+    }
+}
+
+/** "Mix in 0:12". */
+@Composable
+private fun Remaining(
+    picture: TransitionPicture,
+    state: OverviewState,
+    viewModel: TransitionViewModel,
+) {
+    val at by viewModel.at.collectAsStateWithLifecycle()
+    val control by viewModel.control.collectAsStateWithLifecycle()
+    val paused = state.preview == OverviewState.Preview.NONE && !control.isPlaying
+    mixClock(at, picture, paused)?.let { Text(it.text(), style = small().copy(fontSize = 11.sp)) }
 }

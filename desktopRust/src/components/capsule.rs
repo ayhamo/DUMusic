@@ -66,6 +66,8 @@ pub fn divider(ink: Hsla) -> Div {
 pub struct Capsule {
     pub visible: bool,
     pub controls: Div,
+    /// For the buttons SimpMusic does not have.
+    pub extra_width: f32, // fork
     pub line: PlayedLine,
     /// A click on it anywhere but on a control.
     pub open: Click,
@@ -86,7 +88,7 @@ impl RenderOnce for Capsule {
             return div().into_any_element();
         }
         let offset = if self.visible {
-            -WIDTH * 0.5 * (1. - amount)
+            -(WIDTH + self.extra_width) * 0.5 * (1. - amount) // fork: extra_width
         } else {
             0.
         };
@@ -107,7 +109,7 @@ impl RenderOnce for Capsule {
             .overflow_hidden()
             .cursor_pointer()
             .on_click(guard(self.open))
-            .w(px(WIDTH))
+            .w(px(WIDTH + self.extra_width)) // fork: extra_width
             .max_w_full()
             .h(px(MINI_PLAYER_HEIGHT))
             .left(px(offset))
@@ -157,6 +159,7 @@ pub struct Track {
     pub remaining: String,
     pub quality: Option<String>,
     pub best_part: super::fork::canvas::BestPart, // fork
+    pub length: f32,                              // fork: was TRACK_WIDTH
     pub hovering: Hover,
     pub hovering_art: Hover,
     /// The full-screen lyrics, which the artwork offers under the pointer.
@@ -310,7 +313,7 @@ impl RenderOnce for Track {
         let stroke = 2. + amount * 2.;
         let progress = if self.loading {
             Progress::linear("capsule-loading", crate::t!(loading))
-                .extent(TRACK_WIDTH)
+                .extent(self.length) // fork
                 .color(ink)
                 .track_color(ink.opacity(0.25))
                 .stroke(stroke)
@@ -321,7 +324,7 @@ impl RenderOnce for Track {
             let change = self.scrub_to;
             let release = self.seek_to;
             Slider::new("player-seek", crate::t!(playback), self.fraction)
-                .length(TRACK_WIDTH)
+                .length(self.length) // fork
                 .dense()
                 .touch_height(16.)
                 .track(stroke, ink, ink.opacity(0.25), stroke / 2.)
@@ -337,7 +340,7 @@ impl RenderOnce for Track {
             .id("player-track")
             .test_support()
             .relative()
-            .w(px(TRACK_WIDTH))
+            .w(px(self.length)) // fork
             .flex_shrink_0()
             .h_full()
             .flex()
@@ -364,7 +367,7 @@ impl RenderOnce for Track {
                     // Letting go of it is no click on the capsule, wherever that is and whatever plays by then.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(progress)
-                    .children(self.best_part.dot(TRACK_WIDTH, 0., ink)), // fork
+                    .children(self.best_part.dot(self.length, 0., ink)), // fork
             )
     }
 }

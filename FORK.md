@@ -21,7 +21,7 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/component/LyricsOffsetControl.kt` | The bar names what its offset belongs to; the floating control uses `LyricsOffsetsBar` |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/component/FullscreenLyricsContent.kt` | Offset value and setter no longer passed to the offset control (lines removed) |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/component/LyricsSourcesSheet.kt` | Names of Musixmatch and PaxSenix |
-| `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/home/SettingScreen.kt` | Settings > Lyrics > Duet sides |
+| `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/home/SettingScreen.kt` | All our settings stand together in `fork/ForkSettings.kt` ("Fork settings", after User interface) |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/NowPlayingScreen.kt` | `onLyricsOffsetChange` removed |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/content/NowPlayingContentState.kt` | `onLyricsOffsetChange` removed |
 | `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/screen/player/content/NowPlayingContentSpotify.kt` | `LyricsOffsetsBar`; names of the new sources |
@@ -44,35 +44,37 @@ Our code lives in `fork/<name>/` (module `:fork-<name>`). Every changed upstream
 | core/service/lyricsService/.../LyricsSourceSearch.kt, SimpMusicLyrics.kt, SimpMusicLyricsClient.kt | Musixmatch and PaxSenix |
 | core/service/lyricsService/.../domain/Lyrics.kt, parser/LrcTextParser.kt | Reads who sings a line (`v1:` marks, TTML agents) |
 | `core/service/lyricsService/.../parser/TimedPieces.kt` | `isWrittenWithoutSpaces` is internal |
+| `core/service/lyricsService/build.gradle.kts` | Its tests can read the rulebook (`-PrulebookSpec`) |
 | `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Keep InnerTubeX and its JavaScript engine |
 | `core/service/kotlinYtmusicScraper/build.gradle.kts` | Android and JVM use `:fork-resolver` |
 | `core/service/kotlinYtmusicScraper/.../YouTube.kt` | `player()` takes a `ForkAsk`, asks our resolver before `newPipePlayer`, and once more if everything failed |
 | `core/service/kotlinYtmusicScraper/.../Extractor.android.kt`, `Extractor.jvm.kt` | Set our resolver; leave out an extractor whose link just failed for the song |
 | `core/data/.../StreamRepositoryImpl.kt` | `getStream` passes the `ForkAsk` for audio |
-| `core/common/.../Config.kt`, `core/data/.../DataStoreManagerImpl.kt`, `StreamRepositoryImpl.kt` | A new user's defaults: Automix with Apple Music's beats, High Opus, animated artwork, Spotify canvas, SponsorBlock for the non-music part. Without Premium, High plays the medium stream. The Tidal tempo lookup runs beside the song instead of before it |
+| `core/common/.../Config.kt`, `core/data/.../DataStoreManagerImpl.kt`, `StreamRepositoryImpl.kt` | A new user's defaults: Automix with Apple Music's beats, High Opus, animated artwork, Spotify canvas, music video canvas and the Best part button (`fork/canvas/CanvasSettings.kt`), SponsorBlock for the non-music part. Without Premium, High plays the medium stream. The Tidal tempo lookup runs beside the song instead of before it |
 | `core/data/.../di/DatabaseModule.kt` | The settings file is read once before anything else gets it (`fork/ReadOnce.kt`). Without it some starts of the phone app hang: car lights read it on the main thread, the song cache blocks the main thread for it, and each waits for the other |
 | `core/data/.../StreamRepositoryImpl.kt` (`getFullMetadata`), `LyricsCanvasRepositoryImpl.kt`, `viewModel/SharedViewModel.kt` (`loadSharedMediaItem`) | A song opened by link gets YouTube Music's square cover, album and artist name instead of the wide picture that made it a video; one saved before is asked for again |
 | `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt` | A song nothing can play is skipped (three in a row at most) instead of pausing; without a connection it waits up to 10 minutes and plays on once it is back (`ConnectionWait`), and the button says Pause meanwhile; Play loads a failed song again (both player adapters). Moving the seek bar does nothing while the song has no length yet |
-| `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `SharedMediaPlayerHandler.kt`, `DataStoreManagerImpl.kt` | What SponsorBlock skips before anybody chose is asked in one place (`fork/SkippedParts.kt`) |
+| `core/data/.../MediaServiceHandlerImpl.kt`, `JvmMediaPlayerHandlerImpl.kt`, `SharedMediaPlayerHandler.kt`, `DataStoreManagerImpl.kt` | What SponsorBlock skips before anybody chose is asked in one place (`fork/SkippedParts.kt`). While Automix is on, `fork/MixedSkips.kt` says when a part may be skipped |
 | `App.kt` | Opening the same YouTube link twice works |
 | `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Retries go through `ForkRecovery` and ask another way; lost connections are retried too; a song waiting for the connection stays silent once the headphones are gone (`fork/HeadphonesGone.kt`) |
 | `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same, and it keeps the position, no longer reuses a link marked expired, and retries a song that was cut off |
 | `androidApp/src/debug/AndroidManifest.xml` | New: the Automix phone test's receiver, debug builds only |
 | `core/media/media3/build.gradle.kts` | Uses `:fork-automix` |
 | `core/media/media3/.../di/Media3ServiceModule.kt` | A debug build's test songs come from the app's files |
-| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue |
+| `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Automix: a processor and sink per player, the mix in place of the Auto crossfade, pause and speed during a mix, the test queue; tells `MixWindow` when a mix or crossfade begins (also `MpvPlayerAdapter.kt`) |
 | `composeApp/build.gradle.kts` | Uses `:fork-canvas`, and `:media-jvm` on desktop (reads a loop's frames) |
 | `composeApp/.../values/strings.xml` | Canvas and best part strings, at the end |
 | `di/ViewModelModule.kt` | Includes `canvasModule` |
-| `viewModel/SharedViewModel.kt` | The canvas lookup moved to `fork/canvas/SongCanvas.kt`; starts and stops it and the best part |
+| `viewModel/SharedViewModel.kt` | The canvas lookup moved to `fork/canvas/SongCanvas.kt`; starts and stops it and the best part; shows a crossfade only until our mix's window ends (`shownState`) |
 | `ui/component/LyricsSourcesSheet.kt` | `SwitchRow` is internal, for the canvas sheet |
 | `ui/component/ModalBottomSheet.kt` | `canvasRows` slot in the song menu |
 | `ui/screen/home/SettingScreen.kt` | The Canvas group |
-| `ui/screen/player/NowPlayingScreen.kt` | Canvas menu rows and their sheets |
+| `ui/screen/player/NowPlayingScreen.kt` | Canvas menu rows and their sheets, not for own songs; the Automix overview |
 | `ui/screen/player/content/NowPlayingContentSpotify.kt`, `NowPlayingContentM3Expressive.kt`, `applemusic/AppleMusicShared.kt`, `NowPlayingContentSoundCloud.kt` | Best part button between the times; its dot on the seek bar (not on SoundCloud's moving waveform) |
-| `core/` `data/.../LyricsCanvasRepositoryImpl.kt` | Spotify: only this very song and Spotify's own media. Apple: no wrong-length match. "Nothing there" is told apart from a failed request |
+| `core/` `data/.../LyricsCanvasRepositoryImpl.kt` | Spotify: only this very song and Spotify's own media. Apple: no wrong-length match, and "(Official Video)" and the like leave the title before the search. "Nothing there" is told apart from a failed request. A saved Apple address that just failed to play is not used |
 | `core/` `domain/.../CacheRepository.kt`, `data/.../CacheRepositoryImpl.kt` | `trimCache` |
-| `core/` `media/media3-ui/.../MediaPlayerView.kt`, `media/media-jvm-ui/.../MediaPlayerView.kt` | Loops are drawn without their black bars; local files skip the canvas cache |
+| `core/` `media/media3-ui/.../MediaPlayerView.kt`, `media/media-jvm-ui/.../MediaPlayerView.kt` | Loops are drawn without their black bars; local files skip the canvas cache; a clip that won't play is reported, and the next source is asked (`core/domain/.../fork/FailedClips.kt`) |
+| `desktopServer/.../platform/VideoFrames.kt` | The same report on the PC (`reportFailure` in `media-jvm/.../fork/LoopPicture.kt`) |
 | `core/` `media/media-jvm/.../mpv/MpvPlayer.kt` | `setPlacement` (zoom and pan) |
 
 ## YouTube playback (`fork/resolver`)
@@ -87,28 +89,36 @@ New files in core: `media/media3/src/{main,test}/java/com/maxrave/media3/fork/au
 
 ## Song analysis and mixing (`fork/analysis`, `fork/automix`)
 
-Settings > Playback > Crossfade on Auto > "Mix on the beat" (off at first). SimpMusic's own AutoMix plays whenever it is off or a mix isn't ready.
+Settings > Fork settings > Automix. It is on while crossfade is on, its length is Auto and `automixV2` is set (`core/domain/.../fork/AutomixSwitch.kt`: one switch sets all three, and off brings back the crossfade from before). SimpMusic's own AutoMix plays whenever a mix isn't ready.
 
 | File | Change |
 |---|---|
 | `gradle/libs.versions.toml` | ONNX Runtime 1.32.0 (MIT); our version number: SimpMusic's plus .X. It stays at 2.10.0.X until SimpMusic passes 2.10.0 |
 | `androidApp/proguard-rules.pro`, `composeApp/proguard-desktop-rules.pro` | Keep ONNX Runtime |
-| `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | "Mix on the beat", "Use Apple Music's beats", mix files, the transition sheet |
-| `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | `BestMixButton` in the queue: Best Mix and "Next transition" |
+| `composeApp/.../strings.xml`, `SettingScreen.kt`, `SettingsViewModel.kt`, `ViewModelModule.kt` | Automix, "Use Apple Music's analysis", mix files, the Automix overview |
+| `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | `BestMixButton` in the queue: Best Mix and "Automix overview" |
 | core/domain/.../DataStoreManager.kt, core/data/.../DataStoreManagerImpl.kt | `automixV2`, `automixAppleBeats` |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | `swap` is one move |
 | `core/media/media3/build.gradle.kts`, `core/media/media-jvm/build.gradle.kts` | Use `:fork-analysis` and ONNX Runtime |
-| `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture; `inQueue` finds a song further down the queue for a preview; the next song's player is muted and always sought before a mix |
-| `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused`, `opensAtMs`; a seek while the file still opens counts |
-| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB; `openRendered` opens a mix or a preview; `openAgain` retries a next song that failed during its mix; `leaveMixFor` keeps pause, seek, next and previous working while the mix plays a next song that has no player yet; that song is found again when the queue was edited meanwhile (`MixQueue.kt`) |
+| `core/media/media3/.../CrossfadeExoPlayerAdapter.kt` | Asks for the next songs' analyses; our mix also with a video picture; `inQueue` finds a song further down the queue for a preview; the next song's player is muted and always sought before a mix; a blend on Next waits up to 4 s for its song, then skips plainly (`SkipFade.kt`) |
+| `core/media/media-jvm/.../MpvPlayer.kt` | `setFadeGain` (mpv's volume is cubic), `heardSecond`, `isPaused`, `opensAtMs`, `seeks` (how often it was sought); a seek while the file still opens counts |
+| `core/media/media-jvm/.../MpvPlayerAdapter.kt` | The same as on the phone, with `MpvAutomix`; the crossfade no longer dips by 6 dB, and two loud songs in it stay under full level (`FadeGains.kt`); `openRendered` opens a mix or a preview; `openAgain` retries a next song that failed during its mix; a song that ends or fails unheard under its mix waits until the mix is over (`leftByMix`); `leaveMixFor` keeps pause, seek, next and previous working while the mix plays a next song that has no player yet; that song is found again when the queue was edited meanwhile (`MixQueue.kt`); Next then goes on where it is heard, Previous starts it again |
+| `core/media/media-jvm/.../MpvPlayer.kt` | An addon's copy that has to be raised gets a peak guard, first in the filter chain (`fork/addons/RaisedCopy.kt`) |
 
 - `fork/analysis`: beats, bars, key, vocals, bass and loudness of a song, one song at a time on one slow thread. Results are small files (`song-analysis/songs`), not a database table.
 - Models, 26 MB, inside the app (`fork/analysis/src/jvmMain/resources/models`, their SHA-256 is in `ModelFilesTest`), laid out as files on first use: Beat This! final0, 8 bit (CPJKU, MIT) and FireRedVAD audio events (FireRedTeam, Apache-2.0).
 - The phone mixes inside one player. The PC renders the mix to a file and a third mpv plays it (`fork/automix/MpvAutomix.kt`).
 - A next song that loads slowly: the mix holds 25 s of it after the blend, so it plays on for 20 s while the song's own player loads, then passes over where it is heard. On an error that player tries again every 1.5 s. If the mix ends first, the song goes on at that second, not at its start (`InStep.starts`, `MpvAutomix.handOver`, the phone's `Automix.kt`).
-- `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions.
+- `mixes.json` in the app's files (PC: `~/.simpmusic`) holds imported and edited transitions. One that can't be read is never written over: nothing is saved until it is repaired or removed, and the overview says so, as it does after a failed write.
+- SponsorBlock and mixes (`core/data/.../fork/MixedSkips.kt`): nothing is skipped in a mix nor in the part it brought a song in at, and a skip waits for a second of steady play. A part to skip at the song's end is the song's end for the planner (`core/domain/.../fork/MusicEnd.kt`, `ForkV2Automix.endOf`).
+- A song followed by itself gets no mix of ours.
+- After a change of the singing model only (`SongAnalyzer.SINGER_BEFORE`), an old analysis keeps everything but who sings, which is looked for again.
+- Left out on purpose: a setting for how much a copy's length may differ.
 - Loop mix (`fork/automix/plan/ForkV2Loop.kt`): plays by itself where both songs have bars without singing, or when picked. It goes through the same mixer as a blend, so the phone plays it in one player and the PC renders it to a file.
-- "Next transition" above the queue (`composeApp/.../fork/mix`) shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. A preview is a rendered file on a player of its own.
+- "Automix overview" in the playing song's menu and above the queue (`composeApp/.../fork/mix`), on the PC also a button in the player's capsule (`desktopRust/src/ui/fork/mix/pill.rs`; in a narrow window the song beside it gives way, so that the button stays in sight), shows a pair's waveforms and plan, and changes, locks and previews it. It talks to `TransitionStudio` in core/domain; `fork/analysis/SavedTransitions.kt` answers. Preview of the playing song's mix makes the mix ready and moves the player to 10 s before it is heard (`QueueTransitions.hear`, `prepareMix` in both adapters); of a later pair it is a rendered file on a player of its own. A mix that is playing is shown as it plays (`ForkV2Playing`) and until its window ends: both players say so to `MixWindow` in core/domain, and what the apps show goes by its `shownState` and by `QueueTransitions.heard`, while Next, pause, seek and Best Mix go by the player's own `controlState` until the next song's player has taken over. An edit during it is for the next time.
+- On the PC the overview is a card of its own (`desktopRust/src/ui/fork/mix/{sheet,controls,words}.rs`, drawn by `components/fork/{mix,mix_line,mix_parts}.rs`): song rows, the sound in three bands, every curve that leaves its rest, curves drawn freehand or point by point, the analysis' progress. A mix that is heard is shown until it is over (`QueueTransitions.follow` remembers the song it leaves), and the pair looked at stays while the queue has it. Undo goes back over drawings and what replaced them until the overview closes (`fork/analysis/EditUndo.kt`). Lock only marks an edit. `components/chip.rs` (SimpMusic's): a chosen chip that is off stays readable, and one can be bold, marked `// fork`. Phone and PC show the same `MixOverview` from `QueueTransitions.overview`; the bands and an analysis' steps are read only while an overview is open (`TransitionStudio.show`).
+- The phone's overview is a sheet (`composeApp/.../fork/mix/Transition{Sheet,Controls,Parts,Words}.kt`, drawn by `TransitionWaves.kt`) with the PC's contents. A control that is off says why when it is pressed, a tapped point goes with "Delete point", and songs land on whole beats. Files go through the pickers and `MixFilesViewModel` of the settings.
+- The bands (`fork/analysis/SongBands.kt`: below 200 Hz, between, above 2.5 kHz, 40 a second) are kept beside a song's analysis. A song analysed before gets only them. `AnalysisWatch.kt` tells how far each song is; "Analyse the queue" looks up to 200 songs ahead, until they are done or it is stopped.
 - On the PC a rendered mix carries each song's "Normalize volume" level (`SongLoudness.gain`).
 - One search (`fork/automix/plan/ForkV2BestSpot.kt`): Automix scores every exit, entry and length (8 or 4 bars) of a pair once and plays the best. A blend it finds starts in the last 30% of the song. A length the user set is the only one tried; a mix the user placed is not moved. No spot: drop-in, muffle, echo out or hand-over. Keys 2 or more steps apart on the circle of fifths: each second both songs are at full strength costs.
 - Build-up and cue (`ForkV2Tools.kt`): the playing song's last beat repeats shorter and shorter into the next song's drop, or the next song jumps to its hook. Both are cue jumps of a deck (`ForkV2Mix.Deck.jumps`, played by `TempoDeck`). Saved mixes and mix files keep and play their own jumps, up to 16 a song (`ForkV2Cues.kt`). Places far from the mix are decoded ahead as parts of their own (`SongParts.kt`). An edited build-up keeps its roll; another length, beat match or preset gives the pair back to Automix or drops the roll.
@@ -150,7 +160,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
 | `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
 | `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt`, `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Crossfade on Next and Previous: `skipTo` starts SimpMusic's own crossfade, a plain one when it is set to Auto (`core/domain/.../fork/SkipFade.kt`); on the PC only when the next song is loaded. On the phone a song that fails while it fades in is reported once it is the current one (`reportFailedIncoming`), and a cancelled blend leaves a player alone that is in use by then |
-| `composeApp/.../ui/screen/home/SettingScreen.kt` | Settings > Audio on the PC: Normalize volume, Surround and Dolby passthrough. Under Crossfade: Crossfade on Next and Previous (not on iOS, which has no such player) |
+| `composeApp/.../ui/screen/home/SettingScreen.kt` | Its rows Normalize volume, Surround and Dolby passthrough (PC) and Crossfade on manual skip (not on iOS, which has no such player) are in `fork/ForkSettings.kt` |
 | `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
 | `core/data/.../db/MusicDatabase.kt`, `core/data/.../di/RepositoryModule.kt` | Database 37: one table, `saved_queue` (`SavedQueueEntity`, `SavedQueueDao`, `SavedQueuesImpl`) |
 | `composeApp/.../ui/component/ModalBottomSheet.kt`, `.../applemusic/AppleMusicQueueView.kt` | One row above the queue: `fork/QueueTools.kt` (Undo, Saved queues) |
@@ -210,7 +220,7 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 | `androidApp/.../MainActivity.kt` | The check for renamed SimpMusic releases is left out |
 | `ui/screen/other/CreditScreen.kt`, `ui/screen/home/SettingScreen.kt` | No links to SimpMusic's bug tracker (`OFFERS_SIMPMUSIC_RELEASES`): our bugs are not theirs |
 | `ui/screen/player/NowPlayingScreen.kt` | A cover left between two songs by an interrupted slide is put in place (`fork/SettledCover.kt`) |
-| `core/media/media-jvm/.../mpv/MpvPlayer.kt` | `catchUp`: exact small speed changes of a silent player, for mixes and addon copies |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt` | `catchUp`: exact small speed changes of a silent player, for mixes and addon copies. mpv resamples with its longest filter, which keeps the highs |
 | `ui/component/lyrics/ShareLyricsCard.kt`, `ui/screen/home/wrapped/cards/WrappedShareCard.kt` | The app's own name on shared cards |
 | `core/` `common/.../AppIdentity.kt`, `data/.../ListenTogetherModule.kt` | Our own name in requests |
 | `core/` `data/.../BrowserLoginRepositoryImpl.kt` | Looks for browsers in the person's folder, not the app's |
@@ -288,7 +298,7 @@ In the server (`desktopServer/src/main/kotlin/.../server`):
 | File | What we changed |
 |---|---|
 | `Main.kt` | Builds our parts, sends their events, keeps its data in the app's own folder |
-| `bridge/PlayerBridge.kt`, `Menus.kt`, `route/player/SongRoutes.kt`, `route/page/LocalPlaylistRoutes.kt` | Own songs, station titles, undo for queue changes; a queue change that fails answers with an error and no longer ends the server; adding or removing several songs says for how many it worked and that YouTube missed some, as in the Compose app |
+| `bridge/PlayerBridge.kt`, `Menus.kt`, `route/player/SongRoutes.kt`, `route/page/LocalPlaylistRoutes.kt` | Own songs, station titles, a crossfade shown only until our mix's window ends (`shownState`), undo for queue changes; a queue change that fails answers with an error and no longer ends the server; adding or removing several songs says for how many it worked and that YouTube missed some, as in the Compose app |
 | `bridge/SettingsTable.kt`, `SettingsPages.kt`, `SettingsJobs.kt`, `UiPreferences.kt`, `route/settings/SettingsRoutes.kt` | Our settings, every lyrics service's own key, what the restore says |
 | `bridge/Duties.kt`, `route/page/HomeRoutes.kt` | No releases, messages or banners of SimpMusic |
 | `platform/VideoFrames.kt`, `route/player/VideoRoutes.kt` | Moving covers and music video loops with their framing |
@@ -305,13 +315,13 @@ In the window (`desktopRust/src`):
 | `api/{contract,mod,services,video}.rs`, `models/{lyrics,mod,player,settings}.rs` | Our answers and settings |
 | `ui/home.rs`, `ui/home/{launch,links,shelves}.rs`, `ui/dialogs/update.rs`, `ui/pages/settings/{credits,interface}.rs`, `ui/menus/simple.rs` | Our shelves and their order, tips, our updates, no requests or bug links of SimpMusic |
 | `api/{menu,local_playlist}.rs`, `ui/pages/local_playlist/changes.rs`, `tests/rendering_checks/library/serving.rs` | What the server is to say after adding or removing several songs |
-| `ui/pages/settings/*.rs`, `components/text_field.rs` | Our groups and rows |
+| `ui/pages/settings/*.rs`, `components/text_field.rs` | Our groups together after User interface, under "Fork settings" (`ui/fork/settings.rs`) |
 | `ui/pages/{album,playlist,mod}.rs`, `ui/pages/library/*.rs`, `components/collection.rs`, `components/sheet_lists.rs` | Sort, duration, Spotify and own lists, the next page is asked for again when it fails |
 | `ui/pages/search.rs`, `ui/pages/search/*.rs` | Own results, says when a search failed, another filter searches again |
 | `ui/pages/wrapped/*.rs`, `ui/pages/analytics/load.rs` | The year comes from the server |
 | `ui/lyrics/*.rs`, `components/lyrics/*.rs` | Offsets, sources, duets, sides |
 | `ui/menus/{cover,mod,song}.rs` | Our rows, and only what fits for own songs |
-| `ui/player/**`, `ui/player_bar.rs`, `components/{capsule,glow,hero_carousel,playback,swipe}.rs`, `components/{apple,expressive,soundcloud}/*.rs`, `ui/video/*.rs`, `artwork/tile.rs` | Best part, transitions, song quality, moving covers |
+| `ui/player/**`, `ui/player_bar.rs`, `components/{capsule,glow,hero_carousel,playback,swipe}.rs`, `components/{apple,expressive,soundcloud}/*.rs`, `ui/video/*.rs`, `artwork/tile.rs` | Best part, Automix, song quality, moving covers |
 | `ui/mini_window/mod.rs` | A held key skips one song |
 | `components/{crash,states}.rs`, `components/{room,share,wrapped}/*.rs`, `ui/notify.rs`, `ui/share/*.rs`, `ui/pages/app_log/tail.rs`, `ui/pages/room/link.rs`, `assets/{mono,playlist-monochrome}.svg`, server `platform/CrashReports.kt` | The app's name and picture |
 

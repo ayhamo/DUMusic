@@ -18,7 +18,7 @@ import org.simpmusic.fork.addons.match.SameSong
 
 /**
  * Finds a song and its analysis in Apple Music's public catalogue, with the token every visitor of music.apple.com
- * gets; no account. Off until the user turns it on. Blocking.
+ * gets; no account. On unless the user turns it off. Blocking.
  */
 class AppleMusic(private val client: OkHttpClient) {
     private var token: String? = null
@@ -29,7 +29,13 @@ class AppleMusic(private val client: OkHttpClient) {
     @Synchronized
     fun find(song: Song): AppleSong? {
         if (System.currentTimeMillis() < quietUntil) throw IOException("Apple Music asked for fewer requests")
-        val found = (song.isrc?.let { byIsrc(it, song.durationSec) }) ?: bySearch(song) ?: return null
+        val known = song.isrc?.let { byIsrc(it, song.durationSec) }
+        known?.let(::analysisOf)?.let { return it }
+        // the same recording may be there twice, and only one of them analysed
+        return bySearch(song)?.takeIf { it.id != known?.id }?.let(::analysisOf)
+    }
+
+    private fun analysisOf(found: SameSong.Row): AppleSong? {
         val rows = rows(ask("audio-analysis?ids=${encoded(found.id)}"))
         val attributes = rows.firstOrNull { it["id"]?.toString() == found.id }?.get("attributes") as? Map<*, *> ?: return null
         return AppleSong.of(found.id, found.durationSec ?: return null, attributes)

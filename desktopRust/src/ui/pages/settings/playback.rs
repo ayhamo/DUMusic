@@ -29,7 +29,6 @@ use crate::{
     components::setting::{SettingGroup, SettingItem},
     models::settings::{Switch, keys},
     t,
-    ui::fork::mix::CrossfadeRows as _, // fork
 };
 use gpui_kit::*;
 
@@ -160,8 +159,7 @@ fn crossfade(group: SettingGroup, rows: &Rows) -> SettingGroup {
                     t!(crossfade_skip_album),
                     t!(crossfade_skip_album_description),
                 ),
-            ]
-            .with_ours(rows), // fork
+            ],
             None,
         )
 }

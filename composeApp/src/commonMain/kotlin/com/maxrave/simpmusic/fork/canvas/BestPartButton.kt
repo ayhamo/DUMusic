@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.fork.canvas.BestPart
 import com.maxrave.fork.canvas.BestParts
+import com.maxrave.fork.canvas.CanvasSettings
 import com.maxrave.fork.canvas.SongPart
 import com.maxrave.simpmusic.ui.icon.FastForward
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -56,6 +59,9 @@ import simpmusic.composeapp.generated.resources.best_part
 @Composable
 internal fun NowPlayingContentState.bestPartAhead(): SongPart? {
     val part = bestPart() ?: return null
+    // Off, only the button goes: the dot and the menu row stay.
+    val on by koinInject<CanvasSettings>().bestPart.collectAsStateWithLifecycle(false)
+    if (!on) return null
     return part.takeIf { !timelineState.isCrossfading && BestPart.showButton(timelineState.current, it.startMs, it.knownAtMs) }
 }
 
@@ -69,6 +75,8 @@ internal fun BestPartButton(
     color: Color,
 ) {
     val total = state.timelineState.total
+    // text without a colour of its own takes its style's, an icon would be black
+    val ink = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -77,7 +85,7 @@ internal fun BestPartButton(
                 .clickable(enabled = total > 0) { actions.onUIEvent(UIEvent.UpdateProgress(part.startMs * 100f / total)) }
                 .padding(horizontal = 8.dp),
     ) {
-        Icon(imageVector = SimpIcons.FastForward, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Icon(imageVector = SimpIcons.FastForward, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
         Spacer(modifier = Modifier.width(4.dp))
         Text(text = stringResource(Res.string.best_part), style = style, color = color, maxLines = 1)
     }

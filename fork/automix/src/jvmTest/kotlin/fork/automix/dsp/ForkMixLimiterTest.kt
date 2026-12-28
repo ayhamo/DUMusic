@@ -47,6 +47,44 @@ class ForkMixLimiterTest {
         assertEquals(ForkMixLimiter.CEILING, block[1], 1e-5f)
     }
 
+    /**
+     * Two loud songs added up, block by block as the mixer does it: shown the next block, the gain never falls at once.
+     * The second side is steady, so the gain can be read on every frame. The first block has no peak: nothing comes
+     * before it that could have shown one.
+     */
+    @Test
+    fun aPeakAtTheNextBlocksStartIsSeenBeforeItComes() {
+        val rate = 44_100
+        val block = 832
+        val songs =
+            FloatArray(40 * block * 2) { s ->
+                val i = s / 2
+                if (s % 2 == 1) 0.5f else (0.9 * kotlin.math.sin(i * 0.013) + if (i >= block && i % (5 * block) < 40) 0.9 else 0.0).toFloat()
+            }
+
+        fun steepest(ahead: Int): Float {
+            val limiter = ForkMixLimiter()
+            var gain = 1f
+            var most = 0f
+            for (b in 0 until 39) {
+                val from = b * block * 2
+                val x = songs.copyOfRange(from, from + 2 * block * 2)
+                limiter.process(x, block * 2, 2, rate, ahead = ahead)
+                for (i in 0 until block) {
+                    assertTrue(abs(x[2 * i]) <= ForkMixLimiter.CEILING + 1e-6f)
+                    val now = x[2 * i + 1] / 0.5f
+                    most = maxOf(most, gain - now)
+                    gain = now
+                }
+                for (s in block * 2 until x.size) assertEquals(songs[from + s], x[s], "what comes next is left alone")
+            }
+            return most
+        }
+        assertTrue(steepest(0) > 0.2f, "the click there was")
+        // a fall over the whole look-ahead is at most 1 / 220 a frame
+        assertTrue(steepest(block) < 0.005f, "${steepest(block)}")
+    }
+
     @Test
     fun framesPastTheSumOnlyRelease() {
         val limiter = ForkMixLimiter()
