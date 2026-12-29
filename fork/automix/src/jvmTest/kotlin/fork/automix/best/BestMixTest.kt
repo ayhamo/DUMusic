@@ -10,6 +10,7 @@ import fork.automix.mix.ClickSong
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2Json
 import fork.automix.plan.ForkV2KickLock
+import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.rulebookDir
 import java.io.File
 import kotlin.test.assertEquals
@@ -91,16 +92,82 @@ class BestMixTest {
         }
     }
 
+    /** Eight saved mixes among 40 songs whose tempos and planned costs all pull elsewhere. */
+    @Test
+    fun savedMixesAreNeverSplit() {
+        val random = kotlin.random.Random(7)
+        repeat(30) { round ->
+            val songs = List(40) { i -> EdgeSummary(bpm = 70 + random.nextDouble() * 80, vocal = random.nextDouble()).let { BestMix.Song("s$i", SongSummary(it, it), true) } }
+            val saved = songs.map { it.id }.shuffled(random).take(16).chunked(2).map { (a, b) -> "$a>$b" }
+            val planned = ArrayList<String>()
+            val got = BestMix.sort(songs, null, { a, b -> planned += "$a>$b"; random.nextInt(21).toDouble() }) { a, b -> "$a>$b" in saved }!!
+            assertEquals(saved.size, got.saved, "round $round")
+            assertEquals(songs.indices.toList(), got.order.sorted())
+            assertTrue(planned.none { it in saved }, "a saved mix is not planned")
+        }
+    }
+
+    /** An imported playlist, its songs shuffled: every mix of it is in the new order. */
+    @Test
+    fun aLongRowOfSavedMixesStaysWhole() {
+        val random = kotlin.random.Random(11)
+        for (length in listOf(3, 8, 10, 25, 50)) {
+            repeat(8) { round ->
+                val songs = List(50) { i -> EdgeSummary(bpm = 70 + random.nextDouble() * 80, vocal = random.nextDouble()).let { BestMix.Song("s$i", SongSummary(it, it), true) } }
+                val row = songs.map { it.id }.shuffled(random).take(length)
+                val saved = row.zipWithNext { a, b -> "$a>$b" }.toSet()
+                val got = BestMix.sort(songs, null, { _, _ -> random.nextInt(21).toDouble() }) { a, b -> "$a>$b" in saved }!!
+                assertEquals(length - 1, got.saved, "$length songs, round $round")
+                assertEquals(songs.indices.toList(), got.order.sorted())
+            }
+        }
+    }
+
+    /** Mixes that lead round in a circle have no first song: one of them gives way. */
+    @Test
+    fun aCircleOfSavedMixesEnds() {
+        val songs = List(6) { i -> EdgeSummary(bpm = 100.0 + i).let { BestMix.Song("s$i", SongSummary(it, it), false) } }
+        val got = BestMix.sort(songs, null, null) { a, b -> b == "s${(a.drop(1).toInt() + 1) % 6}" }!!
+        assertEquals(5, got.saved)
+        assertEquals(songs.indices.toList(), got.order.sorted())
+    }
+
+    @Test
+    fun anotherCopyOfTheSongIsNoSavedMix() {
+        fun song(id: String) = BestMix.Song(id, EdgeSummary(bpm = 120.0).let { SongSummary(it, it) }, false)
+        val got = BestMix.sort(listOf(song("a"), song("b"), song("c")), song("a"), null) { a, b -> a == b }!!
+        assertEquals(0, got.saved)
+        assertTrue(got.order.first() != 0)
+    }
+
+    @Test
+    fun whatCountsAsASavedMix() {
+        fun of(change: ForkV2MixOverride.() -> Unit) = ForkV2MixOverride().apply(change).isMix()
+        assertTrue(of { preset = "rise" })
+        assertTrue(of { preset = "custom" })
+        assertTrue(of { out = ForkV2MixOverride.Position(null, 0, 0, 100.0) })
+        assertTrue(!of { preset = "none" })
+        assertTrue(!of { preset = "none"; out = ForkV2MixOverride.Position(null, 0, 0, 100.0) })
+        assertTrue(!of { preset = "auto" })
+        assertTrue(!of { bars = 8 })
+        assertTrue(!of { beatMatch = "sync" })
+        assertTrue(!of { speedOut = 1.04 })
+        assertTrue(!of { family = "filter" })
+    }
+
     @Test
     fun orders() {
         for (c in rows("sort")) {
             val plans = c["plans"] as? Map<*, *>
             val songs = (c["songs"] as List<*>).map { song(it, plans != null)!! }
             // a pair the case doesn't list can't be planned
-            val got = BestMix.sort(songs, song(c["before"], plans != null), plans?.let { p -> { a, b -> (p["$a>$b"] as? Number)?.toDouble() ?: Double.NaN } })
+            val saved = (c["saved"] as? List<*>).orEmpty()
+            val got =
+                BestMix.sort(songs, song(c["before"], plans != null), plans?.let { p -> { a, b -> (p["$a>$b"] as? Number)?.toDouble() ?: Double.NaN } }) { a, b -> "$a>$b" in saved }
             if (c["refused"] != null) assertNull(got, "${c["name"]}")
             else assertEquals(c["order"], got!!.order.map { songs[it].id }, "${c["name"]}")
             (c["planned"] as? Number)?.let { assertEquals(it.toInt(), got!!.planned, "${c["name"]}") }
+            (c["used"] as? Number)?.let { assertEquals(it.toInt(), got!!.saved, "${c["name"]}") }
         }
     }
 }

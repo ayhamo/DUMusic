@@ -153,7 +153,7 @@ object ForkV2Tools {
         fun bRisk(f0: Double, f1: Double) = ForkV2Planner.voiceRisk(next, i + f0 * inSpan, i + f1 * inSpan, sung.`in`)
         fun unsung(r: Double) = !r.isNaN() && r < TOOL_UNSUNG
         val h = p.harmonic
-        val keys = h != null && h.confidence >= ForkV2Planner.TRUSTED_KEY && h.score >= TOOL_KEYS
+        val keys = h != null && h.confidence >= ForkV2Planner.TRUSTED_KEY && (h.score >= TOOL_KEYS || (ForkV2Planner.keySteps(cur, next) ?: 6) <= 1)
         val clash = if (p.clash.isNaN()) 0.0 else p.clash
         val midSwap = p.swapMoved == null
         fun x2(v: Double) = forkV2Format("%.2f", v)

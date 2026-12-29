@@ -46,7 +46,7 @@ class BestMixSortTest {
     private fun sorter(found: suspend () -> List<Int>?) {
         BestMix.sorter =
             object : MixSorter {
-                override suspend fun order(before: String?, ids: List<String>) = found()?.let { MixOrder(it, sorted = 3, checked = 5, onTheBeat = 2) }
+                override suspend fun order(before: String?, ids: List<String>) = found()?.let { MixOrder(it, sorted = 3, checked = 5, onTheBeat = 2, saved = 1) }
             }
     }
 
@@ -64,7 +64,7 @@ class BestMixSortTest {
         runBlocking {
             songs(listOf("a", "b", "c", "d"))
             sorter { listOf(2, 0, 1) }
-            assertEquals(BestMixResult(State.SORTED, 3, 5, 2), BestMix.sort(player))
+            assertEquals(BestMixResult(State.SORTED, 3, 5, 2, 1), BestMix.sort(player))
             assertEquals(listOf("a", "d", "b", "c"), ids())
             assertEquals(true, BestMix.restore(player))
             assertEquals(listOf("a", "b", "c", "d"), ids())
@@ -75,7 +75,7 @@ class BestMixSortTest {
         runBlocking {
             songs(listOf("a", "b", "c", "d"))
             sorter { listOf(0, 1, 2) }
-            assertEquals(BestMixResult(State.ALREADY_BEST, 3, 5, 2), BestMix.sort(player))
+            assertEquals(BestMixResult(State.ALREADY_BEST, 3, 5, 2, 1), BestMix.sort(player))
             sorter { null }
             assertEquals(State.TOO_FEW, BestMix.sort(player).state)
             assertEquals(listOf("a", "b", "c", "d"), ids())

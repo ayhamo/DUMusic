@@ -84,6 +84,9 @@ class ForkV2MixOverride {
         if (d != null) drawings[lane] = d else drawings.remove(lane)
     }
 
+    /** Whether it is a mix of its own (best-mix.md rule 4): a preset or a place; not "No transition", nor only a length, a beat match or a speed. */
+    fun isMix(): Boolean = preset != "none" && ((preset != null && preset != "auto") || out != null || `in` != null)
+
     /** Whether a song's speed is set ([speedOut] or [speedIn] not 1). */
     fun hasSpeed(): Boolean = speedOut != 1.0 || speedIn != 1.0
 

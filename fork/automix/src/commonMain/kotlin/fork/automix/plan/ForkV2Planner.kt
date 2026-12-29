@@ -1267,13 +1267,16 @@ object ForkV2Planner {
     }
 
     /** Both keys trusted and 2 or more steps apart on the circle of fifths, a minor key counted as its relative major. */
-    internal fun keysApart(a: ForkV2Analysis, b: ForkV2Analysis): Boolean {
-        val ka = parsedKey(a.keyName) ?: return false
-        val kb = parsedKey(b.keyName) ?: return false
-        if (harmonicEvidence(a, b).confidence < TRUSTED_KEY) return false
+    internal fun keysApart(a: ForkV2Analysis, b: ForkV2Analysis): Boolean = (keySteps(a, b) ?: 0) >= 2
+
+    /** The steps between two keys on the circle of fifths, 0 to 6; null when one is missing or not trusted. */
+    internal fun keySteps(a: ForkV2Analysis, b: ForkV2Analysis): Int? {
+        val ka = parsedKey(a.keyName) ?: return null
+        val kb = parsedKey(b.keyName) ?: return null
+        if (harmonicEvidence(a, b).confidence < TRUSTED_KEY) return null
         fun fifths(k: IntArray) = (k[0] + 3 * k[1]) * 7
         val d = (fifths(ka) - fifths(kb)).mod(12)
-        return min(d, 12 - d) >= 2
+        return min(d, 12 - d)
     }
 
     /** {profile[12], mean weight} over [from, to], or null. */

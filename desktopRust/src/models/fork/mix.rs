@@ -47,6 +47,8 @@ pub struct Sorted {
     /// The pairs that were planned for it.
     pub checked: u32,
     pub on_the_beat: u32,
+    /// The neighbours with a saved mix.
+    pub saved: u32,
 }
 
 #[derive(Debug, Deserialize)]

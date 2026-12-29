@@ -12,6 +12,7 @@ import fork.automix.plan.ForkV2Automix
 /**
  * The order of the coming songs that gives the best transitions (rulebook best-mix.md, rules 2 to 6): a guessed cost
  * for every pair, a path through all songs at once, then the real planner's word on the pairs that ended up side by side.
+ * A pair with a saved mix goes before all others.
  */
 object BestMix {
     /** [plannable]: there is a full analysis, so the planner can be asked. */
@@ -24,6 +25,8 @@ object BestMix {
         val sorted: Int,
         val planned: Int,
         val onTheBeat: Int,
+        /** The neighbours with a saved mix, the song playing and songs without a summary too. */
+        val saved: Int,
     )
 
     const val MOST_SONGS = 50
@@ -34,11 +37,14 @@ object BestMix {
     private const val SAME_SONG = 1000.0
     private const val PLAN_FAILED = 40.0
 
+    /** So far under every other cost that the search never splits such a pair to save elsewhere (at -1 it did). */
+    internal const val SAVED_MIX = -30.0
+
     /** A drop-in, a muffle or a blend with a warning. */
     private const val LESSER_BLEND = 4.0
 
-    /** Null: too few of [songs] have a summary. [before]: the song playing. [plan]: the planner's cost of a pair. */
-    fun sort(songs: List<Song>, before: Song?, plan: ((from: String, to: String) -> Double)?): Result? {
+    /** Null: too few of [songs] have a summary. [before]: the song playing. [plan]: the planner's cost of a pair. [saved]: whether it has a saved mix. */
+    fun sort(songs: List<Song>, before: Song?, plan: ((from: String, to: String) -> Double)?, saved: (from: String, to: String) -> Boolean = { _, _ -> false }): Result? {
         val list = songs.take(MOST_SONGS)
         val known = list.count { it.summary != null }
         if (known < FEWEST_SONGS) return null
@@ -54,14 +60,16 @@ object BestMix {
                 continue
             }
             val run = (i until list.size).takeWhile { list[it].summary != null }
-            val path = Run(run.map(list::get), previous, plan)
+            val path = Run(run.map(list::get), previous, plan, saved)
             order += path.order.map { run[it] }
             planned += path.planned
             onTheBeat += path.onTheBeat
             i += run.size
         }
+        val inOrder = listOfNotNull(before) + order.map(list::get)
+        val mixes = inOrder.zipWithNext().count { (a, b) -> a.id != b.id && saved(a.id, b.id) }
         order += list.size until songs.size
-        return Result(order, known, planned, onTheBeat)
+        return Result(order, known, planned, onTheBeat, mixes)
     }
 
     /** What the planner makes of a pair, as a cost. */
@@ -78,7 +86,12 @@ object BestMix {
     }
 
     /** Songs in a row that may change places, after [before]. */
-    private class Run(private val songs: List<Song>, private val before: Song?, plan: ((String, String) -> Double)?) {
+    private class Run(
+        private val songs: List<Song>,
+        private val before: Song?,
+        plan: ((String, String) -> Double)?,
+        private val saved: (String, String) -> Boolean,
+    ) {
         private val start = DoubleArray(songs.size) { guess(before, songs[it])?.total ?: 0.0 }
         private val pair = Array(songs.size) { i -> DoubleArray(songs.size) { j -> if (i == j) Double.POSITIVE_INFINITY else guess(songs[i], songs[j])!!.total } }
         private val asked = HashMap<Pair<Int, Int>, Double>()
@@ -104,7 +117,7 @@ object BestMix {
                     steps().filter { step ->
                         val from = song(step.first)
                         val to = songs[step.second]
-                        step !in asked && from != null && from.plannable && to.plannable && from.id != to.id
+                        step !in asked && from != null && from.plannable && to.plannable && from.id != to.id && !saved(from.id, to.id)
                     }.take(left)
                 if (open.isEmpty()) return
                 for (step in open) {
@@ -122,6 +135,7 @@ object BestMix {
 
         private fun guess(from: Song?, to: Song): PairCost? {
             if (from != null && from.id == to.id) return PairCost(SAME_SONG, 0.0)
+            if (from != null && saved(from.id, to.id)) return PairCost(SAVED_MIX, 0.0)
             return PairCost.of(from?.summary?.tail ?: return null, to.summary!!.head)
         }
     }
@@ -131,7 +145,7 @@ object BestMix {
 internal object Path {
     private const val LONGEST_BLOCK = 3
 
-    /** The nearest song each time (or [from] as it is), then blocks of up to three songs moved while that helps. */
+    /** The nearest song each time (or [from] as it is; a row of saved mixes is entered at its first song), then blocks of up to three songs moved while that helps. */
     fun shortest(start: DoubleArray, pair: Array<DoubleArray>, from: List<Int>? = null): List<Int> {
         var order = from ?: nearest(start, pair)
         var cost = cost(order, start, pair)
@@ -147,7 +161,14 @@ internal object Path {
         val order = ArrayList<Int>()
         while (left.isNotEmpty()) {
             val costs = if (order.isEmpty()) start else pair[order.last()]
-            order += left.minBy { costs[it] }.also { left.remove(it) }
+            var next = left.minBy { costs[it] }
+            if (costs[next] != BestMix.SAVED_MIX) {
+                // entered halfway, a long row stays split: the moves carry three songs at most
+                val seen = mutableSetOf(next)
+                while (true) next = left.firstOrNull { it !in seen && pair[it][next] == BestMix.SAVED_MIX }?.also(seen::add) ?: break
+            }
+            left.remove(next)
+            order += next
         }
         return order
     }

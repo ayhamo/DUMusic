@@ -3945,7 +3945,8 @@
             "state": "SORTED",
             "sorted": 1,
             "checked": 1,
-            "onTheBeat": 1
+            "onTheBeat": 1,
+            "saved": 1
         },
         "optional": [],
         "nullable": []

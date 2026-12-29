@@ -147,12 +147,26 @@ class ForkV2ToolsTest {
     fun rule3RiseWhenBBuildsMeltWhenAWindsDownBothOnCompatibleKeysAndLittleSinging() {
         assertEquals("rise", toolsOf(toolPlan(), toolSong(), toolSong(level = stepB(2.4)))?.lane)
         assertEquals("blend", toolsOf(toolPlan(clash = 0.12), toolSong(), toolSong(level = stepB(2.4)))?.lane, "over 0.1 sung by both: the 3-band fade")
-        assertNull(toolsOf(toolPlan(h = harmonic(0.6, 0.9)), toolSong(), toolSong(level = stepB(2.4)))?.lane, "keys under 0.65: nothing overlaps at full")
+        assertNull(toolsOf(toolPlan(h = harmonic(0.6, 0.9)), toolSong(), toolSong(level = stepB(2.4)).apply { keyName = "D major" })?.lane, "keys under 0.65: nothing overlaps at full")
         val winding = toolSong(level = { t -> if (t >= 174.4) -14.0 else -10.0 })
         val m = toolsOf(toolPlan(), winding, toolSong())
         assertEquals("melt", m?.lane)
         assertNull(m?.fx, "no tail on a melt")
         assertNotEquals("melt", toolsOf(toolPlan(swapMoved = "off a sung line, +1 bar"), winding, toolSong())?.lane, "its bass swap is the centre one")
+    }
+
+    /** The key table marks C minor into Ab major down to about 0.35, though they are a step apart. */
+    @Test
+    fun rule2KeysAStepApartOnTheCircleOfFifthsAreCompatibleToo() {
+        fun lane(from: String, to: String, trust: Double = 0.9) =
+            toolsOf(toolPlan(h = harmonic(0.35, trust)), toolSong().apply { keyName = from; keyConfidence = trust }, toolSong(level = stepB(2.4)).apply { keyName = to; keyConfidence = trust })?.lane
+        assertEquals("rise", lane("C minor", "Ab major"))
+        assertEquals("rise", lane("F major", "A minor"))
+        assertEquals("rise", lane("C major", "G major"))
+        assertNull(lane("C major", "D major"), "two steps")
+        assertNull(lane("C major", "F# major"), "six steps")
+        assertNull(lane("C major", "G major", trust = 0.5), "keys nobody can trust")
+        assertNull(lane("", "G major"), "an unknown key is not close")
     }
 
     @Test

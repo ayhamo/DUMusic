@@ -79,6 +79,7 @@ import simpmusic.composeapp.generated.resources.automix_ov_sort_changed
 import simpmusic.composeapp.generated.resources.automix_ov_sort_mixing
 import simpmusic.composeapp.generated.resources.automix_ov_sorted
 import simpmusic.composeapp.generated.resources.automix_ov_sorted_already
+import simpmusic.composeapp.generated.resources.automix_ov_sorted_saved
 import simpmusic.composeapp.generated.resources.automix_ov_stage_finding
 import simpmusic.composeapp.generated.resources.automix_ov_stage_loading
 import simpmusic.composeapp.generated.resources.automix_ov_stage_measuring
@@ -243,7 +244,9 @@ internal fun copying(of: ComingCopy): Doing {
 /** What Best Mix did. */
 internal fun sorted(of: BestMixResult): Said =
     when (of.state) {
-        BestMixResult.State.SORTED -> say(Res.string.automix_ov_sorted, of.sorted, of.checked, of.onTheBeat)
+        BestMixResult.State.SORTED ->
+            if (of.saved > 0) say(Res.string.automix_ov_sorted_saved, of.sorted, of.saved, of.checked, of.onTheBeat)
+            else say(Res.string.automix_ov_sorted, of.sorted, of.checked, of.onTheBeat)
         BestMixResult.State.ALREADY_BEST -> say(Res.string.automix_ov_sorted_already)
         BestMixResult.State.TOO_FEW -> say(Res.string.best_mix_too_few)
         BestMixResult.State.MIXING -> say(Res.string.automix_ov_sort_mixing)

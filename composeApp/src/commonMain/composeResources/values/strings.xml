@@ -2106,6 +2106,7 @@
     <string name="automix_ov_already_saved">%1$d already saved</string>
     <string name="automix_ov_kept_mine">%1$d kept as they were</string>
     <string name="automix_ov_sorted">Best Mix: %1$d songs sorted, %2$d pairs checked by the planner (%3$d mix on the beat)</string>
+    <string name="automix_ov_sorted_saved">Best Mix: %1$d songs sorted, %2$d with your saved mix, %3$d pairs checked by the planner (%4$d mix on the beat)</string> <!-- fork -->
     <string name="automix_ov_sorted_already">Best Mix: the queue is already in its best order</string> <!-- fork -->
     <string name="automix_ov_sort_changed">The queue changed meanwhile: press Best Mix again</string> <!-- fork -->
     <string name="automix_ov_sort_mixing">Not while a mix is playing</string> <!-- fork -->

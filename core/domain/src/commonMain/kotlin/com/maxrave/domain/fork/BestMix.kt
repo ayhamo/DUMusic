@@ -23,11 +23,12 @@ interface MixSorter {
 /**
  * [order]: where each song should go, as indices into the songs asked about. [sorted]: how many of them could be placed.
  * [checked]: the pairs planned for it, and [onTheBeat] those next to each other now that mix on the beat.
+ * [saved]: the pairs next to each other now that have a saved mix.
  */
-class MixOrder(val order: List<Int>, val sorted: Int, val checked: Int, val onTheBeat: Int)
+class MixOrder(val order: List<Int>, val sorted: Int, val checked: Int, val onTheBeat: Int, val saved: Int)
 
 /** What Best Mix did; the numbers are those of [MixOrder]. */
-data class BestMixResult(val state: State, val sorted: Int = 0, val checked: Int = 0, val onTheBeat: Int = 0) {
+data class BestMixResult(val state: State, val sorted: Int = 0, val checked: Int = 0, val onTheBeat: Int = 0, val saved: Int = 0) {
     /** [MIXING]: refused, for a mix is playing. [QUEUE_CHANGED]: another queue came while it was sorted, and is left as it is. */
     enum class State { SORTED, ALREADY_BEST, TOO_FEW, MIXING, QUEUE_CHANGED }
 }
@@ -65,7 +66,7 @@ object BestMix {
             last.value = Sorted(before, found.order.map { coming[it] })
             handler.reorderComing(found.order)
         }
-        return BestMixResult(state, found.sorted, found.checked, found.onTheBeat)
+        return BestMixResult(state, found.sorted, found.checked, found.onTheBeat, found.saved)
     }
 
     /** False when a mix is playing: another order would end it. An order made since stays as it is. */

@@ -47,7 +47,7 @@ import kotlinx.serialization.Serializable
 internal data class MixQueueDto(val isOffered: Boolean, val canRestore: Boolean, val outlook: MixOutlook)
 
 @Serializable
-internal data class MixSortedDto(val state: BestMixResult.State, val sorted: Int, val checked: Int, val onTheBeat: Int)
+internal data class MixSortedDto(val state: BestMixResult.State, val sorted: Int, val checked: Int, val onTheBeat: Int, val saved: Int)
 
 /** [done]: false when it can't be now: a mix is playing, or none is ahead. */
 @Serializable
@@ -255,7 +255,7 @@ internal fun Route.mixRoutes(
     play: (PlayQueueDto) -> Unit,
 ) {
     get("/fork/mix/queue") { call.respondJson(MixQueueDto(mix.isOffered(), mix.canRestore(), mix.outlook())) }
-    post("/fork/mix/best") { call.respondJson(mix.sort().let { MixSortedDto(it.state, it.sorted, it.checked, it.onTheBeat) }) }
+    post("/fork/mix/best") { call.respondJson(mix.sort().let { MixSortedDto(it.state, it.sorted, it.checked, it.onTheBeat, it.saved) }) }
     post("/fork/mix/best/restore") { call.respondJson(MixDoneDto(mix.restore())) }
     postCommand("/fork/mix/shown") { body -> mix.shown(body.decodeBody<MixShownDto>().on) }
 

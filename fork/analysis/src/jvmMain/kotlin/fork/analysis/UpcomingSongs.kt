@@ -18,6 +18,7 @@ import fork.automix.best.SongSummary
 import fork.automix.plan.ForkV2Analysis
 import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2EditorGeometry
+import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -131,9 +132,14 @@ class UpcomingSongs(kept: File, temporary: File, client: OkHttpClient, private v
         val known = (listOfNotNull(before) + ids.take(BestMix.MOST_SONGS)).distinct().mapNotNull { id -> get(id)?.let { id to it } }.toMap()
         fun song(id: String) = BestMix.Song(id, known[id]?.let(SongSummary::of), id in known)
         return withContext(Dispatchers.Default) {
-            BestMix.sort(ids.map(::song), before?.let(::song)) { a, b -> BestMix.planCost(a, b, known.getValue(a), known.getValue(b)) }?.also {
-                app.log("Best Mix: ${it.sorted} of ${ids.size} songs sorted, ${it.planned} pairs planned, ${it.onTheBeat} on the beat")
-            }?.let { MixOrder(it.order, it.sorted, it.planned, it.onTheBeat) }
+            BestMix.sort(
+                ids.map(::song),
+                before?.let(::song),
+                plan = { a, b -> BestMix.planCost(a, b, known.getValue(a), known.getValue(b)) },
+                saved = { a, b -> ForkV2OverrideStore.get(a, b)?.isMix() == true },
+            )?.also {
+                app.log("Best Mix: ${it.sorted} of ${ids.size} songs sorted, ${it.saved} saved mixes, ${it.planned} pairs planned, ${it.onTheBeat} on the beat")
+            }?.let { MixOrder(it.order, it.sorted, it.planned, it.onTheBeat, it.saved) }
         }
     }
 

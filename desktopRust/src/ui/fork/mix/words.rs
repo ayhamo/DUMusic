@@ -210,6 +210,15 @@ pub(super) fn copy(of: Coming) -> (String, bool) {
 /// What Best Mix did.
 pub(super) fn sorted(of: &Sorted) -> String {
     match of.state {
+        Sorting::Sorted if of.saved > 0 => {
+            t!(
+                automix_ov_sorted_saved,
+                of.sorted,
+                of.saved,
+                of.checked,
+                of.on_the_beat
+            )
+        }
         Sorting::Sorted => t!(automix_ov_sorted, of.sorted, of.checked, of.on_the_beat),
         Sorting::AlreadyBest => t!(automix_ov_sorted_already).to_owned(),
         Sorting::TooFew => t!(best_mix_too_few).to_owned(),
