@@ -590,14 +590,16 @@ object ForkV2Planner {
         val bars = ov?.pinnedBars() ?: 0
         if (bars == 0 && outW == null && inW == null) return base
         // Auto's hand-over (or change as radio does it), only moved: still that one, with its length and faders, not a
-        // plain fade of the usual length (editor.md §6 "A hand-over that is only moved")
-        if (auto != null && ov != null && bars == 0 && ov.presetOrAuto() == "auto" && ov.beatMatchOf() == "auto") {
+        // plain fade of the usual length (editor.md §6 "A hand-over that is only moved"). Cue jumps and a late start for B
+        // keep the fade: a hand-over can't play them
+        val onlyMoved = ov != null && bars == 0 && ov.cuesOut.isNullOrEmpty() && ov.cuesIn.isNullOrEmpty() && !((ov.`in`?.delaySec ?: 0.0) > 0)
+        if (auto != null && ov != null && onlyMoved && ov.presetOrAuto() == "auto" && ov.beatMatchOf() == "auto") {
             val own = auto()
             if (own.handoff) {
                 if (outW != null && outW.sec < earliest - 0.01) {
                     warnings?.add(playedNote(outW.sec))
                 } else if (outW != null) {
-                    own.mixOutTrackTime = clampWindow(outW.sec, earliest, max(earliest, cur.durationSec - 0.1 - own.durationSec), "the mix-out", warnings, null)
+                    own.mixOutTrackTime = clampWindow(outW.sec, earliest, max(earliest, cur.durationSec - ForkV2Segue.END_SEC - own.durationSec), "the mix-out", warnings, null)
                 }
                 if (inW != null) own.mixInTrackTime = clampWindow(inW.sec, 0.0, inRoom(next, own.durationSec), "the mix-in", warnings, null)
                 return own

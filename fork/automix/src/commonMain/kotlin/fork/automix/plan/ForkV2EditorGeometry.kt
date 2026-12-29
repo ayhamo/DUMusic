@@ -104,7 +104,9 @@ object ForkV2EditorGeometry {
         // A's end is its length − 0.3, not its music end: a placed window may run through A's fading outro (editor.md §6,
         // ruled 2026-11-26 [all], on Spotify's Lush Life → Lean On), and past A's end with only a bar of it left to A
         // (ruled 2026-12-08 [all]: Spotify's Sorry → One Dance plays its mix-out 6 s of its 19.2 s past Sorry's end)
-        val hi = dur - 0.3 - ForkV2Planner.lastBar(outSpan, if (blend) 4 * m!!.beatSec else m?.barSec ?: 0.0)
+        // (a hand-over ends inside the song, up to its last 0.1 s: [ForkV2Planner.overlap])
+        val hi = if (m?.handoff == true) dur - ForkV2Segue.END_SEC - outSpan
+        else dur - 0.3 - ForkV2Planner.lastBar(outSpan, if (blend) 4 * m!!.beatSec else m?.barSec ?: 0.0)
         val toDur = to?.durationSec?.takeIf { it > 0 } ?: 0.0
         // B plays on from its mix-in only up to its first cue jump
         val cue = m?.cuesIn?.firstOrNull()?.let { it[0] * (if (m.rate > 0) m.rate else 1.0) } ?: Double.POSITIVE_INFINITY

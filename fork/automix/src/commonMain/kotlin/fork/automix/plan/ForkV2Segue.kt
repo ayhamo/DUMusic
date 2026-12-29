@@ -36,7 +36,7 @@ internal object ForkV2Segue {
     private const val QUIET_SEC = 2.0
 
     /** The file isn't played to its very end. */
-    private const val END_SEC = 0.1
+    const val END_SEC = 0.1
 
     /** The next song's fader is open after this (its lead of [LEAD_SEC] is longer). */
     const val OPEN_SEC = 0.01

@@ -160,6 +160,14 @@ class ForkV2SegueTest {
         assertTrue(placed(180.0, null) { bars = 4 }.let { !it.segue && it.durationSec > 3 })
         assertFalse(placed(180.0, null) { preset = "blend" }.segue)
         assertFalse(placed(180.0, null) { beatMatch = "off" }.segue)
+        // nor can it play cue jumps or a late start: the plain fade, as before
+        assertFalse(placed(180.0, null) { cuesOut = arrayOf(doubleArrayOf(0.5, 100.0)) }.handoff)
+        assertFalse(placed(180.0, null) { cuesIn = arrayOf(doubleArrayOf(0.5, 100.0)) }.handoff)
+        assertFalse(placed(180.0, 0.5) { `in`!!.delaySec = 0.2 }.handoff)
+        // the overview lets it go exactly as far as the planner does
+        val latest = ForkV2EditorGeometry.windowLimits(own, from, song(80.0), 25.0).outHi
+        assertEquals(SECONDS - 0.1 - own.durationSec, latest, 1e-9)
+        assertEquals(latest, placed(latest, null).mixOutTrackTime, 1e-9)
     }
 
     /** The next song's beat is a little longer than this one's: two beats back are fed, with a pause after each repeat. */
