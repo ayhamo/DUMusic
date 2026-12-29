@@ -77,7 +77,7 @@ object BestMix {
         val p = ForkV2Automix.planCompared(fromId, toId, from, to, pos = 30.0)
         return when {
             p.style == "loop" -> 0.0
-            p.fallback || p.handoff -> 20.0
+            p.fallback || (p.handoff && !p.segue) -> 20.0
             p.bridge -> 8.0
             p.style == "crossfade" || p.style == "filter" || p.shape == "echo" -> 12.0
             p.style == "blend" -> if (p.shape == null && p.warnings.isNullOrEmpty()) 0.0 else LESSER_BLEND

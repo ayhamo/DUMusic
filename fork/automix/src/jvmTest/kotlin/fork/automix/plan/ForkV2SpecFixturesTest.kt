@@ -315,6 +315,7 @@ class ForkV2SpecFixturesTest {
             m["style"] = p.style
             m["fallback"] = p.fallback
             m[if (p.handoff) "handoff" else "bridge"] = true
+            if (p.segue) m["segue"] = true
             m["reason"] = p.reason
             m["mixOutTrackTime"] = p.mixOutTrackTime
             m["durationSec"] = p.durationSec
@@ -352,7 +353,7 @@ class ForkV2SpecFixturesTest {
         m["style"] = p.style
         if (p.shape != null) m["shape"] = p.shape
         p.anchor?.let { m["anchor"] = anchorJson(it) }
-        p.echo?.let { m["echo"] = linkedMapOf("beats" to it.beats.toDouble(), "delaySec" to it.delaySec, "feedback" to it.feedback, "cutSec" to it.cutSec) }
+        p.echo?.let { m["echo"] = linkedMapOf("beats" to it.beats, "delaySec" to it.delaySec, "feedback" to it.feedback, "cutSec" to it.cutSec).apply { if (it.onNext) putAll(mapOf("fromSec" to it.fromSec, "preSec" to it.preSec, "feedSec" to it.feedSec)) } }
         if ("muffle" == p.shape) m["muffleLead"] = p.muffleLead
         m["fallback"] = p.fallback
         m["reason"] = p.reason

@@ -105,6 +105,9 @@ object ForkV2Planner {
         var handoff = false
         var bridge = false
 
+        /** A hand-over as radio does it ([ForkV2Segue]): the next song at full level from its start. */
+        var segue = false
+
         /** The fallback ladder's shape: dropin | muffle | echo, or null. */
         var shape: String? = null
 
@@ -208,6 +211,7 @@ object ForkV2Planner {
             p.v3 = v3
             p.handoff = handoff
             p.bridge = bridge
+            p.segue = segue
             p.shape = shape
             p.anchor = anchor
             p.echo = echo
@@ -1409,8 +1413,17 @@ object ForkV2Planner {
 
     class Anchor internal constructor(val kind: String, val sec: Double, val mixOut: Double, val score: Double)
 
-    /** The echo out's delay line: [beats] of A's beat, fed the beat before the catch (editor.md §5). */
-    class Echo internal constructor(val beats: Int, val delaySec: Double, val feedback: Double, val cutSec: Double)
+    /**
+     * The echo out's delay line (editor.md §5): [beats] repeats, [delaySec] apart, the first on the catch. What repeats is
+     * the playing song from [fromSec] before the catch on, [feedSec] of it. [onNext]: the repeats are in the next song's beat.
+     */
+    class Echo internal constructor(
+        val beats: Double, val delaySec: Double, val feedback: Double, val cutSec: Double,
+        val fromSec: Double = delaySec, val feedSec: Double = delaySec, val onNext: Boolean = false,
+    ) {
+        /** How long what is fed is held back, so that its first repeat lands on the catch. */
+        val preSec: Double get() = max(0.0, fromSec - delaySec)
+    }
 
     internal const val ANCHOR_SEARCH_SEC = 60.0
     internal const val ANCHOR_SEARCH_SHARE = 0.4
@@ -1616,7 +1629,7 @@ object ForkV2Planner {
     // ───────── Automix v2: a pair too far apart in tempo (versions.md "Tempo too far apart") ─────────
 
     /**
-     * The beatless bridge, else a filter mix at an anchor, else (both would sing over it) an echo out at one, else a
+     * The beatless bridge, else a change as radio does it ([ForkV2Segue]), else a filter mix at an anchor, else (both would sing over it) an echo out at one, else a
      * shorter or earlier filter mix, else an echo out up to 24 s back, else the hand-over. Also the next song with no
      * beat grid ([toGrid] null; 2026-12-01).
      */
@@ -1625,6 +1638,7 @@ object ForkV2Planner {
     ): Plan {
         val b = DoubleArray(3)
         if (beatlessBridge(cur, next, sung, b) == null && b[0] >= earliest) return handoff(cur, next, earliest, why, sung, pinnedSec(s, cur))
+        ForkV2Segue.plan(s, cur, next, fromGrid, earliest, why, sung)?.let { return it }
         val lo = max(earliest, pos)
         val avoid = s.avoidedMove() // versions.md "No effect three times in a row"
         val fWhy = "$why: a filter mix (no beat match)"
@@ -1741,7 +1755,7 @@ object ForkV2Planner {
 
     /**
      * Echo out (editor.md §5): the beat before the catch (a bar line, at an
-     * anchor) is fed to a 1-beat delay with feedback 0.53; the playing song's dry sound is cut on the
+     * anchor) is fed to a delay in the next song's beat ([echoOnNext]) with feedback 0.53; the playing song's dry sound is cut on the
      * catch in 10 ms and the next song comes in there at full level on its first downbeat (its first
      * 10 s; else from its start), at its own speed, under 8 beats of echo. The repeated beat may not be
      * sung; at most 12 s of music earlier than the anchor.
@@ -1765,6 +1779,9 @@ object ForkV2Planner {
             if (c - beat < lo - 1e-6 || c < cur.durationSec / 2 || c + D > cur.durationSec - 0.3 || c > end) continue
             if (or0(voiceRisk(cur, c - beat, c, sung.out)) >= SWAP_CLEAR) continue // the beat that repeats is sung
             val mixIn = if (toGrid != null && toGrid.downbeatSec <= ECHO_FIRST_BEAT_MAX_SEC) toGrid.downbeatSec else 0.0
+            val onNext = if (toGrid != null && mixIn == toGrid.downbeatSec) {
+                echoOnNext(beat, toGrid, D).firstOrNull { c - it.fromSec >= lo - 1e-6 && or0(voiceRisk(cur, c - it.fromSec, c - it.fromSec + beat, sung.out)) < SWAP_CLEAR }
+            } else null
             val p = Plan()
             p.style = "blend"
             p.shape = "echo"
@@ -1772,7 +1789,7 @@ object ForkV2Planner {
             p.v2 = true
             p.v3 = true
             p.anchor = a
-            p.echo = Echo(beats, beat, ECHO_FEEDBACK, ECHO_CUT_SEC)
+            p.echo = onNext ?: Echo(beats.toDouble(), beat, ECHO_FEEDBACK, ECHO_CUT_SEC)
             p.mixOutTrackTime = c
             p.durationSec = D
             p.mixInTrackTime = mixIn
@@ -1788,6 +1805,20 @@ object ForkV2Planner {
             return p
         }
         return null
+    }
+
+    /**
+     * The echo in the next song's beat, which is what plays from the catch on: that beat, or half or double it, whichever is
+     * nearest the playing song's [beat]. What is fed starts whole beats before the catch and is no longer than a beat or a
+     * repeat. Repeats longer than a beat need the beat before the last too; where that one is sung, repeats of half the
+     * length (the second in the list) take the last beat alone. [sec]: how long the echo rings.
+     */
+    private fun echoOnNext(beat: Double, toGrid: Grid, sec: Double): List<Echo> {
+        if (!(toGrid.beatSec > 0)) return emptyList()
+        val near = listOf(0.5, 1.0, 2.0).map { it * toGrid.beatSec }.minBy { abs(ln(it / beat)) }
+        return (if (near > beat + 1e-6) listOf(near, near / 2) else listOf(near)).map {
+            Echo(sec / it, it, ECHO_FEEDBACK, ECHO_CUT_SEC, fromSec = ceil(it / beat - 1e-6) * beat, feedSec = min(beat, it), onNext = true)
+        }
     }
 
     // the hand-over and the beatless bridge

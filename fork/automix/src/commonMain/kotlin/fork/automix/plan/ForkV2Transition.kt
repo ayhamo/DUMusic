@@ -39,8 +39,8 @@ class ForkV2Transition internal constructor(
     val echo: ForkV2Planner.Echo? = if (plan.style == "blend" && plan.shape == "echo") plan.echo else null
 
     /**
-     * How loud the outgoing side is at mix second [t] under an echo out, for a headroom trim: whole
-     * before the catch, then the dry cut or the repeats (each beat 0.53 of the last), silent after the
+     * How loud the outgoing side is at mix second [t] under an echo out, for what is shown: whole
+     * before the catch, then the dry cut or the repeats (each 0.53 of the last), silent after the
      * echo's beats. Null for any other blend.
      */
     fun echoLevel(t: Double): Float? {

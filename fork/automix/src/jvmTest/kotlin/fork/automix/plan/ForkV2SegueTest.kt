@@ -1,0 +1,148 @@
+/*
+ * DUMusic, based on SimpMusic (https://github.com/maxrave-dev/SimpMusic)
+ * Copyright (C) 2026 the DUMusic authors
+ *
+ * Licensed under the GNU Affero General Public License v3.0 (licenses/AGPL-3.0.txt). See LICENSE and NOTICES.md.
+ */
+package fork.automix.plan
+
+import fork.automix.best.BestMix
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.math.roundToInt
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Two songs whose beats can't be matched: the change as radio does it, and an echo out in the next song's beat. */
+class ForkV2SegueTest {
+    @BeforeTest
+    fun noHistory() = ForkV2Moves.clear()
+
+    @AfterTest
+    fun forget() = ForkV2Moves.clear()
+
+    /** [level]: the song's loudness at a second; [sung]: where it has a voice. */
+    private fun song(bpm: Double, sung: List<ClosedFloatingPointRange<Double>>? = null, level: (Double) -> Double = { -10.0 }): ForkV2Analysis {
+        val a = ForkV2PlannerTest.song("s$bpm", bpm, SECONDS, 1.0)
+        a.firstDownbeatSec = 0.0
+        a.tailGrid = null
+        a.introEndSec = 0.0
+        fun curve(f: (Double) -> Double) = ForkV2Analysis.Curve().also { c ->
+            c.step = 0.1
+            c.values = DoubleArray((SECONDS / 0.1).roundToInt()) { f(it * 0.1) }
+        }
+        a.loudnessCurve = curve(level)
+        a.bassCurve = curve { if (level(it) > -30) 1.0 else 0.0 }
+        if (sung != null) {
+            a.vocals = listOf(0.0, SECONDS - 60).map { from ->
+                ForkV2Analysis.VocalWindow().also { w ->
+                    w.startSec = from
+                    w.fps = 10.0
+                    w.curve = FloatArray(600) { i -> if (sung.any { from + i / 10.0 in it }) 1f else 0f }
+                }
+            }
+        }
+        return a
+    }
+
+    private fun plan(from: ForkV2Analysis, to: ForkV2Analysis, change: ForkV2Planner.Settings.() -> Unit = {}) =
+        ForkV2PlannerTest.plan(ForkV2Planner.Settings().apply { version = 3; change() }, from, to, 20.0)
+
+    /** 8 LU a second quieter from [from] on. */
+    private fun fades(from: Double) = { t: Double -> if (t < from) -10.0 else -10 - 8 * (t - from) }
+
+    @Test
+    fun theNextSongStartsAtFullLevelWhereThePlayingOneHasDropped() {
+        val p = plan(song(120.0, level = fades(190.0)), song(80.0))
+        assertTrue(p.segue, p.reason)
+        assertTrue(p.handoff && !p.fallback)
+        assertEquals(191.0, p.mixOutTrackTime, 1.2)
+        assertTrue(p.durationSec in 0.6..3.0)
+        assertTrue(p.curves!!.`in`["gain"]!!.all { it[0] < 0.1 || it[1] > 0.99 }, "full from the start")
+        // it is a hand-over, no effect move
+        assertEquals("handoff", ForkV2Moves.moveOf(p))
+        assertTrue(p.copy().segue)
+    }
+
+    @Test
+    fun aSongThatStopsDeadGetsItToo() {
+        val from = song(120.0)
+        val p = plan(from, song(80.0))
+        assertTrue(p.segue, p.reason)
+        assertTrue(p.mixOutTrackTime > 199 && p.mixOutTrackTime + p.durationSec <= SECONDS, "${p.mixOutTrackTime} + ${p.durationSec}")
+        // and what the players ask lets a mix under 1 s through
+        val played = ForkV2Automix.planPlayed("a", "b", from, song(80.0), SECONDS, 30.0, null)!!
+        assertTrue(played.plan.segue && played.plan.durationSec < 1, "${played.plan.durationSec} s")
+        assertEquals(1.0, played.mix.`in`.gain.at(played.mix.t0 + 0.02), 0.001)
+        assertEquals(played.mix.t0, played.enterAt)
+    }
+
+    @Test
+    fun theNextSongsFirstSoundIsOnTheBeat() {
+        for (silent in listOf(0.0, 0.3, 1.2)) for ((bpm, from) in listOf(120.0 to 190.0, 97.0 to 189.3, 133.0 to 190.7)) {
+            val p = plan(song(bpm, level = fades(from)), song(bpm * 0.67) { if (it < silent - 0.01) -90.0 else -10.0 })
+            assertTrue(p.segue, p.reason)
+            val beats = (p.mixOutTrackTime + silent - p.mixInTrackTime) / (60 / bpm)
+            assertTrue(abs(beats - round(beats)) < 0.06, "$bpm, $silent s of silence: $beats beats")
+        }
+    }
+
+    @Test
+    fun theLastLineIsSungToItsEnd() {
+        val quiet = plan(song(120.0, sung = emptyList(), level = fades(190.0)), song(80.0))
+        val sings = plan(song(120.0, sung = listOf(180.0..191.9), level = fades(190.0)), song(80.0))
+        assertTrue(quiet.segue && sings.segue, sings.reason)
+        assertTrue(quiet.mixOutTrackTime < 191.6 && sings.mixOutTrackTime >= 191.6, "${quiet.mixOutTrackTime}, ${sings.mixOutTrackTime}")
+    }
+
+    @Test
+    fun whereItWouldLeaveAHoleOrALengthIsPickedTheOldLadderPlays() {
+        val from = song(120.0, level = fades(190.0))
+        assertFalse(plan(from, song(80.0) { if (it < 8) -25.0 else -10.0 }).segue, "a next song that is quiet for long")
+        assertFalse(plan(from, song(80.0)) { pinned = 8; bars = 8 }.segue, "a length picked")
+        assertFalse(plan(from, song(122.0)).segue, "songs that can be matched")
+        assertFalse(plan(from.copy().also { it.loudnessCurve = null }, song(80.0)).segue, "no loudness")
+    }
+
+    /** Both sing to the end of the one and from the start of the other, and the next song starts too quietly for a radio change. */
+    @Test
+    fun anEchoRepeatsInTheNextSongsBeat() {
+        var seen = 0
+        for (bpm in listOf(80.0, 88.0, 150.0, 165.0)) {
+            val from = song(120.0, sung = listOf(140.0..185.35, 186.1..SECONDS))
+            val p = plan(from, song(bpm, sung = listOf(0.0..60.0)) { if (it < 8) -20.0 else -10.0 })
+            val e = p.echo ?: continue
+            seen++
+            assertTrue(listOf(0.5, 1.0, 2.0).any { abs(e.delaySec / (60 / bpm) - it) < 1e-6 }, "$bpm: ${e.delaySec}")
+            assertEquals(e.fromSec, e.preSec + e.delaySec, 1e-6)
+            assertEquals(p.durationSec, e.beats * e.delaySec, 1e-6)
+            assertTrue(e.feedSec <= e.delaySec + 1e-6)
+            assertEquals(0.5, e.fromSec, 1e-6, "the beat before the last is sung: only the last one is fed")
+            val hz = p.curves!!.out["highpassHz"]!!
+            assertEquals(20.0, hz[0][1])
+            assertTrue(hz.all { it[0] < 0.1 || it[1] == 200.0 }, "the echo has no bass under the next song")
+        }
+        assertTrue(seen >= 3, "only $seen of 4 pairs got an echo")
+    }
+
+    /** The next song's beat is a little longer than this one's: two beats back are fed, with a pause after each repeat. */
+    @Test
+    fun aLongerBeatStartsTwoBeatsBack() {
+        val from = song(120.0, sung = listOf(140.0..184.85, 186.1..SECONDS))
+        val e = plan(from, song(100.0, sung = listOf(0.0..60.0)) { if (it < 8) -20.0 else -10.0 }).echo!!
+        assertEquals(listOf(0.6, 1.0, 0.4, 0.5), listOf(e.delaySec, e.fromSec, e.preSec, e.feedSec).map { round(it * 1e6) / 1e6 })
+    }
+
+    @Test
+    fun bestMixCountsItAsAFilterMix() {
+        assertEquals(12.0, BestMix.planCost("a", "b", song(120.0, level = fades(190.0)), song(80.0)))
+    }
+
+    private companion object {
+        const val SECONDS = 200.0
+    }
+}

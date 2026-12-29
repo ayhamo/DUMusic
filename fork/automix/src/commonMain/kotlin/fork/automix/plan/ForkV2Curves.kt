@@ -6,14 +6,11 @@
  */
 package fork.automix.plan
 
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 
 /**
  * What each deck does over a transition: spec/automix/plan.schema.json "curves", a port of the
@@ -75,7 +72,7 @@ class ForkV2Curves {
                 c.out["highpassHz"] = points(s[3], D)
                 c.`in`["highpassHz"] = points(s[2], D)
             } else {
-                val g = trimmed(m, equalPower(65, true), equalPower(65, false))
+                val g = fadeGains(m, D).let { trimmed(m, it[0], it[1]) }
                 c.out["gain"] = points(g[1], D)
                 c.`in`["gain"] = points(g[0], D)
                 if (style != "crossfade") {
@@ -229,13 +226,13 @@ class ForkV2Curves {
         /** About 8 points a second, at least 65. */
         internal fun samples(D: Double): Int = max(65.0, ceil(D * 8) + 1).toInt()
 
-        private fun equalPower(n: Int, rising: Boolean): FloatArray {
-            val c = FloatArray(n)
-            for (i in 0 until n) {
-                val a = (i / (n - 1).toDouble()) * PI / 2
-                c[i] = (if (rising) sin(a) else cos(a)).toFloat()
-            }
-            return c
-        }
+        /**
+         * The faders (the next song's, the playing one's) of a change without a beat match: equal power, but a change as
+         * radio does it has the next song at full level from its start. Its 257 points are at most 12 ms apart.
+         */
+        internal fun fadeGains(m: ForkV2Planner.Plan, D: Double): Array<FloatArray> = arrayOf(
+            if (m.segue) FloatArray(257) { min(1.0, it / 256.0 * D / ForkV2Segue.OPEN_SEC).toFloat() } else ForkV2Mix.ep(true),
+            ForkV2Mix.ep(false),
+        )
     }
 }

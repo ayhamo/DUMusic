@@ -91,7 +91,7 @@ class ForkV2MixTest {
         val p = basePlan(120.0).apply {
             style = "blend"
             shape = "echo"
-            echo = ForkV2Planner.Echo(1, 0.5, 0.4, 2.0)
+            echo = ForkV2Planner.Echo(1.0, 0.5, 0.4, 2.0)
         }
         val title = ForkV2Mix.blend(p, "a", "b", 200.0).title!!
         assertTrue(title.endsWith(" · echo out"), title)

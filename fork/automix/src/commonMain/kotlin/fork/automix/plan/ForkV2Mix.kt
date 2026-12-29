@@ -296,7 +296,8 @@ class ForkV2Mix {
         }
 
         internal fun djShape(m: ForkV2Planner.Plan, D: Double): Array<FloatArray> =
-            djShape(m, D, max(EP.toDouble(), min(4000.0, ceil(D * 40))).toInt())
+            // (an echo out's cut and the next song's start take 10 ms: points 25 ms apart made them 25)
+            djShape(m, D, max(EP.toDouble(), min(4000.0, ceil(D * (if ("echo" == m.shape) 200 else 40)) + 1)).toInt())
 
         /** The same over [n] points (the plan's curves sample it more coarsely than the engine plays it). */
         internal fun djShape(style: String, clashIn: Double, D: Double, bpm: Double, n: Int): Array<FloatArray> =
@@ -320,14 +321,15 @@ class ForkV2Mix {
             val dropin = "dropin" == m.shape
             if ("echo" == m.shape) {
                 // echo out: the playing song's dry sound cut on the catch (10 ms), the next song in at full
-                // level with it; the echo (the outgoing deck's delay line) rings on over it
+                // level with it; the echo (the outgoing deck's delay line) rings on over it, without its bass:
+                // the next song's is in
                 val c = min((m.echo?.cutSec ?: ForkV2Planner.ECHO_CUT_SEC) / D, 0.05)
                 for (i in 0 until n) {
                     val p = i / (n - 1).toDouble()
                     gIn[i] = clamp(p / c, 0.0, 1.0).toFloat()
                     gOut[i] = (1 - clamp(p / c, 0.0, 1.0)).toFloat()
                     outLp[i] = 20000f
-                    outHp[i] = 20f
+                    outHp[i] = if (p < c) 20f else 200f
                     inHp[i] = 20f
                 }
                 return arrayOf(gIn, gOut, inHp, outHp, outLp)
@@ -586,7 +588,8 @@ class ForkV2Mix {
         private fun planned(m: ForkV2Mix, p: ForkV2Planner.Plan) {
             // gains: AutoDJ's fader for a version 2 blend or filter mix, else equal power; Automix v2's loudness trim on either
             val dj = if (m.v2) djShape(p, m.D) else null
-            val g = ForkV2Curves.trimmed(p, dj?.get(0) ?: ep(true), dj?.get(1) ?: ep(false))
+            val fade = dj ?: ForkV2Curves.fadeGains(p, m.D)
+            val g = ForkV2Curves.trimmed(p, fade[0], fade[1])
             val gIn = g[0]
             val gOut = g[1]
             m.out.gain.set(0.0, -H).lin(1.0, 0.0).set(1.0, m.t0).curve(gOut, m.t0, m.D).set(0.0, m.t0 + m.D)

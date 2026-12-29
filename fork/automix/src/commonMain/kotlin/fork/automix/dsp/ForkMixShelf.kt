@@ -35,12 +35,12 @@ import kotlin.math.tan
  * is passed through untouched, not a sample read, so every other mix stays byte-identical.
  *
  * It also plays Automix v2's echo out (editor.md §5, versions.md "Tempo too far apart"): the
- * extension feeds the beat before the catch into a one-beat delay line with feedback 0.53. With the
- * send open for exactly one beat and a delay of one beat, what comes out from the catch on is that
- * beat again and again, each pass 0.53 of the last: so the shelf keeps the last beat it passed
- * ([echoRecord]) and, on [echoCatch], cuts the dry sound in 10 ms and plays that beat back
- * under the decay for the echo's 8 beats, its last 50 ms faded. The deck's fader stays up meanwhile
- * (the dry cut is here), so the repeats are heard over the next song.
+ * extension feeds a beat before the catch into a delay line with feedback 0.53. The send is open no
+ * longer than the delay, so what comes out from the catch on is that beat again and again, each pass
+ * 0.53 of the last: so the shelf keeps what it passed ([echoRecord]) and, on [echoCatch], cuts the dry
+ * sound in 10 ms and plays that beat back under the decay, its last 50 ms faded. The repeats go through
+ * the filters below. The deck's fader stays up meanwhile (the dry cut is here), so they are heard over
+ * the next song.
  *
  * An editor mix's Effects lane, mid band and Looping lane (editor.md §12, §13) ride here too:
  * - the mid band: a 1 kHz peaking filter, Q 0.7, between the shelves ([aimMid]); 0 dB at rest, passed through;
@@ -224,7 +224,8 @@ class ForkMixShelf {
     private fun shape(samples: FloatArray, sampleCount: Int, channelCount: Int, sampleRate: Int) {
         seenRate = sampleRate
         seenChannels = channelCount
-        val echoOn = echoBusy()
+        // first: the echo runs through the filters too, whose high-pass keeps its bass out (editor.md §5)
+        if (echoBusy()) echo(samples, sampleCount, channelCount, sampleRate)
         if (snapPending) {
             snapPending = false
             lowDb = targetLowDb
@@ -239,7 +240,6 @@ class ForkMixShelf {
                 clearHistory()
                 dirty = false
             }
-            if (echoOn) echo(samples, sampleCount, channelCount, sampleRate)
             return
         }
         if (channelCount != channels || sampleRate != rate || lowState.size != channelCount * 2) {
@@ -268,7 +268,7 @@ class ForkMixShelf {
             midDb = step(midDb, targetMidDb)
             highDb = step(highDb, targetHighDb)
             lowPassHz = settle(glide(lowPassHz, targetLowPassHz), targetLowPassHz)
-            highPassHz = settle(glide(highPassHz, targetHighPassHz), targetHighPassHz)
+            highPassHz = settle(glide(highPassHz, targetHighPassHz, if (ringing) ECHO_GLIDE_RATE else GLIDE_RATE), targetHighPassHz)
             val lowOn = !flat(lowDb)
             val highOn = !flat(highDb)
             // A shelf back at flat while a cut still runs drops its history, as the cuts do: kept, a later re-engage
@@ -310,7 +310,6 @@ class ForkMixShelf {
             }
             frame = end
         }
-        if (echoOn) echo(samples, sampleCount, channelCount, sampleRate)
     }
 
     // ───────── the echo out ─────────
@@ -330,11 +329,17 @@ class ForkMixShelf {
     private var tailWrite = 0
     private var tailFilled = 0
 
-    /** Ringing: frames since the catch ([echoN]) of [echoTotal]; the beat starts at [echoFrom] in [tail]. */
+    /**
+     * Ringing: frames since the catch ([echoN]) of [echoTotal]; what repeats every [echoBeat] starts at [echoFrom] in
+     * [tail] and is [echoFeed] long, with edges of [echoEdge]. [echoLead]: its leading edge was heard too.
+     */
     private var ringing = false
     private var echoN = 0
     private var echoTotal = 0
     private var echoBeat = 1
+    private var echoFeed = 1
+    private var echoEdge = 0
+    private var echoLead = false
     private var echoCut = 1
     private var echoFade = 1
     private var echoFrom = 0
@@ -346,11 +351,13 @@ class ForkMixShelf {
 
     /**
      * Starts keeping the last [ECHO_KEEP_SEC] passed, for an echo out to come (any thread; the buffer
-     * is allocated here, not on the audio thread, and only when the one held is too small).
+     * is allocated here, not on the audio thread, and only when the one held is too small). [sampleRate]: the sound's to
+     * come, where nothing has passed yet.
      */
-    fun echoRecord() {
+    fun echoRecord(sampleRate: Int = 0) {
         if (echoRecording) return
-        val rate = if (seenRate > 0) maxOf(seenRate, 48_000) else 96_000
+        val known = maxOf(seenRate, sampleRate)
+        val rate = if (known > 0) maxOf(known, 48_000) else 96_000
         val channels = maxOf(seenChannels, 2)
         val need = (ECHO_KEEP_SEC * rate).toInt() * channels
         if (tail.size < need && (pendingTail?.size ?: 0) < need) pendingTail = FloatArray(need)
@@ -358,16 +365,18 @@ class ForkMixShelf {
     }
 
     /**
-     * The catch: from the next block the dry sound is cut over [cutSec] and the last [beatSec] passed
-     * plays [beats] beats long, each pass [feedback] of the last. Once. The dry cut under the first repeat sums to up to
-     * twice the level: the mixer's limiter turns that down, as it hears the catch before it comes. One in here saw no
+     * The catch: from the next block the dry sound is cut over [cutSec], and [feedSec] of what passed from [fromSec]
+     * before it on plays every [beatSec], [beats] times, each pass [feedback] of the last. Once. A repeat fades out over its
+     * last 5 ms, the first in over its first 5 (the dry sound is still there) and the next ones over the 5 ms before them:
+     * cut off, each would click. The dry cut and the first repeat sum to more than the level: the mixer's limiter turns that down, as it hears the catch before it comes. One in here saw no
      * further than its own 64 frames and fell by over 2 dB in one sample (2026-12-28).
      */
-    fun echoCatch(beatSec: Double, beats: Int, feedback: Double, cutSec: Double) {
+    fun echoCatch(beatSec: Double, beats: Double, feedback: Double, cutSec: Double, fromSec: Double = beatSec, feedSec: Double = beatSec) {
         // non-finite: a NaN feedback made every repeat NaN, an infinite beat rang Int.MAX_VALUE frames
-        if (echoCaught || !(beatSec > 0) || !beatSec.isFinite() || beats <= 0 || !feedback.isFinite() || !cutSec.isFinite()) return
+        if (echoCaught || !(beatSec > 0) || !beatSec.isFinite() || !(beats > 0) || !beats.isFinite() || !feedback.isFinite() || !cutSec.isFinite()) return
+        if (!(feedSec > 0) || !feedSec.isFinite() || !(fromSec >= feedSec) || !fromSec.isFinite()) return
         echoCaught = true
-        echoCommand.store(doubleArrayOf(beatSec, beats.toDouble(), feedback, cutSec))
+        echoCommand.store(doubleArrayOf(beatSec, beats, feedback, cutSec, fromSec, feedSec))
     }
 
     private fun adoptTail(channelCount: Int) {
@@ -404,9 +413,13 @@ class ForkMixShelf {
             echoFeedback = command[2].toFloat()
             echoCut = maxOf(1, (command[3] * sampleRate).roundToInt())
             echoFade = maxOf(1, (ECHO_FADE_SEC * sampleRate).roundToInt())
-            // never heard the whole beat (a blend joined late): the dry cut alone
-            echoWet = tailFilled >= echoBeat && tailFrames >= echoBeat
-            echoFrom = if (echoWet) (tailWrite - echoBeat + tailFrames) % tailFrames else 0
+            val from = maxOf(1, (command[4] * sampleRate).roundToInt())
+            echoFeed = (command[5] * sampleRate).roundToInt().coerceIn(1, minOf(from, echoBeat))
+            echoEdge = minOf((ECHO_EDGE_SEC * sampleRate).roundToInt(), echoFeed / 2)
+            // never heard all of it (a blend joined late): the dry cut alone
+            echoWet = tailFilled >= from
+            echoLead = tailFilled >= from + echoEdge
+            echoFrom = if (echoWet) (tailWrite - from + tailFrames) % tailFrames else 0
             echoN = 0
             echoGain = 1f
             ringing = true
@@ -429,9 +442,17 @@ class ForkMixShelf {
             if (into == 0 && n > 0) echoGain *= echoFeedback
             val dry = (1f - n.toFloat() / echoCut).coerceAtLeast(0f)
             val level = echoGain * minOf(1f, (echoTotal - n).toFloat() / echoFade)
-            val at = if (echoWet) ((echoFrom + into) % tailFrames) * channelCount else 0
+            val edge = maxOf(1, echoEdge)
+            var here = if (echoWet && into < echoFeed) level * minOf(1f, (echoFeed - into).toFloat() / edge) else 0f
+            if (n < edge) here *= n.toFloat() / edge
+            val before = echoBeat - into // frames to the next repeat
+            val next = if (echoWet && echoLead && before < echoEdge) level * echoFeedback * (1f - before.toFloat() / echoEdge) else 0f
+            val at = if (here != 0f) ((echoFrom + into) % tailFrames) * channelCount else 0
+            val lead = if (next != 0f) ((echoFrom - before + tailFrames) % tailFrames) * channelCount else 0
             for (c in 0 until channelCount) {
-                val wet = if (echoWet) tail[at + c] * level else 0f
+                var wet = 0f
+                if (here != 0f) wet += tail[at + c] * here
+                if (next != 0f) wet += tail[lead + c] * next
                 samples[base + c] = samples[base + c] * dry + wet
             }
             echoN = n + 1
@@ -471,10 +492,10 @@ class ForkMixShelf {
     }
 
     /** A cutoff's step towards [target] per block, in log frequency, as the transition filters glide. */
-    private fun glide(current: Float, target: Float): Float {
+    private fun glide(current: Float, target: Float, rate: Float = GLIDE_RATE): Float {
         val from = ln(current.coerceAtLeast(MIN_HZ))
         val to = ln(target.coerceAtLeast(MIN_HZ))
-        return exp(from + (to - from) * GLIDE_RATE)
+        return exp(from + (to - from) * rate)
     }
 
     /** Lands on [target] once within [SETTLED_HZ] of it, so an opening cut ends switched off. */
@@ -570,8 +591,11 @@ class ForkMixShelf {
 
         private const val MIN_HZ = 10f
 
-        /** What the shelf keeps for an echo out: more than a beat at any tempo the planner mixes. */
-        private const val ECHO_KEEP_SEC = 2.0
+        /** What the shelf keeps for an echo out: two beats at any tempo, and all the mix plays before the catch. */
+        private const val ECHO_KEEP_SEC = 3.1
+
+        /** The edges of a repeat. */
+        private const val ECHO_EDGE_SEC = 0.005
 
         /** The echo's last 50 ms are faded out (editor.md §5 rule 3). */
         private const val ECHO_FADE_SEC = 0.05
@@ -584,6 +608,9 @@ class ForkMixShelf {
 
         /** The transition filters' glide per 64-frame block, so a cut moves as fast as it did there. */
         private const val GLIDE_RATE = 0.05f
+
+        /** An echo out's high-pass: there within some 15 ms, or the first repeat's kick is over before its bass is out. */
+        private const val ECHO_GLIDE_RATE = 0.3f
         private const val SETTLED_HZ = 1f
 
         /** 1/Q of a second-order Butterworth section (Q = 1/sqrt 2): the extension's 12 dB/oct. */

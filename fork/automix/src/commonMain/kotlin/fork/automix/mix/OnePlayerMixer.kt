@@ -137,7 +137,7 @@ class OnePlayerMixer(
     init {
         inShelf.snap(0f, 0f)
         transition.fxTime?.let { fx.times(it[0] * pace, it[1] * pace) }
-        if (transition.echo != null) outShelf.echoRecord()
+        if (transition.echo != null) outShelf.echoRecord(rate)
         if (late) inShelf.lateHold()
     }
 
@@ -227,7 +227,7 @@ class OnePlayerMixer(
         if (outOn) {
             outDeck.render(at - origin, CONTROL, a)
             if (at >= blendStart) {
-                transition.echo?.let { outShelf.echoCatch(it.delaySec * pace, it.beats, it.feedback, it.cutSec) }
+                transition.echo?.let { outShelf.echoCatch(it.delaySec * pace, it.beats, it.feedback, it.cutSec, it.fromSec * pace, it.feedSec * pace) }
                 if (transition.loopSongSec > 0) outShelf.loopStart(transition.loopOutputSec * pace)
             }
             outShelf.set(frame.outLowDb, frame.outHighDb, frame.outLowPassHz, frame.outHighPassHz, frame.outBassBand)
@@ -247,8 +247,9 @@ class OnePlayerMixer(
             b.fill(0f)
         }
         val heardIn = if (inOn) frame.gainIn else 0f
-        // two faders up at once would clip: so a trim, but for a loop mix (its baseline)
-        val trim = if (mix.loopPlan != null) 1f else 1f / sqrt(max(1f, (transition.echoLevel(t) ?: frame.gainOut) + heardIn))
+        // two faders up at once would clip: so a trim, but for a loop mix (its baseline) and where the next song starts at
+        // full level (a trim had it 3 dB down there; the limiter is enough)
+        val trim = if (mix.loopPlan != null || transition.echo != null || transition.plan.segue) 1f else 1f / sqrt(max(1f, frame.gainOut + heardIn))
         val toOut = frame.gainOut * trim
         val toIn = heardIn * trim
         val send = transition.effects

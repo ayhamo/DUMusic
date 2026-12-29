@@ -311,8 +311,78 @@ class OnePlayerMixerTest {
     fun aLoudEchosCatchIsTurnedDownWithoutAClick() =
         turnsDownWithoutAClick {
             shape = "echo"
-            echo = ForkV2Planner.Echo(4, beatSec, 0.53, 0.01)
+            echo = ForkV2Planner.Echo(4.0, beatSec, 0.53, 0.01)
         }
+
+    /** Two steady tones, one a side: the level of either is read off its side. */
+    private fun tones(): Pair<ClickSong, ClickSong> {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(97.0, 48_000, 1, 0.37)
+        for ((side, song) in listOf(a, b).withIndex()) for (f in 0 until song.frames) {
+            song.stereo[2 * f] = 0f
+            song.stereo[2 * f + 1] = 0f
+            song.stereo[2 * f + side] = (0.3 * kotlin.math.sin(2 * kotlin.math.PI * 1000 * f / 48_000)).toFloat()
+        }
+        return a to b
+    }
+
+    private fun peak(r: Run, side: Int, from: Double, to: Double) =
+        ((from * 48_000).toInt() until (to * 48_000).toInt()).maxOf { abs(r.out[2 * it + side]) }
+
+    /** A change as radio does it is heard as planned, however short: at full level after 10 ms, the old song fading under it. */
+    @Test
+    fun aRadioChangeStartsTheNextSongAtFullLevel() {
+        for (length in listOf(0.6, 3.0)) {
+            val (a, b) = tones()
+            val p = ForkV2Planner.Plan().apply {
+                style = "crossfade"
+                handoff = true
+                segue = true
+                mixOutTrackTime = a.seconds - 0.1 - length // as late as it is ever planned
+                durationSec = length
+                mixInTrackTime = 5.0
+            }
+            val r = play(p, a, b)
+            val at = p.mixOutTrackTime
+            assertEquals(0f, peak(r, 1, at - 1, at - 0.005), "the next song before the change")
+            assertTrue(peak(r, 1, at + 0.015, at + 0.03) > 0.297f, "$length s: ${peak(r, 1, at + 0.015, at + 0.03)} after 15 ms")
+            assertTrue(peak(r, 1, at + length / 2, at + length / 2 + 0.01) > 0.297f)
+            assertEquals(0.3f * 0.707f, peak(r, 0, at + length / 2, at + length / 2 + 0.002), 0.01f)
+            assertTrue(peak(r, 0, at + length + 0.01, at + length + 0.5) < 0.001f, "the old song is gone")
+        }
+        val (a, b) = tones()
+        val plain = play(ForkV2Planner.Plan().apply { style = "crossfade"; mixOutTrackTime = 60.0; durationSec = 3.0; mixInTrackTime = 5.0 }, a, b)
+        assertTrue(peak(plain, 1, 60.015, 60.03) < 0.02f, "any other crossfade still rises")
+    }
+
+    /** An echo out in the next song's beat: that song whole on the catch, the first repeat with it, the next ones on its beats. */
+    @Test
+    fun anEchoIsHeardInTheNextSongsBeat() {
+        val (a, b) = tones()
+        val catch = a.beatAt(80)
+        // the beat before the last is a hit and silence, the rest is silent
+        for (f in ((catch - 2) * 48_000).toInt() until a.frames) a.stereo[2 * f] = 0f
+        val hit = ((catch - 2 * a.beat) * 48_000).roundToInt()
+        for (i in 0 until 2400) a.stereo[2 * (hit + i)] = (0.5 * kotlin.math.sin(2 * kotlin.math.PI * 1000 * i / 48_000)).toFloat()
+        val p = blendOf(a, b, 8).apply {
+            preset = null
+            curves = null
+            shape = "echo"
+            rate = 1.0
+            bars = 2
+            durationSec = 8 * a.beat
+            mixOutTrackTime = catch
+            echo = ForkV2Planner.Echo(durationSec / b.beat, b.beat, 0.53, 0.01, fromSec = 2 * a.beat, feedSec = a.beat, onNext = true)
+        }
+        val r = play(p, a, b)
+        for (k in 0..4) {
+            val at = catch + k * b.beat
+            val want = 0.5f * Math.pow(0.53, k.toDouble()).toFloat()
+            assertEquals(want, peak(r, 0, at + 0.02, at + 0.045), 0.06f * want + 0.001f, "repeat $k")
+            assertTrue(peak(r, 0, at + 0.06, at + b.beat - 0.01) < 0.02f * want, "silence after repeat $k")
+        }
+        assertTrue(peak(r, 1, catch + 0.015, catch + 0.03) > 0.295f, "the next song: ${peak(r, 1, catch + 0.015, catch + 0.03)}")
+    }
 
     @Test
     fun aRolledBeatStartsOnEveryRepeatAndCleanly() {
