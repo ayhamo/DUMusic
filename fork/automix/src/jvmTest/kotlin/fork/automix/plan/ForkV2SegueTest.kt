@@ -129,6 +129,39 @@ class ForkV2SegueTest {
         assertTrue(seen >= 3, "only $seen of 4 pairs got an echo")
     }
 
+    @Test
+    fun movedByHandItIsStillTheSameShortChange() {
+        val from = song(120.0, level = fades(190.0))
+        val own = plan(from, song(80.0))
+        fun placed(out: Double?, into: Double?, next: ForkV2Analysis = song(80.0), change: ForkV2MixOverride.() -> Unit = {}) = ForkV2Planner.plan(
+            ForkV2Planner.Settings().apply { version = 3 }, "a", "b", from, next, SECONDS, 20.0, 25.0, null,
+            ForkV2MixOverride().apply {
+                out?.let { this.out = ForkV2MixOverride.Position(null, 0, 0, it) }
+                into?.let { `in` = ForkV2MixOverride.Position(null, 0, 0, it) }
+                change()
+            },
+        )
+        val at = own.mixOutTrackTime - 0.01
+        val moved = placed(at, 0.5)
+        assertTrue(moved.segue, moved.reason)
+        assertEquals(listOf(at, own.durationSec, 0.5), listOf(moved.mixOutTrackTime, moved.durationSec, moved.mixInTrackTime))
+        assertTrue(moved.curves!!.`in`["gain"]!!.all { it[0] < 0.1 || it[1] > 0.99 }, "full from the start")
+        // held by the song's end, on no downbeat; a place that has played is the planner's own
+        assertEquals(SECONDS - 0.1 - own.durationSec, placed(199.9, null).mixOutTrackTime, 1e-9)
+        assertEquals(own.mixOutTrackTime, placed(10.0, null).mixOutTrackTime, 1e-9)
+        // a straight hand-over too: this song has no beat grid at its end
+        val loose = from.copy().also { it.gridConfidence = 0.0 }
+        val straight = ForkV2Planner.plan(
+            ForkV2Planner.Settings().apply { version = 3 }, "a", "b", loose, song(80.0), SECONDS, 20.0, 25.0, null,
+            ForkV2MixOverride().apply { out = ForkV2MixOverride.Position(null, 0, 0, 180.0) },
+        )
+        assertTrue(straight.handoff && straight.mixOutTrackTime == 180.0, straight.reason)
+        // with a length, a preset or a beat match picked it is another mix
+        assertTrue(placed(180.0, null) { bars = 4 }.let { !it.segue && it.durationSec > 3 })
+        assertFalse(placed(180.0, null) { preset = "blend" }.segue)
+        assertFalse(placed(180.0, null) { beatMatch = "off" }.segue)
+    }
+
     /** The next song's beat is a little longer than this one's: two beats back are fed, with a pause after each repeat. */
     @Test
     fun aLongerBeatStartsTwoBeatsBack() {
