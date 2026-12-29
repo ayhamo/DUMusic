@@ -8,6 +8,8 @@
 package org.simpmusic.fork.spotify.sync
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.simpmusic.fork.spotify.Time
 import org.simpmusic.fork.spotify.http.SpotifyException
@@ -75,8 +77,14 @@ internal class ListSync(
     }
 
     suspend fun preview(list: TwoSidedList): SyncPreview? {
-        val spotify = list.onSpotify()?.takeIf { it.complete } ?: return null
-        val youtube = list.onYouTube()?.takeIf { it.complete } ?: return null
+        // Both at once, because the user waits for this.
+        val (onSpotify, onYouTube) = coroutineScope {
+            val first = async { list.onSpotify() }
+            val second = async { list.onYouTube() }
+            first.await() to second.await()
+        }
+        val spotify = onSpotify?.takeIf { it.complete } ?: return null
+        val youtube = onYouTube?.takeIf { it.complete } ?: return null
         val left = SideList.spotify(spotify.items, sureMatches(spotify.items))
         val right = SideList.youtube(youtube.items, emptyMap())
         val plan = ListMerge(left, right, time.now(), carryRemovals = false).plan(emptyList())

@@ -197,7 +197,8 @@ internal class PhoneAddonPlayer(private val deck: PhoneDeck, private val media: 
                 isVideo = item.isVideo(),
             )
         val usable = !system.isOwnFile(item.mediaId) && !deck.isOffLimits(item) && !media.isDownloaded(item.mediaId)
-        return Track(song, usable, media.youtubeKbps(item.mediaId))
+        val id = item.mediaId
+        return Track(song, usable) { media.youtubeKbps(id) }
     }
 
     private suspend fun <T> onMain(work: suspend () -> T): T = withContext(Dispatchers.Main.immediate) { work() }

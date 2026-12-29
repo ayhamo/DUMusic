@@ -107,15 +107,45 @@ object ForkV2Automix {
     ): ForkV2Transition {
         @Suppress("NAME_SHADOWING")
         val durationSec = endOf(fromId, durationSec, ov)
+        val planned = planned(fromId, toId, from, to, durationSec, pos, ov, phraseBars, history)
+        planned.loop?.let { return it }
+        val p = kickLocked(planned.blend!!, fromId, toId, pos).copy()
+        planned.noLoop?.let { p.warnings = p.warnings.orEmpty() + it }
+        return ForkV2Transition(p, ForkV2Mix.blend(p, fromId, toId, durationSec))
+    }
+
+    /**
+     * The plan of [planShown] for one that is only compared with others: its style, shape and warnings. Left out is the kick
+     * lock, which reads both songs' files and moves only the mix-in with its cues, and the deck schedule. Without a word
+     * on a loop mix that wasn't found, which only a saved one asks for.
+     */
+    internal fun planCompared(fromId: String, toId: String, from: ForkV2Analysis, to: ForkV2Analysis, pos: Double): ForkV2Planner.Plan {
+        val planned = planned(fromId, toId, from, to, endOf(fromId, from.durationSec, null), pos, null, 0, history = false)
+        return planned.loop?.plan ?: planned.blend!!
+    }
+
+    /** Either the [loop] mix, or the [blend] and why there is none. */
+    private class Planned(val loop: ForkV2Transition?, val blend: ForkV2Planner.Plan?, val noLoop: String?)
+
+    /** [durationSec]: as [endOf] has it. */
+    private fun planned(
+        fromId: String,
+        toId: String,
+        from: ForkV2Analysis?,
+        to: ForkV2Analysis?,
+        durationSec: Double,
+        pos: Double,
+        ov: ForkV2MixOverride?,
+        phraseBars: Int,
+        history: Boolean,
+    ): Planned {
         val s = settings(phraseBars)
         s.history = history
         var noLoop: String? = null
-        ForkV2Loop.plan(fromId, toId, from, to, durationSec, pos, ov, s) { noLoop = it }?.let { return it }
+        ForkV2Loop.plan(fromId, toId, from, to, durationSec, pos, ov, s) { noLoop = it }?.let { return Planned(it, null, null) }
         ForkSongSpeed.pair(fromId, toId)?.let { s.speedOut = it[0]; s.speedIn = it[1] }
-        val planned = ForkV2Planner.plan(s, fromId, toId, from, to, durationSec, pos, pos + LATCH_LEAD_SEC, ForkV2Sung.liveSung(fromId, toId), ov?.takeUnless { it.loop() })
-        val p = kickLocked(planned, fromId, toId, pos).copy()
-        noLoop?.let { p.warnings = p.warnings.orEmpty() + it }
-        return ForkV2Transition(p, ForkV2Mix.blend(p, fromId, toId, durationSec))
+        val blend = ForkV2Planner.plan(s, fromId, toId, from, to, durationSec, pos, pos + LATCH_LEAD_SEC, ForkV2Sung.liveSung(fromId, toId), ov?.takeUnless { it.loop() })
+        return Planned(null, blend, noLoop)
     }
 
     /** Why these songs can't play a loop mix, wherever the playhead is; null when they can. */

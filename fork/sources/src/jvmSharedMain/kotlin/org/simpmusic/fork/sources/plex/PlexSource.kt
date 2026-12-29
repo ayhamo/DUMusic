@@ -7,6 +7,8 @@
  */
 package org.simpmusic.fork.sources.plex
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.simpmusic.fork.sources.Genres
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.PlayReports
@@ -39,6 +41,9 @@ import org.simpmusic.fork.sources.notSupported
 import org.simpmusic.fork.sources.plays.PlayTarget
 import org.simpmusic.fork.sources.plays.QueuedPlays
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * A Plex server's music. Plex has star ratings but no favourites, and its lyrics and conversion need
@@ -51,7 +56,7 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
     private enum class Type(val number: Int) { Artist(8), Album(9), Song(10) }
 
     override suspend fun check() {
-        if (musicLibraries().isEmpty()) throw SourceException(Problem.NotFound, "That Plex server has no music library this account can see")
+        if (musicLibraries(fresh = true).isEmpty()) throw SourceException(Problem.NotFound, "That Plex server has no music library this account can see")
     }
 
     override val songOrders = SongOrder.entries - SongOrder.Unsorted
@@ -92,11 +97,13 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
 
     override suspend fun search(query: String, page: Page): SearchHits {
         val title = mapOf("title" to query.trim().ifEmpty { return SearchHits() })
-        return SearchHits(
-            list(Type.Song, title, page, items::song).items,
-            list(Type.Album, title, page, items::album).items,
-            list(Type.Artist, title, page, items::artist).items,
-        )
+        val within = musicLibraries()
+        return coroutineScope {
+            val foundSongs = async { list(Type.Song, title, page, items::song, within).items }
+            val foundAlbums = async { list(Type.Album, title, page, items::album, within).items }
+            val foundArtists = async { list(Type.Artist, title, page, items::artist, within).items }
+            SearchHits(foundSongs.await(), foundAlbums.await(), foundArtists.await())
+        }
     }
 
     /** The song has to be asked for first: only its entry says where its file is. */
@@ -117,7 +124,7 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
     /** Plex gives genres to albums. A genre's id only counts within its library, so the key has both. */
     override val genres = object : Genres {
         override suspend fun all(): List<SourceGenre> = musicLibraries().flatMap { library ->
-            client.get("/library/sections/$library/genre", mapOf("type" to Type.Album.number)).groups
+            inLibrary("$library/genre", mapOf("type" to Type.Album.number)).groups
                 .map { SourceGenre(SourceKey(info.id, ItemKind.Genre, "$library/${it.key.substringAfterLast('=')}"), it.title) }
         }
 
@@ -168,8 +175,25 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
         ),
     )
 
-    private suspend fun musicLibraries(): List<String> =
-        client.get("/library/sections").groups.filter { it.type == "artist" }.map { it.key }
+    private class Libraries(val keys: List<String>, val at: TimeMark)
+
+    @Volatile
+    private var known: Libraries? = null
+
+    /** Asked for again after [LIBRARIES_FOR], at a [check], and when one of them is gone. An empty answer isn't kept. */
+    private suspend fun musicLibraries(fresh: Boolean = false): List<String> {
+        if (!fresh) known?.takeIf { it.at.elapsedNow() < LIBRARIES_FOR }?.let { return it.keys }
+        val keys = client.get("/library/sections").groups.filter { it.type == "artist" }.map { it.key }
+        known = if (keys.isEmpty()) null else Libraries(keys, TimeSource.Monotonic.markNow())
+        return keys
+    }
+
+    private suspend fun inLibrary(path: String, params: Map<String, Any?>): PlexContent = try {
+        client.get("/library/sections/$path", params)
+    } catch (e: SourceException) {
+        if (e.problem == Problem.NotFound) known = null
+        throw e
+    }
 
     private suspend fun item(key: SourceKey, kind: ItemKind): PlexItem = metadata(itemOf(key, kind))
 
@@ -189,7 +213,7 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
         var before = 0
         for (library in libraries ?: musicLibraries()) {
             val part = Page((page.offset + found.size - before).coerceAtLeast(0), page.limit - found.size)
-            val answer = client.get("/library/sections/$library/all", params + ("type" to type.number) + part.params())
+            val answer = inLibrary("$library/all", params + ("type" to type.number) + part.params())
             found += answer.items.map(change)
             before += answer.totalSize ?: (part.offset + answer.items.size)
             if (found.size >= page.limit) return Listing(found, page.copy(offset = page.offset + found.size))
@@ -201,5 +225,6 @@ internal class PlexSource(override val info: SourceInfo, private val client: Ple
 
     internal companion object {
         const val LIBRARY = "com.plexapp.plugins.library"
+        private val LIBRARIES_FOR = 5.minutes
     }
 }

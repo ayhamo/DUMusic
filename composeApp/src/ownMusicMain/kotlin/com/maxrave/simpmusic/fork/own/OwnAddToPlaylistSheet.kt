@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import com.maxrave.simpmusic.ui.component.EndOfModalBottomSheet
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.simpmusic.fork.sources.model.SourceKey
@@ -51,8 +53,13 @@ internal fun OwnAddToPlaylistSheet(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(song) { viewModel.open(song) }
-    LaunchedEffect(state.done) { if (state.done) onDone() }
+    val finish by rememberUpdatedState(onDone)
+    // Waits only after open(): the view model outlives the sheet, so its state may still say done from the song before.
+    LaunchedEffect(song) {
+        viewModel.open(song)
+        viewModel.state.first { it.done }
+        finish()
+    }
     CanvasSheet(title = stringResource(Res.string.own_playlist_add), onDismiss = onDismiss) { colors ->
         LazyColumn(modifier = Modifier.imePadding()) {
             item(key = "new") {

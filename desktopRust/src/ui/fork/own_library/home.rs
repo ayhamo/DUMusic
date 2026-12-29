@@ -218,7 +218,7 @@ pub(crate) fn home_order_item(cx: &mut App) -> (SettingItem, OrderSheet) {
     let sheet = OrderSheet::new(
         "home-order-sheet",
         t!(fork_home_order),
-        rows.collect(),
+        Rc::new(rows.collect()),
         state.scroll.clone(),
         move |from, to, _, cx| moving.update(cx, |state, cx| state.put(from, to, cx)),
         move |_, cx| closing.update(cx, |state, cx| state.sort(false, cx)),

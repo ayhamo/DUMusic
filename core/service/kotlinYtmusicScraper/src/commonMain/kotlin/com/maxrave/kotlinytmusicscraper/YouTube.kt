@@ -1831,6 +1831,7 @@ class YouTube {
                     }.joinToString("")
 
             if (playsNatively) return@runCatching nativeStreams(videoId, cpn, preferredAudioLanguage)
+            forkStart(videoId, forkAsk) // fork: our resolver works beside YouTube's first answer
 
             var decodedSigResponse: PlayerResponse? = null
             val tempRes =
@@ -1908,6 +1909,7 @@ class YouTube {
             // playlist. videoDetails is present even on a response this client was refused, so the
             // check comes before anything that requires an OK status.
             if (tempRes.videoDetails?.isLive == true) {
+                forkAsk?.finding?.cancel() // fork
                 // tempRes carries an hlsManifestUrl of its own, and it is deliberately not used: the
                 // web clients' live playlists load, but every segment is refused with 403.
                 val liveHlsUrl =

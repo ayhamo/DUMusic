@@ -10,6 +10,7 @@ package org.simpmusic.fork.ownmusic
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import org.simpmusic.fork.ownmusic.kept.KeptView
 import org.simpmusic.fork.sources.MusicSource
 import org.simpmusic.fork.sources.Problem
@@ -131,16 +132,25 @@ class OwnLibrary(
             }
             ItemKind.Artist -> source.artist(key).let { OwnPage(key, it.artist.name, source.info.name, it.artist.cover, albums = it.albums) }
             ItemKind.Playlist -> {
-                val playlist = source.playlists?.all()?.find { it.key == key } ?: throw gone()
-                val songs = songs(source, key, Page(limit = PAGE))
+                val (playlist, songs) = withSongs(source, key) { source.playlists?.all()?.find { it.key == key } }
                 OwnPage(key, playlist.name, source.info.name, playlist.cover, songs.items, next = songs.next, editable = playlist.editable && source.playlists?.editor != null)
             }
             ItemKind.Genre -> {
-                val genre = source.genres?.all()?.find { it.key == key } ?: throw gone()
-                val songs = songs(source, key, Page(limit = PAGE))
+                val (genre, songs) = withSongs(source, key) { source.genres?.all()?.find { it.key == key } }
                 OwnPage(key, genre.name, source.info.name, null, songs.items, next = songs.next)
             }
             ItemKind.Song, ItemKind.Cover, ItemKind.Radio -> throw gone()
+        }
+
+    /**
+     * What [find] gives for [key], and its first songs. Both are asked for at once, as neither needs the other.
+     * When both fail, the error is that of [find]: in a supervisorScope the other one shows only at await().
+     */
+    private suspend fun <T : Any> withSongs(source: MusicSource, key: SourceKey, find: suspend () -> T?): Pair<T, Listing<SourceSong>> =
+        supervisorScope {
+            val first = async { songs(source, key, Page(limit = PAGE)) }
+            val found = find() ?: throw gone()
+            found to first.await()
         }
 
     /** A part of the songs of a playlist or a genre. */

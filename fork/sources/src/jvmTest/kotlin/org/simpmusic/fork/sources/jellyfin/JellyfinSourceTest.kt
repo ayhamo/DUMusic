@@ -104,9 +104,20 @@ class JellyfinSourceTest {
         assertEquals(id(3), server.requests.last().query("albumArtistIds"))
         val hits = source.search(" so ")
         assertEquals(listOf(1, 1, 1), listOf(hits.songs.size, hits.albums.size, hits.artists.size))
-        assertEquals("so" to "/Artists/AlbumArtists", server.requests.last().let { it.query("searchTerm") to it.path })
+        assertEquals("so", server.requests.takeLast(3).single { it.path == "/Artists/AlbumArtists" }.query("searchTerm"))
         assertProblem(Problem.NotSupported) { source.albums(AlbumOrder.MostPlayed) }
         assertProblem(Problem.NotFound) { source.song(SourceKey("jf", ItemKind.Song, "../Users")) }
+    }
+
+    @Test
+    fun `a search and the favourites ask for all three lists at once`() {
+        val answer = { request: MockServer.Request -> Reply(list(if (request.query("includeItemTypes") == "Audio") song else album)) }
+        withServer(MockServer.together(3, answer)) { source, _ ->
+            assertEquals(listOf(1, 1, 1), source.search("so").run { listOf(songs.size, albums.size, artists.size) })
+        }
+        withServer(MockServer.together(3, answer)) { source, _ ->
+            assertEquals(listOf(1, 1, 1), source.favourites.all().run { listOf(songs.size, albums.size, artists.size) })
+        }
     }
 
     @Test

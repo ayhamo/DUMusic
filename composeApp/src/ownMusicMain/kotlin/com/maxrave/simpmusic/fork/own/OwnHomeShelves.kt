@@ -25,6 +25,7 @@ import androidx.navigation.NavController
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,7 +47,22 @@ class OwnHomeViewModel(
     init {
         viewModelScope.launch {
             own.start()
-            own.version.collectLatest { _shelves.value = library.shelves(own.all.value.mapNotNull { it.source }) }
+            // Only used on the main thread. Kept between rounds, so a reload doesn't blank a source that is still asked.
+            val bySource = HashMap<String, List<OwnShelf>>()
+            own.version.collectLatest {
+                val sources = own.all.value.mapNotNull { it.source }
+                bySource.keys.retainAll(sources.mapTo(HashSet()) { it.info.id })
+                _shelves.value = sources.flatMap { bySource[it.info.id].orEmpty() }
+                // Each source shows when it answers: one that is out of reach doesn't hold back the others.
+                coroutineScope {
+                    sources.forEach { source ->
+                        launch {
+                            bySource[source.info.id] = library.shelves(listOf(source))
+                            _shelves.value = sources.flatMap { bySource[it.info.id].orEmpty() }
+                        }
+                    }
+                }
+            }
         }
     }
 }

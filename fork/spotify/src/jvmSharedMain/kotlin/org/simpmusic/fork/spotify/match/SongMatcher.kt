@@ -77,14 +77,22 @@ class SongMatcher(
 
     /**
      * Looks up to [limit] of the songs in [keys] that are due, telling [onFound] after each. Stops with the search's
-     * exception when YouTube Music can't be asked; what was found until then is kept.
+     * exception when YouTube Music can't be asked; what was found until then is kept. A song that another lookup found
+     * meanwhile isn't searched again, but counts and is told like the others.
      */
     suspend fun findDue(keys: Collection<String>, limit: Int, onFound: suspend (SongMatch) -> Unit = {}): Int {
         val known = get(keys)
         val due = keys.distinct().mapNotNull { known[it] }.filter(::isDue).take(limit)
-        due.forEachIndexed { index, match ->
-            if (index > 0) time.pause(GAP_MS)
-            onFound(find(match))
+        var searched = false
+        for (match in due) {
+            val now = store.get(listOf(match.key)).firstOrNull() ?: match
+            if (!isDue(now)) {
+                onFound(now)
+                continue
+            }
+            if (searched) time.pause(GAP_MS)
+            searched = true
+            onFound(find(now))
         }
         return due.size
     }

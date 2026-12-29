@@ -247,8 +247,11 @@ class ForkV2Analysis {
             return m
         }
 
+        /** On load the bars are phased, as the extension's withBarPhase (analysis-cases.md "The bar"). */
+        fun fromJson(m: Map<String, Any?>): ForkV2Analysis = ForkV2BarPhase.apply(read(m))
+
         @Suppress("UNCHECKED_CAST")
-        fun fromJson(m: Map<String, Any?>): ForkV2Analysis {
+        private fun read(m: Map<String, Any?>): ForkV2Analysis {
             val a = ForkV2Analysis()
             a.fileKey = m["fileKey"] as String?
             a.durationSec = ForkV2Json.num(m, "durationSec")
@@ -303,12 +306,18 @@ class ForkV2Analysis {
             a.chroma = if (chroma != null && chroma.size == 12) chroma else null
             a.chromaCurve = chromaCurveOf(m["chromaCurve"])
             a.analysisVersion = m["analysisVersion"] as String?
-            return ForkV2BarPhase.apply(a) // on load, as the extension's withBarPhase (analysis-cases.md "The bar")
+            return a
         }
 
         /** An analysis from its saved JSON text. */
         @Suppress("UNCHECKED_CAST")
         fun fromJsonText(text: String): ForkV2Analysis = fromJson(ForkV2Json.parse(text) as Map<String, Any?>)
+
+        private val CURVES = setOf("values", "weights", "curve", "energyCurve", "chroma")
+
+        /** Only to tell whether a saved analysis is still good: without its curves and with the bars as saved, so never to plan with or to keep. */
+        @Suppress("UNCHECKED_CAST")
+        fun headerFromJsonText(text: String): ForkV2Analysis = read(ForkV2Json.parse(text, CURVES) as Map<String, Any?>)
 
         @Suppress("UNCHECKED_CAST")
         private fun sideOf(o: Any?): BeatSide? {

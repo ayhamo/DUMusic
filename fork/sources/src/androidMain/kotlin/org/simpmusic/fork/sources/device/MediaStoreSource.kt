@@ -72,14 +72,21 @@ internal class MediaStoreSource(private val context: Context, override val info:
     private suspend fun load(): Loaded {
         val rows = runInterruptible(Dispatchers.IO) { query.songs() }
         return withContext(Dispatchers.Default) {
-            Loaded(rows.associateBy { it.path }, SongLibrary(info.id, rows.map { it.toSong(info.id) }))
+            val byPath = rows.associateBy { it.path }
+            // The same rows keep the library that was made of them.
+            loaded?.takeIf { it.rows == byPath } ?: Loaded(byPath, SongLibrary(info.id, rows.map { it.toSong(info.id) }))
         }.also { loaded = it }
     }
 
     override val scan = object : Scan {
         override val progress = MutableStateFlow(ScanProgress())
 
-        override suspend fun run(): ScanResult = loading.withLock { load().rows.size.let { ScanResult(songs = it, filesRead = it) } }
+        override suspend fun run(): ScanResult = loading.withLock {
+            // Nothing loaded before counts as changed: a list that showed a refused permission has to load again.
+            val before = loaded
+            val now = load()
+            ScanResult(songs = now.rows.size, filesRead = now.rows.size, changed = now !== before)
+        }
 
         @OptIn(FlowPreview::class)
         override val changes = callbackFlow {

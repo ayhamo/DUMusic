@@ -21,6 +21,7 @@ import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.withContext
 
 /** What a song shows now, and where it came from. */
 data class ShownCanvas(
@@ -139,7 +141,7 @@ class SongCanvas(
     ): Boolean {
         val choice = settings.choice(song.videoId).withVideo(videoId)
         loops?.find(loopSong(song, durationSeconds), choice, onlyPicked = true) ?: return false
-        change(song.videoId) { choice }
+        withContext(NonCancellable) { change(song.videoId) { choice } }
         return true
     }
 

@@ -43,6 +43,12 @@ class LoadAhead(
         start(key).join()
     }
 
+    /** Returns once a fetch of song [id] that is already running has ended. Starts nothing. */
+    suspend fun awaitRunning(id: String) {
+        val key = SourceKey.parse(id) ?: return
+        synchronized(running) { running[key] }?.join()
+    }
+
     /** Song [key] plays now and gets the connection for itself. */
     fun stop(key: SourceKey) {
         synchronized(running) { running.remove(key) }?.cancel()

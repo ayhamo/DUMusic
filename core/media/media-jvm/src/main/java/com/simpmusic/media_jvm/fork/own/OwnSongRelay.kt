@@ -58,7 +58,7 @@ internal class OwnSongRelay(
     ) {
         val asked = call.request.headers[HttpHeaders.Range]?.let(RANGE::matchEntire)
         val from = asked?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-        val location = streams().locate(id)
+        val location = streams().locate(id, playsNow = false) // whoever plays it has said so before it asked for the address
         val opened = withContext(Dispatchers.IO) { streams().open(id, location, from) }
         try {
             val total = opened.length

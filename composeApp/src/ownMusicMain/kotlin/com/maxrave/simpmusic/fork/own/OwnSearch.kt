@@ -23,6 +23,7 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SearchType
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +60,21 @@ class OwnSearchViewModel(
                 delay(TYPING_MS)
                 own.start()
                 val sources = own.all.value.mapNotNull { it.source }
-                _hits.value = if (text.isEmpty() || sources.isEmpty()) SearchHits() else library.search(sources, text)
+                if (text.isEmpty() || sources.isEmpty()) {
+                    _hits.value = SearchHits()
+                    return@launch
+                }
+                // In the order of the sources, each when it answers. The rows of the query before go with the first answer.
+                val parts = arrayOfNulls<SearchHits>(sources.size)
+                coroutineScope {
+                    sources.forEachIndexed { index, source ->
+                        launch {
+                            parts[index] = library.search(listOf(source), text)
+                            val found = parts.filterNotNull()
+                            _hits.value = SearchHits(found.flatMap { it.songs }, found.flatMap { it.albums }, found.flatMap { it.artists })
+                        }
+                    }
+                }
             }
     }
 

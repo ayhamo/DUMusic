@@ -11,9 +11,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,10 +64,16 @@ class OwnSources(
     private val watches = HashMap<String, Job>()
     private val changes = MutableStateFlow(0)
 
+    /** Counts the scans that found nothing new. */
+    private val idleScans = MutableStateFlow(0)
+
     val all: StateFlow<List<SourceState>> = states.asStateFlow()
 
     /** Goes up when songs may have come or gone, so lists load again. */
     val version: StateFlow<Int> get() = changes
+
+    /** Goes up with [version], and also after a scan that found nothing new: what was read while it ran may not have been all. */
+    val versionAndScans: Flow<Int> get() = combine(changes, idleScans) { version, scans -> version + scans }
 
     /** For when other songs are to be shown although no source changed. */
     fun refresh() = changes.update { it + 1 }
@@ -152,14 +161,23 @@ class OwnSources(
                     withContext(NonCancellable) { watching.cancelAndJoin() }
                     change(id) { it.copy(scanning = false, problem = problem, skippedFolders = result?.skippedFolders?.size ?: 0) }
                 }
-                changes.update { it + 1 }
+                // A scan that failed may have found a part, so it counts as a change.
+                if (result?.changed != false) changes.update { it + 1 } else idleScans.update { it + 1 }
             }
         }
     }
 
     private fun watch(source: MusicSource) {
+        val id = source.info.id
         val moved = source.scan?.changes ?: return
-        synchronized(watches) { watches.put(source.info.id, scope.launch { moved.collect { scan(source.info.id) } })?.cancel() }
+        val watching = scope.launch {
+            moved.collectLatest {
+                // A running scan has listed its folders already: wait for it, then look once more.
+                synchronized(scans) { scans[id] }?.join()
+                scan(id)
+            }
+        }
+        synchronized(watches) { watches.put(id, watching)?.cancel() }
     }
 
     /** Waits for the scan's end: it still writes down what it found. */

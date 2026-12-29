@@ -46,6 +46,7 @@ import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
 import com.maxrave.simpmusic.fork.KeptMusicScheduler // fork
+import com.maxrave.simpmusic.fork.OnScreenWatch // fork
 import org.simpmusic.fork.ownmusic.OwnBackground // fork
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import kotlinx.coroutines.CoroutineScope
@@ -125,6 +126,7 @@ class SimpMusicApplication :
         }
         applicationScope.launch { get<OwnBackground>().run() } // fork
         applicationScope.launch { KeptMusicScheduler(this@SimpMusicApplication, get(), dataStoreManager).observeAndSchedule() } // fork
+        OnScreenWatch.watch(this) // fork
 
         CaocConfig.Builder
             .create()

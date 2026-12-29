@@ -37,6 +37,10 @@ class OwnStreams(
     private val radio: OwnRadio? = null,
     /** "Downloaded music only" is on. */
     private val offline: () -> Boolean = { false },
+    /** A player asks for the song to play it now. */
+    private val onPlay: (SourceKey) -> Unit = {},
+    /** For songs the server converts: those can't be opened again in the middle when a long pause ends the connection. */
+    private val converted: LocationOpener = opener,
     private val sourceOf: suspend (SourceKey) -> MusicSource?,
 ) {
     /** Changes when the song is asked for again, even if its address is asked for anew. */
@@ -48,15 +52,21 @@ class OwnStreams(
     private val found = ConcurrentHashMap<String, Found>()
     private val failed = ConcurrentHashMap<String, Failed>()
 
-    /** Where song [id] is. A failure of a moment ago is given again instead of waiting for the server twice. */
-    suspend fun locate(id: String): MediaLocation {
+    /**
+     * Where song [id] is. A failure of a moment ago is given again instead of waiting for the server twice. Without
+     * [playsNow] it is only read, and nothing that is being loaded ahead makes room for it.
+     */
+    suspend fun locate(id: String, playsNow: Boolean = true): MediaLocation {
         val song = id.removePrefix(MERGING_DATA_TYPE.VIDEO)
         SourceKey.parse(song)?.takeIf { it.kind == ItemKind.Radio }?.let { return station(it) }
         val playing = found[song]?.takeIf { nowMs() - it.usedAt < PLAYING_MS }
         playing?.usedAt = nowMs()
         // A player that has begun with converted bytes can't go on in the middle of the original.
         if (playing?.quality !is StreamQuality.Converted) {
-            SourceKey.parse(song)?.let(onDevice)?.let { return MediaLocation.Local(it.toURI().toString(), "$song:${it.name}") }
+            SourceKey.parse(song)?.let { key ->
+                if (playsNow) onPlay(key)
+                onDevice(key)?.let { return MediaLocation.Local(it.toURI().toString(), "$song:${it.name}") }
+            }
         }
         failed[song]?.let { if (nowMs() - it.at < FAILURE_MS) throw it.reason else failed.remove(song) }
         playing?.let { if (nowMs() - it.at < LOCATION_MS) return it.location }
@@ -90,7 +100,8 @@ class OwnStreams(
     private fun openAnything(song: String, location: MediaLocation, position: Long): OpenedBytes {
         val station = SourceKey.parse(song)?.takeIf { it.kind == ItemKind.Radio }
         if (station != null) return checkNotNull(radio).open(station)
-        return opener.open(location, position, onGiveUp = { failure(song, it) })
+        val from = if (found[song]?.quality is StreamQuality.Converted) converted else opener
+        return from.open(location, position, onGiveUp = { failure(song, it) })
     }
 
     private suspend fun station(key: SourceKey): MediaLocation = try {

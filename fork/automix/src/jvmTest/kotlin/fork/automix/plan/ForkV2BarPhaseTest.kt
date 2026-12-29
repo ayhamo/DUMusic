@@ -151,4 +151,38 @@ class ForkV2BarPhaseTest {
         assertTrue(loaded.gridConfidence >= 0.95, "confidence ${loaded.gridConfidence}")
         assertEquals(iv, loaded.tailGrid!!.beatIntervalSec, "the strong tail grid stays")
     }
+
+    @Test
+    fun aHeaderTellsWhatASavedAnalysisIsWithoutItsCurves() {
+        fun curve() = ForkV2Analysis.Curve().apply { step = 0.1; values = doubleArrayOf(-10.0, Double.NaN, -12.5) }
+        val a = analysis(5.999, 7.172, 9.6, 12.0, 14.4, 16.8, 19.2).apply {
+            fileKey = "a song with [ and ] in it"
+            analysisVersion = "simp.2"
+            energyCurve = doubleArrayOf(0.5, 1.0)
+            chroma = DoubleArray(12) { 0.5 }
+            chromaCurve = ForkV2Analysis.ChromaCurve().apply { step = 0.5; values = arrayOf(DoubleArray(12), null); weights = doubleArrayOf(1.0, 0.0) }
+            loudnessCurve = curve()
+            bassCurve = curve()
+            vocals = mutableListOf(ForkV2Analysis.VocalWindow().apply { startSec = 2.0; fps = 20.0; this.curve = floatArrayOf(0.1f, 0.9f) })
+        }
+        for (end in listOf(null, ForkV2Analysis.LocalGrid().apply { bpm = 100.0; beatIntervalSec = ib; firstDownbeatSec = 150.0; gridConfidence = 1.0 })) {
+            a.tailGrid = end
+            val text = ForkV2Json.write(a.toJson())
+            val whole = ForkV2Analysis.fromJsonText(text)
+            val header = ForkV2Analysis.headerFromJsonText(text)
+            for (read in listOf(whole, header)) {
+                assertEquals(a.fileKey, read.fileKey)
+                assertEquals(a.analysisVersion, read.analysisVersion)
+                assertEquals(a.durationSec, read.durationSec)
+                assertEquals(true, read.tailGridKnown)
+                assertEquals(end == null, read.tailGrid == null)
+                assertTrue(read.headBeats != null && read.tailBeats == null)
+                assertEquals(listOf(2.0 to 20.0), read.vocals.map { it.startSec to it.fps })
+            }
+            assertEquals(3, whole.loudnessCurve!!.values.size)
+            assertEquals(2, whole.chromaCurve!!.values.size)
+            assertEquals(2, whole.vocals.single().curve.size)
+            assertTrue(header.loudnessCurve == null && header.chromaCurve == null && header.chroma == null && header.vocals.single().curve.isEmpty())
+        }
+    }
 }

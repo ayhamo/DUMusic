@@ -7,6 +7,7 @@
  */
 package com.maxrave.data.fork
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,6 +61,21 @@ class ArtistChoiceTest {
         assertNull(choose("Nirvana", listOf("Hello"), nirvanas, titles))
         assertNull(choose("Nirvana", listOf("Something else"), nirvanas, titles))
         assertNull(choose("Nirvana", emptyList(), nirvanas, titles))
+    }
+
+    @Test
+    fun `artists of the same name are looked up together`() {
+        var now = 0
+        var most = 0
+        runBlocking {
+            chooseArtist("Nirvana", listOf("Hello"), nirvanas) {
+                most = maxOf(most, ++now)
+                delay(50)
+                now--
+                emptyList()
+            }
+        }
+        assertEquals(2, most)
     }
 
     @Test

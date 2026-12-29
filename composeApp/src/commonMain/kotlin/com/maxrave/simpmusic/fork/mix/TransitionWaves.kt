@@ -145,12 +145,12 @@ private fun Color.darkened(): Color {
 /**
  * Both songs of a mix, one over the other: their sound, the bars of the mix and its curves. A song is dragged along, or
  * with [drawnCurve] the points of that curve are. [onMove] and [onDragging] tell song seconds as far as the finger went;
- * see [pulled] for where the song lands.
+ * see [pulled] for where the song lands. [playedAt] is read while drawing, so that the playhead moves alone.
  */
 @Composable
 internal fun TransitionWaves(
     picture: TransitionPicture,
-    playedAt: Double?,
+    playedAt: () -> Double?,
     movable: Boolean,
     drawnCurve: String?,
     selected: CurvePoint?,
@@ -264,8 +264,9 @@ internal fun TransitionWaves(
         Sounds(picture, inks, pull, whole)
         Curves(picture, inks, drawnCurve, hand, whole)
         Canvas(whole) {
-            if (playedAt == null || !playedAt.isFinite()) return@Canvas
-            val x = MixPlace(picture, size.width, size.height, density).x(playedAt)
+            val at = playedAt()
+            if (at == null || !at.isFinite()) return@Canvas
+            val x = MixPlace(picture, size.width, size.height, density).x(at)
             drawLine(inks.playhead, Offset(x, 4.dp.toPx()), Offset(x, size.height - 4.dp.toPx()), STROKE.toPx())
         }
         if (hand != null && drawnCurve != null) Points(picture, inks, drawnCurve, hand, selected, whole)

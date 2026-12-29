@@ -32,6 +32,10 @@ import com.maxrave.kotlinytmusicscraper.models.ResponseContext
 import com.maxrave.kotlinytmusicscraper.models.response.PlayerResponse
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -55,6 +59,9 @@ class ForkAsk(
     val keepItag: Boolean,
 ) {
     internal var asked = false
+
+    /** Our resolver at work since [forkStart]. */
+    internal var finding: Deferred<ForkStream?>? = null
 
     /** Our answer when it is not quite what was asked for: used if SimpMusic finds nothing. */
     internal var spare: ForkStream? = null
@@ -162,6 +169,15 @@ internal fun PlayerResponse.toPlayback(cpn: String?): Triple<String?, PlayerResp
     return Triple(cpn, this, if (thumb != null && thumb.width == thumb.height) MediaType.Song else MediaType.Video)
 }
 
+/** Sets our resolver to work beside YouTube's first answer: it needs nothing from that. [forkRescue] ends it. */
+internal suspend fun YouTube.forkStart(
+    videoId: String,
+    ask: ForkAsk?,
+) {
+    if (ask == null || ForkStreams.source == null) return
+    ask.finding = CoroutineScope(currentCoroutineContext()).async { forkFind(videoId, ask.itag) }
+}
+
 /** Our resolver's answer for [ask], or null to go on with SimpMusic's extractors. */
 internal suspend fun YouTube.forkPlayer(
     videoId: String,
@@ -169,9 +185,28 @@ internal suspend fun YouTube.forkPlayer(
     ask: ForkAsk?,
     preferredAudioLanguage: String?,
 ): PlayerResponse? {
-    val source = ForkStreams.source ?: return null
-    if (ask == null) return null
+    if (ask == null || ForkStreams.source == null) return null
     ask.asked = true
+    val finding = ask.finding
+    // A search that found nothing is not repeated.
+    val stream = (if (finding != null) finding.await() else forkFind(videoId, ask.itag)) ?: return null
+    val session = cookie
+    val canHaveHigh = !session.isNullOrBlank() && accountWithoutHigh != session
+    val listed = response.streamingData?.adaptiveFormats.orEmpty().filter { it.isAudio }.map { it.itag }.toSet()
+    if (!forkQualityFits(ask.itag, stream.itag, ask.keepItag, canHaveHigh, listed) || !forkLanguageFits(stream.url, preferredAudioLanguage)) {
+        Logger.d(TAG, "$videoId: itag ${stream.itag} from ${stream.client} instead of ${ask.itag}, asking SimpMusic's extractors")
+        if (!ask.keepItag) ask.spare = stream
+        return null
+    }
+    return play(videoId, response, stream)
+}
+
+/** What our resolver finds. Throws nothing but a cancellation. */
+private suspend fun YouTube.forkFind(
+    videoId: String,
+    itag: Int,
+): ForkStream? {
+    val source = ForkStreams.source ?: return null
     val failed = ForkWays.benched(videoId).filter { it.startsWith(WAY) }
     val session = cookie
     if (failed.size >= forkClientsPerSong(signedIn = !session.isNullOrBlank())) return null
@@ -181,7 +216,7 @@ internal suspend fun YouTube.forkPlayer(
             source.find(
                 ForkStreamRequest(
                     videoId = videoId,
-                    itag = ask.itag,
+                    itag = itag,
                     cookie = session,
                     visitorData = visitorData ?: visitorData(),
                     gl = locale.gl,
@@ -199,23 +234,28 @@ internal suspend fun YouTube.forkPlayer(
         }
     if (stream == null) {
         Logger.w(TAG, "$videoId: nothing after ${start.elapsedNow().inWholeMilliseconds} ms, asking SimpMusic's extractors")
-        return null
     }
-    val canHaveHigh = !session.isNullOrBlank() && accountWithoutHigh != session
-    val listed = response.streamingData?.adaptiveFormats.orEmpty().filter { it.isAudio }.map { it.itag }.toSet()
-    if (!forkQualityFits(ask.itag, stream.itag, ask.keepItag, canHaveHigh, listed) || !forkLanguageFits(stream.url, preferredAudioLanguage)) {
-        Logger.d(TAG, "$videoId: itag ${stream.itag} from ${stream.client} instead of ${ask.itag}, asking SimpMusic's extractors")
-        if (!ask.keepItag) ask.spare = stream
-        return null
-    }
-    return play(videoId, response, stream)
+    return stream
 }
 
 /**
  * The last word on [result]. When everything failed, our spare is played, or our resolver is asked
- * after all if YouTube's first answer never came; only then has every way failed.
+ * after all if YouTube's first answer never came; only then has every way failed. Whatever our resolver
+ * still does, as for a live broadcast, ends here.
  */
 internal suspend fun YouTube.forkRescue(
+    videoId: String,
+    result: Result<Triple<String?, PlayerResponse, MediaType>>,
+    ask: ForkAsk?,
+    preferredAudioLanguage: String?,
+): Result<Triple<String?, PlayerResponse, MediaType>> =
+    try {
+        rescued(videoId, result, ask, preferredAudioLanguage)
+    } finally {
+        ask?.finding?.cancel()
+    }
+
+private suspend fun YouTube.rescued(
     videoId: String,
     result: Result<Triple<String?, PlayerResponse, MediaType>>,
     ask: ForkAsk?,

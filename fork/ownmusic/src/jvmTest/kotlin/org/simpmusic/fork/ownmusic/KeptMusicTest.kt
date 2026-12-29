@@ -10,6 +10,8 @@ package org.simpmusic.fork.ownmusic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -22,6 +24,12 @@ import org.simpmusic.fork.ownmusic.kept.KeptMusic
 import org.simpmusic.fork.ownmusic.kept.KeptWait
 import org.simpmusic.fork.ownmusic.kept.Link
 import org.simpmusic.fork.ownmusic.kept.keptGate
+import org.simpmusic.fork.sources.MusicSource
+import org.simpmusic.fork.sources.Scan
+import org.simpmusic.fork.sources.ScanProgress
+import org.simpmusic.fork.sources.ScanResult
+import org.simpmusic.fork.sources.SourceInfo
+import org.simpmusic.fork.sources.SourceKind
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.model.ItemKind
 import java.nio.file.Files
@@ -131,9 +139,52 @@ class KeptMusicTest {
         kept.start()
         kept.settled()
         assertEquals(0, onDisk())
-        kept.sync()
+        kept.goOn()
         kept.settled()
         assertEquals(1, onDisk())
+    }
+
+    @Test
+    fun goingOnDoesntReadAFreshListAgain(): Unit = runBlocking {
+        server.lists["Mix"] = listOf(song("1"), song("2"))
+        val kept = kept()
+        kept.keep(mix)
+        kept.settled()
+        server.lists["Mix"] = listOf(song("2"), song("3"))
+        kept.goOn()
+        kept.settled()
+        assertNotNull(kept.song(key(ItemKind.Song, "1")))
+        assertNull(kept.song(key(ItemKind.Song, "3")))
+        kept.sync()
+        kept.settled()
+        assertNull(kept.song(key(ItemKind.Song, "1")))
+        assertNotNull(kept.song(key(ItemKind.Song, "3")))
+    }
+
+    @Test
+    fun aSilentServerIsAskedForOneCoverOnly(): Unit = runBlocking {
+        server.albums["A"] = (1..10).map { song("$it").copy(cover = key(ItemKind.Album, "cover $it")) }
+        server.coversOff = true
+        val kept = kept()
+        kept.keep(album)
+        kept.settled()
+        assertEquals(10, onDisk())
+        // once a round, and there may be a second one when the request comes while the first is still going
+        assertTrue(server.coversAsked.get() in 1..2)
+    }
+
+    @Test
+    fun aFullDeviceIsAskedForOneCoverOnly(): Unit = runBlocking {
+        server.albums["A"] = (1..10).map { song("$it") }
+        val kept = kept()
+        kept.keep(album)
+        kept.settled()
+        server.albums["A"] = (1..10).map { song("$it").copy(cover = key(ItemKind.Album, "cover $it")) }
+        room = 1000
+        kept.sync()
+        kept.settled()
+        assertEquals(10, onDisk())
+        assertTrue(server.coversAsked.get() in 1..2)
     }
 
     @Test
@@ -253,5 +304,41 @@ class KeptMusicTest {
         assertEquals(1, onDisk())
         after.removeAll()
         assertEquals(0, onDisk())
+    }
+
+    @Test
+    fun aFolderIsComparedAgainWhenItsScanIsOver(): Unit = runBlocking {
+        val looking = MutableStateFlow(ScanProgress())
+        val share = object : MusicSource by server {
+            override val info = SourceInfo("test", SourceKind.WebDav, "Test")
+            override val scan = object : Scan {
+                override val progress = looking
+                override val changes: Flow<Unit>? = null
+
+                override suspend fun run(): ScanResult = error("not in this test")
+            }
+        }
+        val ended = MutableStateFlow(0)
+        server.albums["A"] = listOf(song("1"), song("2"))
+        val kept = KeptMusic(folder, FileFetcher(LocationOpener(OkHttpClient())) { room }, gate, ended, scope) { share }
+        kept.start()
+        kept.keep(album)
+        kept.settled()
+
+        looking.value = ScanProgress(running = true)
+        server.albums["A"] = listOf(song("2"), song("3"))
+        kept.sync()
+        kept.settled()
+        // The scan may not have come to the first song yet.
+        assertNotNull(kept.song(key(ItemKind.Song, "1")))
+        assertNotNull(kept.song(key(ItemKind.Song, "3")))
+
+        looking.value = ScanProgress()
+        withTimeout(10_000) {
+            ended.subscriptionCount.first { it > 0 }
+            ended.value++
+            while (kept.song(key(ItemKind.Song, "1")) != null) delay(5)
+        }
+        assertNotNull(kept.song(key(ItemKind.Song, "3")))
     }
 }

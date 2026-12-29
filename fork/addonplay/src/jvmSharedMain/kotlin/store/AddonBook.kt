@@ -92,7 +92,7 @@ internal class AddonBook(
 
     override suspend fun refresh(id: String): String? = told {
         val one = lock.withLock { load() }.addons.find { it.id == id } ?: return@told null
-        val addon = addonOf(one) ?: return@told NOT_READABLE
+        val addon = withContext(Dispatchers.IO) { addonOf(one) } ?: return@told NOT_READABLE
         val manifest = resolver.manifest(addon)
         // Only one that never had a manifest gets here without one, and nothing is wrong with it.
         if (!manifest.published) return@told null
@@ -140,13 +140,16 @@ internal class AddonBook(
         change { old -> old.copy(addons = old.addons.map { if (it.id == id) change(it) else it }) }
 
     private suspend fun change(change: (SavedAddons) -> SavedAddons) = lock.withLock {
-        val old = load()
-        val new = change(old)
-        if (new != old) {
-            withContext(Dispatchers.IO) { file.write(new) }
-            saved = new
+        // Reading an address asks the phone's key store, which may not be done on the screen's thread.
+        withContext(Dispatchers.IO) {
+            val old = load()
+            val new = change(old)
+            if (new != old) {
+                file.write(new)
+                saved = new
+            }
+            show(new)
         }
-        show(new)
     }
 
     private suspend fun load(): SavedAddons = saved ?: withContext(Dispatchers.IO) { file.read() }.also { saved = it }

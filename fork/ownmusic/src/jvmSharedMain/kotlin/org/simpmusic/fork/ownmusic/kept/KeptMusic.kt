@@ -145,6 +145,9 @@ class KeptMusic(
         ask(if (key == null) lists.all.value.map { it.key } else listOf(key))
     }
 
+    /** Goes on with what is overdue or missing, without reading lists again that were just compared. */
+    fun goOn() = ask(emptyList())
+
     private suspend fun syncFolders() {
         val folders = lists.all.value.map { it.key }.filter { sourceOf(it)?.info?.kind in FOLDERS }
         if (folders.isNotEmpty()) ask(folders)
@@ -169,6 +172,7 @@ class KeptMusic(
         val compared = HashSet<SourceKey>()
         val tried = HashSet<SourceKey>()
         val silent = HashSet<String>()
+        val versions = HashMap<String, String>()
         var problem: String? = null
 
         /** Whether it is worth going on. */
@@ -193,7 +197,7 @@ class KeptMusic(
                 }
                 continue
             }
-            val missing = missing().filter { it.key !in tried && it.key.source !in silent }.take(AT_ONCE)
+            val missing = missing(versions).filter { it.key !in tried && it.key.source !in silent }.take(AT_ONCE)
             if (missing.isEmpty()) break
             tried += missing.map { it.key }
             goOn = coroutineScope {
@@ -201,8 +205,14 @@ class KeptMusic(
                 done
             }.all { it.value }
         }
-        if (goOn) missingCovers().filter { it.source !in silent }.forEach { cover -> attempt(cover) { fetchCover(cover) } }
-        work.value = Work(problem = problem.takeIf { missing().isNotEmpty() || silent.isNotEmpty() }, served = serving)
+        if (goOn) {
+            for (cover in missingCovers()) {
+                // Looked at each time: the server may have gone silent at the cover before.
+                if (cover.source in silent) continue
+                if (!attempt(cover) { fetchCover(cover) }) break
+            }
+        }
+        work.value = Work(problem = problem.takeIf { missing(versions).isNotEmpty() || silent.isNotEmpty() }, served = serving)
         return problem == null
     }
 
@@ -235,7 +245,11 @@ class KeptMusic(
     private suspend fun change(key: SourceKey, edit: (KeptList) -> KeptList) =
         lists.edit { old -> old.map { if (it.key == key) edit(it) else it } }
 
-    private fun missing(): List<SourceSong> = wanted().filter { songs.find(it.key)?.version != KeptFiles.hash(it.version()) }
+    /** Asked again for every few songs, so [versions] remembers the hashes it has made. */
+    private fun missing(versions: MutableMap<String, String>): List<SourceSong> = wanted().filter { song ->
+        val here = songs.find(song.key) ?: return@filter true
+        here.version != versions.getOrPut(song.version()) { KeptFiles.hash(song.version()) }
+    }
 
     private fun missingCovers(): List<SourceKey> = wantedCovers().filter { covers.find(it) == null }
 

@@ -28,6 +28,8 @@ internal class OwnOnDeviceSongs(
         lists.flatMap { it.wanted }.distinctBy { it.key }.filter { music.has(it.key) }.map { it.here() }
     }
 
+    override val changes: Flow<Unit> = combine(music.all, music.files) { _, _ -> }
+
     override suspend fun find(id: String): SongEntity? {
         val key = SourceKey.parse(id) ?: return null
         if (music.has(key)) return music.all.value.firstNotNullOfOrNull { list -> list.songs.find { it.key == key } }?.here()

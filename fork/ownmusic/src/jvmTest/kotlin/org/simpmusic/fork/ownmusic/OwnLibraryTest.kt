@@ -7,9 +7,13 @@
  */
 package org.simpmusic.fork.ownmusic
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.simpmusic.fork.sources.Genres
 import org.simpmusic.fork.sources.MusicSource
+import org.simpmusic.fork.sources.Playlists
 import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
@@ -28,6 +32,7 @@ import org.simpmusic.fork.sources.model.SourceAlbum
 import org.simpmusic.fork.sources.model.SourceArtist
 import org.simpmusic.fork.sources.model.SourceGenre
 import org.simpmusic.fork.sources.model.SourceKey
+import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,6 +76,56 @@ class OwnLibraryTest {
     fun aRemovedSourceSaysSo() = runBlocking<Unit> {
         val gone = assertFailsWith<SourceException> { library.page(SourceKey("gone", ItemKind.Album, "1")) }
         assertEquals(Problem.Login, gone.problem)
+    }
+
+    @Test
+    fun aPageAsksForItsNameAndSongsAtOnce() = runBlocking<Unit> {
+        val mix = SourceKey("a", ItemKind.Playlist, "mix")
+        val song = SourceSong(SourceKey("a", ItemKind.Song, "1"), "One")
+        val askedMix = CompletableDeferred<Unit>()
+        val askedGenre = CompletableDeferred<Unit>()
+        // The names come only once the songs were asked for.
+        val slow = object : MusicSource by source {
+            override val playlists = object : Playlists {
+                override suspend fun all(): List<SourcePlaylist> {
+                    askedMix.await()
+                    return listOf(SourcePlaylist(mix, "Mix"))
+                }
+
+                override suspend fun songs(playlist: SourceKey, page: Page): Listing<SourceSong> {
+                    askedMix.complete(Unit)
+                    return Listing.cut(listOf(song), page)
+                }
+            }
+            override val genres = object : Genres {
+                override suspend fun all(): List<SourceGenre> {
+                    askedGenre.await()
+                    return listOf(SourceGenre(source.genre, "Jazz"))
+                }
+
+                override suspend fun songs(genre: SourceKey, page: Page): Listing<SourceSong> {
+                    askedGenre.complete(Unit)
+                    return Listing.cut(listOf(song), page)
+                }
+            }
+        }
+        val pages = withTimeout(5_000) { listOf(mix, source.genre).map { OwnLibrary { slow }.page(it) } }
+        assertEquals(listOf("Mix" to 1, "Jazz" to 1), pages.map { it.title to it.songs.size })
+    }
+
+    @Test
+    fun aGenreThatIsGoneSaysSoWhateverItsSongsSay() = runBlocking<Unit> {
+        val without = object : MusicSource by source {
+            override val genres = object : Genres {
+                override suspend fun all(): List<SourceGenre> {
+                    delay(20) // so the songs fail first
+                    return emptyList()
+                }
+
+                override suspend fun songs(genre: SourceKey, page: Page): Listing<SourceSong> = throw SourceException(Problem.Server, "No such genre")
+            }
+        }
+        assertEquals(Problem.NotFound, assertFailsWith<SourceException> { OwnLibrary { without }.page(source.genre) }.problem)
     }
 
     private class Shop(id: String, private val songs: Int, private val fails: Boolean = false) : MusicSource {

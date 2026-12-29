@@ -135,6 +135,14 @@ class OverviewStateTest {
     }
 
     @Test
+    fun onlyTheRemarkChangesUnderTheFinger() {
+        val state = OverviewState().after(overview(aPicture()), anew = false)
+        val dragged = state.copy(moving = Moving(true, 0.5, null))
+        assertEquals(state.remark(), dragged.copy(moving = null).remark())
+        assertNotEquals(state.remark(), dragged.remark())
+    }
+
+    @Test
     fun aChangeThatIsNotSavedIsSaid() {
         for (picture in listOf(null, aPicture())) {
             val broken = OverviewState().after(overview(picture, unsaved = MixesUnsaved.UNREADABLE), anew = false)

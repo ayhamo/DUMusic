@@ -6,11 +6,15 @@
  */
 package fork.automix.best
 
+import fork.automix.mix.ClickSong
+import fork.automix.plan.ForkV2Automix
 import fork.automix.plan.ForkV2Json
+import fork.automix.plan.ForkV2KickLock
 import fork.automix.plan.rulebookDir
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Test
 
 /** The rulebook's best-mix-cases.json. */
@@ -46,6 +50,36 @@ class BestMixTest {
         fun cost(subBass: Double, bpm: Double) = PairCost.of(EdgeSummary(bpm = 120.0, subBass = 0.0), EdgeSummary(bpm = bpm, subBass = subBass)).kind
         assertEquals(PairCost.ON_THE_BEAT, cost(0.95, 121.0))
         assertEquals(PairCost.PLAY_OUT, cost(0.95, 150.0))
+    }
+
+    @Test
+    fun aPairIsComparedWithoutItsKicks() {
+        var asked = 0
+        var locked = 0
+        val songs = listOf(120.0, 124.0, 128.0, 94.0).mapIndexed { i, bpm -> ClickSong(bpm, 48_000, i % 2, 0.21 + i * 0.05).analysis("s$i") }
+        ForkV2Automix.kickLock = { _, _, _, _ ->
+            asked++
+            ForkV2KickLock.Result().apply { shift = -0.03 }
+        }
+        try {
+            for ((i, from) in songs.withIndex()) for ((j, to) in songs.withIndex()) {
+                if (i == j) continue
+                val p = ForkV2Automix.planShown("s$i", "s$j", from, to, from.durationSec, pos = 30.0, history = false).plan
+                locked += asked
+                asked = 0
+                val compared = ForkV2Automix.planCompared("s$i", "s$j", from, to, pos = 30.0)
+                BestMix.planCost("s$i", "s$j", from, to)
+                assertEquals(0, asked)
+                assertEquals(
+                    listOf(p.style, p.shape, p.fallback, p.handoff, p.bridge, p.warnings.orEmpty().toList()),
+                    listOf(compared.style, compared.shape, compared.fallback, compared.handoff, compared.bridge, compared.warnings.orEmpty().toList()),
+                    "$i > $j",
+                )
+            }
+            assertTrue(locked > 0, "no pair here has kicks to leave out")
+        } finally {
+            ForkV2Automix.kickLock = null
+        }
     }
 
     @Test

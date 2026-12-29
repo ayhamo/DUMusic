@@ -82,11 +82,21 @@ class EmbySourceTest {
         assertEquals("A" to 1, album.album.artists.single().name to album.songs.size)
         assertEquals("2", server.requests.last().query("ParentId"))
         assertEquals(1, source.search("so").artists.size)
-        assertEquals("so" to "/emby/Artists/AlbumArtists", server.requests.last().let { it.query("SearchTerm") to it.path })
+        assertEquals("so", server.requests.takeLast(3).single { it.path == "/emby/Artists/AlbumArtists" }.query("SearchTerm"))
         assertEquals(1, source.favourites.all().songs.size)
         source.favourites.set(key(ItemKind.Song, "11"), true)
         assertEquals("POST" to "/emby/Users/9/FavoriteItems/11", server.requests.last().let { it.method to it.path })
         assertNull(source.lyrics)
+    }
+
+    @Test
+    fun `a search and the favourites ask for all three lists at once`() {
+        withServer(MockServer.together(3) { Reply(list(song)) }) { source, _ ->
+            assertEquals(listOf(1, 1, 1), source.search("so").run { listOf(songs.size, albums.size, artists.size) })
+        }
+        withServer(MockServer.together(3) { Reply(list(song)) }) { source, _ ->
+            assertEquals(listOf(1, 1, 1), source.favourites.all().run { listOf(songs.size, albums.size, artists.size) })
+        }
     }
 
     @Test

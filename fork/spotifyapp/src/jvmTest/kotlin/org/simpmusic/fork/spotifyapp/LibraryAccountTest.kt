@@ -7,8 +7,11 @@
  */
 package org.simpmusic.fork.spotifyapp
 
+import com.maxrave.kotlinytmusicscraper.models.response.BrowseResponse
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.simpmusic.fork.spotifyapp.youtube.LibraryAccount
+import org.simpmusic.fork.spotifyapp.youtube.YouTubeCalls
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -109,6 +112,31 @@ class LibraryAccountTest {
         assertTrue(lists.complete)
         assertEquals(List(20) { "PL${it * 2}" to "List ${it * 2}" }, lists.items.map { it.id to it.name })
         assertEquals(true, account.playlistSongs("PL0")?.complete, "an empty playlist is a whole one")
+    }
+
+    @Test
+    fun `playlists are looked into a few at a time`() = runBlocking {
+        repeat(40) { youtube.playlists["PL$it"] = TestYouTube.Playlist("List $it") }
+        var running = 0
+        var most = 0
+        val slow = object : YouTubeCalls by youtube {
+            override suspend fun page(browseId: String): BrowseResponse {
+                most = maxOf(most, ++running)
+                delay(10)
+                return youtube.page(browseId).also { running-- }
+            }
+        }
+        val lists = LibraryAccount(slow, { "me" }, pause = {}).playlists()
+        assertEquals(List(40) { "PL$it" }, lists.items.map { it.id })
+        assertEquals(4, most)
+    }
+
+    @Test
+    fun `one playlist that can't be looked into fails them all`() = runBlocking {
+        repeat(9) { youtube.playlists["PL$it"] = TestYouTube.Playlist("List $it") }
+        youtube.beforePage = { name, _ -> if (name == "VLPL5") error("an answer in another shape") }
+        assertFailsWith<IOException> { account.playlists() }
+        Unit
     }
 
     @Test

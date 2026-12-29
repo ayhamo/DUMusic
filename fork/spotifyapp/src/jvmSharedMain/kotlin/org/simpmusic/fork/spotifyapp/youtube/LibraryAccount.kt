@@ -10,7 +10,12 @@ package org.simpmusic.fork.spotifyapp.youtube
 import com.maxrave.kotlinytmusicscraper.models.response.BrowseResponse
 import io.ktor.client.plugins.ClientRequestException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.simpmusic.fork.spotify.model.Listing
 import org.simpmusic.fork.spotify.model.YouTubeSong
 import org.simpmusic.fork.spotify.sync.SongRefused
@@ -42,9 +47,13 @@ class LibraryAccount(
 
     override suspend fun playlists(): Listing<YouTubePlaylist> {
         val listed = list(ask { calls.page("FEmusic_liked_playlists") }, BrowseResponse::firstPlaylists, BrowseResponse::nextPlaylists)
-        // The library doesn't tell the user's own playlists from saved ones; their pages do.
-        val own = listed.items.distinctBy { it.id }.filter { playlist -> pageOf(playlist.id)?.isEditable() == true }
-        return Listing(own, listed.complete)
+        // The library doesn't tell the user's own playlists from saved ones; their pages do. A few at a time: these only read.
+        val candidates = listed.items.distinctBy { it.id }
+        val some = Semaphore(PAGES_AT_ONCE)
+        val editable = coroutineScope {
+            candidates.map { playlist -> async { some.withPermit { pageOf(playlist.id)?.isEditable() == true } } }.awaitAll()
+        }
+        return Listing(candidates.filterIndexed { index, _ -> editable[index] }, listed.complete)
     }
 
     override suspend fun playlistSongs(id: String): Listing<YouTubeSong>? {
@@ -123,6 +132,8 @@ class LibraryAccount(
     private companion object {
         /** YouTube Music shows about 5,000 likes, and leaves out those it can't play. */
         const val LIKES_LIMIT = 4_500
+
+        const val PAGES_AT_ONCE = 4
 
         /** Not 401, 403 or 429, which are about the account or how often it asks. */
         val AboutTheSong = setOf(400, 404, 409, 422)

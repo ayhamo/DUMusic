@@ -11,10 +11,12 @@ import com.maxrave.domain.fork.addons.AddonAgent
 import com.maxrave.domain.fork.addons.AddonLimits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Rule
@@ -28,6 +30,8 @@ import org.simpmusic.fork.addons.limits.LimitMemory
 import org.simpmusic.fork.addons.net.UserAgents
 import org.simpmusic.fork.sources.account.SecretCipher
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -226,6 +230,32 @@ class AddonBookTest {
         assertNotNull(book.add("https://two.example"))
         assertFalse(book.addons.value.single().usable)
         assertTrue(scope.isActive)
+    }
+
+    @Test
+    fun `no address is locked or unlocked on the caller's thread`() = runBlocking {
+        val used = CopyOnWriteArrayList<Thread>()
+        val flip = Flip(7)
+        val book = book(object : SecretCipher {
+            override fun encrypt(plain: ByteArray) = flip.encrypt(plain).also { used += Thread.currentThread() }
+
+            override fun decrypt(encrypted: ByteArray) = flip.decrypt(encrypted).also { used += Thread.currentThread() }
+        })
+        assertNull(book.add("https://one.example/$KEY"))
+        val id = book.addons.value.single().id
+        used.clear()
+
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { screen ->
+            withContext(screen) {
+                val caller = Thread.currentThread()
+                book.setEnabled(id, false)
+                book.setQuality(id, "mp3")
+                assertNull(book.add("https://two.example"))
+                assertNull(book.refresh(id))
+                assertTrue(used.isNotEmpty())
+                assertFalse(caller in used)
+            }
+        }
     }
 
     @Test

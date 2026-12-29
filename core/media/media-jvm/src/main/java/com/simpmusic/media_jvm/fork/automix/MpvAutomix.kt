@@ -131,7 +131,7 @@ internal class MpvAutomix(
      */
     fun tick(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem?, plainSpeed: Boolean, mayPlan: Boolean = true): Boolean {
         if (to == null || !plainSpeed) {
-            cancel() // planned again once there is a next song, or the plain speed
+            off() // planned again once there is a next song, or the plain speed
             return false
         }
         val key = keyOf(current, from, to)
@@ -141,7 +141,8 @@ internal class MpvAutomix(
         val seeks = current.seeks.get()
         if (seeks != seeksSeen && !heard) asked = null // sought: another part of the song may be left to mix
         seeksSeen = seeks
-        if (leaving !== current || key != asked || outOfDate(pos)) {
+        if (leaving !== current || key != asked || outOfDate(pos, from.mediaId, to.mediaId)) {
+            songs.keepForMixOnly(listOf(from.mediaId, to.mediaId))
             drop()
             if (!mayPlan) {
                 asked = null
@@ -150,7 +151,7 @@ internal class MpvAutomix(
             leaving = current
             asked = key
             askedAt = analysed()
-            lyricsAt = SavedLyrics.changes.value
+            lyricsAt = SavedLyrics.stampOf(from.mediaId, to.mediaId)
             job = scope.launch { run(key, current, from, to, duration) }
         }
         if (mixing) return true
@@ -163,17 +164,17 @@ internal class MpvAutomix(
         return job?.isActive == true
     }
 
-    /** An analysis or lyrics have come since the pair was planned. A mix that is being rendered or played stays as it is. */
-    private fun outOfDate(pos: Double): Boolean {
+    /** An analysis or lyrics of the pair have come since it was planned. A mix that is being rendered or played stays as it is. */
+    private fun outOfDate(pos: Double, fromId: String, toId: String): Boolean {
         val takeover = transition?.mix?.takeoverSong
         if (takeover != null && pos >= takeover - PREPARE_SEC) return false
-        return (missing && analysed() != askedAt) || (job?.isActive == true && SavedLyrics.changes.value != lyricsAt)
+        return (missing && analysed() != askedAt) || (job?.isActive == true && SavedLyrics.stampOf(fromId, toId) != lyricsAt)
     }
 
     private fun keyOf(current: MpvPlayer, from: GenericMediaItem, to: GenericMediaItem) =
         "${from.mediaId}>${to.mediaId}#${ForkV2OverrideStore.changes.value}#${current.songSpeed}#${ForkSongSpeed.key(from.mediaId, to.mediaId)}"
 
-    /** Decodes the playing song and the next one ahead, or lets go of what is kept for a mix to come. */
+    /** Decodes the playing song and the next one ahead for the overview, or lets go of what is kept for it. */
     fun warm(items: List<GenericMediaItem>) {
         songs.keep(items)
         if (items.isEmpty()) letGoOfEarly()
@@ -239,7 +240,7 @@ internal class MpvAutomix(
             made = file
             val mix = file.file.await() ?: return noMix()
             rendered = mix
-            lead(current, mix)
+            lead(current, mix, toItem)
             if (mixing) return
         } catch (e: CancellationException) {
             throw e // [drop] has cleaned up
@@ -282,6 +283,7 @@ internal class MpvAutomix(
 
     private suspend fun render(plan: ForkV2Transition, from: GenericMediaItem, to: GenericMediaItem): RenderedMix? {
         temporary.mkdirs()
+        songs.keepForMix(listOf(from, to)) // both at once
         val n = number++
         return decoded(from, "mix$n-from.pcm") { a ->
             decoded(to, "mix$n-to.pcm") { b ->
@@ -304,15 +306,21 @@ internal class MpvAutomix(
         }
     }
 
-    /** [use]s [item] as it is decoded ahead, or decodes it into [name] for this once. */
+    /** [use]s [item] as it is decoded ahead, or, when that failed, decodes it into [name] for this once. */
     private suspend fun decoded(item: GenericMediaItem, name: String, use: suspend (PcmFile) -> RenderedMix?): RenderedMix? {
-        if (songs.holds(item.mediaId)) songs.with(item.mediaId, use)?.let { return it }
+        var used = false
+        val mix =
+            songs.with(item.mediaId) {
+                used = true
+                use(it)
+            }
+        if (used) return mix
         val song = decode(item, File(temporary, name)) ?: return null.also { Logger.w(TAG, "no mix: ${item.mediaId} can't be decoded") }
         return song.use { use(it) }
     }
 
     /** Plays the mix silently beside the outgoing song, takes over from it, and waits for the incoming song's entry, then for the window's end. */
-    private suspend fun lead(current: MpvPlayer, mix: RenderedMix) {
+    private suspend fun lead(current: MpvPlayer, mix: RenderedMix, to: GenericMediaItem) {
         val out = HandleDeck(current)
         fun fileSecond() = out.position - mix.outgoingAtStart
         while (fileSecond() < 0 || current.isPaused) delay(50)
@@ -349,6 +357,7 @@ internal class MpvAutomix(
         early = null // it is played once
         mixing = true
         enter()
+        songs.keepForMixOnly(listOf(to.mediaId)) // the next mix is out of it
         val end = transition?.let { mix.secondOf(it.overAt) } ?: return
         while (mixing && !ended && beside.heardSecond < end) delay(SHOWN_MS)
         if (mixing) MixWindow.ends()
@@ -401,7 +410,19 @@ internal class MpvAutomix(
         }
     }
 
-    /** Ends whatever is planned or playing. */
+    /** No mix is wanted for now: also lets go of the songs decoded for one. */
+    fun off() {
+        songs.keepForMixOnly(emptyList())
+        cancel()
+    }
+
+    /** The player is gone. */
+    fun release() {
+        cancel()
+        songs.close()
+    }
+
+    /** Ends whatever is planned or playing. The songs decoded for it stay, as the next mix is likely to need one. */
     fun cancel() {
         ForkV2Automix.noMix()
         asked = null

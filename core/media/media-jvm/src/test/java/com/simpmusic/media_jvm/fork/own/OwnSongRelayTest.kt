@@ -37,12 +37,14 @@ import org.simpmusic.fork.sources.model.SourceStation
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class OwnSongRelayTest {
     private val http = OkHttpClient()
     private val song = ByteArray(200_000) { (it * 7).toByte() }
+    private val played = CopyOnWriteArrayList<SourceKey>()
 
     @Test
     fun aRemovedSourceIsAnErrorForThePlayer() =
@@ -63,6 +65,7 @@ class OwnSongRelayTest {
 
             assertArrayEquals(song.copyOfRange(10, 20), ask(port, "own:song:test:1", "bytes=10-19").second)
             assertEquals(416, ask(port, "own:song:test:1", "bytes=200000-").first)
+            assertTrue("reading isn't playing", played.isEmpty())
         }
 
     @Test
@@ -124,7 +127,7 @@ class OwnSongRelayTest {
         test: (Int) -> Unit,
     ) {
         val port = ServerSocket(0).use { it.localPort }
-        val streams = OwnStreams(LocationOpener(http), radio = OwnRadio(http) { source }) { source }
+        val streams = OwnStreams(LocationOpener(http), radio = OwnRadio(http) { source }, onPlay = { played += it }) { source }
         val relay = OwnSongRelay(streams = { streams }, covers = { error("no covers here") })
         val server =
             embeddedServer(CIO, port = port, host = "127.0.0.1") {

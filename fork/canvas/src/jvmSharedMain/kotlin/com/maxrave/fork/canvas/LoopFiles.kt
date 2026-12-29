@@ -94,13 +94,22 @@ internal class LoopFiles(
         maxBytes: Long,
         keep: String? = null,
     ) {
+        val loops = videos().map { Loop(it, it.length(), it.lastModified()) }
+        if (loops.sumOf { it.bytes } <= maxBytes) return
         val kept = keep?.let { ClipFraming.withoutFraming(it) }
         var total = 0L
-        videos().sortedByDescending { it.lastModified() }.forEach { video ->
-            total += video.length()
-            if (total > maxBytes && video.toURI().toString() != kept) delete(video)
+        loops.sortedByDescending { it.playedAt }.forEach { loop ->
+            total += loop.bytes
+            if (total > maxBytes && loop.file.toURI().toString() != kept) delete(loop.file)
         }
     }
+
+    /** What the disk says of a loop, asked once. */
+    private class Loop(
+        val file: File,
+        val bytes: Long,
+        val playedAt: Long,
+    )
 
     private fun videos(): List<File> = folder.listFiles { file -> file.name.endsWith(".mp4") }.orEmpty().toList()
 

@@ -156,6 +156,17 @@ class OverviewTest {
         }
 
     @Test
+    fun anOverviewNobodySeesKeepsItsUndo() =
+        withStudio { studio ->
+            studio.draw(pair, DrawingChange.Start("volume"))
+            assertTrue(studio.canUndo(pair))
+            TransitionStudio.rest()
+            assertTrue(!TransitionStudio.detailed && studio.canUndo(pair))
+            TransitionStudio.show(true)
+            assertTrue(TransitionStudio.detailed && studio.canUndo(pair))
+        }
+
+    @Test
     fun bothSongsAreShownWithTheirCurves() =
         withStudio { studio ->
             store.keep(pair.from, tones()) {}

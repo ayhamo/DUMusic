@@ -44,11 +44,15 @@ class OpenedList(
     private val _state = MutableStateFlow(OpenedListState(before))
     val state: StateFlow<OpenedListState> = _state
 
+    /** What the user corrected during this load, by song key. The rows still to come were made without it. */
+    private val corrections = MutableStateFlow(emptyMap<String, Track?>())
+
     /** Returns when every song was looked up, or after a trouble. */
     suspend fun load() {
+        corrections.value = emptyMap() // saved by now, so the new rows have them
         _state.update { it.copy(working = true, trouble = null) }
         try {
-            rows().collect { songs -> _state.update { it.copy(rows = songs.rows, complete = songs.complete) } }
+            rows().collect { songs -> _state.update { it.copy(rows = songs.rows.withCorrections(), complete = songs.complete) } }
             _state.update { it.copy(working = false) }
         } catch (e: CancellationException) {
             throw e
@@ -64,9 +68,21 @@ class OpenedList(
     }
 
     /** The user picked [track] for the song [key], or said YouTube Music doesn't have it. */
-    fun corrected(key: String, track: Track?) = _state.update { state ->
-        state.copy(rows = state.rows.map { if (it.key == key) it.copy(track = track, found = if (track == null) Found.Missing else Found.Sure) else it })
+    fun corrected(key: String, track: Track?) {
+        corrections.update { it + (key to track) } // first, so that rows arriving right now have it too
+        _state.update { state -> state.copy(rows = state.rows.map { if (it.key == key) it.correctedTo(track) else it }) }
     }
+
+    private fun List<SpotifyRow>.withCorrections(): List<SpotifyRow> {
+        val made = corrections.value
+        if (made.isEmpty()) return this
+        return map { row ->
+            val key = row.key
+            if (key != null && key in made) row.correctedTo(made[key]) else row
+        }
+    }
+
+    private fun SpotifyRow.correctedTo(track: Track?) = copy(track = track, found = if (track == null) Found.Missing else Found.Sure)
 }
 
 /** The row as SimpMusic's song rows draw it: Spotify's name and picture, and the id of the song that plays. */

@@ -66,7 +66,8 @@ class KeptFiles(private val folder: File) {
     private fun load(): Map<String, Entry> {
         val files = folder.listFiles().orEmpty()
         files.filter { it.name.endsWith(PART) }.forEach { it.delete() }
-        return files.filterNot { it.name.endsWith(PART) }.sortedBy { it.lastModified() }.mapNotNull(::entry).toMap()
+        // Each date is read once: sorting by the file itself would ask the disk at every comparison.
+        return files.filterNot { it.name.endsWith(PART) }.map { it to it.lastModified() }.sortedBy { it.second }.mapNotNull { entry(it.first) }.toMap()
     }
 
     private fun entry(file: File): Pair<String, Entry>? {

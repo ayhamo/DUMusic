@@ -87,6 +87,9 @@ class RulesTest {
         val folder = createTempDirectory("loops").toFile()
         val files = LoopFiles(folder)
         listOf("shown", "other").forEach { files.save(it, SongChoice(), ByteArray(100), "video", 0, emptyList(), ClipFraming()) }
+        files.trim(200)
+        files.trim(Long.MAX_VALUE)
+        assertEquals(200, files.size())
         files.trim(0, keep = assertNotNull(files.load("shown", SongChoice())).path)
         assertNotNull(files.load("shown", SongChoice()))
         assertNull(files.load("other", SongChoice()))

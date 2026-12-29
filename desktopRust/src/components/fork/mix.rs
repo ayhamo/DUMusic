@@ -659,7 +659,7 @@ impl Drawing {
         let middle = top(outgoing) + LANE / 2.;
         let most = LANE / 2. - 2.;
         // On whole pixels, columns that touch would leave gaps or overlap.
-        window.with_pixel_snapping(false, |window| {
+        let paint = |window: &mut Window| {
             for (values, color, edge) in [
                 (&deck.low, self.inks.low, None),
                 (&deck.mid, self.inks.mid, Some(self.inks.mid_edge)),
@@ -693,7 +693,9 @@ impl Drawing {
                     ));
                 }
             }
-        });
+        };
+        // One layer: GPUI would look for the place of each of a thousand columns among all the others.
+        window.with_pixel_snapping(false, |window| window.paint_layer(paint));
     }
 
     fn curve(

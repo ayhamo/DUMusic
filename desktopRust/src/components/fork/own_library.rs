@@ -237,7 +237,7 @@ impl OrderSheet {
     pub fn new(
         id: &'static str,
         title: impl Into<SharedString>,
-        rows: Vec<OrderRow>,
+        rows: Rc<Vec<OrderRow>>,
         scroll: OrderScroll,
         moved: impl Fn(usize, usize, &mut Window, &mut App) + 'static,
         dismiss: impl Fn(&mut Window, &mut App) + 'static,
@@ -247,7 +247,7 @@ impl OrderSheet {
             title: title.into(),
             info: None,
             open: false,
-            rows: Rc::new(rows),
+            rows,
             scroll,
             moved: Rc::new(moved),
             save: None,

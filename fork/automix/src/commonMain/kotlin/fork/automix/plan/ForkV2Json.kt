@@ -12,7 +12,7 @@ package fork.automix.plan
  * A port of the phone's Json.java, kept as its own parser (not kotlinx.serialization) so a saved
  * analysis reads into exactly the same doubles the Java planner saw.
  */
-class ForkV2Json private constructor(private val s: String) {
+class ForkV2Json private constructor(private val s: String, private val skip: Set<String>? = null) {
     private var i = 0
 
     /** Nesting so far: a body of "[[[[..." from an addon must not overflow the stack. */
@@ -53,11 +53,21 @@ class ForkV2Json private constructor(private val s: String) {
             ws()
             i++ // ':'
             ws()
-            m[k] = value()
+            m[k] = if (skip != null && s[i] == '[' && k in skip) skipped() else value()
             ws()
             val c = s[i++]
             if (c == '}') return m
         }
+    }
+
+    /** Steps over an array of numbers and nulls, or of such arrays: with text in it the brackets couldn't just be counted. */
+    private fun skipped(): Any? {
+        var open = 0
+        do {
+            val c = s[i++]
+            if (c == '[') open++ else if (c == ']') open--
+        } while (open > 0)
+        return null
     }
 
     private fun array(): List<Any?> {
@@ -99,8 +109,9 @@ class ForkV2Json private constructor(private val s: String) {
     companion object {
         private const val MAX_DEPTH = 64
 
-        fun parse(text: String): Any? {
-            val j = ForkV2Json(text)
+        /** [skip]: the arrays of numbers under these names are read as null. */
+        fun parse(text: String, skip: Set<String>? = null): Any? {
+            val j = ForkV2Json(text, skip)
             j.ws()
             val v = j.value()
             j.ws()

@@ -23,6 +23,7 @@ import com.maxrave.data.fork.MixedSkips // fork
 import com.maxrave.data.fork.RoomGuest // fork
 import com.maxrave.data.fork.isNearTheEnd // fork
 import com.maxrave.data.fork.isSkipped // fork
+import com.maxrave.data.fork.withoutTidalOnlyChanges // fork
 import com.maxrave.domain.fork.OwnSongFailures // fork
 import com.maxrave.domain.fork.OwnSongFailure // fork
 import com.maxrave.common.fork.isOwnSong // fork
@@ -575,7 +576,7 @@ internal class MediaServiceHandlerImpl(
                 }
             val playbackJob =
                 launch {
-                    format.collectLatest { formatTemp ->
+                    format.withoutTidalOnlyChanges().collectLatest { formatTemp -> // fork
                         if (dataStoreManager.sendBackToGoogle.first() == TRUE) {
                             if (formatTemp != null) {
                                 println("format in viewModel: $formatTemp")

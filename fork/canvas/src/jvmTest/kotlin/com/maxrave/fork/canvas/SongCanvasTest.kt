@@ -14,17 +14,24 @@ import com.maxrave.domain.data.model.metadata.Line
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.fork.FailedClips
 import com.maxrave.domain.fork.NO_CANVAS
+import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.utils.Resource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.lang.reflect.Proxy
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class SongCanvasTest {
@@ -65,13 +72,21 @@ class SongCanvasTest {
             var loop: VideoLoop? = VideoLoop("/loops/a.mp4", "video", 60_000, listOf(90_000))
             val forgotten = mutableListOf<String>()
 
+            /** What a search makes, when it is not the saved one. */
+            var made: VideoLoop? = null
+            var searches = 0
+            var replayedMs: Long? = 70_000
+
             override suspend fun saved(songId: String, choice: SongChoice) = loop?.takeIf { it.videoId !in choice.rejected }
 
-            override suspend fun find(song: LoopSong, choice: SongChoice, onlyPicked: Boolean) = saved(song.id, choice)
+            override suspend fun find(song: LoopSong, choice: SongChoice, onlyPicked: Boolean): VideoLoop? {
+                searches++
+                return made ?: saved(song.id, choice)
+            }
 
             override suspend fun videos(song: LoopSong, rejected: Set<String>) = emptyList<VideoHit>()
 
-            override suspend fun mostReplayedMs(videoId: String, durationMs: Long): Long? = 70_000
+            override suspend fun mostReplayedMs(videoId: String, durationMs: Long): Long? = replayedMs
 
             override suspend fun forget(songId: String, videoId: String) {
                 forgotten += videoId
@@ -158,23 +173,55 @@ class SongCanvasTest {
     @Test
     fun theChorusIsFoundInWordByWordLyrics() =
         runBlocking {
-            fun line(
-                second: Int,
-                words: String,
-            ) = Line(
-                endTimeMs = "0",
-                startTimeMs = "${second * 1000}",
-                syllables = emptyList(),
-                words = words.split(' ').withIndex().joinToString(" ") { (i, word) -> "<00:${second + i}.00>$word" },
-            )
-            lyrics =
-                LyricsEntity(
-                    videoId = "song",
-                    error = false,
-                    lines = listOf(line(10, "one line"), line(20, "la la chorus"), line(30, "another line"), line(40, "la la chorus")),
-                    syncType = "RICH_SYNCED",
-                )
+            lyrics = wordByWord()
             assertEquals(20_000, chorus.startMs("song", 200_000))
+        }
+
+    private fun wordByWord(): LyricsEntity {
+        fun line(
+            second: Int,
+            words: String,
+        ) = Line(
+            endTimeMs = "0",
+            startTimeMs = "${second * 1000}",
+            syllables = emptyList(),
+            words = words.split(' ').withIndex().joinToString(" ") { (i, word) -> "<00:${second + i}.00>$word" },
+        )
+        return LyricsEntity(
+            videoId = "song",
+            error = false,
+            lines = listOf(line(10, "one line"), line(20, "la la chorus"), line(30, "another line"), line(40, "la la chorus")),
+            syncType = "RICH_SYNCED",
+        )
+    }
+
+    @Test
+    fun lyricsSavedWhileTheSongPlaysNameItsPart() =
+        runBlocking {
+            val parts = BestParts(settings, chorus, loops)
+            loops.replayedMs = null
+            val job = follow(parts)
+            assertNull(parts.part.value)
+            lyrics = wordByWord()
+            SavedLyrics.saved("song")
+            val start = assertNotNull(BestPart.find(null, chorus.lines("song").first(), 200_000))
+            assertEquals(SongPart("song", start, own = false, knownAtMs = 4_000), parts.part.value)
+            job.cancel()
+        }
+
+    @Test
+    fun noLoopIsMadeWhileNobodySeesIt() =
+        runBlocking {
+            AppOnScreen.set(false)
+            loops.loop = null
+            loops.made = VideoLoop("/loops/new.mp4", "video", 60_000, emptyList())
+            val job = launch(Dispatchers.Unconfined) { canvas.find(song(), 200) }
+            assertEquals(0, loops.searches)
+            assertNull(canvas.shown.value)
+            AppOnScreen.set(true)
+            assertEquals(1, loops.searches)
+            assertEquals("/loops/new.mp4", canvas.shown.value?.picture?.canvasUrl)
+            job.join()
         }
 
     @Test
@@ -208,18 +255,21 @@ class SongCanvasTest {
             assertEquals(3, asked)
         }
 
+    /** The song's part, looked for until the job is cancelled. Every fake answers at once, so the first part is there on return. */
+    private fun CoroutineScope.follow(parts: BestParts): Job = launch(Dispatchers.Unconfined) { parts.follow("song", 200_000) { 4_000 } }
+
     @Test
     fun theListenersOwnPartGoesFirst() =
         runBlocking {
             val parts = BestParts(settings, chorus, loops)
-            parts.follow("song", 200_000) { 4_000 }
+            follow(parts).cancel()
             assertEquals(SongPart("song", 70_000, own = false, knownAtMs = 4_000), parts.part.value)
             parts.setOwn("song", 30_000)
-            parts.follow("song", 200_000) { 4_000 }
+            follow(parts).cancel()
             assertEquals(SongPart("song", 30_000, own = true, knownAtMs = 4_000, hasOther = true), parts.part.value)
             // The switch is only the button's.
             settings.setBestPart(false)
-            parts.follow("song", 200_000) { 4_000 }
+            follow(parts).cancel()
             assertEquals(30_000, parts.part.value?.startMs)
             parts.setOwn("the song before", 10_000)
             assertEquals("song", parts.part.value?.songId)

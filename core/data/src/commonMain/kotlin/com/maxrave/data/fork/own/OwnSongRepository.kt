@@ -58,6 +58,23 @@ private const val SONG_RADIO = "RDAMVM"
 internal fun isOwnRadio(playlistId: String?): Boolean = playlistId != null && isOwnSong(playlistId.removePrefix(SONG_RADIO))
 
 /**
+ * The phone reports every finished download again at each start and at every step of another download.
+ * One that is stored as downloaded is left alone, and only one that just finished is new.
+ */
+internal suspend fun reportDownloadState(
+    downloadState: Int,
+    stored: suspend () -> SongEntity?,
+    write: suspend () -> Unit,
+    onDownloaded: (SongEntity) -> Unit,
+) {
+    val row = if (downloadState == DownloadState.STATE_DOWNLOADED) stored() else null
+    val wasDownloaded = row?.downloadState == DownloadState.STATE_DOWNLOADED
+    if (wasDownloaded && row?.downloadedAt != null) return
+    write()
+    if (!wasDownloaded) row?.let(onDownloaded)
+}
+
+/**
  * Answers for the user's own songs what [youTube] would ask YouTube: from their server where it can say,
  * else that there is nothing. What only touches the database works for them as for any song.
  */
@@ -75,7 +92,7 @@ internal class OwnSongRepository(
 
     override fun getSongAsFlow(id: String): Flow<SongEntity?> {
         val device = onDevice().takeIf { isOwnSong(id) } ?: return youTube.getSongAsFlow(id)
-        return combine(youTube.getSongAsFlow(id), device.kept) { stored, _ -> withFile(id, stored) }.distinctUntilChanged()
+        return combine(youTube.getSongAsFlow(id), device.changes) { stored, _ -> withFile(id, stored) }.distinctUntilChanged()
     }
 
     override fun getDownloadedSongs(): Flow<List<SongEntity>?> {
@@ -88,15 +105,12 @@ internal class OwnSongRepository(
         downloadState: Int,
     ) {
         if (isOwnSong(videoId)) return
-        // The phone reports every finished download again at each start; only one that just finished is new.
-        val finished =
-            if (downloadState == DownloadState.STATE_DOWNLOADED) {
-                youTube.getSongById(videoId).first()?.takeIf { it.downloadState != DownloadState.STATE_DOWNLOADED }
-            } else {
-                null
-            }
-        youTube.updateDownloadState(videoId, downloadState)
-        finished?.let(onDownloaded)
+        reportDownloadState(
+            downloadState,
+            stored = { youTube.getSongById(videoId).first() },
+            write = { youTube.updateDownloadState(videoId, downloadState) },
+            onDownloaded = onDownloaded,
+        )
     }
 
     override suspend fun updateListenCount(videoId: String) {

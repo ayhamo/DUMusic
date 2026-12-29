@@ -38,10 +38,27 @@ fn mix(cx: &mut App) -> &Mix {
     cx.global::<Mix>()
 }
 
-/// What stands over the whole app.
-pub(super) fn sheets(cx: &mut App) -> [AnyView; 2] {
+/// What stands over the whole app. The overview is drawn when something in it changes, not with every frame of the window.
+pub(super) fn sheets(cx: &mut App) -> [AnyElement; 2] {
     let mix = mix(cx);
-    [mix.transitions.clone().into(), mix.files.clone().into()]
+    let whole = div()
+        .absolute()
+        .size_full()
+        .top_0()
+        .left_0()
+        .style()
+        .clone();
+    [
+        mix.transitions.clone().cached(whole).into_any_element(),
+        mix.files.clone().into_any_element(),
+    ]
+}
+
+/// How often the overview was drawn.
+#[cfg(feature = "capture")]
+pub fn overview_renders(cx: &App) -> usize {
+    cx.try_global::<Mix>()
+        .map_or(0, |mix| mix.transitions.read(cx).renders(cx))
 }
 
 /// The transition into the next song, and from there those after it.

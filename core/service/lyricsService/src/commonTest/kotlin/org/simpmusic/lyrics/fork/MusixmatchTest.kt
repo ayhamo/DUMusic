@@ -7,10 +7,12 @@
  */
 package org.simpmusic.lyrics.fork
 
+import kotlinx.coroutines.runBlocking
 import org.simpmusic.lyrics.parser.toLyrics
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class MusixmatchTest {
@@ -52,5 +54,76 @@ class MusixmatchTest {
         val written = Base64.encode("a signing key".encodeToByteArray()).reversed()
         assertEquals("a signing key", signingKeyIn("""x=Buffer.from( "$written".split("").reverse().join(""),"base64")"""))
         assertNull(signingKeyIn("nothing here"))
+    }
+
+    /** Musixmatch with made-up answers: [token] and [search] are the status codes, null is no connection. */
+    private class Fake(
+        var token: Int? = 200,
+        var search: Int? = 200,
+    ) {
+        val asked = mutableListOf<String>()
+        var clock = 1_000_000L
+        val musixmatch = Musixmatch({ url, _ -> answer(url.substringBefore('?').substringAfterLast('/')) }, { clock })
+
+        private fun answer(what: String): String {
+            asked += what
+            return when (what) {
+                "token.get" -> message(token, """{"user_token":"t"}""")
+                "track.search" -> message(search, """{"track_list":[]}""")
+                else -> ""
+            }
+        }
+
+        private fun message(
+            status: Int?,
+            body: String,
+        ): String {
+            checkNotNull(status) { "no connection" }
+            return """{"message":{"header":{"status_code":$status},"body":${if (status == 200) body else "[]"}}}"""
+        }
+
+        fun count(what: String) = asked.count { it == what }
+
+        fun search() = runBlocking { musixmatch.search("a song", "somebody") }
+    }
+
+    @Test
+    fun aRefusedSearchAsksForANewTokenOnlyEveryTenMinutes() {
+        val fake = Fake(search = 401)
+        repeat(2) { assertFailsWith<IllegalStateException> { fake.search() } }
+        assertEquals(1, fake.count("token.get"))
+        assertEquals(2, fake.count("track.search"))
+        fake.clock += 600_000
+        assertFailsWith<IllegalStateException> { fake.search() }
+        assertEquals(2, fake.count("token.get"))
+        fake.clock += 600_000
+        fake.search = 200
+        assertEquals(emptyList(), fake.search())
+    }
+
+    @Test
+    fun aRefusedTokenIsNotAskedForByTheNextSong() {
+        val fake = Fake(token = 401)
+        repeat(2) { assertFailsWith<IllegalStateException> { fake.search() } }
+        assertEquals(1, fake.count("token.get"))
+        assertEquals(1, fake.count("search"))
+        assertEquals(0, fake.count("track.search"))
+    }
+
+    @Test
+    fun withoutAConnectionTheNextSongAsksForTheToken() {
+        val fake = Fake(token = null)
+        assertFailsWith<IllegalStateException> { fake.search() }
+        fake.token = 200
+        assertEquals(emptyList(), fake.search())
+        assertEquals(2, fake.count("token.get"))
+    }
+
+    @Test
+    fun oneTokenServesManySongs() {
+        val fake = Fake()
+        repeat(3) { assertEquals(emptyList(), fake.search()) }
+        assertEquals(1, fake.count("token.get"))
+        assertEquals(3, fake.count("track.search"))
     }
 }

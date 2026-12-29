@@ -23,9 +23,12 @@ data class HistoryPage(
     val unmatched: List<UnmatchedSong> = emptyList(),
 )
 
-/** What the page of the listening history shows while it is open. After each of [corrected] everything is read again. */
-fun SpotifyHistory.page(corrected: Flow<Unit>): Flow<HistoryPage> = channelFlow {
-    val songs = MutableStateFlow(emptyList<UnmatchedSong>())
+/**
+ * What the page of the listening history shows while it is open. After each of [corrected] everything is read again.
+ * [before] are the unmatched songs to show until they are read.
+ */
+fun SpotifyHistory.page(corrected: Flow<Unit>, before: List<UnmatchedSong> = emptyList()): Flow<HistoryPage> = channelFlow {
+    val songs = MutableStateFlow(before)
     val changed = state.map { it.imports to it.songsToFind }.distinctUntilChanged()
     launch { merge(changed, corrected).collect { ifItWorks { songs.value = unmatched() } } }
     launch { corrected.collect { ifItWorks(::refresh) } }

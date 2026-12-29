@@ -52,6 +52,7 @@ internal object AndroidPictureReader : PictureReader {
     ): List<IntArray> {
         val frames = ArrayList<IntArray>()
         val info = MediaCodec.BufferInfo()
+        var pixels = IntArray(0)
         val giveUpAt = System.currentTimeMillis() + GIVE_UP_MS
         var allSent = false
         while (System.currentTimeMillis() < giveUpAt) {
@@ -59,7 +60,11 @@ internal object AndroidPictureReader : PictureReader {
             if (!allSent) allSent = send(extractor, decoder)
             val output = decoder.dequeueOutputBuffer(info, WAIT_US)
             if (output < 0) continue
-            decoder.getOutputImage(output)?.use { frames += grid(it) }
+            decoder.getOutputImage(output)?.use { image ->
+                val size = image.cropRect.let { it.width() * it.height() }
+                if (pixels.size != size) pixels = IntArray(size)
+                frames += grid(image, pixels)
+            }
             decoder.releaseOutputBuffer(output, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
         }
@@ -83,17 +88,28 @@ internal object AndroidPictureReader : PictureReader {
         return false
     }
 
-    /** The picture's brightness plane, averaged to the judge's grid. */
-    private fun grid(image: Image): IntArray {
+    /** The picture's brightness plane, averaged to the judge's grid. [pixels] is room for the picture, used again for each. */
+    private fun grid(
+        image: Image,
+        pixels: IntArray,
+    ): IntArray {
         val plane = image.planes[0]
+        val buffer = plane.buffer
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
         val crop = image.cropRect
-        val pixels = IntArray(crop.width() * crop.height())
-        for (y in 0 until crop.height()) {
-            val row = (crop.top + y) * plane.rowStride
-            for (x in 0 until crop.width()) {
-                pixels[y * crop.width() + x] = plane.buffer.get(row + (crop.left + x) * plane.pixelStride).toInt() and 0xFF
+        val left = crop.left
+        val top = crop.top
+        val width = crop.width()
+        val height = crop.height()
+        for (y in 0 until height) {
+            var at = (top + y) * rowStride + left * pixelStride
+            val row = y * width
+            for (x in 0 until width) {
+                pixels[row + x] = buffer.get(at).toInt() and 0xFF
+                at += pixelStride
             }
         }
-        return StoryboardJudge.grid(pixels, crop.width(), 0, 0, crop.width(), crop.height())
+        return StoryboardJudge.grid(pixels, width, 0, 0, width, height)
     }
 }

@@ -8,6 +8,9 @@
 package com.maxrave.data.fork
 
 import com.maxrave.data.repository.matchKey
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 internal data class ArtistCandidate(
     val id: String,
@@ -33,7 +36,10 @@ internal suspend fun chooseArtist(
     if (sameName.size < 2) return sameName.firstOrNull()?.id
     val known = knownTitles.titleKeys()
     if (known.isEmpty()) return null
-    val overlaps = sameName.take(MOST_COMPARED).map { it.id to titlesOf(it.id).titleKeys().count(known::contains) }
+    val overlaps =
+        coroutineScope {
+            sameName.take(MOST_COMPARED).map { async { it.id to titlesOf(it.id).titleKeys().count(known::contains) } }.awaitAll()
+        }
     val most = overlaps.maxOf { it.second }
     return overlaps.filter { it.second == most }.singleOrNull()?.first?.takeIf { most > 0 }
 }

@@ -7,6 +7,8 @@
  */
 package org.simpmusic.fork.spotify.match
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.simpmusic.fork.spotify.DAY_MS
 import org.simpmusic.fork.spotify.TestTime
@@ -151,6 +153,32 @@ class MatchingTest {
         matcher.choose(key, null)
         clock.nowMs += 30 * DAY_MS
         assertNull(find().song)
+        assertEquals(1, search.asked.size)
+    }
+
+    @Test
+    fun `a song that another lookup found meanwhile is not searched again`(): Unit = runBlocking {
+        val beta = alpha.copy(uri = "spotify:track:b", title = "Beta")
+        val second = SongKey.of(beta)
+        matcher.remember(listOf(alpha, beta))
+        val told = ArrayList<SongMatch>()
+        val count = matcher.findDue(listOf(key, second), 10) { match ->
+            if (told.isEmpty()) {
+                store.put(listOf(store.rows.getValue(second).copy(certainty = Certainty.Sure, song = youtubeSong("b", "Beta"))))
+            }
+            told += match
+        }
+        assertEquals(2, count)
+        assertEquals(listOf("a", "b"), told.map { it.song?.videoId })
+        assertEquals(listOf("Alpha Artist"), search.asked)
+        assertEquals(emptyList(), clock.waits)
+    }
+
+    @Test
+    fun `a song on two pages of a list gets its match in both rows`(): Unit = runBlocking {
+        val shown = matcher.matched(flowOf(listOf(alpha), listOf(alpha.copy(uri = "spotify:track:again")))).toList()
+        assertEquals(listOf(1, 2, 2), shown.map { it.size })
+        assertEquals(listOf("a", "a"), shown.last().map { it.match?.song?.videoId })
         assertEquals(1, search.asked.size)
     }
 }

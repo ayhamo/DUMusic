@@ -77,6 +77,47 @@ class PlexSourceTest {
         }
     }
 
+    private fun MockServer.askedForLibraries() = requests.count { it.path == "/library/sections" }
+
+    @Test
+    fun `the libraries are asked for once, and again at a check`() = withServer { source, server ->
+        repeat(2) { source.songs() }
+        source.albums()
+        source.genres.all()
+        assertEquals(5, source.search("so").songs.size)
+        assertEquals(1, server.askedForLibraries())
+        source.check()
+        source.songs()
+        assertEquals(2, server.askedForLibraries())
+    }
+
+    @Test
+    fun `the libraries are asked for again when one is gone or none was there`() {
+        var gone = false
+        withServer({ if (gone && it.path == "/library/sections/1/all") MockServer.notFound() else plex(it) }) { source, server ->
+            source.songs()
+            gone = true
+            assertProblem(Problem.NotFound) { source.songs() }
+            gone = false
+            assertEquals(5, source.songs().items.size)
+            assertEquals(2, server.askedForLibraries())
+        }
+        withServer({ answer(""""Directory":[]""") }) { source, server ->
+            repeat(2) { assertEquals(0, source.songs().items.size) }
+            assertEquals(2, server.askedForLibraries())
+        }
+    }
+
+    @Test
+    fun `a search asks for all three lists at once`() {
+        // One music library, so that each list is one request.
+        val lists = MockServer.together(3) { part(it, listOf(1)) }
+        withServer({ if (it.path == "/library/sections") answer(""""Directory":[{"key":"1","type":"artist"}]""") else lists(it) }) { source, server ->
+            assertEquals(listOf(1, 1, 1), source.search("so").run { listOf(songs.size, albums.size, artists.size) })
+            assertEquals(1, server.askedForLibraries())
+        }
+    }
+
     @Test
     fun `a song, an album and what isn't offered`() = withServer { source, _ ->
         val song = source.song(key(ItemKind.Song, "1"))

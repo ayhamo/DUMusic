@@ -7,11 +7,13 @@
  */
 package org.simpmusic.fork.ownmusic
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
@@ -30,6 +32,7 @@ import org.simpmusic.fork.sources.account.SecretCipher
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.media.MediaLocation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -43,6 +46,11 @@ class OwnSourcesTest {
     @Volatile
     private var scans = 0
     private var works = true
+
+    /** What the source's scans do: whether they find something new, what they wait for, and what tells of changes. */
+    private var findsNew = true
+    private var gate = CompletableDeferred(Unit)
+    private var moved: Flow<Unit>? = null
 
     /** Notes only that something was encrypted; the real ciphers have their own tests. */
     private val cipher = object : SecretCipher {
@@ -99,6 +107,68 @@ class OwnSourcesTest {
         withTimeout(5_000) { own.all.first { all -> all.none { it.scanning } } }
     }
 
+    private suspend fun OwnSources.scanOnce(id: String) {
+        scans = 0
+        // The one before may still be ending, and then this one isn't begun.
+        withTimeout(5_000) { while (scans == 0) { scan(id); delay(1) } }
+    }
+
+    @Test
+    fun aScanThatFindsNothingNewLoadsNoListsAgain(): Unit = runBlocking {
+        val own = own()
+        val id = own.add(SourceLogin(SourceKind.Device, "Mine")).info.id
+        withTimeout(5_000) { own.version.first { it == 2 } } // added and scanned
+        val before = own.versionAndScans.first()
+        findsNew = false
+        own.scanOnce(id)
+        assertEquals(before + 1, withTimeout(5_000) { own.versionAndScans.first { it > before } })
+        assertEquals(2, own.version.value)
+
+        findsNew = true
+        own.scanOnce(id)
+        withTimeout(5_000) { own.version.first { it == 3 } }
+        assertEquals(before + 2, own.versionAndScans.first())
+    }
+
+    /** A source whose files change during a scan that doesn't end by itself. */
+    private suspend fun changing(own: OwnSources, files: MutableSharedFlow<Unit>): String {
+        moved = files
+        val id = own.add(SourceLogin(SourceKind.Device, "Mine")).info.id
+        withTimeout(5_000) {
+            own.version.first { it == 2 }
+            files.subscriptionCount.first { it > 0 }
+        }
+        scans = 0
+        gate = CompletableDeferred()
+        withTimeout(5_000) {
+            files.emit(Unit)
+            while (scans == 0) delay(5)
+            repeat(2) { files.emit(Unit) }
+        }
+        delay(50)
+        assertEquals(1, scans)
+        return id
+    }
+
+    @Test
+    fun changesDuringAScanAreLookedAtOnceMore(): Unit = runBlocking {
+        changing(own(), MutableSharedFlow())
+        gate.complete(Unit)
+        withTimeout(5_000) { while (scans < 2) delay(5) }
+        delay(100)
+        assertEquals(2, scans)
+    }
+
+    @Test
+    fun aSourceCanBeRemovedWhileAChangeWaits(): Unit = runBlocking {
+        val own = own()
+        val id = changing(own, MutableSharedFlow())
+        val removing = scope.launch { own.remove(id) }
+        withTimeout(5_000) { removing.join() }
+        assertEquals(emptyList(), own.all.value)
+        assertEquals(1, scans)
+    }
+
     @Test
     fun aLoginThatFailsChangesNothing(): Unit = runBlocking {
         val own = own()
@@ -133,11 +203,12 @@ class OwnSourcesTest {
 
         override val scan = object : Scan {
             override val progress = MutableStateFlow(ScanProgress())
-            override val changes: Flow<Unit>? = null
+            override val changes: Flow<Unit>? = moved
 
             override suspend fun run(): ScanResult {
                 scans++
-                return ScanResult(songs = 3, filesRead = 3)
+                gate.await()
+                return ScanResult(songs = 3, filesRead = 3, changed = findsNew)
             }
         }
     }

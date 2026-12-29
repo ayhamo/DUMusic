@@ -202,5 +202,5 @@ interface Scan {
 /** [total] is 0 while folders are still being listed. */
 data class ScanProgress(val running: Boolean = false, val done: Int = 0, val total: Int = 0)
 
-/** [skippedFolders] couldn't be listed this time; their songs stay as they were. */
-data class ScanResult(val songs: Int, val filesRead: Int, val skippedFolders: List<String> = emptyList())
+/** [skippedFolders] couldn't be listed this time; their songs stay as they were. [changed] is false when every song was found as it was. */
+data class ScanResult(val songs: Int, val filesRead: Int, val skippedFolders: List<String> = emptyList(), val changed: Boolean = true)

@@ -11,11 +11,13 @@ import com.maxrave.domain.fork.OwnSongFailure
 import com.maxrave.domain.fork.OwnSongFailureMemory
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.media.LocationOpener
 import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.media.MemoryReader
+import org.simpmusic.fork.sources.model.SourceKey
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -44,6 +46,16 @@ class OwnStreamsTest {
             streams.open(SONG, 299_000).use { assertContentEquals(file.copyOfRange(299_000, 300_000), it.input.readBytes()) }
             streams.open(SONG, 300_000).use { assertEquals(0, it.input.readBytes().size) }
         }
+    }
+
+    @Test
+    fun onlyAPlayerSaysThatASongPlays(): Unit = runBlocking {
+        val played = ArrayList<SourceKey>()
+        val streams = OwnStreams(LocationOpener(OkHttpClient()), failures, { now }, onPlay = { played += it }) { TestSource { MediaLocation.Reader("1") { MemoryReader(file) } } }
+        streams.locate(SONG, playsNow = false)
+        assertEquals(emptyList(), played)
+        streams.locate(SONG)
+        assertEquals(listOf(SourceKey.parse(SONG)!!), played)
     }
 
     @Test
@@ -90,6 +102,9 @@ class OwnStreamsTest {
         val streams = streams { MediaLocation.Reader("k") { MemoryReader(file) } }
         streams.open("Video$SONG", 10).use { assertContentEquals(file.copyOfRange(10, file.size), it.input.readBytes()) }
     }
+
+    @Test
+    fun songsArePlayedOverHttp1() = assertEquals(listOf(Protocol.HTTP_1_1), OkHttpClient().forPlaying().protocols)
 
     private companion object {
         const val SONG = "own:song:test:7"

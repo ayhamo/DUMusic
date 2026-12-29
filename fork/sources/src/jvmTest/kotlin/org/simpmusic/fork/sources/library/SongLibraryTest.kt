@@ -90,6 +90,15 @@ class SongLibraryTest {
     }
 
     @Test
+    fun `what begins with the words comes first, each part by name`() {
+        val hits = library(*listOf("B A", "A2", "1 A", "A1").map { song(it, it, it) }.toTypedArray()).search("a")
+        val sorted = listOf("A1", "A2", "1 A", "B A")
+        assertEquals(sorted, hits.songs.map { it.title })
+        assertEquals(sorted, hits.albums.map { it.name })
+        assertEquals(sorted, hits.artists.map { it.name })
+    }
+
+    @Test
     fun `genres and newest`() {
         val library = library(song("a", "A", genre = "Rock", added = 1), song("b", "A", genre = "rock", added = 2))
         assertEquals(2, library.genres.single().songCount)

@@ -49,6 +49,8 @@ class OwnLibraryViewModel(
     private val _state = MutableStateFlow(OwnLibraryState())
     val state: StateFlow<OwnLibraryState> = _state.asStateFlow()
     private var loading: Job? = null
+    private var asked = Page(limit = PAGE)
+    private var askedUpTo = 0
 
     init {
         viewModelScope.launch { own.start() }
@@ -62,7 +64,9 @@ class OwnLibraryViewModel(
                 // What a scan counts up changes the sources too, but not what is on the list.
                 if (shown != version) {
                     shown = version
-                    reload()
+                    // The same list keeps its length, so whoever scrolled far stays there.
+                    val same = source?.account?.id == now.source?.account?.id && now.list in lists
+                    load(Page(limit = PAGE), upTo = if (same) now.items.size else 0)
                 }
             }
         }
@@ -92,11 +96,14 @@ class OwnLibraryViewModel(
         reload()
     }
 
-    fun reload() = load(Page(limit = PAGE))
+    private fun reload() = load(Page(limit = PAGE))
+
+    /** Again what failed: the next part of a long list, not the list from its top. */
+    fun retry() = load(asked, askedUpTo)
 
     fun more() {
         val now = _state.value
-        if (!now.loading && now.problem == null) now.next?.let(::load)
+        if (!now.loading && now.problem == null) now.next?.let { load(it) }
     }
 
     fun play(item: OwnItem.Song) {
@@ -111,19 +118,33 @@ class OwnLibraryViewModel(
         playOwnTracks(stations.map { it.station.toTrack(name) }, stations.indexOf(item), name)
     }
 
-    private fun load(page: Page) {
+    /** From [page] on, and further until there are [upTo] rows. */
+    private fun load(
+        page: Page,
+        upTo: Int = 0,
+    ) {
         loading?.cancel()
+        asked = page
+        askedUpTo = upTo
         val now = _state.value
         val source = now.source?.source ?: return _state.update { it.copy(items = emptyList(), next = null, loading = false) }
         _state.update { it.copy(loading = true, problem = null) }
         loading =
             viewModelScope.launch {
                 try {
-                    val found = library.list(source, now.list, now.songOrder, now.albumOrder, page)
+                    var found = library.list(source, now.list, now.songOrder, now.albumOrder, page)
+                    var fresh = found.items
+                    // A part at a time: a server may cut one big part short without saying so.
+                    while (fresh.size < upTo && found.items.isNotEmpty()) {
+                        val next = found.next ?: break
+                        found = library.list(source, now.list, now.songOrder, now.albumOrder, next)
+                        fresh = fresh + found.items
+                    }
+                    val end = found.next
                     _state.update {
                         // A song that a changed list gives twice would crash a list with keys.
-                        val items = (if (page.offset == 0) emptyList() else it.items) + found.items
-                        it.copy(items = items.distinctBy(OwnItem::key), next = found.next, loading = false)
+                        val items = (if (page.offset == 0) emptyList() else it.items) + fresh
+                        it.copy(items = items.distinctBy(OwnItem::key), next = end, loading = false)
                     }
                 } catch (e: SourceException) {
                     _state.update { it.copy(loading = false, problem = e.message) }

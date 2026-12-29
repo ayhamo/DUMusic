@@ -98,8 +98,8 @@ internal class AddonClient(
         val params = RequestParams.of(manifest, tier, addon.quality, atmos) +
             listOf("title" to song.title.trim(), "artist" to song.artist.trim()).filter { it.second.isNotEmpty() } + ("q" to query)
         val url = AddonAddress.endpoint(addon.base, listOf("search"), params)
-        return searches.get(Key(addon.base, addon.userAgent, listOf(url), song.id)) { json.get(addon, url)["tracks"].objects() }
-            .take(RowPicker.MAX_READ).map { SearchRow.read(it, manifest.limits.cachedMarker) }
+        return searches.get(Key(addon.base, addon.userAgent, listOf(url), song.id)) { json.get(addon, url)["tracks"].objects().take(RowPicker.MAX_READ) }
+            .map { SearchRow.read(it, manifest.limits.cachedMarker) }
     }
 
     /** Whether the addon answers a search at all, for one that publishes no manifest. */

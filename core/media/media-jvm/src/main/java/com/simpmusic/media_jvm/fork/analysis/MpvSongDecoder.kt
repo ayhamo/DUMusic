@@ -65,6 +65,9 @@ internal object MpvSongDecoder {
         val ctx = lib.mpv_create() ?: return null
         try {
             lib.mpv_set_option_string(ctx, "ytdl", "no") // unknown to builds without lua
+            // It decodes as fast as it reads: without these mpv keeps the whole song in memory.
+            lib.mpv_set_option_string(ctx, "demuxer-max-bytes", (2 * 1024 * 1024).toString())
+            lib.mpv_set_option_string(ctx, "demuxer-max-back-bytes", "0")
             val options =
                 listOf(
                     "terminal" to "no",

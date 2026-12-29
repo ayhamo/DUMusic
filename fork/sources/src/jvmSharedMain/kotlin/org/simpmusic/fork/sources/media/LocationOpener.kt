@@ -120,8 +120,11 @@ class LocationOpener(http: OkHttpClient) {
         throw SourceException(Problem.Server, "The server sent a message instead of the file")
     }
 
-    private fun openReader(reader: RangeReader, position: Long) =
-        OpenedBytes(ReaderInput(reader, position), reader.length, null, seekable = true)
+    private fun openReader(reader: RangeReader, position: Long): OpenedBytes {
+        // A player asks for one frame at a time, and SMB would make a request of its own for each.
+        val ahead = (reader.length - position).coerceIn(1L, READ_AHEAD).toInt()
+        return OpenedBytes(ReaderInput(reader, position).buffered(ahead), reader.length, null, seekable = true)
+    }
 
     private fun openFile(file: File, position: Long): OpenedBytes {
         if (!file.isFile) throw SourceException(Problem.NotFound, "The file isn't there any more")
@@ -142,6 +145,7 @@ class LocationOpener(http: OkHttpClient) {
 
     private companion object {
         const val AFTER_THE_END = 416
+        const val READ_AHEAD = 64L * 1024
     }
 }
 

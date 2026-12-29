@@ -136,6 +136,40 @@ class ForkV2SungTest {
     }
 
     @Test
+    fun theSameSpansStayTheSameArrays() {
+        fun spans(end: Double) = arrayOf(doubleArrayOf(5.0, end))
+        val a = ForkV2Analysis()
+        a.beatIntervalSec = 0.5
+        a.vocals = mutableListOf(ForkV2Analysis.VocalWindow().apply { fps = 50.0; curve = FloatArray(1000) { 0.9f } })
+        val first = spans(10.0)
+        ForkV2Sung.remember("a", first, spans(11.0))
+        ForkV2Sung.carveSung(ForkV2Sung.spansFor("a"), a)
+        val carves = ForkV2Sung.carves
+        ForkV2Sung.remember("a", spans(10.0), spans(11.0))
+        assertTrue(ForkV2Sung.spansFor("a") === first)
+        ForkV2Sung.carveSung(ForkV2Sung.spansFor("a"), a)
+        assertEquals(carves, ForkV2Sung.carves, "not carved again")
+        val other = spans(12.0)
+        ForkV2Sung.remember("a", other, spans(11.0))
+        assertTrue(ForkV2Sung.spansFor("a") === other)
+        ForkV2Sung.remember("a", null)
+        assertNull(ForkV2Sung.spansFor("a"))
+    }
+
+    @Test
+    fun aSongAskedForAgainIsTheNewestAgain() {
+        fun spans(k: Int) = arrayOf(doubleArrayOf(k.toDouble(), k + 1.0))
+        repeat(24) { ForkV2Sung.remember("$it", spans(it)) }
+        assertTrue(ForkV2Sung.renew("0"))
+        ForkV2Sung.remember("1", spans(1))
+        ForkV2Sung.remember("x", spans(50))
+        ForkV2Sung.remember("y", spans(51))
+        assertTrue(ForkV2Sung.spansFor("0") != null && ForkV2Sung.spansFor("1") != null)
+        assertFalse(ForkV2Sung.renew("2"), "the oldest went")
+        assertNull(ForkV2Sung.spansFor("3"))
+    }
+
+    @Test
     fun twoLookupsLandingAtOnceAreBothRemembered() {
         repeat(200) { round ->
             ForkV2Sung.clear()

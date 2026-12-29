@@ -15,6 +15,9 @@ interface OwnOnDevice {
     /** The kept songs; the device's own files aren't in it. Emits again when one comes or goes. */
     val kept: Flow<List<SongEntity>>
 
+    /** Emits at the start and again when a kept song comes or goes; carries nothing. */
+    val changes: Flow<Unit>
+
     /** Song [id], or null when it isn't on this device. */
     suspend fun find(id: String): SongEntity?
 

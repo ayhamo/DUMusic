@@ -248,16 +248,30 @@ object ForkV2Sung {
     /**
      * A song's sung spans from its synced lines, recorded where its lyrics are read (`SungLyrics`):
      * null when it has none, which the planner reads as "the vocal mask decides". [loop]: the same for the loop mix
-     * ([loopSpansFromLines]).
+     * ([loopSpansFromLines]). Spans that are the same as before stay the same arrays, which is what [carveSung] knows them by.
      */
     fun remember(id: String, spans: Array<DoubleArray>?, loop: Array<DoubleArray>? = null) {
         known.update { was ->
             val m = LinkedHashMap(was)
-            m.remove(id)
-            m[id] = Known(spans, loop)
+            val old = m.remove(id)
+            val same = old?.takeIf { it.spans contentDeepEquals spans && it.loop contentDeepEquals loop }
+            // a new [Known] also when nothing changed: a map with the old one would equal [was], and its new order be lost
+            m[id] = if (same != null) Known(same.spans, same.loop) else Known(spans, loop)
             while (m.size > KEEP) m.remove(m.keys.first())
             m
         }
+    }
+
+    /** Makes [id] the newest again, as [remember] with what it has. False when it isn't remembered (any more). */
+    fun renew(id: String): Boolean {
+        known.update { was ->
+            val old = was[id] ?: return false
+            val m = LinkedHashMap(was)
+            m.remove(id)
+            m[id] = Known(old.spans, old.loop)
+            m
+        }
+        return true
     }
 
     /** [id]'s spans under this rule, or null: none, or not asked yet. */

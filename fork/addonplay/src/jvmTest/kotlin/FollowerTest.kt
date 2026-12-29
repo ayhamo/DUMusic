@@ -53,6 +53,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
 import java.util.Random
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -644,6 +645,32 @@ class FollowerTest {
         assertEquals(opened + 1, net.count("/stream/"))
         assertSame(before, player.source)
         assertEquals(1, player.swaps.size)
+    }
+
+    @Test
+    fun `YouTube's bitrate is asked when a search starts, and not at every look`() = runBlocking<Unit> {
+        addon("one")
+        val playing = AtomicInteger()
+        val next = AtomicInteger()
+        player.track = Track(first, usable = true) { playing.incrementAndGet(); 128 }
+        player.following = Track(second, usable = true) { next.incrementAndGet(); 128 }
+        follow { player.source != null && net.count("Tears") > 0 }
+        repeat(30) { follower.tick(book.active.value.map { it.addon }); delay(5) }
+        assertEquals(1, playing.get())
+        assertEquals(1, next.get())
+
+        player.paused = true
+        repeat(10) { follower.tick(book.active.value.map { it.addon }); delay(5) }
+        assertEquals(1, playing.get())
+        assertEquals(1, next.get())
+    }
+
+    @Test
+    fun `a copy hardly over YouTube's bitrate is passed over`() = runBlocking<Unit> {
+        addonWithLossyFirst("one")
+        player.track = Track(first, usable = true) { 256 }
+        follow { player.source != null }
+        assertEquals(listOf("best"), player.swaps.map { it?.copy?.rowId })
     }
 
     @Test

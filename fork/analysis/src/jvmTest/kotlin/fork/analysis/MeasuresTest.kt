@@ -7,11 +7,17 @@
  */
 package fork.analysis
 
+import fork.automix.mix.PcmWindow
+import fork.automix.mix.Resampler
 import fork.automix.plan.ForkV2Analysis
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlin.math.sin
+import kotlin.random.Random
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -97,6 +103,62 @@ class MeasuresTest {
             val v = out.toArray()
             val at = first + v.indices.maxBy { abs(v[it]) }.toDouble() / BeatSpectrogram.RATE
             assertEquals(3.0, at, 0.0001, "at $r Hz")
+        }
+    }
+
+    /** Noise, another one on each side. */
+    private class Noise(seconds: Int, override val rate: Int) : SongAudio {
+        private val samples = Random(7).let { random -> FloatArray(seconds * rate * 2) { random.nextFloat() * 2 - 1 } }
+        override val frames get() = samples.size / 2L
+
+        override fun read(from: Long, count: Int, into: FloatArray) {
+            samples.copyInto(into, 0, from.toInt() * 2, (from.toInt() + count) * 2)
+        }
+    }
+
+    /** The whole window resampled in one piece. */
+    private fun inOnePiece(song: SongAudio, target: Int, from: Double, to: Double): FloatArray {
+        val wanted = ((to - from) * target).toInt()
+        val window = PcmWindow(wanted + 2 * target)
+        val resampler = Resampler(song.rate, target)
+        val start = (from * song.rate).roundToLong()
+        val first = resampler.startAt(start)
+        window.startAt(first)
+        val count = min(song.frames - start, ((to - from) * song.rate).roundToLong()).toInt()
+        val stereo = FloatArray(count * 2)
+        song.read(start, count, stereo)
+        resampler.run(stereo, count, last = true, window)
+        return FloatArray(wanted) { (window.left(first + it) + window.right(first + it)) / 2 }
+    }
+
+    @Test
+    fun aWindowInPiecesIsTheWindowInOnePiece() {
+        for (r in listOf(16_000, 44_100, 48_000)) {
+            val song = Noise(9, r)
+            for ((from, to) in listOf(0.0 to 4.3, 2.3456789 to 6.7, song.seconds - 4.3 to song.seconds)) {
+                val whole = inOnePiece(song, VocalFeatures.RATE, from, to)
+                assertContentEquals(whole, song.resampledMono(VocalFeatures.RATE, from, to), "$from to $to at $r Hz")
+            }
+        }
+    }
+
+    @Test
+    fun theBeatModelHearsEverySample() {
+        for (r in listOf(44_100, 48_000)) {
+            val song = Noise(12, r)
+            var heard = FloatArray(0)
+            val model = object : BeatModel {
+                override fun run(bands: FloatArray, frames: Int): BeatModel.Curves {
+                    heard = bands
+                    return BeatModel.Curves(FloatArray(frames), FloatArray(frames))
+                }
+            }
+            for ((from, to) in listOf(0.0 to 12.0, 1.7 to 9.3)) {
+                BeatFinder(model).beats(song, from, to) {}
+                val samples = Numbers()
+                song.mono(BeatSpectrogram.RATE, from, to, {}) { samples += it.toDouble() }
+                assertContentEquals(BeatSpectrogram.of(FloatArray(samples.size) { samples[it].toFloat() }), heard, "$from to $to at $r Hz")
+            }
         }
     }
 }

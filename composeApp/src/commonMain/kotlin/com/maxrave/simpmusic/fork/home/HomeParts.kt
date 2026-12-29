@@ -10,9 +10,9 @@ package com.maxrave.simpmusic.fork.home
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,7 +28,6 @@ import com.maxrave.simpmusic.fork.own.OwnHomeShelves
 import com.maxrave.simpmusic.fork.own.ownSourceNames
 import com.maxrave.simpmusic.fork.spotify.MadeForYouShelf
 import com.maxrave.simpmusic.ui.component.SettingItem
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -38,11 +37,15 @@ import simpmusic.composeapp.generated.resources.fork_home_order
 import simpmusic.composeapp.generated.resources.fork_home_order_info
 import simpmusic.composeapp.generated.resources.spotify_made_for_you
 
-/** Null until the settings have been read, so that nothing jumps on Home. */
+/**
+ * Null until the settings have been read, so that nothing jumps on Home. Saved, because a part of Home's list
+ * starts anew each time it comes back into view and would be empty until the settings answer again.
+ */
 @Composable
 private fun homeOrder(sources: List<String>): List<String>? {
     val store = koinInject<DataStoreManager>()
-    val saved by remember { store.getString(HomeOrder.PREF).map { it.orEmpty() } }.collectAsStateWithLifecycle(initialValue = null)
+    var saved by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(store) { store.getString(HomeOrder.PREF).collect { saved = it.orEmpty() } }
     return saved?.let { HomeOrder.of(it, sources) }
 }
 

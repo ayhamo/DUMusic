@@ -80,6 +80,7 @@ internal class CacheRepositoryImpl(
                 Config.CANVAS_CACHE -> canvasCache
                 else -> return@withContext // downloads are the listener's to delete
             }
+        if (cache.cacheSpace <= maxBytes) return@withContext
         cache.keys
             .sortedBy { key -> cache.getCachedSpans(key).maxOfOrNull { it.lastTouchTimestamp } ?: 0L }
             .forEach { key -> if (cache.cacheSpace > maxBytes) cache.removeResource(key) }

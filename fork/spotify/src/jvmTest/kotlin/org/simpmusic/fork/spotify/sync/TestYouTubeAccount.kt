@@ -35,6 +35,9 @@ class TestYouTubeAccount : YouTubeAccount {
     /** Its lists can be read, but it takes no likes. */
     var away = false
 
+    /** Called before the likes are listed. */
+    var beforeLikes: suspend () -> Unit = {}
+
     /** Called after each change. */
     var afterChange: () -> Unit = {}
 
@@ -60,7 +63,10 @@ class TestYouTubeAccount : YouTubeAccount {
 
     override suspend fun channel() = signedInAs
 
-    override suspend fun likedSongs() = Listing((likedShown ?: liked).map(catalogue::getValue), complete, counted)
+    override suspend fun likedSongs(): Listing<YouTubeSong> {
+        beforeLikes()
+        return Listing((likedShown ?: liked).map(catalogue::getValue), complete, counted)
+    }
 
     /** One by one, as the real one: [before] each, and what was liked before one fails stays liked. */
     override suspend fun like(videoIds: List<String>, before: suspend () -> Unit) {

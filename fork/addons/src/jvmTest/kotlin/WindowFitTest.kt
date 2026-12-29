@@ -15,6 +15,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -117,5 +118,23 @@ class WindowFitTest {
         assertEquals(rate, out.size)
         val worst = (1000 until 21_000).fold(0.0) { top, i -> max(top, abs(out[i] - sin(2 * PI * 440 * i / rate))) }
         assertTrue(worst < 0.01, "off by $worst")
+    }
+
+    @Test
+    fun `kept weights give what fresh ones do`() {
+        val random = Random(5)
+        val x = FloatArray(200_000) { random.nextFloat() * 2 - 1 }
+        val rates = listOf(44_100.0, 48_000.0, 96_000.0, 192_000.0).map { Triple(it, 22_050.0, 11_025.0) } + Triple(22_050.0, 4_000.0, 1_000.0)
+        for ((from, to, cutoff) in rates) {
+            for (start in listOf(1234.37, -50.25)) {
+                val count = (x.size * to / from).toInt() + 500 // past the sound's end
+                val fresh = Resample.direct(x, from, to, cutoff, start, count)
+                val kept = Resample.to(x, from, to, cutoff, start, count)
+                assertEquals(count, kept.size)
+                val worst = fresh.indices.maxOf { abs(fresh[it] - kept[it]) }
+                assertTrue(worst <= 1e-6, "$from to $to Hz from $start: off by $worst")
+            }
+        }
+        assertEquals(0, Resample.to(x, 48_000.0, 22_050.0, 11_025.0, 0.0, -3).size)
     }
 }

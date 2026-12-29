@@ -24,6 +24,7 @@ import org.simpmusic.fork.sources.library.SongLibrary
 import org.simpmusic.fork.sources.tags.AudioTags
 import org.simpmusic.fork.sources.tags.TagReader
 import java.io.IOException
+import kotlin.time.TimeSource
 
 /** What is known at one moment. */
 internal class Found(source: String, records: List<FileRecord>) {
@@ -42,10 +43,15 @@ internal class FileScan(
     private val index: FileIndex,
     private val parallel: Int,
     override val changes: Flow<Unit>?,
+    /** How often the tags read so far are written down: the system may end the app in the middle of a scan. */
+    private val saveEveryMs: Long = 60_000,
 ) : Scan {
     override val progress = MutableStateFlow(ScanProgress())
     private val scanning = Mutex()
     private val loading = Mutex()
+
+    /** The songs are known until the app closes; the next scan writes them down. Only used while [scanning]. */
+    private var saveFailed = false
 
     @Volatile
     private var found: Found? = null
@@ -75,29 +81,38 @@ internal class FileScan(
         val skipped = walk.skipped.map { it.trimEnd('/') + "/" } // a whole drive, `E:/`, has the slash already
         before.values.filterTo(ArrayList()) { old -> skipped.any { old.path.startsWith(it) } }
             .forEach { records.putIfAbsent(it.path, it) }
-        publish(records)
+        if (records != before) publish(records)
         val read = try {
             readTags(records)
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                try {
-                    index.save(records.values)
-                } catch (_: IOException) {
-                    // The songs are known until the app closes; the scan after that reads them again.
-                }
-            }
+            if (records != before || saveFailed) withContext(NonCancellable + Dispatchers.IO) { save(records) }
         }
-        return ScanResult(records.size, read, walk.skipped)
+        return ScanResult(records.size, read, walk.skipped, changed = records != before)
+    }
+
+    private fun save(records: Map<String, FileRecord>) {
+        saveFailed = try {
+            index.save(records.values)
+            false
+        } catch (_: IOException) {
+            true
+        }
     }
 
     private suspend fun readTags(records: MutableMap<String, FileRecord>): Int {
         val waiting = records.values.filter { it.tags == null }
         progress.value = ScanProgress(running = true, total = waiting.size)
         var read = 0
+        var saved = TimeSource.Monotonic.markNow()
         for (part in waiting.chunked(PART)) {
             val tags = part.mapParallel(parallel) { file -> tagsOf(file).also { progress.update { it.copy(done = it.done + 1) } } }
+            if (tags.all { it == null }) continue
             part.zip(tags).forEach { (file, tags) -> if (tags != null) records[file.path] = file.copy(tags = tags).also { read++ } }
             publish(records)
+            if (saved.elapsedNow().inWholeMilliseconds >= saveEveryMs) {
+                withContext(Dispatchers.IO) { save(records) }
+                saved = TimeSource.Monotonic.markNow()
+            }
         }
         return read
     }

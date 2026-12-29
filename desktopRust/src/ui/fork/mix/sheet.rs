@@ -29,12 +29,15 @@ use crate::{
     theme::{Theme, typography::Role},
     ui::{
         fork::on_change,
-        player::{self, follow_time},
+        player::{self, state::Tick},
         session,
     },
 };
 use gpui_kit::{base::LayoutDirection, prelude::*, *};
-use std::{rc::Rc, time::{Duration, Instant}};
+use std::{
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 /// How long before the mix the button on the window belongs to the player.
 const NEAR: f64 = 25.;
@@ -52,6 +55,11 @@ impl TransitionSheet {
         // The question before drawings go stands over the card, which this draws.
         cx.observe(&view, |_, _, cx| cx.notify()).detach();
         Self { open: false, view }
+    }
+
+    #[cfg(feature = "capture")]
+    pub(super) fn renders(&self, cx: &App) -> usize {
+        self.view.read(cx).render_count
     }
 
     pub(super) fn show(&mut self, cx: &mut Context<Self>) {
@@ -122,6 +130,16 @@ impl Render for TransitionSheet {
     }
 }
 
+/// All that the overview shows of the player's place in the song.
+#[derive(Default, PartialEq)]
+struct Timed {
+    /// Only while it is on the picture.
+    head: Option<f64>,
+    clock: Option<String>,
+    is_near: bool,
+    is_heard: bool,
+}
+
 pub(super) struct Overview {
     open: bool,
     /// How far on from the pair that is shown the next answer is to be.
@@ -161,8 +179,11 @@ pub(super) struct Overview {
     saying: Task<()>,
     /// The song that plays, and whether it is being mixed, when that was last looked at.
     seen: (Option<String>, bool),
+    timed: Timed,
     /// Follow the playhead and the player while the overview is open.
     following: Option<[Subscription; 2]>,
+    #[cfg(feature = "capture")]
+    render_count: usize,
 }
 
 impl Overview {
@@ -195,7 +216,10 @@ impl Overview {
             playing: Task::ready(()),
             saying: Task::ready(()),
             seen: (None, false),
+            timed: Timed::default(),
             following: None,
+            #[cfg(feature = "capture")]
+            render_count: 0,
         }
     }
 
@@ -211,6 +235,7 @@ impl Overview {
         self.ordered = None;
         self.files.update(cx, |files, _| files.said = None);
         self.seen = Self::plays(cx);
+        self.timed = Timed::default();
         let now = player::state(cx);
         let mixes = cx.observe(&now, |this, _, cx| {
             let plays = Self::plays(cx);
@@ -218,8 +243,17 @@ impl Overview {
                 this.seen = plays;
                 this.read(cx);
             }
+            cx.notify();
         });
-        self.following = Some([follow_time(&now, cx), mixes]);
+        // The player tells its place twenty times a second, and most of that shows nowhere.
+        let time = cx.subscribe(&now, |this, _, _: &Tick, cx| {
+            let timed = this.timed(cx);
+            if this.timed != timed {
+                this.timed = timed;
+                cx.notify();
+            }
+        });
+        self.following = Some([time, mixes]);
         Self::tell(true, cx);
         self.read(cx);
         cx.notify();
@@ -295,7 +329,10 @@ impl Overview {
         }
         self.has_told = !is_other && self.has_told;
         self.has_told |= transition.as_ref().is_some_and(|it| it.progress.is_some());
-        self.heard = transition.as_ref().and_then(|it| it.heard_sec).map(|sec| (sec, Instant::now()));
+        self.heard = transition
+            .as_ref()
+            .and_then(|it| it.heard_sec)
+            .map(|sec| (sec, Instant::now()));
         self.shown = Some(transition);
         if is_other {
             // What was said and done was about two other songs.
@@ -574,6 +611,26 @@ impl Overview {
         }
     }
 
+    /// Whether the button on the window is the player's. The tempo may begin to change before the mix starts, and that is
+    /// heard.
+    fn is_near(&self, at: Option<f64>) -> bool {
+        let ramp = self.picture.as_ref().map_or(0., |picture| {
+            (picture.from_sec - picture.heard_from) / picture.from.rate
+        });
+        at.is_some_and(|at| at + ramp > -NEAR)
+    }
+
+    fn timed(&self, cx: &App) -> Timed {
+        let at = self.at(cx);
+        let picture = self.picture.as_ref();
+        Timed {
+            head: picture.and_then(|it| at.filter(|at| (it.start..=it.end).contains(at))),
+            clock: picture.and_then(|it| words::clock(at, it, false)),
+            is_near: self.is_near(at),
+            is_heard: self.is_heard(cx),
+        }
+    }
+
     fn head(&self, sub: String, cx: &mut Context<Self>) -> Div {
         let rtl = LayoutDirection::global(cx).is_rtl();
         let quiet = Theme::current(cx).scheme.on_surface_variant;
@@ -719,11 +776,7 @@ impl Overview {
 
     /// On the window: the player's own button while the mix is near or heard, else the mix alone.
     fn button(&self, heard: Option<f64>, cx: &mut Context<Self>) -> Stateful<Div> {
-        // The tempo may begin to change before the mix starts, and that is heard.
-        let ramp = self.picture.as_ref().map_or(0., |picture| {
-            (picture.from_sec - picture.heard_from) / picture.from.rate
-        });
-        let near = heard.is_some_and(|at| at + ramp > -NEAR) && self.preview.is_none();
+        let near = self.is_near(heard) && self.preview.is_none();
         let playing = player::state(cx).read(cx).player.is_playing;
         let first = self.steps() == 0;
         let off = !near
@@ -987,6 +1040,10 @@ impl Overview {
 
 impl Render for Overview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "capture")]
+        {
+            self.render_count += 1;
+        }
         let heard = self.at(cx);
         let picture = self.picture.clone();
         let sub = picture

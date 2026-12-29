@@ -66,7 +66,7 @@ object BestMix {
 
     /** What the planner makes of a pair, as a cost. */
     fun planCost(fromId: String, toId: String, from: ForkV2Analysis, to: ForkV2Analysis): Double {
-        val p = ForkV2Automix.planShown(fromId, toId, from, to, from.durationSec, pos = 30.0, history = false).plan
+        val p = ForkV2Automix.planCompared(fromId, toId, from, to, pos = 30.0)
         return when {
             p.style == "loop" -> 0.0
             p.fallback || p.handoff -> 20.0

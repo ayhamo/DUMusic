@@ -685,6 +685,14 @@ internal class LocalDataSource(
 
     suspend fun getNewFormatAsFlow(videoId: String) = databaseDao.getNewFormatAsFlow(videoId)
 
+    // fork
+    suspend fun setTidalMetadata(
+        videoId: String,
+        bpm: Int?,
+        musicKey: String?,
+        keyScale: String?,
+    ) = databaseDao.setTidalMetadata(videoId, bpm, musicKey, keyScale)
+
     suspend fun insertSongInfo(songInfo: SongInfoEntity) = databaseDao.insertSongInfo(songInfo)
 
     suspend fun getSongInfo(videoId: String) = databaseDao.getSongInfo(videoId)

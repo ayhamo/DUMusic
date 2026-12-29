@@ -99,6 +99,9 @@ internal class PcSoundReader(private val relay: CopyRelay, private val youtubeUr
                 )
             // Absent from builds without Lua, where it is off anyway.
             lib.mpv_set_option_string(mpv, "ytdl", "no")
+            // Only a few seconds are wanted: without these mpv reads on through the whole file.
+            lib.mpv_set_option_string(mpv, "demuxer-max-bytes", (2 * 1024 * 1024).toString())
+            lib.mpv_set_option_string(mpv, "demuxer-max-back-bytes", "0")
             for ((name, value) in options) {
                 if (lib.mpv_set_option_string(mpv, name, value) < 0) {
                     Logger.w(TAG, "mpv doesn't take $name")

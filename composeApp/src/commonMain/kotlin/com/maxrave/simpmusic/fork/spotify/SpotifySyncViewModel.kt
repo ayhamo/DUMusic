@@ -35,6 +35,7 @@ class SpotifySyncViewModel(
     /** Null until the user wants to choose single playlists. */
     private val _playlists = MutableStateFlow<Loaded<PlaylistsToSync>?>(null)
     internal val playlists: StateFlow<Loaded<PlaylistsToSync>?> = _playlists
+    private var listing: Job? = null
 
     /** What [draft] would do; null until asked for. */
     private val _forecast = MutableStateFlow<Loaded<SyncForecast>?>(null)
@@ -58,6 +59,9 @@ class SpotifySyncViewModel(
     fun stopConnecting() = sync.stopConnecting()
 
     fun disconnect() {
+        // They are the account's, and the next one has others.
+        listing?.cancel()
+        _playlists.value = null
         change { SyncChoice() }
         sync.disconnect()
     }
@@ -70,8 +74,9 @@ class SpotifySyncViewModel(
     }
 
     fun loadPlaylists() {
+        if (listing?.isActive == true) return
         _playlists.value = Loaded.Loading
-        viewModelScope.launch { _playlists.value = load(sync::playlists) }
+        listing = viewModelScope.launch { _playlists.value = load(sync::playlists) }
     }
 
     fun preview() {

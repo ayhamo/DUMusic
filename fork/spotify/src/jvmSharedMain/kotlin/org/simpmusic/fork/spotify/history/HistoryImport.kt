@@ -18,6 +18,7 @@ import org.simpmusic.fork.spotify.HOUR_MS
 import org.simpmusic.fork.spotify.JobScheduler
 import org.simpmusic.fork.spotify.SpotifyJob
 import org.simpmusic.fork.spotify.Time
+import org.simpmusic.fork.spotify.match.SongKey
 import org.simpmusic.fork.spotify.match.SongMatch
 import org.simpmusic.fork.spotify.match.SongMatcher
 import java.io.IOException
@@ -67,6 +68,12 @@ class HistoryImport(
         private val fullPlays = HashMap<String, MutableList<Long>>()
         private val songs = HashMap<String, SongMatch>()
 
+        /** The keys of the songs the matcher has noted in this run. */
+        private val remembered = HashSet<String>()
+
+        /** Title and artist to the song's name and key, which are slow to make and the same for every play. */
+        private val keys = HashMap<Pair<String, String>, Pair<String, String>>()
+
         suspend fun read(file: DownloadFile, kind: HistoryKind) = guarded(file.name) {
             DownloadReader.forEach(file, kind) { name, plays ->
                 report = report.copy(foundHistory = true)
@@ -95,12 +102,17 @@ class HistoryImport(
         private suspend fun save() {
             currentCoroutineContext().ensureActive()
             val rows = batch.toList().also { batch.clear() }
-            val heard = rows.filter { it.playedMs in SHORTEST_MS..LONGEST_MS }.map { it to ImportedPlay.of(it) }
+            val heard = rows.filter { it.playedMs in SHORTEST_MS..LONGEST_MS }.map { row ->
+                val (name, songKey) = keys.getOrPut(row.title to row.artist) { SongKey.name(row.title) to SongKey.of(row.title, row.artist) }
+                row to ImportedPlay.of(row, name, songKey)
+            }
             val matches = heard.map { (row, play) -> SongMatch(play.songKey, row.title, listOf(row.artist), row.album) }.distinctBy { it.key }
             matches.forEach { songs.putIfAbsent(it.key, it) }
             heard.forEach { (row, play) -> if (row.full) fullPlays.getOrPut(play.songKey, ::ArrayList) += row.playedMs }
 
-            matcher.rememberAll(matches)
+            val new = matches.filter { it.key !in remembered }
+            if (new.isNotEmpty()) matcher.rememberAll(new)
+            new.forEach { remembered += it.key }
             val fresh = known.newOnes(heard.map { it.second })
             store.put(fresh)
             report = report.copy(

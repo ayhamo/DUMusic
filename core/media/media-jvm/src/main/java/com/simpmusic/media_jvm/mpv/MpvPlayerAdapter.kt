@@ -1808,7 +1808,7 @@ class MpvPlayerAdapter(
      * format's own audio URL. No fallback extraction: a waveform is not worth another extraction.
      */
     private suspend fun waveformSourceUrl(videoId: String): String? {
-        if (isOwnSong(videoId)) return ownSongAddress(videoId) // fork
+        if (isOwnSong(videoId)) return ownSongAddress(videoId, playsNow = false) // fork
         File(getDownloadPath())
             .listFiles()
             ?.firstOrNull { it.name.contains(videoId) && !it.name.contains(MERGING_DATA_TYPE.VIDEO) && it.length() > 0 }
@@ -1874,7 +1874,7 @@ class MpvPlayerAdapter(
 
         coroutineScope.cancel()
         cleanupCurrentPlayerInternal()
-        automix.cancel() // fork: a mix has a player of its own
+        automix.release() // fork: a mix has a player of its own
         clearAllPrecacheInternal()
         listeners.clear()
 
@@ -3748,7 +3748,7 @@ class MpvPlayerAdapter(
                                             val plain = internalPlaybackSpeed == 1f && internalPlaybackPitch == 1f
                                             if (automix.tick(player, playlist[localCurrentMediaItemIndex], nextItem, plain, mayPlan = !addons.swapping)) return@let
                                         } else { // fork
-                                            automix.cancel() // fork
+                                            automix.off() // fork
                                         }
                                         if (isCurrentTrackVideo() || isNextTrackVideo()) return@let // fork
                                         if (isAutoMode) measureTrackStructures(currentVideoId, nextVideoId ?: "")
@@ -3779,7 +3779,7 @@ class MpvPlayerAdapter(
                                     }
                                 }
                             } else if (internalPlayWhenReady && !isCrossfading && !automix.mixing) { // fork
-                                automix.cancel() // fork: no longer allowed, and a rendered mix would start by itself
+                                automix.off() // fork: no longer allowed, and a rendered mix would start by itself
                             }
                         }
                     } catch (_: Exception) {

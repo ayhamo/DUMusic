@@ -118,6 +118,18 @@ class ResolverTest {
     }
 
     @Test
+    fun onlyTheFirstFifteenRowsAreRead() {
+        fun rows(good: Int) = Array(40) { i -> if (i == good) row("good") else """{"id":"r$i","title":"Something Else","artist":"Nobody","duration":90}""" }
+        addon("one", *rows(3))
+        addon("two", *rows(20))
+        net.file("cdn.example/one/good", TestFiles.flac(200))
+        net.file("cdn.example/two/good", TestFiles.flac(200))
+        assertEquals("good", open(one).copy?.rowId)
+        assertNull(open(two).copy)
+        assertEquals(0, net.count("two.example/SECRETKEY/stream/"))
+    }
+
+    @Test
     fun aLossyFileSoldAsLosslessIsRefusedAndTheAddonSetAside() {
         addon("one", row("a"))
         net.file("cdn.example/one/a", TestFiles.mp3(200), "audio/mpeg")

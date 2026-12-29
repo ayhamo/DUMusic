@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import org.koin.core.module.Module
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
@@ -62,7 +63,7 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
     }
     single { PlexSignInFactory(get()) }
     single { LocationOpener(get<OwnHttp>().client) }
-    single { get<Sources>().let { sources -> OwnStreams(get(), onDevice = { get<KeptMusic>().song(it) ?: get<LoadAhead>().run { stop(it); song(it) } }, qualityOf = { get<MobileQuality>().of(it) }, radio = get(), offline = ::isOffline) { sources.of(it) } } }
+    single { get<Sources>().let { sources -> OwnStreams(LocationOpener(get<OwnHttp>().client.forPlaying()), converted = get(), onDevice = { get<KeptMusic>().song(it) ?: get<LoadAhead>().song(it) }, onPlay = { get<LoadAhead>().stop(it) }, qualityOf = { get<MobileQuality>().of(it) }, radio = get(), offline = ::isOffline) { sources.of(it) } } }
     single { get<Sources>().let { sources -> OwnLibrary(KeptView(get(), ::isOffline)) { sources.of(it) } } }
     single { OwnSources(get(), get(), background(), onRemoved = { id ->
         get<KeptMusic>().removeSource(id)
@@ -78,7 +79,7 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
             folder = File(here.folder, "kept"),
             fetcher = FileFetcher(get()),
             gate = keptGate(here.connection.link(), get<DataStoreManager>().forkSwitch(OwnPrefs.KEEP_ON_MOBILE), AppNetwork.settings.map { it.offlineOnly }),
-            sourcesChanged = get<OwnSources>().version,
+            sourcesChanged = get<OwnSources>().versionAndScans,
             scope = background(),
         ) { sources.of(it) }
     }
@@ -122,3 +123,10 @@ internal fun background() = CoroutineScope(SupervisorJob() + Dispatchers.Default
 
 /** A type of its own, so it can't be mixed up with the app's other clients, some of which log. */
 internal class OwnHttp(val client: OkHttpClient)
+
+/**
+ * For bytes a player reads. It stops asking a few seconds ahead, and over HTTP/2 OkHttp would then take up to
+ * 16 MB of every open song into memory. Over HTTP/1.1 they stay with the server. Not for a converted song, which
+ * can only be read through once.
+ */
+internal fun OkHttpClient.forPlaying(): OkHttpClient = newBuilder().protocols(listOf(Protocol.HTTP_1_1)).build()

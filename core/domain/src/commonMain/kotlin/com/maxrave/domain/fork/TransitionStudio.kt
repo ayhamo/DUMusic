@@ -91,6 +91,11 @@ interface TransitionStudio {
             instance?.shown(on)
         }
 
+        /** The overview is open but nobody sees it: as closed for what only it needs, and nothing is let go of. [show] ends it. */
+        fun rest() {
+            detailed = false
+        }
+
         private val current = MutableStateFlow<TransitionStudio?>(null)
 
         var instance: TransitionStudio?

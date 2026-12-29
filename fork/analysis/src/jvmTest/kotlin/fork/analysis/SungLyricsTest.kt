@@ -53,11 +53,36 @@ class SungLyricsTest {
         runBlocking {
             var saved: List<SavedLine>? = null
             SavedLyrics.read = { saved }
-            SavedLyrics.fetch = { _, _, _ -> saved = lines }
+            SavedLyrics.fetch = { id, _, _ ->
+                saved = lines
+                SavedLyrics.saved(id)
+            }
             SungLyrics.learn("a", "Title", "Artist")
             assertNull(ForkV2Sung.spansFor("a"), "not looked for when it isn't about to play")
             SungLyrics.learn("a", "Title", "Artist", fetch = true)
             assertEquals(3, ForkV2Sung.spansFor("a")?.size)
+        }
+
+    @Test
+    fun lyricsAreReadAgainOnlyWhenSomethingChanged() =
+        runBlocking {
+            var reads = 0
+            SavedLyrics.read = { reads++; lines }
+            suspend fun learn(title: String = "Title") = SungLyrics.learn("a", title, "Artist")
+            repeat(2) { learn() }
+            assertEquals(1, reads)
+            SavedLyrics.saved("another")
+            learn()
+            assertEquals(1, reads)
+            SavedLyrics.saved("a")
+            learn()
+            assertEquals(2, reads)
+            ForkV2Sung.clear()
+            learn()
+            assertEquals(3, reads)
+            learn("Another title")
+            assertEquals(4, reads)
+            assertEquals(4, ForkV2Sung.spansFor("a")?.size, "its old name counts as sung under another title")
         }
 
     @Test
@@ -67,6 +92,7 @@ class SungLyricsTest {
             SungLyrics.learn("a", "", "")
             assertNull(ForkV2Sung.spansFor("a"))
             SavedLyrics.read = { error("broken") }
+            SavedLyrics.saved("a")
             SungLyrics.learn("a", "", "")
             assertNull(ForkV2Sung.spansFor("a"))
         }

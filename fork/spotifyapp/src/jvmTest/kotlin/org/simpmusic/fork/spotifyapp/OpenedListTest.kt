@@ -8,9 +8,12 @@
 package org.simpmusic.fork.spotifyapp
 
 import com.maxrave.domain.data.model.browse.album.Track
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,6 +68,35 @@ class OpenedListTest {
         list.corrected("one", null)
         assertEquals(Found.Missing, list.state.value.rows.first().found)
         assertEquals(3, list.state.value.playable)
+    }
+
+    /** Corrects after the first of two times the same [rows] come. */
+    private fun correctedWhileLoading(rows: List<SpotifyRow>, key: String, track: Track?): OpenedListState = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val list = OpenedList("id", isLink = false, Lists(flow { emit(rows); gate.await(); emit(rows) }), Links)
+        val loading = launch { list.load() }
+        list.state.first { it.rows.isNotEmpty() }
+        list.corrected(key, track)
+        gate.complete(Unit)
+        loading.join()
+        list.state.value
+    }
+
+    @Test
+    fun `a correction holds while more songs are looked up`() {
+        val picked = correctedWhileLoading(listOf(one, lost), "lost", found.copy(videoId = "b"))
+        assertEquals(listOf(Found.Sure, Found.Sure), picked.rows.map { it.found })
+        assertEquals(listOf("a", "b"), picked.tracks().map { it.videoId })
+        val refused = correctedWhileLoading(listOf(one, lost), "one", null)
+        assertEquals(listOf(one.copy(track = null, found = Found.Missing), lost), refused.rows)
+    }
+
+    @Test
+    fun `a new load believes what was saved`() {
+        val list = opened(flowOf(listOf(one)))
+        list.corrected("one", null)
+        runBlocking { list.load() }
+        assertEquals(listOf(one), list.state.value.rows)
     }
 
     @Test

@@ -13,7 +13,13 @@ import org.simpmusic.fork.spotify.model.YouTubeSong
 class TestMatchStore : MatchStore {
     val rows = LinkedHashMap<String, SongMatch>()
 
-    override suspend fun get(keys: Collection<String>) = keys.mapNotNull { rows[it] }
+    /** How often matches were read by their keys. */
+    var reads = 0
+
+    override suspend fun get(keys: Collection<String>): List<SongMatch> {
+        reads++
+        return keys.mapNotNull { rows[it] }
+    }
 
     override suspend fun put(matches: List<SongMatch>) = matches.forEach { rows[it.key] = it }
 

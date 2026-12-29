@@ -36,22 +36,27 @@ class AnalysisStore(private val dir: File) {
 
     /** Whether [get] would give one. Reads a file once at most, and keeps nothing of it: ask it of as many songs as you like. */
     @Synchronized
-    fun isGood(id: String): Boolean = id in recent || file(id).name in good || read(id) != null
+    fun isGood(id: String): Boolean = id in recent || file(id).name in good || read(id, whole = false) != null
 
     /** The files whose singing is to be looked for again, as far as asked for. */
     private val resung = HashSet<String>()
 
     /** An analysis of [id] that is still right but for who sings where; null when there is none. */
     @Synchronized
-    fun withOldSinging(id: String): ForkV2Analysis? = file(id).takeIf { it.isFile }?.let(::parsed)?.takeIf(::isOld)
+    fun withOldSinging(id: String): ForkV2Analysis? = file(id).takeIf { it.isFile }?.let { parsed(it) }?.takeIf(::isOld)
 
-    private fun parsed(file: File): ForkV2Analysis? =
-        runCatching { GZIPInputStream(file.inputStream()).bufferedReader().use { ForkV2Analysis.fromJsonText(it.readText()) } }.getOrNull()
+    private fun parsed(file: File, whole: Boolean = true): ForkV2Analysis? =
+        runCatching {
+            val text = GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() }
+            if (whole) ForkV2Analysis.fromJsonText(text) else ForkV2Analysis.headerFromJsonText(text)
+        }.getOrNull()
 
-    private fun read(id: String): ForkV2Analysis? {
+    /** Not [whole]: only to tell whether it is good, see [ForkV2Analysis.headerFromJsonText]. */
+    private fun read(id: String, whole: Boolean = true): ForkV2Analysis? {
         val file = file(id).takeIf { it.isFile && it.name !in resung } ?: return null
-        val a = parsed(file)
+        val a = parsed(file, whole)
         if (a == null || !current(a)) {
+            good -= file.name // it can have a good header
             if (a != null && isOld(a)) resung += file.name else file.delete()
             return null
         }

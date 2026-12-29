@@ -12,9 +12,12 @@ import com.maxrave.domain.fork.OwnSongFailureMemory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import org.simpmusic.fork.ownmusic.kept.FileFetcher
 import org.simpmusic.fork.ownmusic.kept.KeptList
@@ -107,5 +110,19 @@ class KeptViewTest {
         assertNull(songs.find(key(ItemKind.Song, "2").toString()))
         songs.remove(key(ItemKind.Song, "3").toString())
         assertEquals(listOf("1"), songs.kept.first().map { it.title })
+    }
+
+    @Test
+    fun aRemovedSongIsAChange() = runBlocking {
+        keepMix()
+        val songs = OwnOnDeviceSongs(kept) { _: SourceKey -> server }
+        val changes = Channel<Unit>(Channel.UNLIMITED)
+        val watching = launch { songs.changes.collect { changes.send(Unit) } }
+        withTimeout(10_000) {
+            changes.receive()
+            songs.remove(key(ItemKind.Song, "3").toString())
+            changes.receive()
+        }
+        watching.cancel()
     }
 }

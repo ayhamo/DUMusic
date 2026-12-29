@@ -26,7 +26,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -78,8 +80,17 @@ class TransitionViewModel : BaseViewModel() {
                 launch {
                     while (true) {
                         asks.receive()
+                        shown.subscriptionCount.first { it > 0 } // one look waits while the app is in the background
+                        wake()
                         look()
                     }
+                }
+                launch {
+                    shown.subscriptionCount.first { it > 0 } // the sheet begins to watch a moment after it opens
+                    shown.subscriptionCount
+                        .map { it > 0 }
+                        .distinctUntilChanged()
+                        .collect { seen -> if (seen) wake() else TransitionStudio.rest() }
                 }
                 while (true) {
                     shown.subscriptionCount.first { it > 0 } // not while the app is in the background
@@ -95,6 +106,11 @@ class TransitionViewModel : BaseViewModel() {
         stop()
         shown.update { it.copy(asked = null) }
         TransitionStudio.show(false)
+    }
+
+    /** After [TransitionStudio.rest]: what the overview needs is made and read again. */
+    private fun wake() {
+        if (!TransitionStudio.detailed) TransitionStudio.show(true)
     }
 
     private suspend fun look() {

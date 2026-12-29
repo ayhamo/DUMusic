@@ -7,6 +7,8 @@
  */
 package org.simpmusic.fork.sources.emby
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.simpmusic.fork.sources.Favourites
 import org.simpmusic.fork.sources.Genres
 import org.simpmusic.fork.sources.MusicSource
@@ -108,11 +110,12 @@ internal class EmbySource(
 
     override suspend fun search(query: String, page: Page): SearchHits {
         val words = "SearchTerm" to query.trim().ifEmpty { return SearchHits() }
-        return SearchHits(
-            list(library, songs + words, page, items::song).items,
-            list(library, albums + words, page, items::album).items,
-            artists(page, mapOf(words)).items,
-        )
+        return coroutineScope {
+            val foundSongs = async { list(library, songs + words, page, items::song).items }
+            val foundAlbums = async { list(library, albums + words, page, items::album).items }
+            val foundArtists = async { artists(page, mapOf(words)).items }
+            SearchHits(foundSongs.await(), foundAlbums.await(), foundArtists.await())
+        }
     }
 
     override val convertsStreams get() = true
@@ -173,11 +176,12 @@ internal class EmbySource(
         override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
         private val only = by("SortName") + ("Filters" to "IsFavorite")
 
-        override suspend fun all() = SearchHits(
-            everything { list(library, songs + only, it, items::song) },
-            everything { list(library, albums + only, it, items::album) },
-            everything { artists(it, only) },
-        )
+        override suspend fun all(): SearchHits = coroutineScope {
+            val likedSongs = async { everything { list(library, songs + only, it, items::song) } }
+            val likedAlbums = async { everything { list(library, albums + only, it, items::album) } }
+            val likedArtists = async { everything { artists(it, only) } }
+            SearchHits(likedSongs.await(), likedAlbums.await(), likedArtists.await())
+        }
 
         override suspend fun set(item: SourceKey, favourite: Boolean) {
             if (item.kind !in kinds) throw notSupported("favourite ${item.kind}")

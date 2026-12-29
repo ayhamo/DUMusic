@@ -12,11 +12,13 @@ import com.maxrave.fork.canvas.PictureReader.Companion.GRID_WIDTH
 import com.simpmusic.media_jvm.mpv.MpvFrameReader
 import java.io.File
 import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 
 /** Java reads the storyboards, which YouTube sends as JPEG, and mpv the frames of a loop. */
 internal object DesktopPictureReader : PictureReader {
     override fun picture(bytes: ByteArray): GreyPicture? =
-        runCatching { ImageIO.read(bytes.inputStream()) }.getOrNull()?.let { image ->
+        // Given the bytes alone, ImageIO writes them to a temporary file first.
+        runCatching { ImageIO.read(MemoryCacheImageInputStream(bytes.inputStream())) }.getOrNull()?.let { image ->
             val width = image.width
             val colors = image.getRGB(0, 0, width, image.height, null, 0, width)
             GreyPicture(width, image.height, IntArray(colors.size) { brightness(colors[it]) })

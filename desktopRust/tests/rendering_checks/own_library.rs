@@ -20,9 +20,12 @@ use gpui_kit::{
 };
 use serde_json::{Value, json};
 use simpmusic_desktop::ui::nav::{self, Route};
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicU16, Ordering},
+use std::{
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU16, AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
 
 const SIZE: (u32, u32) = (1500, 860);
@@ -39,12 +42,12 @@ fn album(port: u16, i: usize) -> Value {
         "artists": ["Someone"], "year": "2001", "artwork": artwork(port, i % 9)})
 }
 
-fn answer(port: u16, path: &str, sent: &Value) -> Option<(&'static str, Value)> {
+fn answer(port: u16, version: usize, path: &str, sent: &Value) -> Option<(&'static str, Value)> {
     let (route, query) = path.split_once('?').unwrap_or((path, ""));
     let songs = |from: usize, to: usize| (from..to).map(|i| track(port, i)).collect::<Vec<_>>();
     let albums = |count: usize| (0..count).map(|i| album(port, i)).collect::<Vec<_>>();
     let body = match route.strip_prefix("/fork/own-library")? {
-        "/sources" => json!({"version": 1, "sources": [
+        "/sources" => json!({"version": version, "sources": [
             {"id": "nav", "name": "Navidrome", "lists": ["Songs", "Albums", "Genres"],
                 "songOrders": ["Name", "Newest"], "albumOrders": ["Name", "Random"],
                 "needsLogin": false, "scanning": false},
@@ -141,6 +144,10 @@ fn drag_first(screen: &mut Screen) -> Result<()> {
 pub fn run() -> Result<()> {
     let known = Arc::new(AtomicU16::new(0));
     let order = Arc::new(Mutex::new(Value::Null));
+    // Another version is other music; `further` counts what is asked for past the first hundred songs.
+    let version = Arc::new(AtomicUsize::new(1));
+    let further = Arc::new(AtomicUsize::new(0));
+    let (music, asked) = (version.clone(), further.clone());
     let (port, settings, ordered) = (known.clone(), Kept::new(), order.clone());
     let (mut screen, fixture, served) = Screen::serving("own-library", SIZE, move |path, sent| {
         let port = port.load(Ordering::Acquire);
@@ -150,7 +157,11 @@ pub fn run() -> Result<()> {
         if path.ends_with("/home-order") && !sent.is_null() {
             *ordered.lock().unwrap() = sent.clone();
         }
-        answer(port, path, sent).or_else(|| settings.answer(path, sent))
+        if path.starts_with("/fork/own-library/list") && path.contains("offset=100") {
+            asked.fetch_add(1, Ordering::AcqRel);
+        }
+        let version = music.load(Ordering::Acquire);
+        answer(port, version, path, sent).or_else(|| settings.answer(path, sent))
     })?;
     known.store(served, Ordering::Release);
     screen.shown("own-shelf-nav-Newest")?;
@@ -174,6 +185,39 @@ pub fn run() -> Result<()> {
     picture(&mut screen, "sort")?;
     screen.update(|w, cx| w.press("escape", cx))?;
     settle(&mut screen)?;
+
+    // Other music in the source: the list stays where it was scrolled to, past its first part.
+    let row = ("own-row", 150_usize);
+    ensure!(
+        further.load(Ordering::Acquire) == 0,
+        "more was read than the first part"
+    );
+    screen.wait("a song of the second part", |s| {
+        if s.bounds(row)?.is_some() {
+            return Ok(true);
+        }
+        s.update(|w, cx| {
+            let down = ScrollDelta::Pixels(point(px(0.), px(-200.)));
+            w.scroll("own-library-page", down, cx);
+        })?;
+        Ok(false)
+    })?;
+    settle(&mut screen)?;
+    ensure!(screen.bounds(row)?.is_some(), "the list went on by itself");
+    let before = further.load(Ordering::Acquire);
+    version.store(2, Ordering::Release);
+    let changed = json!({"type": "fork", "part": "own-library"});
+    screen.event(serde_json::from_value(changed)?);
+    screen.wait("both parts to be read again", |_| {
+        Ok(further.load(Ordering::Acquire) > before)
+    })?;
+    // Counted as it is asked for: the answer itself is still on its way.
+    for _ in 0..10 {
+        screen.draw()?;
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    settle(&mut screen)?;
+    ensure!(screen.bounds(row)?.is_some(), "the list jumped");
     screen.click(("own-list", 1_usize))?;
     settle(&mut screen)?;
     picture(&mut screen, "albums")?;

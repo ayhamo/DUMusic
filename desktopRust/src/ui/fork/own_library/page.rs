@@ -58,7 +58,18 @@ struct Ordering {
     open: bool,
     before: Rc<Vec<Track>>,
     songs: Rc<Vec<Track>>,
+    /// What the sheet shows of `songs`.
+    rows: Rc<Vec<OrderRow>>,
     scroll: OrderScroll,
+}
+
+/// Made when the order changes, not each time the page is drawn.
+fn order_rows(songs: &[Track]) -> Rc<Vec<OrderRow>> {
+    let row = |track: &Track| OrderRow {
+        title: track.title.clone().into(),
+        subtitle: Some(track.artist_names().into()),
+    };
+    Rc::new(songs.iter().map(row).collect())
 }
 
 fn ids(songs: &[Track]) -> Vec<&str> {
@@ -284,6 +295,7 @@ impl OwnPageView {
                     view.ordering = Some(Ordering {
                         open: true,
                         before: songs.clone(),
+                        rows: order_rows(&songs),
                         scroll: OrderScroll::new(songs.len()),
                         songs,
                     });
@@ -457,19 +469,16 @@ impl OwnPageView {
 
     fn order_sheet(&self, ordering: &Ordering, cx: &Context<Self>) -> OrderSheet {
         let (moving, closing, saving) = (cx.weak_entity(), cx.weak_entity(), cx.weak_entity());
-        let rows = ordering.songs.iter().map(|track| OrderRow {
-            title: track.title.clone().into(),
-            subtitle: Some(track.artist_names().into()),
-        });
         OrderSheet::new(
             "own-order-sheet",
             t!(own_playlist_order),
-            rows.collect(),
+            ordering.rows.clone(),
             ordering.scroll.clone(),
             move |from, to, _, cx| {
                 let _ = moving.update(cx, |view, cx| {
                     if let Some(ordering) = &mut view.ordering {
                         ordering.songs = Rc::new(moved(&ordering.songs, from, to));
+                        ordering.rows = order_rows(&ordering.songs);
                         cx.notify();
                     }
                 });

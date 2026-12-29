@@ -147,19 +147,23 @@ internal fun stateText(
 ): String? = pauseOf(addon, viewModel)?.let { pausedText(it) }
 
 @Composable
-private fun pausedText(pause: AddonPause): String {
-    val minutes = pause.minutesLeft(Clock.System.now().toEpochMilliseconds())
-    return stringResource(Res.string.addons_paused, minutes.toString(), pause.why)
-}
+private fun pausedText(pause: Pair<String, Long>): String = stringResource(Res.string.addons_paused, pause.second.toString(), pause.first)
+
+/** Why an addon is set aside and for how many minutes still. Equal until a minute is over, so the text is only drawn again then. */
+internal fun shownPause(
+    pause: AddonPause?,
+    nowMs: Long,
+): Pair<String, Long>? = pause?.let { it.why to it.minutesLeft(nowMs) }
 
 @Composable
 private fun pauseOf(
     addon: AddonRow,
     viewModel: AddonsViewModel,
-): AddonPause? {
-    val pause by produceState(viewModel.pause(addon.id), addon.id, addon.enabled) {
+): Pair<String, Long>? {
+    fun read() = shownPause(viewModel.pause(addon.id), Clock.System.now().toEpochMilliseconds())
+    val pause by produceState(read(), addon.id, addon.enabled) {
         while (true) {
-            value = viewModel.pause(addon.id)
+            value = read()
             delay(1000)
         }
     }

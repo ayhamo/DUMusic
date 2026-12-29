@@ -11,6 +11,7 @@ import com.maxrave.domain.fork.SavedLine
 import com.maxrave.domain.fork.SavedLyrics
 import fork.automix.plan.ForkV2Sung
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,17 +22,28 @@ object SungLyrics {
     /** How long a plan waits for lyrics that are being fetched. When they come later, the pair is planned again. */
     private const val WAIT_MS = 10_000L
 
+    /** What a song's spans were made from: [at] is its [SavedLyrics.stampOf]. */
+    private class Learnt(val at: Int, val title: String, val artist: String)
+
+    private val learnt = ConcurrentHashMap<String, Learnt>()
+    private const val KEPT = 64
+
     /**
-     * Call it before a plan with [id]. [title] and [artist] tell the song's credits apart from what is sung. [fetch]: lyrics
-     * that aren't saved are looked for, which is for the songs about to play only.
+     * Call it before a plan with [id]. The lyrics are only read again when they have changed. [title] and [artist] tell
+     * the song's credits apart from what is sung. [fetch]: lyrics that aren't saved are looked for, which is for the
+     * songs about to play only.
      */
     suspend fun learn(id: String, title: String, artist: String, fetch: Boolean = false) {
         try {
             val read = SavedLyrics.read ?: return
             if (fetch) withTimeoutOrNull(WAIT_MS) { SavedLyrics.fetch?.invoke(id, title, artist) }
+            val at = SavedLyrics.stampOf(id, id) // before they are read: what is saved meanwhile is read the next time
+            if (learnt[id]?.let { it.at == at && it.title == title && it.artist == artist } == true && ForkV2Sung.renew(id)) return
             val lines = read(id).orEmpty()
             val shapes = withContext(Dispatchers.Default) { ForkV2Sung.fromLines(sung(lines, title, artist)) }
             ForkV2Sung.remember(id, ForkV2Sung.sungSpansFromLines(shapes).takeIf { it.isNotEmpty() }, ForkV2Sung.loopSpansFromLines(shapes).takeIf { it.isNotEmpty() })
+            if (learnt.size >= KEPT) learnt.clear()
+            learnt[id] = Learnt(at, title, artist)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

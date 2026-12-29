@@ -9,6 +9,7 @@ package com.maxrave.simpmusic.fork.own
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,17 +40,24 @@ class OwnAddToPlaylistViewModel(
 ) : BaseViewModel() {
     private val _state = MutableStateFlow(OwnPlaylistChoice())
     val state: StateFlow<OwnPlaylistChoice> = _state.asStateFlow()
+    private var loading: Job? = null
+
+    /** Counts the openings: a change that is still on its way must not close the sheet opened since. */
+    private var opening = 0
 
     fun open(song: SourceKey) {
+        opening++
         _state.value = OwnPlaylistChoice()
-        viewModelScope.launch {
-            try {
-                val found = playlists.forSong(song)
-                _state.update { it.copy(playlists = found, loading = false) }
-            } catch (e: SourceException) {
-                _state.update { it.copy(loading = false, problem = e.message) }
+        loading?.cancel()
+        loading =
+            viewModelScope.launch {
+                try {
+                    val found = playlists.forSong(song)
+                    _state.update { it.copy(playlists = found, loading = false) }
+                } catch (e: SourceException) {
+                    _state.update { it.copy(loading = false, problem = e.message) }
+                }
             }
-        }
     }
 
     fun add(
@@ -70,13 +78,14 @@ class OwnAddToPlaylistViewModel(
     private fun change(make: suspend () -> StringResource) {
         if (_state.value.loading) return
         _state.update { it.copy(loading = true) }
+        val mine = opening
         viewModelScope.launch {
             try {
                 makeToast(getString(make()))
-                _state.update { it.copy(done = true) }
+                if (mine == opening) _state.update { it.copy(done = true) }
             } catch (e: SourceException) {
                 makeToast(e.message)
-                _state.update { it.copy(loading = false) }
+                if (mine == opening) _state.update { it.copy(loading = false) }
             }
         }
     }

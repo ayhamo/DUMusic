@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -122,9 +123,11 @@ fun TransitionSheet(
         SheetSurface(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SheetHandle()
-                Head(state, viewModel::step)
-                Card(state, viewModel)
-                TransitionControls(state, viewModel)
+                // A song under the finger makes a new state at every move, and only the remark shows it.
+                val still = state.copy(moving = null).let { remember(it) { it } }
+                Head(still, viewModel::step)
+                Card(still, state.remark(), viewModel)
+                TransitionControls(still, viewModel)
                 EndOfModalBottomSheet()
             }
         }
@@ -161,6 +164,7 @@ private fun Head(
 @Composable
 private fun Card(
     state: OverviewState,
+    remark: Said?,
     viewModel: TransitionViewModel,
 ) = Surface(
     shape = RoundedCornerShape(16.dp),
@@ -188,7 +192,7 @@ private fun Card(
             Legend(state, inks, viewModel)
         }
         // Two lines' room, so that what is under it stays while a song is dragged.
-        state.remark()?.let { Text(it.text(), style = small(), minLines = 2, modifier = Modifier.fillMaxWidth()) }
+        remark?.let { Text(it.text(), style = small(), minLines = 2, modifier = Modifier.fillMaxWidth()) }
     }
 }
 
@@ -250,10 +254,11 @@ private fun Well(
     picture: TransitionPicture,
     viewModel: TransitionViewModel,
 ) = BoxWithConstraints(Modifier.fillMaxWidth().height(DRAWN + TOUCH / 2)) {
-    val at by viewModel.at.collectAsStateWithLifecycle()
+    // Changes 20 times a second, so it is not read here.
+    val at = viewModel.at.collectAsStateWithLifecycle()
     TransitionWaves(
         picture = picture,
-        playedAt = at?.takeIf { it in picture.overview.start..picture.overview.end },
+        playedAt = { at.value?.takeIf { it in picture.overview.start..picture.overview.end } },
         movable = state.drawn == null && windowOff(picture, state.heard) == null,
         drawnCurve = state.drawn,
         selected = state.point,
@@ -266,7 +271,8 @@ private fun Well(
     val window = remember(picture, constraints.maxWidth) { windowOnScreen(picture, constraints.maxWidth.toFloat()) }
     val middle = (window.start + window.endInclusive) / 2
     val drawn = with(LocalDensity.current) { DRAWN.toPx() }
-    PlayButton(state, state.isNear(at), viewModel, Modifier.centredAt(middle, drawn / 2))
+    val near by remember(state) { derivedStateOf { state.isNear(at.value) } }
+    PlayButton(state, near, viewModel, Modifier.centredAt(middle, drawn / 2))
     Length(picture, state.pair, viewModel, Modifier.centredAt(middle, drawn))
 }
 
@@ -405,8 +411,9 @@ private fun Remaining(
     state: OverviewState,
     viewModel: TransitionViewModel,
 ) {
-    val at by viewModel.at.collectAsStateWithLifecycle()
+    val at = viewModel.at.collectAsStateWithLifecycle()
     val control by viewModel.control.collectAsStateWithLifecycle()
     val paused = state.preview == OverviewState.Preview.NONE && !control.isPlaying
-    mixClock(at, picture, paused)?.let { Text(it.text(), style = small().copy(fontSize = 11.sp)) }
+    val clock by remember(picture, paused) { derivedStateOf { mixClock(at.value, picture, paused) } }
+    clock?.let { Text(it.text(), style = small().copy(fontSize = 11.sp)) }
 }

@@ -79,11 +79,11 @@ class HistoryPlacer(
     /** What stays out of the statistics until the user picks a song, the most played first. */
     suspend fun unplaced(): List<UnplacedSong> {
         val waiting = store.waitingSongs()
-        return waiting.keys.chunked(CHUNK)
-            .flatMap { matcher.get(it).values }
-            .filter { it.certainty == Certainty.None || it.certainty == Certainty.Unsure }
-            .map { UnplacedSong(it, waiting.getValue(it.key)) }
-            .sortedByDescending { it.plays }
+        if (waiting.isEmpty()) return emptyList()
+        // The ones not found first: a song that a search moves to the unsure ones in between is then in both, not in neither.
+        return (matcher.notFound() + matcher.unsure()).associateBy { it.key }.values
+            .mapNotNull { match -> waiting[match.key]?.let { UnplacedSong(match, it) } }
+            .sortedWith(compareByDescending<UnplacedSong> { it.plays }.thenBy { it.match.key })
     }
 
     private companion object {

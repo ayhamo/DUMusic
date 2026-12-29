@@ -13,8 +13,11 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.Closeable
 import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** A real HTTP server on this machine. [answer] decides what each request gets; all requests are kept. */
 class MockServer(private val answer: (Request) -> Reply) : Closeable {
@@ -62,6 +65,16 @@ class MockServer(private val answer: (Request) -> Reply) : Closeable {
 
     companion object {
         fun notFound() = Reply(404)
+
+        /** Answers only once [count] requests wait at the same time, so whoever asks one after the other gets errors. */
+        fun together(count: Int, answer: (Request) -> Reply): (Request) -> Reply {
+            val waiting = ConcurrentHashMap.newKeySet<Request>()
+            val all = CountDownLatch(count)
+            return { request ->
+                if (waiting.add(request)) all.countDown()
+                if (all.await(5, TimeUnit.SECONDS)) answer(request) else Reply(500)
+            }
+        }
 
         /** [bytes] as a server that knows ranges sends them. */
         fun file(bytes: ByteArray, request: Request): Reply {

@@ -7,12 +7,16 @@
  */
 package org.simpmusic.fork.spotify.sync
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.simpmusic.fork.spotify.DAY_MS
 import org.simpmusic.fork.spotify.MINUTE_MS
 import org.simpmusic.fork.spotify.MockSpotify.Reply
 import org.simpmusic.fork.spotify.match.SongKey
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -119,6 +123,29 @@ class LikesSyncTest : SyncTestBase() {
         youtube.liked += "v-gamma"
         assertEquals(SyncPreview(onBoth = 1, onlySpotify = 1, onlyYouTube = 1), sync.previewLikes())
         assertTrue(youtube.changes.isEmpty() && spotify.changes.isEmpty() && store.lists.isEmpty())
+    }
+
+    @Test
+    fun `a preview reads both sides at once`(): Unit = runBlocking {
+        likeEverywhere("alpha")
+        val spotifyAsked = CompletableDeferred<Unit>()
+        val youtubeAsked = CountDownLatch(1)
+        spotify.trouble = {
+            spotifyAsked.complete(Unit)
+            check(youtubeAsked.await(20, TimeUnit.SECONDS)) { "YouTube Music has to wait for Spotify" }
+            null
+        }
+        youtube.beforeLikes = {
+            youtubeAsked.countDown()
+            spotifyAsked.await()
+        }
+        assertEquals(SyncPreview(onBoth = 1, onlySpotify = 0, onlyYouTube = 0), withTimeout(30_000) { sync.previewLikes() })
+    }
+
+    @Test
+    fun `a preview fails when one side does`(): Unit = runBlocking {
+        youtube.beforeLikes = { throw IOException("offline") }
+        assertFailsWith<IOException> { sync.previewLikes() }
     }
 
     // Removals

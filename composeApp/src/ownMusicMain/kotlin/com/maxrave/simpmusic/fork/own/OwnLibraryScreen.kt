@@ -112,7 +112,7 @@ internal fun OwnLibraryScreen(
             item(key = "end") {
                 val problem = state.problem
                 when {
-                    problem != null -> OwnProblem(problem, viewModel::reload)
+                    problem != null -> OwnProblem(problem, viewModel::retry)
                     state.source?.needsLogin == true -> OwnNote(stringResource(Res.string.own_sign_in_again))
                     state.loading -> CenterLoadingBox(Modifier.fillMaxWidth().padding(24.dp))
                     state.items.isEmpty() ->

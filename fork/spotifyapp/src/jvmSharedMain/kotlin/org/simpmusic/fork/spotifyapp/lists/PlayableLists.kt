@@ -50,7 +50,7 @@ class PlayableLists(
         return (listOfNotNull(match.song) + match.candidates).distinctBy { it.videoId }.map { it.toTrack() }
     }
 
-    override suspend fun search(query: String) = orTrouble { youtube.songs(query).map { it.toTrack() } }
+    override suspend fun search(query: String) = orTrouble { youtube.songs(query).distinctBy { it.videoId }.map { it.toTrack() } }
 
     override suspend fun correct(key: String, track: Track?) = choose(key, track?.toYouTubeSong())
 

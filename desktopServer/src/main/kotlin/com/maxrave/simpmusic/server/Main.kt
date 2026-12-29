@@ -317,7 +317,7 @@ private fun Application.serverRoutes(
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
     val undo = koin.get<QueueUndo>() // fork
-    val queueTools = QueueTools(undo, koin.get(), dataStore) // fork
+    val queueTools = QueueTools(undo, koin.get(), dataStore, this) // fork
     val mix = Mix(koin.get(), dataStore, koin.get(), songs, this) // fork
     val spotify = Spotify(koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
     val own = Own(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get()) // fork
@@ -411,7 +411,7 @@ private fun Application.serverRoutes(
         // addons
         addonsRoutes(this@serverRoutes, koin.get(), koin.get(), koin.get())
         // lyrics
-        forkLyricsRoutes(dataStore, koin.get())
+        forkLyricsRoutes(dataStore, koin.get(), handler.player.activeOutput)
         // links
         linksRoutes(koin.get())
         // updates

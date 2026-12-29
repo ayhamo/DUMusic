@@ -28,9 +28,13 @@ interface VocalModel {
 /** Runs the beat model over a stretch of a song, half a minute at a time as it was trained. */
 internal class BeatFinder(private val model: BeatModel) {
     fun beats(song: SongAudio, from: Double, to: Double, wanted: StillWanted): BeatSide? {
-        val samples = Numbers()
-        val start = song.mono(BeatSpectrogram.RATE, from, to, wanted) { samples += it.toDouble() }
-        val bands = BeatSpectrogram.of(FloatArray(samples.size) { samples[it].toFloat() })
+        var samples = FloatArray(((to - from) * BeatSpectrogram.RATE).toInt() + BeatSpectrogram.RATE)
+        var n = 0
+        val start = song.mono(BeatSpectrogram.RATE, from, to, wanted) {
+            if (n == samples.size) samples = samples.copyOf(n * 2)
+            samples[n++] = it
+        }
+        val bands = BeatSpectrogram.of(if (n == samples.size) samples else samples.copyOf(n))
         val frames = bands.size / BeatSpectrogram.BANDS
         if (frames == 0) return null
         val beat = FloatArray(frames)
@@ -62,11 +66,10 @@ internal class BeatFinder(private val model: BeatModel) {
 /** How much of the singing range (200 Hz to 4 kHz) is voice, over windows at the song's start and end. */
 internal class VocalSinger(private val model: VocalModel) {
     fun voice(song: SongAudio, from: Double): VocalWindow {
-        val stereo = song.stereo(VocalFeatures.RATE, from, from + WINDOW_SEC)
         return VocalWindow().apply {
             startSec = from
             fps = CURVE_RATE
-            curve = curve(FloatArray(stereo.size / 2) { (stereo[2 * it] + stereo[2 * it + 1]) / 2 })
+            curve = curve(song.resampledMono(VocalFeatures.RATE, from, from + WINDOW_SEC))
         }
     }
 

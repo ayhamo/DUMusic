@@ -70,7 +70,7 @@ internal class StreamRepositoryImpl(
      */
     private val resolvedQuality = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** fork: tempo and key found this run, by song, for [getNewFormat] until the song's row is written again. */
+    /** fork: tempo and key found this run, by song, for a song whose row was not there yet when they came. */
     private val tidalFound = MutableStateFlow<Map<String, TidalMetadataResult>>(emptyMap())
     private val lookups = CoroutineScope(SupervisorJob() + Dispatchers.IO) // fork
 
@@ -410,14 +410,18 @@ internal class StreamRepositoryImpl(
                                 .replace(".", " ")
                                 .replace("  ", " ")
                         Logger.d("Stream", "Search Tidal metadata for: $q")
-                        // fork: beside the song, not before it: it held the first sound back by 1.5 s. Kept in
-                        // memory, since writing the row again would report the play to YouTube twice.
+                        // fork: beside the song, not before it: it held the first sound back by 1.5 s. The row gets
+                        // it later, which the players' handlers don't report as another play (TidalOnlyChange.kt).
                         lookups.launch {
                             youTube
                                 .searchTidalMetadata(q, durationSecond)
                                 .onSuccess { metadata ->
                                     Logger.d("Stream", "Tidal metadata: $metadata")
                                     tidalFound.update { (if (it.size > 500) emptyMap() else it) + (videoId to metadata) }
+                                    if (metadata.bpm != null || metadata.musicKey != null) {
+                                        runCatching { localDataSource.setTidalMetadata(videoId, metadata.bpm, metadata.musicKey, metadata.keyScale) }
+                                            .onFailure { Logger.w("Stream", "Tidal metadata not kept: ${it.message}") }
+                                    }
                                 }.onFailure {
                                     Logger.w("Stream", "Tidal metadata: ${it.message}")
                                 }

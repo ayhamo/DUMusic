@@ -37,7 +37,7 @@ object MusicEnd {
         if (of(id) == sec) return
         told.value = sec?.let { id to it }
         count.update { it + 1 }
-        SavedLyrics.saved() // what the players look at to plan a mix again that isn't being made yet
+        SavedLyrics.saved(id) // what the players look at to plan a mix again that isn't being made yet
     }
 
     fun of(id: String): Double? = told.value?.takeIf { it.first == id }?.second

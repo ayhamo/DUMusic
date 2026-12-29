@@ -116,7 +116,8 @@ internal class PcAddonPlayer(private val deck: PcDeck, private val copies: PcCop
                 isVideo = item.isVideo(),
             )
         val usable = !system.isOwnFile(item.mediaId) && !deck.isOffLimits(item) && !copies.isDownloaded(item.mediaId)
-        return Track(song, usable, copies.youtubeKbps(item.mediaId))
+        val id = item.mediaId
+        return Track(song, usable) { copies.youtubeKbps(id) }
     }
 
     private suspend fun <T> onPlayer(work: suspend () -> T): T = withContext(scope.coroutineContext.minusKey(kotlinx.coroutines.Job)) { work() }

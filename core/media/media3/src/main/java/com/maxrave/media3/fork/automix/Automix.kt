@@ -110,7 +110,7 @@ internal class Automix(
         }
         val of = of(fromId, item.mediaId)
         val key = "$of#${voice.processor.flushes}"
-        if (key != asked || outOfDate()) {
+        if (key != asked || outOfDate(fromId, item.mediaId)) {
             drop()
             if (!mayPlan) {
                 asked = null
@@ -118,7 +118,7 @@ internal class Automix(
             }
             asked = key
             askedAt = analysed()
-            lyricsAt = SavedLyrics.changes.value
+            lyricsAt = SavedLyrics.stampOf(fromId, item.mediaId)
             plan(key, of, player, voice, fromId, item.mediaId)
         }
         val m = mix ?: return if (planning?.isActive == true) Turn.HOLD else Turn.NONE
@@ -205,10 +205,10 @@ internal class Automix(
         mix.takeoverSong == other.mix.takeoverSong && plan.mixOutTrackTime == other.plan.mixOutTrackTime &&
             plan.mixInTrackTime == other.plan.mixInTrackTime && plan.durationSec == other.plan.durationSec
 
-    /** An analysis or lyrics have come since the pair was planned. A mix whose sound is being made ready stays as it is. */
-    private fun outOfDate(): Boolean {
+    /** An analysis or lyrics of the pair have come since it was planned. A mix whose sound is being made ready stays as it is. */
+    private fun outOfDate(fromId: String, toId: String): Boolean {
         if (mix?.mixer != null) return false
-        return (missing && analysed() != askedAt) || ((mix != null || planning?.isActive == true) && SavedLyrics.changes.value != lyricsAt)
+        return (missing && analysed() != askedAt) || ((mix != null || planning?.isActive == true) && SavedLyrics.stampOf(fromId, toId) != lyricsAt)
     }
 
     private fun plan(key: String, of: String, player: ExoPlayer, voice: AutomixVoice, fromId: String, toId: String) {

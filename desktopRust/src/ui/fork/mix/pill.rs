@@ -64,7 +64,7 @@ pub(crate) fn follow<V: 'static>(cx: &mut Context<V>) {
     offer.update(cx, Offer::read);
 }
 
-fn now(cx: &App) -> Queue {
+pub(super) fn now(cx: &App) -> Queue {
     cx.try_global::<Shared>()
         .map_or_else(Queue::default, |shared| shared.0.read(cx).now)
 }

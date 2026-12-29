@@ -63,6 +63,13 @@ class LoadAheadTest {
     }
 
     @Test
+    fun waitingForASongFetchesNothing(): Unit = runBlocking {
+        ahead.awaitRunning(id("1"))
+        ahead.awaitRunning("dQw4w9WgXcQ")
+        assertEquals(emptyList(), server.streamed)
+    }
+
+    @Test
     fun aSongThatFailsDoesntHoldUpThePlayer(): Unit = runBlocking {
         server.broken += "1"
         ahead.prepare(id("1"))

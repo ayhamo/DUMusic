@@ -22,7 +22,12 @@ import io.ktor.server.application.call
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -56,15 +61,31 @@ internal fun LyricsOffsetDto.target(): LyricsOffsetTarget =
 private const val ALL_SONGS = "all"
 private const val SONG = "song"
 private const val OUTPUT = "output"
+private const val OUTPUT_WAIT_MS = 1_000L
+
+/**
+ * The offsets that apply now, with the output's. The player forgets its output when nobody asks for it and looks it up anew
+ * for the next who does, so it is held here until it is known.
+ */
+internal suspend fun offsetsNow(
+    offsets: Flow<List<LyricsOffset>>,
+    activeOutput: Flow<Any?>,
+): List<LyricsOffset> =
+    coroutineScope {
+        val asking = launch(start = CoroutineStart.UNDISPATCHED) { activeOutput.collect {} }
+        withTimeoutOrNull(OUTPUT_WAIT_MS) { activeOutput.first { it != null } }
+        offsets.first().also { asking.cancel() }
+    }
 
 internal fun Route.forkLyricsRoutes(
     settings: DataStoreManager,
     offsets: LyricsOffsetRepository,
+    activeOutput: Flow<Any?>,
 ) {
     route("/fork/lyrics") {
         get("/sides") { call.respondJson(LyricsSidesDto(settings.duetSides.first())) }
         // Asked for only while it can be seen: the system has to be asked which output is in use.
-        get("/offsets") { call.respondJson(offsets.offsets.first().map { it.toDto() }) }
+        get("/offsets") { call.respondJson(offsetsNow(offsets.offsets, activeOutput).map { it.toDto() }) }
         postCommand("/offset") { body ->
             val offset = body.decodeBody<LyricsOffsetDto>()
             offsets.set(offset.target(), offset.offsetMs)

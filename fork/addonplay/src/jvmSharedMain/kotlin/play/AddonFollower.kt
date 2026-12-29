@@ -252,7 +252,7 @@ internal class AddonFollower(
         // Its length arrives with its first bytes, and tells the right row from a remix.
         if (!work.searched && (track.song.durationSec != null || now.positionSec > LENGTH_WAIT_SEC)) {
             work.searched = true
-            scope.launch { guarded("a search") { resolver.find(asked, track.song.withIsrc(), options(book.atmos.value, track.youtubeKbps)) } }
+            scope.launch { guarded("a search") { resolver.find(asked, track.song.withIsrc(), options(book.atmos.value, track.youtubeKbps())) } }
         }
         if (now.nextInSec > OPEN_AHEAD_SEC || work.busy || now() < work.tryAt || readyFor(id) != null) return
         look(work, track, asked, Quality.LOSSY) { player.reloadNext(id) }
@@ -261,9 +261,9 @@ internal class AddonFollower(
     private fun look(work: Work, track: Track, asked: List<Addon>, minRank: Int, then: suspend () -> Unit = {}) {
         work.job = scope.launch {
             guarded("a search") {
-                val options = options(book.atmos.value, track.youtubeKbps).copy(minRank = minRank)
                 // Also for a search that fails: it may have cost one of the addon's requests.
                 work.tryAt = now() + MISS_MS
+                val options = options(book.atmos.value, track.youtubeKbps()).copy(minRank = minRank)
                 val song = track.song.withIsrc()
                 val found = finder.find(asked, song, options) { work.coming = it }
                 work.tryAt = when {

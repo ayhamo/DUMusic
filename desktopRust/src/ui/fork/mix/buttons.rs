@@ -25,7 +25,7 @@ impl RenderOnce for QueueButtons {
         window.use_keyed_state("mix-buttons", cx, |_, cx| {
             on_change("mix", cx, Buttons::read);
             let mut buttons = Buttons {
-                queue: Queue::default(),
+                queue: super::pill::now(cx), // known before the answer, so the list does not move down
                 sorting: false,
                 reading: Task::ready(()),
             };
@@ -50,8 +50,10 @@ impl Buttons {
         self.reading = cx.spawn(async move |this, cx| {
             let Ok(queue) = request.await else { return };
             let _ = this.update(cx, |this, cx| {
-                this.queue = queue;
-                cx.notify();
+                if this.queue != queue {
+                    this.queue = queue;
+                    cx.notify();
+                }
             });
         });
     }

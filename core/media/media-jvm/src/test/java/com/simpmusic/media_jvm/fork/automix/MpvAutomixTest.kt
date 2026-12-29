@@ -220,6 +220,7 @@ class MpvAutomixTest {
                 assertTrue(abs(played - (System.nanoTime() - started) / 1e9 * speeds[1]) < 0.1)
                 first.release()
                 next.release()
+                automix.off() // the next song is kept decoded for the mix out of it
                 delay(3000)
                 assertEquals("nothing left behind", 0, temporary.listFiles().orEmpty().size)
             }

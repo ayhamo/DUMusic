@@ -93,6 +93,20 @@ class OnePlayerMixerTest {
         return worst
     }
 
+    /** The returns take some 4 MB and the hall some time to make, on the audio thread. */
+    @Test
+    fun aMixWithoutEffectsNeverSetsThemUp() {
+        val a = ClickSong(120.0, 48_000, 0, 0.21)
+        val b = ClickSong(124.0, 48_000, 1, 0.37)
+        val made = ForkV2Automix.planBlend("a", "b", a.analysis("a"), b.analysis("b"), a.seconds, 30.0, null)
+        for (deck in listOf(made.mix.out, made.mix.`in`)) for (lane in listOf(deck.echoSend, deck.reverbSend, deck.delaySend, deck.noise)) lane.pts.clear()
+        val r = run(a, b, plan = ForkV2Transition(made.plan, made.mix))
+        assertEquals(false, r.plan.effects)
+        assertTrue(r.out.any { it != 0f })
+        fun Any.field(name: String): Any? = javaClass.getDeclaredField(name).also { it.isAccessible = true }.get(this)
+        assertEquals(0, r.mixer.field("fx")!!.field("channels"))
+    }
+
     @Test
     fun theBeatsOfBothSongsFallTogether() {
         val worst = listOf(

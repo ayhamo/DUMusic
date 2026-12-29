@@ -32,8 +32,10 @@ import fork.automix.plan.ForkV2MixFile
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Playing
+import fork.automix.plan.ForkV2Sung
 import fork.automix.plan.ForkV2Transition
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -43,6 +45,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -161,11 +165,13 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
     @Volatile
     private var searched: NoLoop? = null
 
-    /** The search is made anew only when something it goes by has changed: the overview asks at every step of the queue. */
+    /** The search is made anew only when something it goes by has changed, where the songs are sung included: the overview asks at every step of the queue. */
     private fun noLoop(pair: SongPair, shown: Look): String? {
         val from = shown.from ?: return null
         val to = shown.to ?: return null
-        val of = listOf(pair, from.fileKey, to.fileKey, ForkSongSpeed.key(pair.from, pair.to), analysed.value)
+        val sung = ForkV2Sung.liveLoopSung(pair.from, pair.to)
+        fun spans(of: Array<DoubleArray>?) = of?.map { it.asList() }
+        val of = listOf(pair, from.fileKey, to.fileKey, ForkSongSpeed.key(pair.from, pair.to), analysed.value, spans(sung.out), spans(sung.`in`))
         searched?.takeIf { it.of == of }?.let { return it.why }
         val why =
             try {
@@ -499,12 +505,22 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
             temporary.mkdirs()
             val file = File(temporary, "preview.wav")
             try {
+                val opened = ConcurrentLinkedQueue<PcmFile>()
+                suspend fun decoded(id: String, name: String): PcmFile? = app.decode(id, File(temporary, name))?.also { opened.add(it) }
                 val mix =
-                    app.decode(pair.from, File(temporary, "preview-from.pcm"))?.use { a ->
-                        app.decode(pair.to, File(temporary, "preview-to.pcm"))?.use { b ->
+                    try {
+                        coroutineScope {
+                            val from = async { decoded(pair.from, "preview-from.pcm") }
+                            val to = async { decoded(pair.to, "preview-to.pcm") }
+                            val a = from.await()
+                            if (a == null) to.cancel()
+                            val b = if (a == null) null else to.await()
+                            if (a == null || b == null) return@coroutineScope null
                             val job = currentCoroutineContext()
                             RenderedMix.render(a, b, planned, file, app.floats) { job.ensureActive() }
                         }
+                    } finally {
+                        opened.forEach { it.close() } // also the one that was ready when the other failed or the preview was left
                     }
                 if (mix == null) return@withContext false
                 val start = mix.secondOf(planned.mix.t0)

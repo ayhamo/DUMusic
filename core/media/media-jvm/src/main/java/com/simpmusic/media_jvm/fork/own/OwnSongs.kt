@@ -7,6 +7,7 @@
  */
 package com.simpmusic.media_jvm.fork.own
 
+import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.common.fork.isOwnSong
 import com.simpmusic.media_jvm.mpv.StreamRelay
 import org.koin.core.context.GlobalContext
@@ -18,10 +19,14 @@ import org.simpmusic.fork.sources.media.MediaLocation
 import java.io.File
 import java.net.URI
 
-/** What mpv opens for one of the user's own songs, or null when its source doesn't have it now. */
-internal suspend fun ownSongAddress(id: String): String? =
+/**
+ * What mpv opens for one of the user's own songs, or null when its source doesn't have it now. Without [playsNow] it is
+ * for what reads a song and doesn't play it: that waits for one that is being loaded ahead, and never ends that.
+ */
+internal suspend fun ownSongAddress(id: String, playsNow: Boolean = true): String? =
     try {
-        when (val location = GlobalContext.get().get<OwnStreams>().locate(id)) {
+        if (!playsNow) GlobalContext.get().get<LoadAhead>().awaitRunning(id.removePrefix(MERGING_DATA_TYPE.VIDEO))
+        when (val location = GlobalContext.get().get<OwnStreams>().locate(id, playsNow)) {
             is MediaLocation.Local -> File(URI(location.uri)).path
             else -> StreamRelay.ownLink(id)
         }

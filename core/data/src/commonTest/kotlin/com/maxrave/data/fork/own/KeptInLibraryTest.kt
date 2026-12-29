@@ -38,6 +38,8 @@ class KeptInLibraryTest {
         object : OwnOnDevice {
             override val kept = flowOf(songs.toList())
 
+            override val changes = flowOf(Unit)
+
             override suspend fun find(id: String) = null
 
             override suspend fun remove(id: String) = Unit

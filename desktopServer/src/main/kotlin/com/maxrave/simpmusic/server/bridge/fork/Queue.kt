@@ -21,11 +21,17 @@ import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.simpmusic.server.http.HttpFailure
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
@@ -65,9 +71,21 @@ internal class QueueTools(
     private val undo: QueueUndo,
     private val savedQueues: SavedQueues,
     private val dataStore: DataStoreManager,
+    scope: CoroutineScope,
 ) {
-    private val state: Flow<QueueToolsDto> =
-        combine(undo.available, savedQueues.all) { canUndo, saved -> QueueToolsDto(canUndo, saved.map { it.toDto() }) }
+    /**
+     * Only what is shown of them: the songs of every saved queue would stay in memory. Read once for all who ask while the
+     * window listens, and forgotten when it stops.
+     */
+    private val savedShown: Flow<List<SavedQueueDto>> =
+        savedQueues.all
+            .map { queues -> queues.map { it.toDto() } }
+            .retryWhen { _, _ -> // a failure would end the sharing for good
+                delay(1_000)
+                true
+            }.shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+
+    private val state: Flow<QueueToolsDto> = combine(undo.available, savedShown) { canUndo, saved -> QueueToolsDto(canUndo, saved) }
 
     val changes: Flow<Any?> = state.distinctUntilChanged()
 

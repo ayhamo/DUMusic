@@ -986,6 +986,15 @@ interface DatabaseDao {
     @Query("SELECT * FROM new_format WHERE videoId = :videoId")
     fun getNewFormatAsFlow(videoId: String): Flow<NewFormatEntity?>
 
+    // fork
+    @Query("UPDATE new_format SET bpm = :bpm, music_key = :musicKey, keyScale = :keyScale WHERE videoId = :videoId AND bpm IS NULL")
+    suspend fun setTidalMetadata(
+        videoId: String,
+        bpm: Int?,
+        musicKey: String?,
+        keyScale: String?,
+    )
+
     @Insert(onConflict = OnConflictStrategy.Companion.REPLACE)
     suspend fun insertSongInfo(songInfo: SongInfoEntity)
 

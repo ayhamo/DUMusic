@@ -29,9 +29,9 @@ typealias StillWanted = () -> Unit
 
 /**
  * The song as mono at [target] Hz from second [from] to [to], a second at a time. Whole multiples of the rate are
- * averaged first. Returns the exact second of the first sample.
+ * averaged first. Returns the exact second of the first sample. Inline, or every sample would become an object.
  */
-internal fun SongAudio.mono(target: Int, from: Double, to: Double, wanted: StillWanted, each: (Float) -> Unit): Double {
+internal inline fun SongAudio.mono(target: Int, from: Double, to: Double, wanted: StillWanted, each: (Float) -> Unit): Double {
     val fold = max(1, rate / target)
     var at = (from * rate / fold).roundToLong() * fold
     val end = min(frames, (to * rate).roundToLong())
@@ -60,22 +60,30 @@ internal fun SongAudio.mono(target: Int, from: Double, to: Double, wanted: Still
     return first.toDouble() / target
 }
 
-/** Seconds [from] to [to] as stereo at [target] Hz, left and right in turn, exactly as many frames as asked for. */
-internal fun SongAudio.stereo(target: Int, from: Double, to: Double): FloatArray {
-    val wantedFrames = ((to - from) * target).toInt()
-    val out = FloatArray(wantedFrames * 2)
-    val window = PcmWindow(wantedFrames + 2 * target)
+/**
+ * Seconds [from] to [to] at [target] Hz, exactly as many samples as asked for: resampled in stereo, a second at a time,
+ * and then averaged.
+ */
+internal fun SongAudio.resampledMono(target: Int, from: Double, to: Double): FloatArray {
+    val out = FloatArray(((to - from) * target).toInt())
+    val window = PcmWindow(2 * target)
     val resampler = Resampler(rate, target)
-    val start = (from * rate).roundToLong()
-    val first = resampler.startAt(start)
+    var at = (from * rate).roundToLong()
+    val end = at + min(frames - at, ((to - from) * rate).roundToLong())
+    val first = resampler.startAt(at)
     window.startAt(first)
-    val count = min(frames - start, ((to - from) * rate).roundToLong()).toInt()
-    val stereo = FloatArray(count * 2)
-    read(start, count, stereo)
-    resampler.run(stereo, count, last = true, window)
-    for (i in 0 until wantedFrames) {
-        out[2 * i] = window.left(first + i)
-        out[2 * i + 1] = window.right(first + i)
+    var next = first
+    val stereo = FloatArray(rate * 2)
+    while (at < end) {
+        val count = min(end - at, rate.toLong()).toInt()
+        read(at, count, stereo)
+        at += count
+        resampler.run(stereo, count, last = at >= end, window)
+        while (next < window.end) {
+            val i = next - first
+            if (i < out.size) out[i.toInt()] = (window.left(next) + window.right(next)) / 2
+            next++
+        }
     }
     return out
 }

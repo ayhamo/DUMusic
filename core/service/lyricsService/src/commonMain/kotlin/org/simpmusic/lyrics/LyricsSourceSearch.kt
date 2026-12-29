@@ -198,7 +198,7 @@ internal class LyricsSourceSearch(
     }
 
     // fork
-    private val musixmatch = Musixmatch(service)
+    private val musixmatch = Musixmatch({ url, headers -> service.fetch(url, headers).bodyAsText() })
 
     // fork
     suspend fun musixmatch(search: LyricsSearch): List<FoundLyrics> {

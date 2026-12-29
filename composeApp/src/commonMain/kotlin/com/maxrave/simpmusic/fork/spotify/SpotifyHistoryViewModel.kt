@@ -9,9 +9,12 @@ package com.maxrave.simpmusic.fork.spotify
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import org.simpmusic.fork.spotifyapp.HistoryPage
 import org.simpmusic.fork.spotifyapp.SpotifyHistory
@@ -21,8 +24,13 @@ class SpotifyHistoryViewModel(
     private val history: SpotifyHistory,
 ) : ViewModel() {
     private val corrections = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Read only while the page is in sight. */
     val page: StateFlow<HistoryPage> =
-        history.page(corrections).stateIn(viewModelScope, SharingStarted.Eagerly, HistoryPage(history.state.value))
+        read().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryPage(history.state.value))
+
+    /** Begins with the songs shown last, so that the list isn't empty for a moment on return. */
+    private fun read(): Flow<HistoryPage> = flow { emitAll(history.page(corrections, page.value.unmatched)) }
 
     fun import(uris: List<String>) = history.import(uris)
 

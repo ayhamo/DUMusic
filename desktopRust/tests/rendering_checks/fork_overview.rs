@@ -14,6 +14,7 @@ use super::{
 use anyhow::{Result, ensure};
 use gpui_kit::{test::TestWindowExt as _, *};
 use serde_json::{Value, json};
+use simpmusic_desktop::ui::fork::overview_renders;
 use std::{
     f64::consts::PI,
     sync::{
@@ -146,6 +147,18 @@ fn drag(screen: &mut Screen, from: Point<Pixels>, by: Point<Pixels>, name: &str)
     button(screen, from + by, false, MouseButton::Left)
 }
 
+/// How often the overview is drawn while the player tells its place 40 times, 50 ms of the song apart.
+fn drawn_while_playing(screen: &mut Screen, from_ms: i64) -> Result<usize> {
+    screen.event(timeline(from_ms, false));
+    rest(screen)?;
+    let before = screen.update(|_, cx| overview_renders(cx))?;
+    for step in 1..=40 {
+        screen.event(timeline(from_ms + step * 50, false));
+        screen.paced_draw()?;
+    }
+    Ok(screen.update(|_, cx| overview_renders(cx))? - before)
+}
+
 pub fn run() -> Result<()> {
     let answer = Arc::new(Mutex::new(Value::Null));
     let given = answer.clone();
@@ -197,6 +210,23 @@ pub fn run() -> Result<()> {
     screen.shown("mix-canvas")?;
     rest(&mut screen)?;
     screen.capture("fork-overview", SIZE)?;
+
+    // Drawn again only for what the time changes in it: the playhead, or the clock once a second.
+    let on_picture = drawn_while_playing(&mut screen, 157_000)?;
+    ensure!(on_picture >= 40, "the playhead stood still: {on_picture}");
+    let far = drawn_while_playing(&mut screen, 60_000)?;
+    ensure!((1..=6).contains(&far), "drawn {far} times in two seconds");
+    let mut later = transition(port, &playing, Some(picture()), None);
+    later["transition"]["steps"] = 1.into();
+    show(&mut screen, later)?;
+    let later = drawn_while_playing(&mut screen, 157_000)?;
+    ensure!(later <= 1, "a later pair was drawn {later} times");
+    show(
+        &mut screen,
+        transition(port, &playing, Some(picture()), None),
+    )?;
+    screen.event(timeline(158_000, false));
+    rest(&mut screen)?;
 
     screen.click("transition-customize")?;
     rest(&mut screen)?;

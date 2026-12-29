@@ -7,6 +7,8 @@
  */
 package org.simpmusic.fork.sources.jellyfin
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.artistApi
 import org.jellyfin.sdk.api.client.extensions.genreApi
@@ -145,11 +147,12 @@ internal class JellyfinSource(
     override suspend fun search(query: String, page: Page): SearchHits {
         val words = query.trim()
         if (words.isEmpty()) return SearchHits()
-        return SearchHits(
-            list(songs.copy(searchTerm = words), page, items::song).items,
-            list(albums.copy(searchTerm = words), page, items::album).items,
-            artists(page, GetAlbumArtistsRequest(searchTerm = words)).items,
-        )
+        return coroutineScope {
+            val foundSongs = async { list(songs.copy(searchTerm = words), page, items::song).items }
+            val foundAlbums = async { list(albums.copy(searchTerm = words), page, items::album).items }
+            val foundArtists = async { artists(page, GetAlbumArtistsRequest(searchTerm = words)).items }
+            SearchHits(foundSongs.await(), foundAlbums.await(), foundArtists.await())
+        }
     }
 
     override val convertsStreams get() = true
@@ -226,11 +229,12 @@ internal class JellyfinSource(
     override val favourites = object : Favourites {
         override val kinds = setOf(ItemKind.Song, ItemKind.Album, ItemKind.Artist)
 
-        override suspend fun all() = SearchHits(
-            everything { page -> list(songs.by(ItemSortBy.SORT_NAME).copy(isFavorite = true), page, items::song) },
-            everything { page -> list(albums.by(ItemSortBy.SORT_NAME).copy(isFavorite = true), page, items::album) },
-            everything { page -> artists(page, GetAlbumArtistsRequest(isFavorite = true)) },
-        )
+        override suspend fun all(): SearchHits = coroutineScope {
+            val likedSongs = async { everything { page -> list(songs.by(ItemSortBy.SORT_NAME).copy(isFavorite = true), page, items::song) } }
+            val likedAlbums = async { everything { page -> list(albums.by(ItemSortBy.SORT_NAME).copy(isFavorite = true), page, items::album) } }
+            val likedArtists = async { everything { page -> artists(page, GetAlbumArtistsRequest(isFavorite = true)) } }
+            SearchHits(likedSongs.await(), likedAlbums.await(), likedArtists.await())
+        }
 
         override suspend fun set(item: SourceKey, favourite: Boolean) {
             if (item.kind !in kinds) throw notSupported("favourite ${item.kind}")

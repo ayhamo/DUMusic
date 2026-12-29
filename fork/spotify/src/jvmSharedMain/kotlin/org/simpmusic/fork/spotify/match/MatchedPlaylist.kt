@@ -23,17 +23,20 @@ class MatchedPlaylist(private val library: SpotifyLibrary, private val matcher: 
 /** First the rows as their [pages] arrive, with the matches already known; then again every few matches found. */
 fun SongMatcher.matched(pages: Flow<List<SpotifySong>>): Flow<List<MatchedSong>> = flow {
     val songs = ArrayList<SpotifySong>()
+    val keys = ArrayList<String>() // of the songs, in the same places; making one is slow
     val matches = HashMap<String, SongMatch>()
-    fun rows() = songs.map { MatchedSong(it, matches[SongKey.of(it)]) }
+    fun rows() = songs.mapIndexed { at, song -> MatchedSong(song, matches[keys[at]]) }
 
     pages.collect { page ->
+        val pageKeys = page.map(SongKey::of)
         songs += page
+        keys += pageKeys
         remember(page)
-        matches += get(page.map(SongKey::of))
+        matches += get(pageKeys)
         emit(rows())
     }
     var unseen = 0
-    findDue(songs.map(SongKey::of), limit = Int.MAX_VALUE) { found ->
+    findDue(keys, limit = Int.MAX_VALUE) { found ->
         matches[found.key] = found
         if (++unseen >= SHOW_EVERY) {
             unseen = 0

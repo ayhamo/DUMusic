@@ -13,7 +13,9 @@ import kotlinx.datetime.TimeZone
 import org.simpmusic.fork.spotify.SpotifyJob
 import org.simpmusic.fork.spotify.TestScheduler
 import org.simpmusic.fork.spotify.TestTime
+import org.simpmusic.fork.spotify.match.Certainty
 import org.simpmusic.fork.spotify.match.SongKey
+import org.simpmusic.fork.spotify.match.SongMatch
 import org.simpmusic.fork.spotify.match.SongMatcher
 import org.simpmusic.fork.spotify.match.TestMatchStore
 import org.simpmusic.fork.spotify.match.TestSearch
@@ -60,7 +62,8 @@ class HistoryTest {
     private val plays = Plays()
     private val statistics = Statistics()
     private val search = TestSearch(youtubeSong("va", "Alpha"), youtubeSong("vb", "Beta"))
-    private val matcher = SongMatcher(TestMatchStore(), search, clock.time)
+    private val matches = TestMatchStore()
+    private val matcher = SongMatcher(matches, search, clock.time)
     private val scheduler = TestScheduler()
     private val import = HistoryImport(plays, matcher, scheduler, clock.time)
     private val placer = HistoryPlacer(plays, matcher, statistics, scheduler, clock.time) { TimeZone.of("Europe/Berlin") }
@@ -204,6 +207,37 @@ class HistoryTest {
         placer.moveTo(unplaced.match.key, youtubeSong("vz", "Zeta?"))
         assertEquals(listOf("vz", "vz"), statistics.events.values.map { it.song.videoId })
         assertTrue(placer.unplaced().isEmpty())
+    }
+
+    @Test
+    fun `only songs that were looked up in vain are unplaced, the most played first and then by key`(): Unit = runBlocking {
+        fun song(key: String, certainty: Certainty, waiting: Int) {
+            matches.rows[key] = SongMatch(key, key, listOf("Artist"), certainty = certainty)
+            repeat(waiting) { plays.rows["$key$it"] = ImportedPlay("$key$it", key, key, endedAtMs = 0, playedMs = 200_000, toTheSecond = true) }
+        }
+        song("pending", Certainty.Pending, 9)
+        song("sure", Certainty.Sure, 9)
+        song("b", Certainty.Unsure, 2)
+        song("a", Certainty.None, 2)
+        song("c", Certainty.Unsure, 3)
+        song("only in a playlist", Certainty.None, 0)
+        assertEquals(listOf("c" to 3, "a" to 2, "b" to 2), placer.unplaced().map { it.match.key to it.plays })
+        assertEquals(0, matches.reads)
+    }
+
+    /** An imported play is known again by its id. Another id would count every play a second time. */
+    @Test
+    fun `the id of a play never changes`() {
+        import(file("endsong_0.json", extended("2023-11-14T22:13:20", "Alpha"), extended("2023-11-14T22:13:20", "Alpha", 200_004)))
+        assertEquals(listOf("spotify-8ed6103d12cc6310fd6fa4bc4e1fa337", "spotify-3a245a0fe936274a62f7601344ec0a5b"), plays.rows.keys.toList())
+    }
+
+    @Test
+    fun `a song played often is noted once per import, and its length at the end`() {
+        val rows = (0 until 1200).map { extended("2024-07-01T%02d:%02d:00".format(it / 60, it % 60), "Alpha") }
+        assertEquals(1200, import(file("endsong_0.json", *rows.toTypedArray())).added)
+        assertEquals(3, matches.reads) // under its key and the key of an earlier version, and again for the length
+        assertEquals(200_000L, matches.rows.values.single().atLeastMs)
     }
 
     @Test

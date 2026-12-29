@@ -49,14 +49,32 @@ internal class OwnLyricsRepository(
     }
 
     override suspend fun insertLyrics(lyricsEntity: LyricsEntity) {
+        val before = online.getSavedLyrics(lyricsEntity.videoId).first()
         online.insertLyrics(lyricsEntity)
-        SavedLyrics.saved()
+        // a picked copy stays as it is, and the player saves the same lyrics again at every play
+        if (before?.pickedFrom == null && !lyricsEntity.isAs(before)) SavedLyrics.saved(lyricsEntity.videoId)
     }
 
     override suspend fun insertPickedLyrics(lyricsEntity: LyricsEntity) {
         online.insertPickedLyrics(lyricsEntity)
-        SavedLyrics.saved()
+        SavedLyrics.saved(lyricsEntity.videoId)
     }
+
+    override suspend fun clearPickedLyrics(videoId: String) {
+        online.clearPickedLyrics(videoId)
+        SavedLyrics.saved(videoId)
+    }
+
+    override suspend fun deleteLyrics(
+        videoId: String,
+        copies: List<Pair<String, String>>,
+    ) {
+        online.deleteLyrics(videoId, copies)
+        SavedLyrics.saved(videoId)
+    }
+
+    /** The same to a mix: it goes by nothing else of them. */
+    private fun LyricsEntity.isAs(other: LyricsEntity?) = other != null && error == other.error && syncType == other.syncType && lines == other.lines
 
     override suspend fun getOwnLyrics(videoId: String): Lyrics? = if (isOwnSong(videoId)) link()?.lyrics(videoId)?.toLyrics() else null
 

@@ -7,6 +7,10 @@
  */
 package org.simpmusic.fork.sources.files
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import org.simpmusic.fork.sources.Problem
 import org.simpmusic.fork.sources.SourceException
 import org.simpmusic.fork.sources.SourceInfo
@@ -17,6 +21,7 @@ import org.simpmusic.fork.sources.device.LocalTree
 import org.simpmusic.fork.sources.inTemporaryFolder
 import org.simpmusic.fork.sources.media.MediaLocation
 import org.simpmusic.fork.sources.media.MemoryReader
+import org.simpmusic.fork.sources.media.RangeReader
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.put
@@ -25,6 +30,9 @@ import org.simpmusic.fork.sources.tags.isImage
 import java.io.File
 import java.net.URI
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -80,20 +88,61 @@ class FileSourceTest {
     fun `only changed files are read again, also after a restart`() = inTemporaryFolder { folder ->
         folder.put("music/a.flac", audio("full.flac"))
         val b = folder.put("music/b.mp3", audio("v23.mp3"))
-        source(SpyTree(folder.music()), folder).scan.run()
+        assertTrue(source(SpyTree(folder.music()), folder).scan.run().changed)
+        val index = File(folder, "index.json").apply { setLastModified(5_000_000) }
 
         val tree = SpyTree(folder.music())
         val again = source(tree, folder)
         assertEquals(2, again.songs().items.size)
-        assertEquals(0, again.scan.run().filesRead)
+        val same = again.scan.run()
+        assertEquals(0 to false, same.filesRead to same.changed)
         assertEquals(emptyList(), tree.opened)
+        assertEquals(5_000_000L, index.lastModified()) // not written again either
 
         b.setLastModified(b.lastModified() + 5_000)
         folder.put("music/c.ogg", audio("vorbis.ogg"))
         File(folder, "music/a.flac").delete()
-        assertEquals(2, again.scan.run().filesRead)
+        val changed = again.scan.run()
+        assertEquals(2 to true, changed.filesRead to changed.changed)
         assertEquals(setOf("b.mp3", "c.ogg"), tree.opened.toSet())
         assertEquals(2, again.songs().items.size)
+    }
+
+    @Test
+    fun `an index that couldn't be written is written by the next scan`() = inTemporaryFolder { folder ->
+        folder.put("music/a.flac", audio("full.flac"))
+        val inTheWay = folder.put("index.json/x").parentFile
+        val source = source(SpyTree(folder.music()), folder)
+        assertEquals(1, source.scan.run().filesRead)
+        inTheWay.deleteRecursively()
+        assertEquals(false, source.scan.run().changed)
+        assertEquals(1, FileIndex(inTheWay).load().size)
+    }
+
+    @Test
+    fun `tags are written down during a long scan`() = inTemporaryFolder { folder ->
+        val opened = AtomicInteger()
+        val hanging = CountDownLatch(1)
+        val server = object : FileTree {
+            override fun list(folder: String) = (1..250).map { TreeEntry("$it.mp3", isFolder = false, size = 1, modifiedMs = 1) }
+
+            override fun open(path: String): RangeReader {
+                if (opened.incrementAndGet() > 200) {
+                    hanging.countDown()
+                    CountDownLatch(1).await()
+                }
+                return MemoryReader(audio("v23.mp3"))
+            }
+
+            override fun location(path: String, cacheKey: String) = MediaLocation.Local(path, cacheKey)
+        }
+        val index = File(folder, "index.json")
+        coroutineScope {
+            val scan = launch(Dispatchers.Default) { FileScan("device", server, FileIndex(index), 4, null, saveEveryMs = 0).run() }
+            assertTrue(hanging.await(10, TimeUnit.SECONDS))
+            assertEquals(200, FileIndex(index).load().count { it.tags != null })
+            scan.cancelAndJoin()
+        }
     }
 
     @Test

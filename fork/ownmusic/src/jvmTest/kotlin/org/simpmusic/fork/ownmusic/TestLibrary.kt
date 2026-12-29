@@ -31,6 +31,7 @@ import org.simpmusic.fork.sources.model.SourceKey
 import org.simpmusic.fork.sources.model.SourcePlaylist
 import org.simpmusic.fork.sources.model.SourceSong
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 fun key(kind: ItemKind, item: String) = SourceKey("test", kind, item)
 
@@ -50,6 +51,10 @@ class TestLibrary : MusicSource {
     /** What a playlist says it holds, when that isn't what it gives. */
     var claimed: Int? = null
     var off = false
+
+    /** The server answers, but not for pictures. */
+    var coversOff = false
+    val coversAsked = AtomicInteger()
     val broken = HashSet<String>()
     val streamed = CopyOnWriteArrayList<String>()
     val qualities = CopyOnWriteArrayList<StreamQuality>()
@@ -87,7 +92,11 @@ class TestLibrary : MusicSource {
         return MediaLocation.Reader(song.toString()) { MemoryReader("bytes".encodeToByteArray()) }
     }
 
-    override suspend fun cover(cover: SourceKey, sizePx: Int?): MediaLocation = MediaLocation.Reader(cover.toString()) { MemoryReader(byteArrayOf(1)) }
+    override suspend fun cover(cover: SourceKey, sizePx: Int?): MediaLocation {
+        coversAsked.incrementAndGet()
+        if (coversOff) throw SourceException(Problem.Unreachable, "The server doesn't answer")
+        return MediaLocation.Reader(cover.toString()) { MemoryReader(byteArrayOf(1)) }
+    }
 
     override val playlists = object : Playlists {
         override suspend fun all() = awake().let { lists.map { (name, songs) -> SourcePlaylist(key(ItemKind.Playlist, name), name, claimed ?: songs.size) } }

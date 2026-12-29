@@ -8,7 +8,6 @@
 package org.simpmusic.lyrics.fork
 
 import com.maxrave.ktorext.crypto.Hmac
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,7 +20,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
-import org.simpmusic.lyrics.SimpMusicLyrics
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
@@ -41,10 +39,12 @@ internal data class MusixmatchTrack(
 
 /**
  * Musixmatch without an account: requests are signed with the key of Musixmatch's own web
- * page and carry the anonymous token its API hands out. Both change now and then, and are fetched again when refused.
+ * page and carry the anonymous token its API hands out. Both change now and then, and are fetched again when refused,
+ * but not more often than every [RENEW_EVERY_MS].
  */
 internal class Musixmatch(
-    private val service: SimpMusicLyrics,
+    private val fetch: suspend (url: String, headers: Map<String, String>) -> String,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private class Access(
         val signer: Hmac,
@@ -53,6 +53,9 @@ internal class Musixmatch(
 
     private val mutex = Mutex()
     private var access: Access? = null
+
+    /** When Musixmatch last answered a request for a token. Read and written under [mutex]. */
+    private var renewedAt: Long? = null
 
     suspend fun search(
         title: String,
@@ -94,7 +97,13 @@ internal class Musixmatch(
         val used = access()
         var answer = send(used, method, parameters)
         if (answer.header.status in REFUSED) {
-            mutex.withLock { if (access === used) access = null }
+            mutex.withLock {
+                if (access === used) {
+                    // Asked for again at every refusal, a new token keeps Musixmatch's limit alive.
+                    check(mayRenew()) { "Musixmatch answered ${answer.header.status}" }
+                    access = null
+                }
+            }
             answer = send(access(), method, parameters)
         }
         return when (val status = answer.header.status) {
@@ -114,22 +123,35 @@ internal class Musixmatch(
         signer: Hmac,
         method: String,
         vararg parameters: Pair<String, String>,
-    ): Message {
+    ): Message = read(fetchSigned(signer, method, *parameters))
+
+    private fun read(answer: String): Message = musixmatchJson.decodeFromString<Envelope>(answer).message
+
+    private suspend fun fetchSigned(
+        signer: Hmac,
+        method: String,
+        vararg parameters: Pair<String, String>,
+    ): String {
         val query =
             (listOf("app_id" to APP_ID, "format" to "json") + parameters).joinToString("&") { (name, value) ->
                 "$name=${value.encodeURLParameter(spaceToPlus = true)}"
             }
         val url = "$API/$method?$query"
         val signature = signer.generateHmac(url + today()).encodeURLParameter()
-        val answer = service.fetch("$url&signature=$signature&signature_protocol=sha256", BROWSER)
-        return musixmatchJson.decodeFromString<Envelope>(answer.bodyAsText()).message
+        return fetch("$url&signature=$signature&signature_protocol=sha256", BROWSER)
     }
+
+    private fun mayRenew(): Boolean = renewedAt?.let { now() - it !in 0 until RENEW_EVERY_MS } ?: true
 
     private suspend fun access(): Access =
         mutex.withLock {
             access ?: run {
+                check(mayRenew()) { "Musixmatch gave no token, asked again later" }
                 val signer = Hmac("HmacSHA256", signingKey())
-                val answer = send(signer, "token.get", "guid" to newGuid())
+                val text = fetchSigned(signer, "token.get", "guid" to newGuid())
+                // Only an answer counts: without a connection, or when the song was skipped, the next song may ask.
+                renewedAt = now()
+                val answer = read(text)
                 val token = (answer.body as? JsonObject)?.let { musixmatchJson.decodeFromJsonElement<TokenBody>(it) }?.token
                 check(!token.isNullOrEmpty()) { "Musixmatch gave no token (${answer.header.status})" }
                 Access(signer, token).also { access = it }
@@ -138,11 +160,11 @@ internal class Musixmatch(
 
     private suspend fun signingKey(): String =
         try {
-            val page = service.fetch("$SITE/search", BROWSER_PAGE).bodyAsText()
+            val page = fetch("$SITE/search", BROWSER_PAGE)
             val script = APP_SCRIPT.find(page)?.groupValues?.get(1)?.let { if (it.startsWith("/")) SITE + it else it }
             script
                 ?.takeIf { it.startsWith("https://") }
-                ?.let { signingKeyIn(service.fetch(it, BROWSER_PAGE).bodyAsText()) }
+                ?.let { signingKeyIn(fetch(it, BROWSER_PAGE)) }
                 ?: LAST_KNOWN_KEY
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -221,6 +243,7 @@ internal class Musixmatch(
         /** The key the web page used when this was written, for when the page cannot be read. Not an account's. */
         const val LAST_KNOWN_KEY = "f09016176ba43a1cfd1031fbd6b3d26c"
         val REFUSED = setOf(401, 402)
+        const val RENEW_EVERY_MS = 600_000L
         val BROWSER =
             mapOf(
                 "User-Agent" to

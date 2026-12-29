@@ -8,8 +8,10 @@
 package com.maxrave.fork.canvas
 
 import com.maxrave.domain.data.entities.LyricsEntity
+import com.maxrave.domain.fork.SavedLyrics
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -17,7 +19,9 @@ import kotlinx.coroutines.flow.map
 class Chorus(
     private val repository: LyricsCanvasRepository,
 ) {
-    fun lines(songId: String): Flow<List<TimedLine>> = repository.getSavedLyrics(songId).map { it?.timedLines().orEmpty() }
+    /** Read again whenever lyrics are saved, so it never ends. */
+    fun lines(songId: String): Flow<List<TimedLine>> =
+        SavedLyrics.changes.map { repository.getSavedLyrics(songId).first()?.timedLines().orEmpty() }.distinctUntilChanged()
 
     suspend fun startMs(
         songId: String,

@@ -201,7 +201,7 @@ class OnePlayerMixer(
     private fun make() {
         val out = coming
         out.fill(0f)
-        fx.begin(blockFrames, 2, rate)
+        if (transition.effects) fx.begin(blockFrames, 2, rate) // its first call makes the reverb, on the audio thread
         val noiseOutWas = noiseOut
         val noiseInWas = noiseIn
         var n = 0

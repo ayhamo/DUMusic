@@ -39,6 +39,7 @@ import com.maxrave.common.TITLE
 import com.maxrave.data.db.Converters
 import com.maxrave.data.scrobble.Scrobbler
 import com.maxrave.data.fork.isSkipped // fork
+import com.maxrave.data.fork.withoutTidalOnlyChanges // fork
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -601,7 +602,7 @@ class SharedMediaPlayerHandler(
                 }
             val playbackJob =
                 launch {
-                    format.collectLatest { formatTemp ->
+                    format.withoutTidalOnlyChanges().collectLatest { formatTemp -> // fork
                         if (dataStoreManager.sendBackToGoogle.first() == TRUE) {
                             if (formatTemp != null) {
                                 println("format in viewModel: $formatTemp")

@@ -23,6 +23,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.Serializable
 import org.simpmusic.fork.ownmusic.SourceForm
@@ -214,6 +215,8 @@ internal fun Own.events(): Flow<ServerEvent> =
         sources.all.tells("own-sources"),
         adding.form.tells("own-adding"),
         kept.state.tells("own-kept"),
+        // What the library's count of downloaded songs is made of. The window reads the library itself at the start.
+        merge(kept.all.drop(1), kept.files.drop(1)).tells("own-kept-songs"),
         elsewhere.offer.tells("own-continue"),
     )
 

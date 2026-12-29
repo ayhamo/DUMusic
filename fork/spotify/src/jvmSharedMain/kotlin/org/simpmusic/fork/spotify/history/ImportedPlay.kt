@@ -38,22 +38,27 @@ data class ImportedPlay(
     }
 
     internal companion object {
-        fun of(play: HistoryPlay): ImportedPlay {
-            val name = SongKey.name(play.title)
-            return ImportedPlay(
-                id = id(name, play),
-                songKey = SongKey.of(play.title, play.artist),
-                nameKey = name,
-                endedAtMs = play.endedAtMs,
-                playedMs = play.playedMs,
-                toTheSecond = play.kind == HistoryKind.Extended,
-            )
-        }
+        private const val HEX = "0123456789abcdef"
+
+        /** [name] and [songKey] are what [SongKey] makes of the play's title and artist. */
+        fun of(play: HistoryPlay, name: String, songKey: String) = ImportedPlay(
+            id = id(name, play),
+            songKey = songKey,
+            nameKey = name,
+            endedAtMs = play.endedAtMs,
+            playedMs = play.playedMs,
+            toTheSecond = play.kind == HistoryKind.Extended,
+        )
 
         /** Without the artist and Spotify's address, which can differ between downloads. */
         private fun id(name: String, play: HistoryPlay): String {
             val hash = MessageDigest.getInstance("SHA-256").digest("$name|${play.endedAtMs}|${play.playedMs}".toByteArray())
-            return "spotify-" + hash.take(16).joinToString("") { "%02x".format(it) }
+            val text = StringBuilder(40).append("spotify-")
+            for (i in 0 until 16) {
+                val byte = hash[i].toInt() and 0xff
+                text.append(HEX[byte ushr 4]).append(HEX[byte and 15])
+            }
+            return text.toString()
         }
     }
 }

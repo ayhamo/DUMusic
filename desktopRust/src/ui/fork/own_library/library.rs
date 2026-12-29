@@ -216,7 +216,8 @@ impl OwnLibraryPage {
         self.scroll.reset(1);
     }
 
-    /// Asks for the list from its start, or for what comes next.
+    /// Asks for the list from its start, or for what comes next. The same list with other music in it is read as far as it
+    /// was scrolled to, in the usual parts: a longer one could be cut short by its source.
     fn load(&mut self, anew: bool, cx: &mut Context<Self>) {
         self.loading = None;
         self.problem = None;
@@ -233,9 +234,31 @@ impl OwnLibraryPage {
         let Some(client) = session::client(cx).filter(|_| readable) else {
             return self.clear();
         };
-        let request = api::list(&client, &self.source, self.list, self.order(), part);
+        let wanted = if anew {
+            self.scroll.logical_scroll_top().item_ix + Next::FIRST.limit as usize
+        } else {
+            0
+        };
+        let (source, list, order) = (self.source.clone(), self.list, self.order());
+        let request = api::list(&client, &source, list, order, part);
         self.loading = Some(cx.spawn(async move |page, cx| {
-            let answer = request.await;
+            let mut answer = request.await;
+            while let Ok(read) = &mut answer
+                && read.items.len() + read.genres.len() < wanted
+                && let Some(next) = read.next
+            {
+                match api::list(&client, &source, list, order, next).await {
+                    Ok(part) => {
+                        read.next = part.next;
+                        if part.items.is_empty() && part.genres.is_empty() {
+                            break;
+                        }
+                        read.items.extend(part.items);
+                        read.genres.extend(part.genres);
+                    }
+                    Err(error) => answer = Err(error),
+                }
+            }
             let _ = page.update(cx, |page, cx| {
                 page.loading = None;
                 match answer {

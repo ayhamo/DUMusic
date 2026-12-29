@@ -18,6 +18,7 @@ import fork.automix.plan.ForkV2Cues
 import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import fork.automix.plan.ForkV2Playing
+import fork.automix.plan.ForkV2Sung
 import fork.automix.plan.ForkV2Transition
 import java.io.File
 import java.nio.file.Files
@@ -27,11 +28,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -376,6 +379,93 @@ class SavedTransitionsTest {
             assertFalse(studio.preview(steadyPair) {})
             ForkV2Automix.kickLock = { _, _, _, _ -> throw CancellationException("stopped") }
             assertFailsWith<CancellationException> { studio.look(steadyPair, 30.0) }
+        }
+
+    /** Previews the steady pair with [decoder] in place of the player's, and says what became of it. */
+    private fun withDecode(decoder: suspend (id: String, into: File) -> PcmFile?, block: suspend CoroutineScope.(studio: SavedTransitions, plays: () -> Int) -> Unit) {
+        val analyses = steadySongs.let { mapOf(steadyPair.from to it.first, steadyPair.to to it.second) }
+        var plays = 0
+        val app =
+            object : SavedTransitions.App {
+                override suspend fun analysis(id: String): ForkV2Analysis? = analyses[id]
+
+                override suspend fun decode(id: String, into: File): PcmFile? = decoder(id, into)
+
+                override suspend fun play(file: File, speed: Double, startSec: Double, endSec: Double, at: (Double) -> Unit) {
+                    plays++
+                }
+            }
+        val job = Job()
+        try {
+            runBlocking { block(SavedTransitions(CoroutineScope(coroutineContext + job), MutableStateFlow(0), folder, app)) { plays } }
+        } finally {
+            job.cancel()
+            folder.deleteRecursively()
+        }
+    }
+
+    private fun silence(into: File, seconds: Int = 200): PcmFile {
+        into.outputStream().use { out -> repeat(seconds) { out.write(ByteArray(rate * 4)) } }
+        return PcmFile(into, rate)
+    }
+
+    @Test
+    fun aPreviewDecodesBothSongsAtOnce() {
+        val started = listOf(steadyPair.from, steadyPair.to).associateWith { CompletableDeferred<Unit>() }
+        withDecode({ id, into ->
+            started.getValue(id).complete(Unit)
+            started.values.forEach { it.await() } // one after the other would wait here for ever
+            silence(into)
+        }) { studio, plays ->
+            assertTrue(withTimeout(60_000) { studio.preview(steadyPair) {} })
+            assertEquals(1, plays())
+            assertEquals(emptyList(), folder.list()!!.toList())
+        }
+    }
+
+    @Test
+    fun aPreviewWithoutOneOfItsSongsLeavesNothing() {
+        for (missing in listOf(steadyPair.from, steadyPair.to)) {
+            withDecode({ id, into -> if (id == missing) null else silence(into, 1) }) { studio, plays ->
+                assertFalse(studio.preview(steadyPair) {})
+                assertEquals(0, plays())
+                assertEquals(emptyList(), folder.list()!!.toList())
+            }
+        }
+    }
+
+    @Test
+    fun aPreviewThatIsLeftLeavesNothing() {
+        val ready = CompletableDeferred<Unit>()
+        withDecode({ id, into ->
+            if (id == steadyPair.to) CompletableDeferred<Unit>().await()
+            silence(into, 1).also { ready.complete(Unit) }
+        }) { studio, _ ->
+            val preview = launch { studio.preview(steadyPair) {} }
+            ready.await()
+            delay(100)
+            preview.cancelAndJoin()
+            assertEquals(emptyList(), folder.list()!!.toList())
+        }
+    }
+
+    @Test
+    fun lyricsThatComeLaterSayWhyThereIsNoLoop() =
+        withSteadySongs(droppingSongs(at = 0.0)) { studio ->
+            studio.change(steadyPair, TransitionChange.Preset("blend"))
+            suspend fun noLoop() = assertNotNull(studio.look(steadyPair, 0.0)).overview.noLoop
+            try {
+                assertNull(noLoop())
+                val all = arrayOf(doubleArrayOf(0.0, 200.0))
+                ForkV2Sung.remember(steadyPair.from, all, all)
+                val why = assertNotNull(noLoop())
+                ForkV2Sung.remember(steadyPair.from, all.copyOf(), all.copyOf())
+                assertSame(why, noLoop(), "not searched again for the same words")
+                ForkV2Sung.remember(steadyPair.from, null)
+                assertNull(noLoop())
+            } finally {
+                ForkV2Sung.clear()
+            }
         }
 
     @Test

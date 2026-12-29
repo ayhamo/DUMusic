@@ -74,8 +74,9 @@ tasks.installDist {
     // JitPack publishes PipePipe's root and one of its modules as two empty jars of this name; its code is in
     // other jars. Any other clash still fails the build, so no real jar can go missing.
     filesMatching("**/PipePipeExtractor-*.jar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
-    // fork: -Pfork.windowsOnly leaves out the song analysis' libraries for other systems, 180 MB
-    val others = if (providers.gradleProperty("fork.windowsOnly").isPresent) "|ai/onnxruntime/native/(?!win-x64/).+" else ""
+    // fork: -Pfork.windowsOnly leaves out every library for another system: ONNX Runtime's are 180 MB, those of SQLite,
+    // QuickJS, JNA and Nucleus 16 MB
+    val others = if (providers.gradleProperty("fork.windowsOnly").isPresent) "|ai/onnxruntime/native/(?!win-x64/).+|natives/(?!windows_x64/).+|jni/(?!windows_x64/).+|com/sun/jna/(?!win32-x86-64/)[a-z0-9]+-[^/]+/.+|nucleus/native/(?!win32-x64/).+" else ""
     // One jar, as the package has. Java keeps the directory of each jar in memory for as long as it runs and a
     // decompressor along with it, 9 MB for the 149 of them; from one that is not compressed it needs none.
     doLast {

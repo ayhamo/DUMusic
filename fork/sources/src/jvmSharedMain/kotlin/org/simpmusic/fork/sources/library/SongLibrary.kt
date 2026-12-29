@@ -46,7 +46,14 @@ internal class SongLibrary(private val source: String, songs: List<SourceSong>) 
         songsByGenre.map { (key, value) -> SourceGenre(key, value.first, value.second.size) }.sortedByName { it.name }
     }
 
-    private val searchTexts by lazy { byName.associateWith { it.searchText() } }
+    /** What [search] looks at, both folded: the [name] and the whole [text]. */
+    private class Row<T>(val item: T, val name: String, val text: String)
+
+    private val songRows by lazy { byName.map { Row(it, it.title.folded(), it.searchText()) } }
+    private val albumRows by lazy {
+        albumsByName.map { album -> Row(album, album.name.folded(), "${album.name} ${album.artists.joinToString(" ") { it.name }}".folded()) }
+    }
+    private val artistRows by lazy { artists.map { artist -> artist.name.folded().let { Row(artist, it, it) } } }
 
     fun songs(order: SongOrder): List<SourceSong> = when (order) {
         SongOrder.Newest -> byName.sortedByDescending { it.addedAtMs ?: 0 }
@@ -74,14 +81,11 @@ internal class SongLibrary(private val source: String, songs: List<SourceSong>) 
         val whole = query.folded()
         val words = whole.split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return SearchHits()
-        fun <T> List<T>.matching(name: (T) -> String, text: (T) -> String) =
-            filter { row -> text(row).let { text -> words.all { it in text } } }
-                .sortedBy { row -> if (name(row).folded().startsWith(whole)) 0 else 1 }
-        return SearchHits(
-            songs = byName.matching({ it.title }, { searchTexts.getValue(it) }),
-            albums = albumsByName.matching({ it.name }, { album -> "${album.name} ${album.artists.joinToString(" ") { it.name }}".folded() }),
-            artists = artists.matching({ it.name }, { it.name.folded() }),
-        )
+        fun <T> List<Row<T>>.matching(): List<T> {
+            val (first, rest) = filter { row -> words.all { it in row.text } }.partition { it.name.startsWith(whole) }
+            return (first + rest).map { it.item }
+        }
+        return SearchHits(songRows.matching(), albumRows.matching(), artistRows.matching())
     }
 
     private fun SourceSong.searchText() =

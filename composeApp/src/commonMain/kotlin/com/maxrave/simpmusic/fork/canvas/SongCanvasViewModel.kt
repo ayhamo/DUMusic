@@ -87,6 +87,7 @@ class SongCanvasViewModel(
 
     fun findVideos() {
         val song = playing.song ?: return
+        videosJob?.cancel()
         _videos.value = VideoList.Loading
         videosJob =
             viewModelScope.launch {
