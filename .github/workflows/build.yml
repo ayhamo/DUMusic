@@ -206,7 +206,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # What cargo downloaded and compiled of the libraries. rust-toolchain.toml names the version of Rust.
+      # What cargo downloaded and compiled of the libraries. rust-toolchain.toml names the version of Rust. When
+      # Cargo.lock changed, the last cache is the start, and only what is new is compiled. A new Rust starts clean.
       - id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -214,7 +215,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktopRust/target
-          key: rust-${{ hashFiles('desktopRust/Cargo.lock', 'desktopRust/rust-toolchain.toml') }}
+          key: rust-${{ hashFiles('desktopRust/rust-toolchain.toml') }}-${{ hashFiles('desktopRust/Cargo.lock') }}
+          restore-keys: rust-${{ hashFiles('desktopRust/rust-toolchain.toml') }}-
 
       - name: Test
         run: cargo test --locked --target "$TARGET" --features capture --lib --test design_boundary --test foundation
@@ -267,19 +269,19 @@ jobs:
             if ((Get-FileHash $file).Hash -ne $sha256) { throw "$file is not the file expected" }
           }
           Set-Location $env:RUNNER_TEMP
-          Invoke-WebRequest 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip' -OutFile jre.zip
-          Test-Sum jre.zip 'e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1'
+          Invoke-WebRequest 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip' -OutFile jdk.zip
+          Test-Sum jdk.zip 'bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2'
           gh release download build-files --repo $env:GITHUB_REPOSITORY --pattern libmpv-2.zip
           if ($LASTEXITCODE) { throw 'libmpv did not download' }
-          Expand-Archive jre.zip jre
+          Expand-Archive jdk.zip jdk
           Expand-Archive libmpv-2.zip mpv
           Test-Sum mpv/libmpv-2.dll '5c876d79e070529128331591b48f87846fb30557f19c11280df9c6ee9b6dbafa'
-          Move-Item (Get-ChildItem jre -Directory)[0].FullName runtime
 
       - name: Make the portable app
         shell: powershell
         run: |
           New-Item -ItemType Directory out | Out-Null
+          fork/portable/windows/link-runtime.ps1 -Jdk (Get-ChildItem "$env:RUNNER_TEMP/jdk" -Directory)[0].FullName -Lib "$env:RUNNER_TEMP/lib" -Out "$env:RUNNER_TEMP/runtime"
           fork/portable/windows/make-portable.ps1 -Window "$env:RUNNER_TEMP/window/simpmusic-desktop-rust.exe" -Lib "$env:RUNNER_TEMP/lib" -Jre "$env:RUNNER_TEMP/runtime" -Mpv "$env:RUNNER_TEMP/mpv" -Out out
           Remove-Item out/DUMusic -Recurse
 
