@@ -228,11 +228,9 @@ class ForkV2Curves {
 
         /**
          * The faders (the next song's, the playing one's) of a change without a beat match: equal power, but a change as
-         * radio does it has the next song at full level from its start. Its 257 points are at most 12 ms apart.
+         * radio does it has the next song at full level from its start ([ForkV2Segue.fades]).
          */
-        internal fun fadeGains(m: ForkV2Planner.Plan, D: Double): Array<FloatArray> = arrayOf(
-            if (m.segue) FloatArray(257) { min(1.0, it / 256.0 * D / ForkV2Segue.OPEN_SEC).toFloat() } else ForkV2Mix.ep(true),
-            ForkV2Mix.ep(false),
-        )
+        internal fun fadeGains(m: ForkV2Planner.Plan, D: Double): Array<FloatArray> =
+            if (m.segue) ForkV2Segue.fades(m, D) else arrayOf(ForkV2Mix.ep(true), ForkV2Mix.ep(false))
     }
 }

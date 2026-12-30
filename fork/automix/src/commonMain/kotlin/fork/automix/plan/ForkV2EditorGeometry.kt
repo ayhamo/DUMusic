@@ -92,12 +92,15 @@ object ForkV2EditorGeometry {
      */
     fun windowLimits(m: ForkV2Planner.Plan?, from: ForkV2Analysis?, to: ForkV2Analysis?, earliest: Double): Limits {
         val blend = m != null && m.style == "blend" && m.beatSec > 0 && m.bars > 0
-        val outSpan = if (blend) m!!.bars * 4 * m.beatSec else (m?.durationSec?.takeIf { it > 0 } ?: 0.0)
+        val length = m?.durationSec?.takeIf { it > 0 } ?: 0.0
+        // (a hand-over's length is the mix's seconds, in which a song at its playlist speed plays more or less of itself)
+        val handover = m?.handoff == true
+        val outSpan = if (blend) m!!.bars * 4 * m.beatSec else if (handover) length * m!!.speedOut else length
         val inSpan = if (blend) {
             val g = m!!.glide
             outSpan * (if (g != null && g.q > 0) 1 / g.q else (if (m.rate > 0) m.rate else 1.0) / (if (m.outRate > 0) m.outRate else 1.0))
         } else {
-            outSpan
+            if (handover) length * m!!.speedIn else length
         }
         val dur = from?.durationSec?.takeIf { it > 0 } ?: 0.0
         val lo = max(0.0, if (earliest > 0) earliest else 0.0) + (if (blend && m!!.rampSongSec > 0) m.rampSongSec else 0.0)
@@ -105,7 +108,7 @@ object ForkV2EditorGeometry {
         // ruled 2026-11-26 [all], on Spotify's Lush Life → Lean On), and past A's end with only a bar of it left to A
         // (ruled 2026-12-08 [all]: Spotify's Sorry → One Dance plays its mix-out 6 s of its 19.2 s past Sorry's end)
         // (a hand-over ends inside the song, up to its last 0.1 s: [ForkV2Planner.overlap])
-        val hi = if (m?.handoff == true) dur - ForkV2Segue.END_SEC - outSpan
+        val hi = if (handover) dur - ForkV2Segue.END_SEC - outSpan
         else dur - 0.3 - ForkV2Planner.lastBar(outSpan, if (blend) 4 * m!!.beatSec else m?.barSec ?: 0.0)
         val toDur = to?.durationSec?.takeIf { it > 0 } ?: 0.0
         // B plays on from its mix-in only up to its first cue jump

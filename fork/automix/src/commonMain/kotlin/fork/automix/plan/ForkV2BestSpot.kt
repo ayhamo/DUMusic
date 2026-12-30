@@ -113,11 +113,11 @@ internal object ForkV2BestSpot {
                 val blendEnd = mixOut + span
                 val cut = ForkV2Planner.voiceRisk(cur, blendEnd - 1.5, blendEnd, sung.out)
                 val exit = lengths.of(bars) + 0.6 * sectionChange(cur, mixOut) + 0.4 * sectionChange(cur, blendEnd) -
-                    0.03 * max(0.0, end - blendEnd - 6) - (if (cut.isNaN()) 0.0 else 0.3 * cut)
+                    0.03 * max(0.0, end - blendEnd - 6) - (if (cut.isNaN()) 0.0 else 0.6 * cut)
                 for ((mixIn, natural) in entries) {
                     val clash = bothSing(out, into, mixOut, mixIn, span, inPerOut)
                     if (clash > ForkV2Planner.V2_CLASH_MAX) continue
-                    val entry = natural - 0.03 * max(0.0, mixIn - tg.downbeatSec - 16) - 0.1 * max(0.0, mixIn - 30)
+                    val entry = natural - 0.03 * max(0.0, mixIn - tg.downbeatSec - 16) - 0.1 * max(0.0, mixIn - 30) - 0.06 * max(0.0, into.sungBefore(mixIn) - 1)
                     val score = exit + entry - 5 * clash - 0.2 * max(0.0, noBass(out, into, mixOut, mixIn, span, inPerOut) - 2) -
                         (if (apart) 0.2 * bothFull(out, into, mixOut, mixIn, span, inPerOut) else 0.0)
                     spots += Spot(bars, mixOut, mixIn, clash, score)
@@ -202,6 +202,11 @@ internal object ForkV2BestSpot {
             val usual = ForkV2Planner.usualLevel(a)
             BooleanArray(steps) { i -> ForkV2Planner.ampMean(a, i * STEP_SEC, i * STEP_SEC + STEP_SEC) > FULL * usual }
         }
+
+        private val sungSteps = sung.runningFold(0) { n, sings -> if (sings == true) n + 1 else n }
+
+        /** The seconds it sings before [t]: lost when it comes in there. */
+        fun sungBefore(t: Double): Double = sungSteps[jround(t / STEP_SEC).toInt().coerceIn(0, steps)] * STEP_SEC
 
         /** Null: not known. */
         fun sung(t: Double): Boolean? = sung.getOrNull(floor(t / STEP_SEC).toInt())

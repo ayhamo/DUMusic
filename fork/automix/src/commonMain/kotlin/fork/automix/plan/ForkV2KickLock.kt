@@ -8,6 +8,7 @@ package fork.automix.plan
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
@@ -25,7 +26,8 @@ import kotlin.math.sqrt
  * smoothing, its rise over 10 ms, every 1 ms) are folded into 256 bins of the playing song's beat;
  * the next song's cue moves by the shift (under an eighth of a beat) that lines its profile up,
  * when the two match well (0.5) and much better than as planned (by 0.2). Pure Kotlin; a port of
- * the phone's KickLock.java.
+ * the phone's KickLock.java. Where the beats measured inside the blend say the next song is further off
+ * ([beatShift]), that start is tried too and taken when the kicks fit much better there.
  */
 object ForkV2KickLock {
     internal const val HOP = 0.001
@@ -45,6 +47,9 @@ object ForkV2KickLock {
         var shift = Double.NaN
         var score = Double.NaN
         var gain = Double.NaN
+
+        /** The match without the shift. */
+        internal var asPlanned = Double.NaN
 
         override fun toString(): String =
             if (none != null) "kick lock: " + none + (if (score.isNaN()) "" else " (match $score, gain $gain)")
@@ -188,7 +193,50 @@ object ForkV2KickLock {
     fun kickLock(m: ForkV2Planner.Plan, outSide: Side, inSide: Side): Result? =
         lock(m, { a, b -> kickOnsets(outSide, a, b) }, { a, b -> kickOnsets(inSide, a, b) })
 
+    /**
+     * How far the next song's measured beats lie from the playing one's inside a plain blend ([ForkV2Planner.Plan.beatShift]):
+     * a grid fits a whole song and can be off in the part that is mixed.
+     */
+    internal fun beatShift(m: ForkV2Planner.Plan, cur: ForkV2Analysis?, next: ForkV2Analysis?): Double {
+        if (m.style != "blend" || m.shape != null || !(m.beatSec > 0)) return 0.0
+        val ck = blendClocks(m)
+        val beatIn = m.beatSec * ck.inPerOut
+        val a = phase(cur?.tailBeats?.beats ?: return 0.0, m.mixOutTrackTime, ck.out(ck.D), m.beatSec) ?: return 0.0
+        val b = phase(next?.headBeats?.beats ?: return 0.0, m.mixInTrackTime, ck.`in`(ck.D), beatIn) ?: return 0.0
+        val d = b - a - jround(b - a)
+        return if (abs(d) > LIMIT / BINS.toDouble()) jround(d * beatIn * 1e4) / 1e4 else 0.0
+    }
+
+    /** Where in a beat of [interval], counted from [from], these beats lie up to [to]; null when they are few or don't agree. */
+    private fun phase(beats: DoubleArray, from: Double, to: Double, interval: Double): Double? {
+        val angles = beats.filter { it >= from - 0.1 && it <= to + 0.1 }.map { 2 * PI * (it - from) / interval }
+        val x = angles.sumOf { cos(it) }
+        val y = angles.sumOf { sin(it) }
+        return if (angles.size >= 8 && sqrt(x * x + y * y) >= 0.5 * angles.size) atan2(y, x) / (2 * PI) else null
+    }
+
     private fun lock(
+        m: ForkV2Planner.Plan,
+        outOnsets: (Double, Double) -> ((Double) -> Double)?,
+        inOnsets: (Double, Double) -> ((Double) -> Double)?,
+    ): Result? {
+        val own = match(m, outOnsets, inOnsets) ?: return null
+        if (m.beatShift == 0.0 || own.asPlanned.isNaN() || m.mixInTrackTime + m.beatShift < 0) return own
+        val there = match(m.copy().also { it.mixInTrackTime += m.beatShift }, outOnsets, inOnsets) ?: return own
+        val score = if (there.none == null) there.score else there.asPlanned
+        val gain = jround((score - own.asPlanned) * 1000) / 1000.0
+        // (not measured there: NaN, so its own answer)
+        if (!(score > (if (own.none == null) own.score else own.asPlanned)) || !moves(score, gain)) return own
+        return Result().also {
+            it.shift = m.beatShift + (if (there.none == null) there.shift else 0.0)
+            it.score = score
+            it.gain = gain
+            it.asPlanned = own.asPlanned
+        }
+    }
+
+    /** The shift that lines the two songs' kicks up over the blend. */
+    private fun match(
         m: ForkV2Planner.Plan,
         outOnsets: (Double, Double) -> ((Double) -> Double)?,
         inOnsets: (Double, Double) -> ((Double) -> Double)?,
@@ -251,6 +299,7 @@ object ForkV2KickLock {
         var best = 0
         for (sh in -LIMIT..LIMIT) if (score(L, R, sh, norm) > score(L, R, best, norm)) best = sh
         r.score = jround(score(L, R, best, norm) * 1000) / 1000.0
+        r.asPlanned = jround(score(L, R, 0, norm) * 1000) / 1000.0
         r.gain = jround((score(L, R, best, norm) - score(L, R, 0, norm)) * 1000) / 1000.0
         if (abs(best) >= LIMIT || !moves(r.score, r.gain)) {
             r.none = "the kicks already line up, or match too loosely"

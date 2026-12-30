@@ -104,6 +104,42 @@ class ForkV2KickLockTest {
         assertTrue(abs(r.shift - 0.025) < 0.003, r.toString())
     }
 
+    /** Too far for the kicks alone: they reach an eighth of a beat. */
+    @Test
+    fun `the start the measured beats point to is taken where the kicks fit there`() {
+        val out = kicks(90.0, 130.0, 100.0, 0.5)
+        fun lock(late: Double, hint: Double) = assertNotNull(ForkV2KickLock.kickLock(blend().apply { beatShift = hint }, out, kicks(10.0, 50.0, 20.0 + late, 0.5)))
+        for (late in listOf(0.15, -0.12, 0.2)) {
+            assertNotNull(lock(late, 0.0).none, "$late")
+            val r = lock(late, late + 0.01)
+            assertNull(r.none, "$late: $r")
+            assertEquals(late, r.shift, 0.004, r.toString())
+            assertNotNull(lock(late, if (late > 0) late - 0.25 else late + 0.25).none, "$late: a wrong hint")
+        }
+        assertEquals(0.02, lock(0.02, 0.15).shift, 0.004, "near kicks keep their own fix")
+        assertNotNull(ForkV2KickLock.kickLock(blend().apply { mixInTrackTime = 0.05; beatShift = -0.12 }, out, kicks(0.0, 40.0, -0.07 + 0.5, 0.5))!!.none, "before the song's start")
+    }
+
+    @Test
+    fun `the beats measured inside a blend say how far the next song is off`() {
+        fun side(from: Double) = ForkV2Analysis.BeatSide().also { s -> s.bpm = 120.0; s.beats = DoubleArray(80) { from + it * 0.5 } }
+        fun shift(late: Double, change: ForkV2Planner.Plan.() -> Unit = {}) = ForkV2KickLock.beatShift(
+            blend().apply(change), ForkV2Analysis().also { it.tailBeats = side(90.0) }, ForkV2Analysis().also { it.headBeats = side(10.0 + late) },
+        )
+        for (late in listOf(0.12, -0.1)) assertEquals(late, shift(late), 1e-3)
+        for (near in listOf(0.0, 0.03, -0.05)) assertEquals(0.0, shift(near))
+        assertEquals(0.0, shift(0.12) { shape = "dropin" }, "only a plain blend")
+        assertEquals(0.0, shift(0.12) { durationSec = 3.0 }, "too few beats to be sure")
+        // the planner puts it on its plan, and a copy keeps it
+        val from = ForkV2PlannerTest.song("a", 120.0, 200.0, 0.9)
+        val to = ForkV2PlannerTest.song("b", 120.0, 180.0, 0.9)
+        from.tailBeats = side(160.5)
+        to.headBeats = side(0.62)
+        val p = ForkV2PlannerTest.plan(ForkV2Planner.Settings().apply { version = 3 }, from, to, 60.0)
+        assertEquals("blend", p.style)
+        assertEquals(0.12, p.copy().beatShift, 0.01)
+    }
+
     @Test
     fun `kicks that already line up are left alone`() {
         val p = blend()

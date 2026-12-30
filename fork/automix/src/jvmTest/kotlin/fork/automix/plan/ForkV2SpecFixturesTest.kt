@@ -80,20 +80,20 @@ class ForkV2SpecFixturesTest {
 
     /**
      * versions.md "Tempo too far apart" and "Where the blend sits" (automix_fixtures.mjs, spec):
-     * Stereo Love plays a filter mix, Unethical and Poker Face an echo out.
+     * Stereo Love is beat-matched, Unethical opens the next song quietly under its end, Poker Face plays an echo out.
      */
     @Test
     fun automixV2PlacesTheBlendAndMixesUnmatchedTempos() {
         val pairs = pairFiles(rulebookDir())
         // Stereo Love -> Midnight Sun (11%) is within v2's 12% now: beat-matched (a glide)
-        val want = mapOf("2-" to "blend", "3-" to "echo", "5-" to "echo")
+        val want = mapOf("2-" to "blend", "3-" to "quiet", "5-" to "echo")
         var checked = 0
         for (f in pairs) {
             val n = f.name
             val blend = planPair(ForkV2Json.parse(f.readText()) as Map<String, Any?>, 3)["blend"] as Map<String, Any?>
             want.entries.firstOrNull { n.startsWith(it.key) }?.let { (_, w) ->
-                val got = if (blend["shape"] == "echo") "echo" else blend["style"]
-                assertTrue(got == w, "$n under v3 must play ${if (w == "echo") "an echo out" else "a $w"}, plays $got")
+                val got = if (blend["shape"] == "echo") "echo" else if (blend["segue"] == true && blend["leadSec"] != null) "quiet" else blend["style"]
+                assertTrue(got == w, "$n under v3 must play $w, plays $got")
                 checked++
             }
         }
@@ -101,13 +101,13 @@ class ForkV2SpecFixturesTest {
     }
 
     /**
-     * spotify-mixes.md rule 10: no echo out at a song speed [all]. Unethical's pair is an echo out at x1; with
+     * spotify-mixes.md rule 10: no echo out at a song speed [all]. Poker Face's pair is an echo out at x1; with
      * both songs at x1.02 (the played tempos as far apart as the BPMs) the ladder skips the echo out's rung and goes
      * from the filter mix to the hand-over, the reason ending "(no echo out at a playlist speed)".
      */
     @Test
     fun noEchoOutAtAPlaylistSpeed() {
-        val f = pairFiles(rulebookDir()).first { it.name.startsWith("3-") }
+        val f = pairFiles(rulebookDir()).first { it.name.startsWith("5-") }
         val pair = ForkV2Json.parse(f.readText()) as Map<String, Any?>
         val songs = pair["songs"] as List<Any?>
         val from = ForkV2Analysis.fromJson((songs[0] as Map<String, Any?>)["analysis"] as Map<String, Any?>)
@@ -131,7 +131,7 @@ class ForkV2SpecFixturesTest {
 
     /**
      * versions.md "Where a song is sung" rule 5 and its fixture rules (automix_fixtures.mjs): with
-     * lyrics, Unethical and Poker Face don't fall to the hand-over; with only the playing song's,
+     * lyrics, Unethical and Poker Face don't fall to a plain hand-over (a quiet opening is one that fits); with only the playing song's,
      * Poker Face -> Let Me Love You is an echo out.
      */
     @Test
@@ -145,7 +145,7 @@ class ForkV2SpecFixturesTest {
                 for (how in listOf("lines", "lrc")) {
                     val g = planPair(pair, 3, how, false)
                     val b = g["blend"] as Map<String, Any?>
-                    assertTrue(g["plays"] == "loop" || b["handoff"] != true, "$n with $how lyrics plays a hand-over: ${b["reason"]}")
+                    assertTrue(g["plays"] == "loop" || b["handoff"] != true || b["leadSec"] != null, "$n with $how lyrics plays a hand-over: ${b["reason"]}")
                     checked++
                 }
             }
@@ -316,6 +316,7 @@ class ForkV2SpecFixturesTest {
             m["fallback"] = p.fallback
             m[if (p.handoff) "handoff" else "bridge"] = true
             if (p.segue) m["segue"] = true
+            if (p.leadSec > 0) m["leadSec"] = p.leadSec
             m["reason"] = p.reason
             m["mixOutTrackTime"] = p.mixOutTrackTime
             m["durationSec"] = p.durationSec
@@ -357,6 +358,7 @@ class ForkV2SpecFixturesTest {
         if ("muffle" == p.shape) m["muffleLead"] = p.muffleLead
         m["fallback"] = p.fallback
         m["reason"] = p.reason
+        if (p.beatShift != 0.0) m["beatShift"] = p.beatShift
         if (p.v3) {
             m["subBassContrast"] = p.subBassContrast
             m["swapAt"] = p.swapAt

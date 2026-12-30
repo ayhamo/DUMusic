@@ -85,6 +85,7 @@ internal class Automix(
     private var asked: String? = null // the pair last planned, so a refusal isn't asked for again and again
     private var askedAt = 0
     private var lyricsAt = 0
+    private var edits = 0 // the saved transitions as they were then
     private var missing = false // an analysis was missing then
     private var mix: Mix? = null
     private var next: AutomixVoice? = null
@@ -108,7 +109,9 @@ internal class Automix(
             ForkV2Automix.noMix()
             return drop()
         }
-        val of = of(fromId, item.mediaId)
+        // an edit while the next song is already heard is for the next time: this mix plays on
+        if (!nextHeard(player)) edits = ForkV2OverrideStore.changes.value
+        val of = of(fromId, item.mediaId, edits)
         val key = "$of#${voice.processor.flushes}"
         if (key != asked || outOfDate(fromId, item.mediaId)) {
             drop()
@@ -161,7 +164,13 @@ internal class Automix(
         if (mixing && mix === m) MixWindow.ends()
     }
 
-    private fun of(fromId: String, toId: String) = "$fromId>$toId#${ForkV2OverrideStore.changes.value}#${ForkSongSpeed.key(fromId, toId)}"
+    /** The next song sounds under the playing one, which is still the one shown. */
+    private fun nextHeard(player: ExoPlayer): Boolean {
+        val mixer = mix?.takeIf { it.from === player && it.armed }?.mixer ?: return false
+        return player.currentPosition / 1000.0 >= sec(mixer.heardFrame, mixer)
+    }
+
+    private fun of(fromId: String, toId: String, edits: Int = ForkV2OverrideStore.changes.value) = "$fromId>$toId#$edits#${ForkSongSpeed.key(fromId, toId)}"
 
     /** Makes [transition] from [player]'s song into [item] ready now, to be played after a jump to it. Also while paused. */
     suspend fun prepare(player: ExoPlayer, fromId: String, item: MediaItem, transition: ForkV2Transition): Boolean {

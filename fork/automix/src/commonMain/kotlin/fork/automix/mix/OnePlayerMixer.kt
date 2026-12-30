@@ -67,7 +67,8 @@ class OnePlayerMixer(
     /** The moment to call the incoming song the playing one: where it is first heard, in a loop mix later. */
     val entryFrame = clock(transition.enterAt)
 
-    private val heardFrame = clock(max(mix.t0, mix.`in`.startAt))
+    /** Where the incoming song is first heard. */
+    val heardFrame = clock(transition.heardAt)
 
     private val blendStart = clock(mix.t0)
     private val blendEnd = clock(mix.t0 + mix.D)

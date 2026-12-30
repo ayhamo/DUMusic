@@ -186,11 +186,12 @@ object ForkV2Cues {
     /**
      * What Auto plays in [p] as [ov]'s lanes, each curve drawn with as few points as show it. False, and [ov] as it was, for
      * a loop mix or a plan without curves. Auto's own faders have the loudness trim on them, which a custom mix gets again,
-     * so it is taken off; those of a preset it picked ([ForkV2Planner.Plan.preset]) have none yet.
+     * so it is taken off; those of a quiet opening fit its own length only, which a pick can't hold, so the plain fade's
+     * lanes are for that one; those of a preset it picked ([ForkV2Planner.Plan.preset]) have none yet.
      */
     fun autoLanes(ov: ForkV2MixOverride, p: ForkV2Planner.Plan, gridOut: ForkV2EditorGeometry.EditorGrid?): Boolean {
         val curves = p.curves ?: return false
-        if (p.style == "loop" || !(p.durationSec > 0) || curves.out["gain"].isNullOrEmpty() || curves.`in`["gain"].isNullOrEmpty()) return false
+        if (p.style == "loop" || p.leadSec > 0 || !(p.durationSec > 0) || curves.out["gain"].isNullOrEmpty() || curves.`in`["gain"].isNullOrEmpty()) return false
         val c = ForkV2DrawEditor.ctx(p, gridOut)
         val trim = p.trim.takeIf { p.preset == null }
         val trimIn = 10.0.pow((trim?.inDb ?: 0.0) / 20)

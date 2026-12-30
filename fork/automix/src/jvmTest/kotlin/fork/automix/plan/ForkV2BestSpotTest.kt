@@ -55,6 +55,14 @@ class ForkV2BestSpotTest {
     }
 
     @Test
+    fun `the next song's first lines are not skipped`() {
+        val usual = plan(song(), song())
+        val p = plan(song(), song(sung = { it < 8 }))
+        assertTrue(usual.plain() && usual.mixInTrackTime > 8, "$usual")
+        assertTrue(p.plain() && p.mixInTrackTime < 1, "$p")
+    }
+
+    @Test
     fun `two songs that sing all through get the ladder and never a blend`() {
         val p = plan(song(sung = { true }), song(sung = { true }))
         assertTrue(!p.plain(), "$p")

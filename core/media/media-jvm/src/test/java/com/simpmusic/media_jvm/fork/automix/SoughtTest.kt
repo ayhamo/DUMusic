@@ -70,6 +70,38 @@ class SoughtTest {
         assertTrue("${now - from}", now - from < 2)
     }
 
+    /** The next song opens quietly under the playing one and is heard already: gone after a pause, it would start twice. */
+    @Test
+    fun aPauseWhileBothAreHeardHoldsTheMix() {
+        val from = now
+        var heldAt = Double.NaN
+        var held = 0.0
+        val calls = ArrayList<Boolean>()
+        fun pressed() = now - from in 0.3..0.8
+        fun mix() = if (heldAt.isNaN()) now - held else heldAt
+        fun on(both: Boolean, gone: () -> Boolean = { false }) = runBlocking {
+            withTimeout(20_000) {
+                InStep.playsOnTo(Made { mix() }, from + 1, Made { 100 + mix() }, ::pressed, gone, { both }) {
+                    calls += it
+                    if (it) heldAt = mix() else { held = now - heldAt; heldAt = Double.NaN }
+                }
+            }
+        }
+        assertTrue(on(true))
+        assertEquals(listOf(true, false), calls)
+        assertTrue("${now - from}", now - from > 1.4)
+    }
+
+    @Test
+    fun aPauseBeforeTheNextSongOrASeekInItGivesTheMixUp() {
+        val from = now
+        fun on(both: Boolean, gone: () -> Boolean) = runBlocking {
+            withTimeout(20_000) { InStep.playsOnTo(Made { now }, from + 10, Made { 100 + now }, { now > from + 0.2 }, gone, { both }) {} }
+        }
+        assertFalse(on(false) { false })
+        assertFalse(on(true) { now > from + 0.6 })
+    }
+
     @Test
     fun aMixThatStallsForAMomentGoesOn() {
         val from = now

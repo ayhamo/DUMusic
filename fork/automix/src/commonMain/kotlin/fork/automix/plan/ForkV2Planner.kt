@@ -60,6 +60,7 @@ object ForkV2Planner {
 
         /** What A's song seconds are divided by for the seconds they last (automix.js `planSpeed?.out || 1`). */
         internal val outSpeed: Double get() = if (speeds && speedOut > 0) speedOut else 1.0
+        internal val inSpeed: Double get() = if (speeds && speedIn > 0) speedIn else 1.0
     }
 
     /** Sung spans of each song from synced lyrics ([start, end] seconds), or null: the vocal mask. */
@@ -107,6 +108,9 @@ object ForkV2Planner {
 
         /** A hand-over as radio does it ([ForkV2Segue]): the next song at full level from its start. */
         var segue = false
+
+        /** Of a [segue]: the playing song keeps its full level this long (mix seconds) while the next one opens quietly under it; 0: none. */
+        var leadSec = 0.0
 
         /** The fallback ladder's shape: dropin | muffle | echo, or null. */
         var shape: String? = null
@@ -162,6 +166,13 @@ object ForkV2Planner {
         var speedOut = 1.0
         var speedIn = 1.0
 
+        /**
+         * How far B's measured beats lie from A's inside a plain blend, in B's seconds, where that is more than the kick
+         * lock reaches by itself; 0: near enough, or not sure. Only for [ForkV2KickLock], which plays it where the real
+         * kicks agree.
+         */
+        var beatShift = 0.0
+
         /** Automix v2's kick lock applied to mixInTrackTime, or null. */
         var kick: ForkV2KickLock.Result? = null
 
@@ -212,6 +223,7 @@ object ForkV2Planner {
             p.handoff = handoff
             p.bridge = bridge
             p.segue = segue
+            p.leadSec = leadSec
             p.shape = shape
             p.anchor = anchor
             p.echo = echo
@@ -233,6 +245,7 @@ object ForkV2Planner {
             p.rampBeats = rampBeats
             p.rampSongSec = rampSongSec
             p.beatSec = beatSec
+            p.beatShift = beatShift
             p.bars = bars
             p.swapDb = swapDb
             p.barSec = barSec
@@ -508,6 +521,7 @@ object ForkV2Planner {
             }
         }
         if (ov != null) ForkV2Cues.plan(ov, p, lateNotes)
+        p.beatShift = ForkV2KickLock.beatShift(p, from, to)
         p.curves = ForkV2Curves.blend(p)
         // A length picked is kept whatever the move (editor.md §6, ruled 2026-11-26 [all]); only a song with no tempo
         // can't take it (automix.js plan). Before, a hand-over, a bridge, a crossfade or a drop-in's two bars said
@@ -577,11 +591,11 @@ object ForkV2Planner {
     /**
      * Beat match Off (or Sync/Glide out of range): both songs at their own speed, overlapping over
      * the window and length asked for; with neither asked for, the plain crossfade at the song's end.
-     * [auto]: Automix v2's own plan for the pair, where it can't be beat-matched.
+     * [auto]: Automix v2's own plan for the pair from a second of this song on, where it can't be beat-matched.
      */
     internal fun overlap(
         s: Settings, cur: ForkV2Analysis, next: ForkV2Analysis, fromGrid: Grid?, ov: ForkV2MixOverride?, earliest: Double, reason: String,
-        warnings: MutableList<String>?, auto: (() -> Plan)? = null,
+        warnings: MutableList<String>?, auto: ((Double) -> Plan)? = null,
     ): Plan {
         val base = fallback(cur, next, earliest, reason)
         val outW = if (ov != null) ForkV2MixOverride.resolveWindow(ov.out, null as Grid?) else null
@@ -594,14 +608,29 @@ object ForkV2Planner {
         // keep the fade: a hand-over can't play them
         val onlyMoved = ov != null && bars == 0 && ov.cuesOut.isNullOrEmpty() && ov.cuesIn.isNullOrEmpty() && !((ov.`in`?.delaySec ?: 0.0) > 0)
         if (auto != null && ov != null && onlyMoved && ov.presetOrAuto() == "auto" && ov.beatMatchOf() == "auto") {
-            val own = auto()
+            // (with its place given, its kind doesn't hang on how far A has played)
+            var own = auto(if (outW != null) 0.0 else earliest)
+            // a quiet opening that no longer fits before A's end: what Auto does from here. Half a second over is let
+            // through: the earliest mix-out passes the last place by that much just before the mix starts there
+            if (own.leadSec > 0 && earliest > cur.durationSec + 0.4 - own.durationSec * s.outSpeed) own = auto(earliest)
             if (own.handoff) {
+                val last = max(earliest, cur.durationSec - ForkV2Segue.END_SEC - own.durationSec * s.outSpeed)
                 if (outW != null && outW.sec < earliest - 0.01) {
                     warnings?.add(playedNote(outW.sec))
+                    own.mixOutTrackTime = min(max(own.mixOutTrackTime, earliest), last)
                 } else if (outW != null) {
-                    own.mixOutTrackTime = clampWindow(outW.sec, earliest, max(earliest, cur.durationSec - ForkV2Segue.END_SEC - own.durationSec), "the mix-out", warnings, null)
+                    own.mixOutTrackTime = clampWindow(outW.sec, earliest, last, "the mix-out", warnings, null)
                 }
-                if (inW != null) own.mixInTrackTime = clampWindow(inW.sec, 0.0, inRoom(next, own.durationSec), "the mix-in", warnings, null)
+                if (inW != null) {
+                    val mixIn = clampWindow(inW.sec, 0.0, inRoom(next, own.durationSec * s.inSpeed), "the mix-in", warnings, null)
+                    // its quiet opening skipped, B is loud from its start: the two fade across each other
+                    if (own.leadSec > 0 && mixIn > own.mixInTrackTime + 1) {
+                        own.segue = false
+                        own.leadSec = 0.0
+                        own.reason = reason
+                    }
+                    own.mixInTrackTime = mixIn
+                }
                 return own
             }
         }
@@ -729,8 +758,8 @@ object ForkV2Planner {
         if (fromGrid == null || cur.gridConfidence < MIN_GRID_CONFIDENCE) {
             if (forced && both) {
                 warnings.add("no beat grid at this song's end: plays without beat match")
-                return overlap(s, cur, next, null, pick, earliest, "this song has no beat grid at its end", warnings, if (!v3) null else ({
-                    handoff(cur, next, earliest, "this song has no beat grid at its end", sung)
+                return overlap(s, cur, next, null, pick, earliest, "this song has no beat grid at its end", warnings, if (!v3) null else ({ at ->
+                    handoff(cur, next, at, "this song has no beat grid at its end", sung)
                 }))
             }
             if (v3 && both) return handoff(cur, next, earliest, "this song has no beat grid at its end", sung, pinnedSec(s, cur))
@@ -739,8 +768,8 @@ object ForkV2Planner {
         val toWeak = toGrid == null || next.gridConfidence < MIN_GRID_CONFIDENCE
         if (forced && both && toWeak) {
             warnings.add("the next song has no beat grid: plays without beat match")
-            return overlap(s, cur, next, fromGrid, pick, earliest, "next song has no beat grid", warnings, if (!v3) null else ({
-                unmatchedMix(s, cur, next, fromGrid, null, pos, earliest, "next song has no beat grid", sung)
+            return overlap(s, cur, next, fromGrid, pick, earliest, "next song has no beat grid", warnings, if (!v3) null else ({ at ->
+                unmatchedMix(s, cur, next, fromGrid, null, min(pos, at), at, "next song has no beat grid", sung)
             }))
         }
         // the tempos as they play: each BPM x its song's speed (spotify-mixes.md rule 10)
@@ -773,7 +802,7 @@ object ForkV2Planner {
             if (!forced) return unmatchedMix(s, cur, next, fromGrid, toGrid, pos, earliest, why, sung)
             // the user's preset or window: played as asked without beat match (editor.md §6)
             warnings.add("$why: plays without beat match")
-            return overlap(s, cur, next, fromGrid, pick, earliest, why, warnings, { unmatchedMix(s, cur, next, fromGrid, toGrid, pos, earliest, why, sung) })
+            return overlap(s, cur, next, fromGrid, pick, earliest, why, warnings, { at -> unmatchedMix(s, cur, next, fromGrid, toGrid, min(pos, at), at, why, sung) })
         }
         val contrast = subBassContrast(cur, next)
         val bassClash = v3 && contrast >= V2_SUB_BASS_VETO

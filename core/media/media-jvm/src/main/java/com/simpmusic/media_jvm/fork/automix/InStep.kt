@@ -79,6 +79,21 @@ internal object InStep {
     }
 
     /**
+     * [playsTo], but where the user [paused] while [both] songs were heard the mix is held with the song and goes on with
+     * it: given up, the next song would be gone after the pause. [gone]: the user moved the song or it was closed.
+     */
+    suspend fun playsOnTo(mix: Deck, second: Double, song: Deck, paused: () -> Boolean, gone: () -> Boolean, both: () -> Boolean, hold: (Boolean) -> Unit): Boolean {
+        while (!playsTo(mix, second, song) { paused() || gone() }) {
+            if (!paused() || gone() || !both()) return false
+            hold(true)
+            while (paused() && !gone()) delay(WATCH_MS)
+            if (gone()) return false
+            hold(false)
+        }
+        return true
+    }
+
+    /**
      * Before [song] is heard again after a mix that played it up to second [heard]: moves it there if it stalled and is
      * behind, or some of it would be heard twice. Not past [end], its length, where nothing moves it any more.
      */

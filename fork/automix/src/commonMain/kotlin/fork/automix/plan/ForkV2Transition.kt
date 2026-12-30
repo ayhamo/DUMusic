@@ -86,15 +86,19 @@ class ForkV2Transition internal constructor(
     /** The last song second of the incoming song that the mix itself plays. */
     val incomingLast: Double get() = mix.`in`.trackAt(mix.elementAt)
 
+    /** The mix second the incoming song is first heard at. */
+    val heardAt: Double = max(mix.t0, mix.`in`.startAt)
+
     /**
      * The mix second to call the incoming song the playing one: where it is first heard. A loop mix does it at the ramp's
      * middle, or later so that its player, which plays no loop, reaches the loop's end just as the mix lets go of it.
+     * One that opens quietly under the playing song's end becomes it once that song fades.
      */
     val enterAt: Double =
         mix.loopPlan?.let { lp ->
             val x = ForkV2Planner.loopSchedule(lp, mix.t0)
-            max(mix.t0, min(max(x.handoffAt, x.releaseAt - mix.`in`.loopB), mix.outEnd - LOOP_ENTER_SEC))
-        } ?: max(mix.t0, mix.`in`.startAt)
+            max(mix.t0, min(max(x.handoffAt, x.releaseAt - mix.`in`.loopB), mix.outEnd - ENTER_BEFORE_END_SEC))
+        } ?: max(mix.t0 + max(0.0, min(plan.leadSec, plan.durationSec - ENTER_BEFORE_END_SEC)), heardAt)
 
     /** The incoming song second its own player starts from at [enterAt]: with a cue jump, so that it is in step after it. */
     val incomingCue: Double
@@ -175,8 +179,8 @@ class ForkV2Transition internal constructor(
     override fun toString(): String = mix.note ?: plan.toString()
 
     companion object {
-        /** A loop mix makes the next song the playing one this long before the old one is over. */
-        private const val LOOP_ENTER_SEC = 1.5
+        /** Where the next song becomes the playing one late in a mix, it does this long before the old one is over. */
+        private const val ENTER_BEFORE_END_SEC = 1.5
 
         const val OPEN_HZ = 20000f
         const val OFF_HZ = 20f
