@@ -27,6 +27,8 @@ if (Test-Path "$Jdk\NOTICE") { Copy-Item "$Jdk\NOTICE" $Out } # Temurin has one;
 # leaves the objects of the classes out.
 & "$Out\bin\java.exe" '-XX:+UseG1GC' '-Xshare:dump'
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$Out\bin\server\classes.jsa")) { throw 'Java wrote no class archive' }
+# Java makes it read-only, and then neither an update nor a delete gets rid of it.
+Set-ItemProperty "$Out\bin\server\classes.jsa" IsReadOnly $false
 
 # A library that starts to need another module would only fail in somebody's hands.
 $named = & "$Jdk\bin\jdeps.exe" --multi-release 21 --ignore-missing-deps --print-module-deps "$Lib\desktopServer.jar"
