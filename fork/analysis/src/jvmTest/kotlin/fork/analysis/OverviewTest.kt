@@ -18,6 +18,7 @@ import com.maxrave.domain.fork.TransitionChange
 import com.maxrave.domain.fork.TransitionOverview
 import com.maxrave.domain.fork.TransitionStudio
 import fork.automix.plan.ForkV2Analysis
+import fork.automix.plan.ForkV2MixOverride
 import fork.automix.plan.ForkV2OverrideStore
 import java.io.File
 import java.nio.file.Files
@@ -184,6 +185,18 @@ class OverviewTest {
             val facts = assertNotNull(studio.facts(pair.to))
             assertEquals("8B", facts.camelot)
             assertEquals(122.0, facts.bpm)
+        }
+
+    /** The marker runs at it: counted from the repeated seconds, it ran three times too fast through a loop. */
+    @Test
+    fun aRepeatedPartIsNoSlowSong() =
+        withStudio { studio ->
+            val lanes = mapOf("volume" to "overlap", "eq" to "none", "effect" to "none", "looping" to "loop4")
+            val saved = mapOf("preset" to "custom", "bars" to 8.0, "lanes" to lanes)
+            ForkV2OverrideStore.put(pair.from, pair.to, assertNotNull(ForkV2MixOverride.fromJson(saved)))
+            val picture = assertNotNull(studio.look(pair, 0.0))
+            assertTrue(picture.seconds > 10, "${picture.seconds} s")
+            assertEquals(1.0, picture.overview.from.rate, 0.05)
         }
 
     @Test

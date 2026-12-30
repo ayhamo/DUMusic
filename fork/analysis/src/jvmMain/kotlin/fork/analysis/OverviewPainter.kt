@@ -95,7 +95,10 @@ internal class OverviewPainter(
         // a place saved in seconds alone has no bar until it is moved
         val at = bands.drawn?.let { if (out) it.out else it.`in` }?.takeIf { abs(it.sec - second) < SAME_PLACE_SEC }
         val bar = if (at != null) at.bar else grid?.let { ForkV2EditorGeometry.positionOf(second, it, false, false).bar }
-        val rate = (songSecond(out, length) - songSecond(out, if (out) 0.0 else plan.inDelaySec)) / (length - if (out) 0.0 else plan.inDelaySec)
+        // the speed it plays at, whatever it repeats or skips: a loop's seconds don't add up to it
+        val deck = if (out) mix.out else mix.`in`
+        val starts = if (out) 0.0 else plan.inDelaySec
+        val rate = (deck.unwrappedAt(mix.t0 + length) - deck.unwrappedAt(mix.t0 + starts)) / (length - starts)
         return Side(
             low = low,
             mid = mid,
