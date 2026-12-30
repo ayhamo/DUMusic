@@ -406,7 +406,7 @@ internal object ForkV2SpotifyMix {
             lanes["fx"] = d
         }
         // No bars: a lane still named is drawn over the mix's own length, else that length is lost and the mix plays the
-        // default seconds (spotify-mixes.md rule 4: bearsjourney's 5 s How Deep Is
+        // default seconds (spotify-mixes.md rule 4: a 5 s mix, How Deep Is
         // Your Love > Shake It Off played over 12 s, 2026-12-11)
         if (bars == 0) {
             for (k in listOf("volume", "eq", "effect")) {

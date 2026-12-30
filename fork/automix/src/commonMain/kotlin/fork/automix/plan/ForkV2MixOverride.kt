@@ -622,7 +622,7 @@ class ForkV2MixOverride {
                     c.out["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(1.0, 0.0)))
                     c.`in`["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(1.0, 1.0)))
                 }
-                // Spotify's (editor.md §3, measured 2026-12-11 on DJ club and bearsjourney recordings):
+                // Spotify's (editor.md §3, measured 2026-12-11 on recordings of Spotify mixes):
                 // both songs at full through the window, B from its first moment, A until its last beat and out
                 // over it. Until then B faded in over the first quarter and A out over the last: a third of the window with one
                 // song below full that Spotify plays with both
