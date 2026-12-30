@@ -600,8 +600,8 @@ class ForkV2MixOverride {
             return base
         }
 
-        /** The named lanes' curves (§3): null for an unknown shape. */
-        internal fun namedCurves(lanes: Array<String?>, D: Double, beatSec: Double): ForkV2Curves? {
+        /** The named lanes' curves (§3): null for an unknown shape. [turn]: where Auto's bass changes hands, if not in the middle. */
+        internal fun namedCurves(lanes: Array<String?>, D: Double, beatSec: Double, turn: Double = 0.5): ForkV2Curves? {
             if (!(D > 0)) return null
             val e = CUT_RAMP_SEC / D
             val hb = if (beatSec > 0) 0.5 * beatSec / D else 0.02
@@ -644,8 +644,8 @@ class ForkV2MixOverride {
                 }
                 // (Spotify's names, editor.md §3: its own shapes aren't known, these are this app's)
                 "fadeInFadeOut" -> {
-                    c.out["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(0.5, 1.0), doubleArrayOf(1.0, 0.0)))
-                    c.`in`["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(0.5, 1.0)))
+                    c.out["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(turn, 1.0), doubleArrayOf(1.0, 0.0)))
+                    c.`in`["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(turn, 1.0)))
                 }
                 "fadeInFastOut" -> {
                     c.out["gain"] = at(D, arrayOf(doubleArrayOf(0.0, 1.0), doubleArrayOf(0.75, 1.0), doubleArrayOf(1.0, 0.0)))
@@ -669,7 +669,7 @@ class ForkV2MixOverride {
             val K = BASS_KILL_DB
             val h2 = min(0.5, 2 * hb)
             when (lanes[1].toString()) {
-                "centerBassSwap" -> swap(c, D, 0.5, hb)
+                "centerBassSwap" -> swap(c, D, turn, hb)
                 // (Spotify's: over the window's last beat, B's bass in at its end; measured 2026-12-08, 3 of 3 pairs)
                 "endBassSwap" -> {
                     c.out["bassDb"] = at(D, down(1 - h2, 1.0))
@@ -679,7 +679,7 @@ class ForkV2MixOverride {
                 // band only about half the knob's dB, so A's highs go to -20 and its mids to -15, past the drawn lanes'
                 // -18; B's highs and mids in by the centre, as the swap. Morph 7974086)
                 "threeBandFade" -> {
-                    swap(c, D, 0.5, hb)
+                    swap(c, D, turn, hb)
                     c.out["highDb"] = at(D, arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(0.3, -6.0), doubleArrayOf(0.5, -12.0), doubleArrayOf(0.7, -18.0), doubleArrayOf(1.0, -20.0)))
                     c.out["midDb"] = at(D, arrayOf(doubleArrayOf(0.0, 0.0), doubleArrayOf(0.2, -2.0), doubleArrayOf(0.5, -6.0), doubleArrayOf(0.7, -10.5), doubleArrayOf(1.0, -15.0)))
                     c.`in`["highDb"] = at(D, arrayOf(doubleArrayOf(0.0, C), doubleArrayOf(0.5, 0.0)))
@@ -708,8 +708,8 @@ class ForkV2MixOverride {
                     c.`in`["lowpassHz"] = at(D, arrayOf(doubleArrayOf(0.0, LP_CLOSED), doubleArrayOf(0.5, 20000.0)))
                 }
                 "hpBoth" -> {
-                    c.out["highpassHz"] = at(D, arrayOf(doubleArrayOf(0.5, 20.0), doubleArrayOf(1.0, HP_CLOSED)))
-                    c.`in`["highpassHz"] = at(D, arrayOf(doubleArrayOf(0.0, HP_CLOSED), doubleArrayOf(0.5, 20.0)))
+                    c.out["highpassHz"] = at(D, arrayOf(doubleArrayOf(turn, 20.0), doubleArrayOf(1.0, HP_CLOSED)))
+                    c.`in`["highpassHz"] = at(D, arrayOf(doubleArrayOf(0.0, HP_CLOSED), doubleArrayOf(turn, 20.0)))
                 }
                 // (Spotify's two-deck filters, as lpBoth / hpBoth: A's flat to the window's centre, then closing; B's open by
                 // the centre. Its editor (DJ club pairs 34 and 84) and recordings 2026-12-12: over the whole window, A's bass

@@ -359,6 +359,7 @@ class ForkV2SpecFixturesTest {
         m["fallback"] = p.fallback
         m["reason"] = p.reason
         if (p.beatShift != 0.0) m["beatShift"] = p.beatShift
+        if (p.beatGap != 0.0) m["beatGap"] = p.beatGap
         if (p.v3) {
             m["subBassContrast"] = p.subBassContrast
             m["swapAt"] = p.swapAt

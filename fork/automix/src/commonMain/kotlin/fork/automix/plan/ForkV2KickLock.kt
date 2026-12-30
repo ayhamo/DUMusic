@@ -27,7 +27,8 @@ import kotlin.math.sqrt
  * the next song's cue moves by the shift (under an eighth of a beat) that lines its profile up,
  * when the two match well (0.5) and much better than as planned (by 0.2). Pure Kotlin; a port of
  * the phone's KickLock.java. Where the beats measured inside the blend say the next song is further off
- * ([beatShift]), that start is tried too and taken when the kicks fit much better there.
+ * ([beatShift]), that start is tried too and taken when the kicks fit much better there. Where the kicks can't be
+ * compared at all, beats that are steadily apart ([beatGap]) decide.
  */
 object ForkV2KickLock {
     internal const val HOP = 0.001
@@ -51,8 +52,12 @@ object ForkV2KickLock {
         /** The match without the shift. */
         internal var asPlanned = Double.NaN
 
+        /** Moved by the measured beats alone: the kicks had no say. */
+        var byBeats = false
+
         override fun toString(): String =
-            if (none != null) "kick lock: " + none + (if (score.isNaN()) "" else " (match $score, gain $gain)")
+            if (byBeats) forkV2Format("kick lock: next song's cue %+.1f ms by the measured beats", shift * 1000)
+            else if (none != null) "kick lock: " + none + (if (score.isNaN()) "" else " (match $score, gain $gain)")
             else forkV2Format("kick lock: next song's cue %+.1f ms (match %.3f, gain %.3f)", shift * 1000, score, gain)
     }
 
@@ -215,7 +220,65 @@ object ForkV2KickLock {
         return if (angles.size >= 8 && sqrt(x * x + y * y) >= 0.5 * angles.size) atan2(y, x) / (2 * PI) else null
     }
 
+    /**
+     * The gap between the two songs' measured beats inside a plain blend, in the next song's seconds (positive: it is
+     * late), where every beat says about the same: 40 ms early or 50 ms late, to 120 ms. 0 for any other. The beats are
+     * paired, each with the nearest of the other song; of a song in half time only its own are.
+     */
+    internal fun beatGap(m: ForkV2Planner.Plan, cur: ForkV2Analysis?, next: ForkV2Analysis?): Double {
+        if (m.style != "blend" || m.shape != null || !(m.beatSec > 0)) return 0.0
+        val ck = blendClocks(m)
+        fun heard(beats: DoubleArray, clock: (Double) -> Double) =
+            beats.filter { it >= clock(0.0) - 0.1 && it <= clock(ck.D) + 0.1 }.map { outputSecond(clock, it, ck.D) }
+        val a = heard(cur?.tailBeats?.beats ?: return 0.0, ck.out)
+        val b = heard(next?.headBeats?.beats ?: return 0.0, ck.`in`)
+        if (a.size < MIN_BEATS || b.size < MIN_BEATS) return 0.0
+        fun toNearest(from: List<Double>, to: List<Double>) = from.map { t -> t - to.minBy { abs(t - it) } }
+        val gaps = if (a.size < b.size * 0.75) toNearest(a, b).map { -it } else toNearest(b, a)
+        val gap = middle(gaps)
+        if (middle(gaps.map { abs(it - gap) }) > STEADY_SEC || gap > MOST_GAP_SEC || gap < -MOST_GAP_SEC || (gap < LATE_SEC && gap > -EARLY_SEC)) return 0.0
+        return jround(gap * (ck.`in`(ck.D) - ck.`in`(0.0)) / ck.D * 1e4) / 1e4
+    }
+
+    /** When [clock] is at [second]; it only goes forward. */
+    private fun outputSecond(clock: (Double) -> Double, second: Double, D: Double): Double {
+        var lo = -1.0
+        var hi = D + 1
+        repeat(40) {
+            val t = (lo + hi) / 2
+            if (clock(t) < second) lo = t else hi = t
+        }
+        return (lo + hi) / 2
+    }
+
+    private fun middle(values: List<Double>) = values.sorted()[values.size / 2]
+
+    private const val MIN_BEATS = 8
+    private const val STEADY_SEC = 0.015
+    private const val EARLY_SEC = 0.04
+    private const val LATE_SEC = 0.05
+    private const val MOST_GAP_SEC = 0.12
+
+    /** Below this the kicks as planned say nothing. */
+    private const val NO_MATCH = 0.3
+
     private fun lock(
+        m: ForkV2Planner.Plan,
+        outOnsets: (Double, Double) -> ((Double) -> Double)?,
+        inOnsets: (Double, Double) -> ((Double) -> Double)?,
+    ): Result? {
+        val r = byKicks(m, outOnsets, inOnsets) ?: return null
+        if (r.none == null || m.windowIn || m.beatGap == 0.0 || r.asPlanned >= NO_MATCH || m.mixInTrackTime + m.beatGap < 0) return r
+        return Result().also {
+            it.shift = m.beatGap
+            it.score = r.score
+            it.gain = r.gain
+            it.asPlanned = r.asPlanned
+            it.byBeats = true
+        }
+    }
+
+    private fun byKicks(
         m: ForkV2Planner.Plan,
         outOnsets: (Double, Double) -> ((Double) -> Double)?,
         inOnsets: (Double, Double) -> ((Double) -> Double)?,

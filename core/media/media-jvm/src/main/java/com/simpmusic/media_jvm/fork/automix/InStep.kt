@@ -83,14 +83,16 @@ internal object InStep {
      * it: given up, the next song would be gone after the pause. [gone]: the user moved the song or it was closed.
      */
     suspend fun playsOnTo(mix: Deck, second: Double, song: Deck, paused: () -> Boolean, gone: () -> Boolean, both: () -> Boolean, hold: (Boolean) -> Unit): Boolean {
-        while (!playsTo(mix, second, song) { paused() || gone() }) {
-            if (!paused() || gone() || !both()) return false
+        while (true) {
+            val there = playsTo(mix, second, song) { paused() || gone() }
+            // (paused in the very last moment: not there yet)
+            if (!paused()) return there
+            if (gone() || !both()) return false
             hold(true)
             while (paused() && !gone()) delay(WATCH_MS)
             if (gone()) return false
             hold(false)
         }
-        return true
     }
 
     /**

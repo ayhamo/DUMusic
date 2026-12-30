@@ -356,11 +356,11 @@ class SavedTransitions(scope: CoroutineScope, private val analysed: StateFlow<In
         val planned = edited(pair, positionSec) ?: return null
         val base = (saved?.copy() ?: ForkV2MixOverride()).apply { preset = "custom" }
         val now =
-            if (planned.planned.plan.style != "loop") {
+            if (planned.planned.plan.style != "loop" && !(planned.planned.plan.leadSec > 0)) {
                 base.lanes(pair, saved, if (saved?.preset == "custom") null else planned)
                 planned
             } else {
-                // a loop mix has no curves: the blend that Custom plays in its place is drawn on
+                // a loop mix has no curves, and a quiet opening's length can't be kept: what Custom plays in its place is drawn on
                 if (change !is DrawingChange.Start) return null
                 base.lanes(null)
                 edited(pair, positionSec, base)?.takeIf { it.planned.plan.style != "loop" } ?: return null

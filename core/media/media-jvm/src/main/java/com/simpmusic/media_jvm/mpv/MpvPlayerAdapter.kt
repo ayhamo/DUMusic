@@ -618,6 +618,7 @@ class MpvPlayerAdapter(
         coroutineScope.launch {
             currentPlayer?.let { player ->
                 Logger.d(TAG, "Stop called")
+                automix.cancel() // fork: a mix that is heard would play on into the next song
                 player.stop()
                 transitionToState(InternalState.IDLE)
                 stopPositionUpdates()

@@ -140,6 +140,55 @@ class ForkV2KickLockTest {
         assertEquals(0.12, p.copy().beatShift, 0.01)
     }
 
+    private fun beats(from: Double, wobble: Double = 0.0) = ForkV2Analysis.BeatSide().also { s ->
+        s.bpm = 120.0
+        s.beats = DoubleArray(80) { from + it * 0.5 + (it % 4 - 1.5) * wobble }
+    }
+
+    private fun gap(late: Double, wobble: Double = 0.0, change: ForkV2Planner.Plan.() -> Unit = {}) = ForkV2KickLock.beatGap(
+        blend().apply(change), ForkV2Analysis().also { it.tailBeats = beats(90.0) }, ForkV2Analysis().also { it.headBeats = beats(10.0 + late, wobble) },
+    )
+
+    @Test
+    fun `beats steadily 40 to 120 ms apart are a gap`() {
+        for (late in listOf(-0.041, 0.051, -0.08, 0.119, -0.119)) assertEquals(late, gap(late), 1e-4)
+        for (late in listOf(0.0, -0.039, 0.049, 0.121, -0.121)) assertEquals(0.0, gap(late), "$late")
+        assertEquals(0.0, gap(0.08, wobble = 0.02), "unsteady")
+        assertEquals(0.08, gap(0.08, wobble = 0.005), 0.006)
+        assertEquals(0.0, gap(0.08) { durationSec = 3.0 }, "under 8 beats")
+        assertEquals(0.0, gap(0.08) { shape = "muffle" }, "only a plain blend")
+        assertEquals(0.08, gap(0.08) { durationSec = 16.0 / 1.05; outRate = 1.05; rate = 1.05 }, 1e-3, "both songs at another speed")
+        // a next song played 5% faster: its beats are 0.525 of its own seconds apart
+        val faster = ForkV2Analysis.BeatSide().also { b -> b.beats = DoubleArray(80) { 20.08 + (it - 20) * 0.525 } }
+        val p = blend().apply { rate = 1.05 }
+        assertEquals(0.08, ForkV2KickLock.beatGap(p, ForkV2Analysis().also { it.tailBeats = beats(90.0) }, ForkV2Analysis().also { it.headBeats = faster }), 1e-3, "in the next song's seconds")
+    }
+
+    /** One song in half time: every beat of the slow one has a partner, half of the fast one's have none. */
+    @Test
+    fun `half time beats are paired from the slow song`() {
+        fun slow(from: Double) = ForkV2Analysis.BeatSide().also { s -> s.beats = DoubleArray(40) { from + it } }
+        val fastNext = ForkV2KickLock.beatGap(blend(), ForkV2Analysis().also { it.tailBeats = slow(90.0) }, ForkV2Analysis().also { it.headBeats = beats(10.07) })
+        val slowNext = ForkV2KickLock.beatGap(blend(), ForkV2Analysis().also { it.tailBeats = beats(90.0) }, ForkV2Analysis().also { it.headBeats = slow(10.07) })
+        assertEquals(0.07, fastNext, 1e-3)
+        assertEquals(0.07, slowNext, 1e-3)
+    }
+
+    @Test
+    fun `where the kicks say nothing the measured beats move the next song`() {
+        val out = kicks(90.0, 130.0, 100.0, 0.5)
+        val silent = ForkV2KickLock.Side(FloatArray(120_000), 3000.0, 10.0)
+        fun lock(next: ForkV2KickLock.Side, change: ForkV2Planner.Plan.() -> Unit = {}) = assertNotNull(ForkV2KickLock.kickLock(blend().apply { beatGap = 0.08 }.apply(change), out, next))
+        val r = lock(silent)
+        assertTrue(r.none == null && r.byBeats, r.toString())
+        assertEquals(0.08, r.shift)
+        assertNotNull(lock(silent) { beatGap = 0.0 }.none)
+        assertNotNull(lock(silent) { windowIn = true }.none, "placed in the editor")
+        assertNotNull(lock(silent) { mixInTrackTime = 0.05; beatGap = -0.08 }.none, "before the song's start")
+        assertNotNull(lock(kicks(10.0, 50.0, 20.0, 0.5)).none, "the kicks line up already")
+        assertFalse(lock(kicks(10.0, 50.0, 20.03, 0.5)).byBeats, "the kicks have an answer")
+    }
+
     @Test
     fun `kicks that already line up are left alone`() {
         val p = blend()

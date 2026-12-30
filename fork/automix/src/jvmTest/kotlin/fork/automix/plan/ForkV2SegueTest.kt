@@ -249,6 +249,13 @@ class ForkV2SegueTest {
         )
         assertTrue(placed(180.0).leadSec > 0)
         assertEquals(0.0, placed(196.0).leadSec)
+        // so does any other hand-over: planned as if nothing had been placed
+        val late = ForkV2Planner.plan(
+            ForkV2Planner.Settings().apply { version = 3 }, "a", "b", from, song(80.0), SECONDS, 193.0, 198.0, null,
+            ForkV2MixOverride().apply { out = ForkV2MixOverride.Position(null, 0, 0, 185.0) },
+        )
+        val now = ForkV2Planner.plan(ForkV2Planner.Settings().apply { version = 3 }, "a", "b", from, song(80.0), SECONDS, 193.0, 198.0, null)
+        assertEquals(now.style to now.durationSec, late.style to late.durationSec, late.reason)
         // nor does a next song shorter than the change get one
         assertEquals(0.0, plan(from, opens(8.0).also { it.durationSec = 9.0 }).leadSec)
     }

@@ -173,6 +173,9 @@ object ForkV2Planner {
          */
         var beatShift = 0.0
 
+        /** How far B's beats lie from A's where they are steadily 40 to 120 ms apart, as [beatShift]; the kick lock's last resort. */
+        var beatGap = 0.0
+
         /** Automix v2's kick lock applied to mixInTrackTime, or null. */
         var kick: ForkV2KickLock.Result? = null
 
@@ -246,6 +249,7 @@ object ForkV2Planner {
             p.rampSongSec = rampSongSec
             p.beatSec = beatSec
             p.beatShift = beatShift
+            p.beatGap = beatGap
             p.bars = bars
             p.swapDb = swapDb
             p.barSec = barSec
@@ -521,7 +525,6 @@ object ForkV2Planner {
             }
         }
         if (ov != null) ForkV2Cues.plan(ov, p, lateNotes)
-        p.beatShift = ForkV2KickLock.beatShift(p, from, to)
         p.curves = ForkV2Curves.blend(p)
         // A length picked is kept whatever the move (editor.md §6, ruled 2026-11-26 [all]); only a song with no tempo
         // can't take it (automix.js plan). Before, a hand-over, a bridge, a crossfade or a drop-in's two bars said
@@ -573,6 +576,9 @@ object ForkV2Planner {
             spans.`in` = ForkV2Sung.forPlanner(sung?.`in`, to!!)
             ForkV2Tools.autoTools(p, cur, to, spans)?.let { ForkV2Tools.applyTools(p, it) }
         }
+        // (after the tools: a build-up brings B in elsewhere)
+        p.beatShift = ForkV2KickLock.beatShift(p, from, to)
+        p.beatGap = ForkV2KickLock.beatGap(p, from, to)
         // each song's speed (spotify-mixes.md rule 10): A plays at its own from before the mix (a blend's outRate is
         // it), B at its own, through the mix and after it
         // (no echo out reaches here: at a song speed the ladder skips its rung, [unmatchedMix]; spotify-mixes.md rule 10)
@@ -610,9 +616,9 @@ object ForkV2Planner {
         if (auto != null && ov != null && onlyMoved && ov.presetOrAuto() == "auto" && ov.beatMatchOf() == "auto") {
             // (with its place given, its kind doesn't hang on how far A has played)
             var own = auto(if (outW != null) 0.0 else earliest)
-            // a quiet opening that no longer fits before A's end: what Auto does from here. Half a second over is let
+            // a hand-over that no longer fits before A's end: what Auto does from here. Half a second over is let
             // through: the earliest mix-out passes the last place by that much just before the mix starts there
-            if (own.leadSec > 0 && earliest > cur.durationSec + 0.4 - own.durationSec * s.outSpeed) own = auto(earliest)
+            if (own.handoff && outW != null && earliest > cur.durationSec + 0.4 - own.durationSec * s.outSpeed) own = auto(earliest)
             if (own.handoff) {
                 val last = max(earliest, cur.durationSec - ForkV2Segue.END_SEC - own.durationSec * s.outSpeed)
                 if (outW != null && outW.sec < earliest - 0.01) {
@@ -1011,6 +1017,10 @@ object ForkV2Planner {
             }
         }
 
+        // (a muffle has its own rule for its swap, above; a next song that comes in late is silent where its bass is read)
+        val late = (pick?.`in`?.delaySec ?: 0.0) > 0
+        val turn = if (swap != null && shape == null && !late) bassWaits(swap, cur, next, mixOut, outSpan, mixIn, inPerOut, effBars, sung.out) else swap
+
         val p = Plan()
         p.style = "blend"
         p.reason = shapeWhy
@@ -1024,8 +1034,8 @@ object ForkV2Planner {
         p.glide = if (glide != null) Glide(glideQ, effBars * 4, fromGrid.beatSec) else null
         if (v3) {
             p.subBassContrast = contrast
-            p.swapAt = swap?.at ?: Double.NaN
-            p.swapMoved = swap?.moved
+            p.swapAt = turn?.at ?: Double.NaN
+            p.swapMoved = turn?.moved
             p.harmonic = harmonic
             p.trim = loudnessTrim(cur, mixOut, outSpan, next, mixIn, outSpan * inPerOut)
         }
@@ -1977,6 +1987,11 @@ object ForkV2Planner {
         return if (n > 0) sum / n else Double.NaN
     }
 
+    /** [Swap.moved] where the swap waits for the next song's bass: the mix keeps its style, and its lanes turn there too. */
+    internal const val FOR_THE_BASS = "for the bass"
+    private const val BASS_HEARD = 0.3
+    private const val BASS_SAVES_SEC = 1.0
+
     internal class Swap {
         var at = 0.0
         var moved: String? = null
@@ -2008,6 +2023,42 @@ object ForkV2Planner {
         s.at = moves[0]
         s.moved = "off a sung line, " + (if (by > 0) "+" else "") + by + " bar" + (if (abs(by) == 1L) "" else "s")
         return s
+    }
+
+    /**
+     * [swap] on the bar where the bass is away the shortest: in the middle the next song often has none yet. Only
+     * for a second less without bass, and never on a bar the playing song sings on.
+     */
+    internal fun bassWaits(
+        swap: Swap, cur: ForkV2Analysis, next: ForkV2Analysis, mixOut: Double, outSpan: Double, mixIn: Double, inPerOut: Double, bars: Int, spans: Array<DoubleArray>?,
+    ): Swap {
+        if (cur.bassCurve == null || next.bassCurve == null) return swap
+        fun away(f: Double): Double {
+            var run = 0.0
+            var most = 0.0
+            var t = 0.0
+            while (t < outSpan + 8) {
+                val m = if (t < f * outSpan) bassMean(cur, mixOut + t, mixOut + t + 0.1) else (mixIn + t * inPerOut).let { bassMean(next, it, it + 0.1) }
+                run = if (m >= BASS_HEARD) 0.0 else run + 0.1
+                most = max(most, run)
+                t += 0.1
+            }
+            return most
+        }
+        val before = away(swap.at)
+        var best = swap.at
+        var least = before
+        for (k in 1 until bars) {
+            val f = k / bars.toDouble()
+            if (f < 0.25 || f > 0.75) continue
+            if (voiceRisk(cur, mixOut + f * outSpan - 0.5, mixOut + f * outSpan + 0.5, spans) >= SWAP_SINGING) continue
+            val x = away(f)
+            if (x < least - 1e-6 && before - x >= BASS_SAVES_SEC) {
+                best = f
+                least = x
+            }
+        }
+        return if (best == swap.at) swap else Swap().also { it.at = best; it.moved = FOR_THE_BASS }
     }
 
     internal fun clamp(x: Double, lo: Double, hi: Double): Double = min(hi, max(lo, x))

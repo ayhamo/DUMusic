@@ -93,6 +93,20 @@ class SoughtTest {
     }
 
     @Test
+    fun aPauseInTheLastMomentHoldsItToo() {
+        val from = now
+        val calls = ArrayList<Boolean>()
+        val there = runBlocking {
+            withTimeout(20_000) {
+                InStep.playsOnTo(Made { now }, from + 0.5, Made { 100 + now }, { now - from in 0.5..1.0 }, { false }, { true }) { calls += it }
+            }
+        }
+        assertTrue(there)
+        assertEquals(listOf(true, false), calls)
+        assertTrue("${now - from}", now - from > 1.0)
+    }
+
+    @Test
     fun aPauseBeforeTheNextSongOrASeekInItGivesTheMixUp() {
         val from = now
         fun on(both: Boolean, gone: () -> Boolean) = runBlocking {

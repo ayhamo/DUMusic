@@ -155,7 +155,7 @@ object ForkV2Tools {
         val h = p.harmonic
         val keys = h != null && h.confidence >= ForkV2Planner.TRUSTED_KEY && (h.score >= TOOL_KEYS || (ForkV2Planner.keySteps(cur, next) ?: 6) <= 1)
         val clash = if (p.clash.isNaN()) 0.0 else p.clash
-        val midSwap = p.swapMoved == null
+        val midSwap = p.swapMoved == null || p.swapMoved == ForkV2Planner.FOR_THE_BASS
         fun x2(v: Double) = forkV2Format("%.2f", v)
 
         // rule 3: the lane moves that fit, in their order
@@ -379,7 +379,7 @@ object ForkV2Tools {
             val lanes = (if (t.lane.first == "bassStart") BASS_START else ForkV2MixOverride.lanesOf(t.lane.first) ?: return).copyOf()
             if (t.fx != null) lanes[3] = t.fx.first
             if (t.looping != null) lanes[4] = t.looping.first
-            val pc = ForkV2MixOverride.namedCurves(lanes, D, p.beatSec) ?: return
+            val pc = ForkV2MixOverride.namedCurves(lanes, D, p.beatSec, if (p.swapMoved == ForkV2Planner.FOR_THE_BASS) p.swapAt else 0.5) ?: return
             // the preset's gain, shelves and filters; the planner's tempo stays (editor.md §9)
             p.curves?.let { cur ->
                 cur.out["rate"]?.let { pc.out["rate"] = it }

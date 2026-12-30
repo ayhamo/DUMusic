@@ -292,7 +292,7 @@ class ForkV2Mix {
         /** A plan's shape over [n] points: Automix v2's ladder shapes (drop-in, muffle) or djShape at its bass swap. */
         internal fun djShape(m: ForkV2Planner.Plan, D: Double, n: Int): Array<FloatArray> {
             if ("blend" == m.style && ("dropin" == m.shape || "muffle" == m.shape || "echo" == m.shape)) return ladderShape(m, D, n)
-            return djShape(m.style, m.clash, D, m.bpm, m.swapAt, n, if (m.inDelaySec > 0 && D > 0) m.inDelaySec else 0.0)
+            return djShape(m.style, m.clash, D, m.bpm, m.swapAt, n, if (m.inDelaySec > 0 && D > 0) m.inDelaySec else 0.0, if (m.swapMoved == ForkV2Planner.FOR_THE_BASS) 0.75 else 0.5)
         }
 
         internal fun djShape(m: ForkV2Planner.Plan, D: Double): Array<FloatArray> =
@@ -359,8 +359,8 @@ class ForkV2Mix {
             return arrayOf(gIn, gOut, inHp, outHp, outLp)
         }
 
-        /** djShape with the bass swap at [swapAtIn] (0..1; else on the bar nearest the middle). */
-        internal fun djShape(style: String, clashIn: Double, D: Double, bpm: Double, swapAtIn: Double, n: Int, lateSec: Double = 0.0): Array<FloatArray> {
+        /** djShape with the bass swap at [swapAtIn] (0..1; else on the bar nearest the middle). A falls from there, at the latest from [holdTo]. */
+        internal fun djShape(style: String, clashIn: Double, D: Double, bpm: Double, swapAtIn: Double, n: Int, lateSec: Double = 0.0, holdTo: Double = 0.5): Array<FloatArray> {
             val clash = clamp(clashIn, 0.0, 1.0)
             // The equal-power trim is worked out from B's heard rise (mix-file.md rule 2, "A while B is held"):
             // with a late entry ([lateSec], the plan's inDelaySec) B is silent until then and reaches its curve in
@@ -383,7 +383,7 @@ class ForkV2Mix {
             val openBy = onBar(if (filter) 0.6 + 0.18 * clash else 0.45 + 0.25 * clash)
             val from = onBar(0.3 - 0.18 * clash)
             val floor = glide(2200.0, 1100.0, clash)
-            val fallFrom = max(0.0, min(min(swapAt, 0.5), if (grid != 0.0) 1 - 4 / grid else 0.5))
+            val fallFrom = max(0.0, min(min(swapAt, holdTo), if (grid != 0.0) 1 - 4 / grid else 0.5))
             for (i in 0 until n) {
                 val p = i / (n - 1).toDouble()
                 val hp = h(p)
