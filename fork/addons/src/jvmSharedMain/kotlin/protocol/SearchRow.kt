@@ -45,7 +45,11 @@ internal data class SearchRow(
                 artist = o["artist"].text(),
                 album = o["album"].text().ifBlank { null },
                 durationSec = o["duration"].number()?.takeIf { it > 0 },
-                explicit = o["explicit"].flag(),
+                explicit = o["explicit"].flag() ?: o["isExplicit"].flag() ?: when (o["contentRating"].text().trim().lowercase()) {
+                    "explicit" -> true
+                    "clean" -> false
+                    else -> null
+                },
                 isrc = Isrc.of(o["isrc"].text()),
                 atmos = listOf("atmos", "isAtmos", "isAtmosOnly").any { o[it].flag() == true } || Atmos.isNamedIn(modes),
                 formatText = "$format $quality",

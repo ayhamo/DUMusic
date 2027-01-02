@@ -43,4 +43,6 @@ class AddonOutcome(
     val reports: List<AddonReport>,
     /** A request limit was in the way: worth another try in a minute. */
     val limited: Boolean,
+    /** An addon couldn't be reached or had trouble of its own: worth another try in a minute too. */
+    val down: Boolean,
 )

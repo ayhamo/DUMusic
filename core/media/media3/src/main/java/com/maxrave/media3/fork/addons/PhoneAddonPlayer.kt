@@ -194,6 +194,7 @@ internal class PhoneAddonPlayer(private val deck: PhoneDeck, private val media: 
                 artist = meta.artist.orEmpty(),
                 durationSec = durationMs.takeIf { it > 0 }?.let { it / 1000.0 },
                 album = meta.albumTitle,
+                explicit = media.isExplicit(item.mediaId),
                 isVideo = item.isVideo(),
             )
         val usable = !system.isOwnFile(item.mediaId) && !deck.isOffLimits(item) && !media.isDownloaded(item.mediaId)

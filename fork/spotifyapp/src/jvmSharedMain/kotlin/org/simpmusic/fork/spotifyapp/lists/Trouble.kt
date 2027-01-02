@@ -26,6 +26,7 @@ internal fun trouble(error: Throwable): Throwable = when (error) {
     is SpotifyException.NotSignedIn, is SpotifyException.AccessTaken -> SpotifyTrouble(Kind.SignedOut)
     is SpotifyException.RateLimited -> SpotifyTrouble(Kind.TooManyRequests)
     is SpotifyException.Unavailable -> SpotifyTrouble(Kind.Offline)
+    is SpotifyException.CutShort -> SpotifyTrouble(Kind.CutShort)
     is SpotifyException, is ResponseException -> SpotifyTrouble(Kind.Other)
     is IOException -> SpotifyTrouble(Kind.Offline)
     else -> SpotifyTrouble(Kind.Other)

@@ -99,9 +99,16 @@ internal class SongSaver(
     private suspend fun run(song: SongToSave): SavingSong {
         val addons = book.active.value.filter { it.downloads }.map { it.addon }
         val options = AddonOptions(slackSec = SLACK_SEC, atmos = book.atmos.value, forDownload = true, minRank = Quality.LOSSLESS)
-        val wanted = Song(song.videoId, song.title, song.artists.joinToString(", "), song.durationSec, song.album).withIsrc()
+        val wanted = Song(song.videoId, song.title, song.artists.joinToString(", "), song.durationSec, song.album, song.explicit).withIsrc()
         val found = finder()?.find(addons, wanted, options)
-        val ready = found?.ready ?: return SavingSong.Failed(song.videoId, if (found?.limited == true) SaveFailure.LIMIT_REACHED else SaveFailure.NO_LOSSLESS_COPY)
+        val ready = found?.ready ?: return SavingSong.Failed(
+            song.videoId,
+            when {
+                found?.limited == true -> SaveFailure.LIMIT_REACHED
+                found?.down == true -> SaveFailure.NETWORK
+                else -> SaveFailure.NO_LOSSLESS_COPY
+            },
+        )
 
         cleaned.join()
         val raw = File(work, "raw")

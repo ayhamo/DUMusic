@@ -76,8 +76,8 @@ actual val spotifyAppModule: Module = module {
     single { SongMatcher(get(), get()) }
     single<SpotifyLists> { PlayableLists(get(), get(), get(), get(), get<HistoryKeeper>()::choose) }
     single<MusicLinks> {
-        PublicLinks(PublicPages(PublicWeb()::ask), get(), MusicPageSearch(get())) { id ->
-            if (get<SpotifyOptions>().signedIn.first()) get<SpotifyLibrary>().songs(id) else null
+        PublicLinks(PublicPages(PublicWeb()::ask), get(), MusicPageSearch(get())) { id, onCut ->
+            if (get<SpotifyOptions>().signedIn.first()) get<SpotifyLibrary>().songs(id) { onCut() } else null
         }
     }
 

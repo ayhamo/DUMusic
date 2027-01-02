@@ -24,6 +24,13 @@ class ForkLoudnessTest {
     }
 
     @Test
+    fun `a file's own gain is meant for a quieter target than YouTube's`() {
+        assertEquals(-6f, ForkLoudness.gainDb(ForkLoudness.ofReplayGain(-17.0)))
+        assertEquals(0f, ForkLoudness.gainDb(ForkLoudness.ofReplayGain(-11.0)))
+        assertEquals(0f, ForkLoudness.gainDb(ForkLoudness.ofReplayGain(3.0)))
+    }
+
+    @Test
     fun `the cut has a limit`() {
         assertEquals(-ForkLoudness.MAX_CUT_DB, ForkLoudness.gainDb(40f))
     }

@@ -7,6 +7,7 @@
  */
 package com.simpmusic.media_jvm.fork.addons
 
+import com.maxrave.domain.fork.addons.MarkedExplicit
 import com.maxrave.domain.repository.StreamRepository
 import com.simpmusic.media_jvm.download.getDownloadPath
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +19,7 @@ import org.simpmusic.fork.addonplay.play.ReadyCopy
 import java.io.File
 
 /** Chooses between a copy and YouTube's audio whenever the app opens a song. */
-class PcCopies(internal val system: AddonSystem, private val streams: StreamRepository) {
+class PcCopies(internal val system: AddonSystem, private val streams: StreamRepository, private val marked: MarkedExplicit? = null) {
     internal val relay by lazy { CopyRelay(system.http, system::renew) }
 
     /** The copy that is ready for [videoId], or null when the usual source is right. */
@@ -32,6 +33,8 @@ class PcCopies(internal val system: AddonSystem, private val streams: StreamRepo
 
     internal suspend fun isDownloaded(videoId: String): Boolean =
         withContext(Dispatchers.IO) { File(getDownloadPath()).list()?.any { videoId in it } == true }
+
+    internal suspend fun isExplicit(videoId: String): Boolean? = withContext(Dispatchers.IO) { marked?.of(videoId) }
 
     internal suspend fun youtubeKbps(videoId: String): Int? =
         withContext(Dispatchers.IO) { streams.getNewFormat(videoId).firstOrNull()?.bitrate?.let { it / 1000 }?.takeIf { it > 0 } }

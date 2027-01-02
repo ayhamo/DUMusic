@@ -14,6 +14,7 @@ import com.maxrave.common.Config.DOWNLOAD_CACHE
 import com.maxrave.domain.fork.addons.AddonDownloads
 import com.maxrave.domain.fork.addons.AddonPlayback
 import com.maxrave.domain.fork.addons.AddonSettings
+import com.maxrave.domain.fork.addons.MarkedExplicit
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -26,6 +27,7 @@ internal val phoneAddonsModule =
         single<AddonSystem> { phoneAddons(androidContext()) }
         single<AddonSettings> { get<AddonSystem>().settings }
         single<AddonPlayback> { get<AddonSystem>().playback }
+        single<MarkedExplicit> { MarkedExplicit(get()) { get() } }
         single<AddonDownloads> { get<AddonSystem>().downloads }
-        single<PhoneCopies> { PhoneCopies(get(), get<SimpleCache>(named(DOWNLOAD_CACHE)), get()) }
+        single<PhoneCopies> { PhoneCopies(get(), get<SimpleCache>(named(DOWNLOAD_CACHE)), get(), get()) }
     }

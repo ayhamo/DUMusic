@@ -9,7 +9,12 @@ package org.simpmusic.fork.addons
 
 import com.sun.net.httpserver.HttpServer
 import java.net.InetAddress
+import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -125,6 +130,62 @@ class NetTest {
     }
 
     @Test
+    fun aLostConnectionOrAServersTroubleIsAskedAgainTwiceButNeverAStream() {
+        fun waits(part: String = "search", retry: Boolean = true, answer: (Int) -> FakeNet.Answer): List<Long> {
+            val net = FakeNet()
+            val waits = mutableListOf<Long>()
+            net.on("addon.example") { answer(net.asked.size) }
+            var clock = 0L
+            val json = JsonGet(SafeGet(net), { clock }) { waits += it; clock += it }
+            runBlocking { runCatching { json.get(Addon("1", far), "$far/$part", retry) } }
+            assertEquals(waits.size + 1, net.asked.size)
+            return waits
+        }
+        val lost: (Int) -> FakeNet.Answer = { throw IOException("lost") }
+        assertEquals(listOf(500L, 1000L), waits(answer = lost))
+        assertEquals(listOf(500L, 1000L), waits { FakeNet.Answer(522) })
+        assertEquals(listOf(500L), waits { if (it == 1) FakeNet.Answer(503) else FakeNet.Answer(body = "{}".toByteArray()) })
+        assertEquals(listOf(3000L, 3000L), waits { FakeNet.Answer(503, headers = mapOf("Retry-After" to "3")) })
+        assertEquals(emptyList(), waits { FakeNet.Answer(503, headers = mapOf("Retry-After" to "60")) })
+        // A busy addon's tries are its own.
+        assertEquals(listOf(500L, 500L), waits { if (it == 1) FakeNet.Answer(503) else if (it == 2) FakeNet.Answer(429) else FakeNet.Answer(body = "{}".toByteArray()) })
+        assertEquals(emptyList(), waits { FakeNet.Answer(501) })
+        assertEquals(emptyList(), waits { FakeNet.Answer(404) })
+        assertEquals(emptyList(), waits { throw SocketTimeoutException() })
+        assertEquals(emptyList(), waits("stream", retry = false, answer = lost))
+        assertEquals(emptyList(), waits("stream", retry = false) { FakeNet.Answer(503) })
+    }
+
+    @Test
+    fun aCountedRequestIsNeverSentTwiceByTheClientItself() {
+        /** Answers the first request and hangs up on every later one, without a word. */
+        fun asked(once: Boolean): Int = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+            val asked = AtomicInteger()
+            thread(isDaemon = true) {
+                runCatching {
+                    while (true) server.accept().use { socket ->
+                        val lines = socket.getInputStream().bufferedReader()
+                        while (true) {
+                            if (generateSequence { lines.readLine() }.takeWhile { it.isNotEmpty() }.count() == 0) break
+                            if (asked.incrementAndGet() > 1) break
+                            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}".toByteArray())
+                        }
+                    }
+                }
+            }
+            val wire = OkHttpWire(OkHttpClient(), once)
+            val url = "http://127.0.0.1:${server.localPort}/"
+            runBlocking {
+                assertEquals(200, wire.get(url, emptyMap(), 100).status)
+                assertFailsWith<IOException> { wire.get(url, emptyMap(), 100) }
+            }
+            asked.get()
+        }
+        assertTrue(asked(once = false) > 2)
+        assertEquals(2, asked(once = true))
+    }
+
+    @Test
     fun aWaitThatGrewWhileItWasSleptOutIsWaitedOutToo() {
         val net = FakeNet()
         var clock = 0L
@@ -136,7 +197,7 @@ class NetTest {
             waits += it
             clock += it
             // as the sleep ends, another request is told to wait longer
-            if (waits.size == 1) runCatching { json.get(Addon("1", far), "$far/stream", retryBusy = false) }
+            if (waits.size == 1) runCatching { json.get(Addon("1", far), "$far/stream", retry = false) }
         }
         runBlocking { json.get(Addon("1", far), "$far/search") }
         assertEquals(listOf(1000L, 3000L), waits)

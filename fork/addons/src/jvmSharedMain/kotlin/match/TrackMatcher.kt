@@ -15,6 +15,7 @@ import kotlin.math.roundToLong
 
 /** Whether an addon's row is the same recording as a song (rulebook §7), and how surely. */
 internal object TrackMatcher {
+    private val MARK = Regex("""\p{M}""")
     private const val BASE = 100
     /** A match the length vouched for, not the credit: any row with a shared artist beats it. */
     private const val CREDITS_DISAGREE = -30
@@ -31,12 +32,16 @@ internal object TrackMatcher {
 
     private val BRACKETED = Regex("""[(\[]([^()\[\]]*)[)\]]""")
 
-    /** The rows that are [song], surest first; ties keep the addon's order. */
+    /** The rows that are [song], surest first. Between equals other guests go last, then a censored one; then the addon's order. */
     fun ranked(rows: List<SearchRow>, song: Song): List<SearchRow> {
         val scored = rows.mapNotNull { row -> score(row, song)?.let { row to it } }
         // With the right artist in the answer there is no reason to keep someone else's.
         val credited = scored.filter { (row, _) -> ArtistCredit.score(song.artist, row.artist) != null }
-        return credited.ifEmpty { scored }.sortedByDescending { it.second }.map { it.first }
+        val wantsClean = ExplicitMark.saysClean(song.title, album = null)
+        val order = compareByDescending<Pair<SearchRow, Int>> { it.second }
+            .thenBy { (row, _) -> Guests.differ(song, row) }
+            .thenBy { (row, _) -> ExplicitMark.saysClean(row.title, row.album) != wantsClean }
+        return credited.ifEmpty { scored }.sortedWith(order).map { it.first }
     }
 
     /** The row's points, or null when it is another recording. */
@@ -47,9 +52,10 @@ internal object TrackMatcher {
         if (!sameTitle(wanted, got, mashup)) return null
 
         // A take named on the album counts when it is the one asked for, or when it says there is no voice.
-        val albumMarks = row.album?.takeIf { it.isNotBlank() }?.let { TitleParser.parse(it).versions }.orEmpty()
-        val takes = got.versions + (albumMarks intersect MatchWords.NOVOCAL_TAKES) + (albumMarks intersect wanted.versions)
-        if (wanted.versions != takes) return null
+        val albumTakes = MatchWords.takes(row.album?.takeIf { it.isNotBlank() }?.let { TitleParser.parse(it).versions }.orEmpty())
+        val wantedTakes = MatchWords.takes(wanted.versions)
+        val takes = MatchWords.takes(got.versions) + (albumTakes intersect MatchWords.NOVOCAL_TAKES) + (albumTakes intersect wantedTakes)
+        if (wantedTakes != takes) return null
 
         val drift = drift(song, row)
         val credit = ArtistCredit.score(song.artist, row.artist)
@@ -59,15 +65,15 @@ internal object TrackMatcher {
         val artist = credit
             ?: CREDITS_DISAGREE.takeIf { !song.isVideo && !mashup && drift != null && drift <= CREDIT_OVERRIDE_SEC }
             ?: return null
-        val explicit = when {
-            song.explicit == null || row.explicit == null -> 0
-            song.explicit != row.explicit -> return null
-            else -> EXPLICIT_EXACT
-        }
+        // A preference only: what is marked is often wrong, or missing.
+        val explicit = if (song.explicit != null && song.explicit == ExplicitMark.of(row)) EXPLICIT_EXACT else 0
         val album = albumKey(song.album).let { if (it != null && it == albumKey(row.album)) ALBUM_EXACT else 0 }
         val context = if (wanted.context.any { it in got.context }) CONTEXT_SHARED else 0
         return BASE + artist + length + album + explicit + context
     }
+
+    /** Marks sit on a letter and are none themselves. */
+    private fun lettersIn(core: String) = core.replace(MARK, "").let { it.codePointCount(0, it.length) }
 
     private fun sameTitle(wanted: TitleParts, got: TitleParts, mashup: Boolean): Boolean {
         val a = wanted.core
@@ -75,7 +81,7 @@ internal object TrackMatcher {
         return when {
             a.isBlank() || b.isBlank() -> false
             a == b || Romaji.of(a) == Romaji.of(b) || isTranslation(wanted, got) -> true
-            mashup || a.length <= 3 || b.length <= 3 -> false
+            mashup || lettersIn(a) <= 3 || lettersIn(b) <= 3 -> false
             else -> a.contains(b) || b.contains(a)
         }
     }

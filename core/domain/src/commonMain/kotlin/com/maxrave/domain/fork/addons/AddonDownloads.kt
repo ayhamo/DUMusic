@@ -34,6 +34,8 @@ data class SongToSave(
     val coverUrl: String?,
     val lyrics: List<Line>?,
     val folder: String,
+    /** True where YouTube Music shows its E, null where it doesn't. */
+    val explicit: Boolean? = null,
 )
 
 sealed interface SavingSong {

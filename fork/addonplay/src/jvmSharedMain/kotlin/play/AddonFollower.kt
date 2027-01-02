@@ -266,14 +266,15 @@ internal class AddonFollower(
                 val options = options(book.atmos.value, track.youtubeKbps()).copy(minRank = minRank)
                 val song = track.song.withIsrc()
                 val found = finder.find(asked, song, options) { work.coming = it }
+                val passing = found.limited || found.down
                 work.tryAt = when {
                     found.ready != null -> 0 // the look for something better may follow at once
-                    found.limited -> now() + LIMITED_MS
+                    passing -> now() + PASSING_MS
                     else -> now() + MISS_MS
                 }
-                // A request limit was in its way, so that look is still to come.
-                if (found.limited && minRank > Quality.LOSSY) work.lookedHigher = false
-                work.missedWithoutIsrc = found.ready == null && !found.limited && song.isrc == null
+                // Only for now something was in its way, so that look is still to come.
+                if (passing && minRank > Quality.LOSSY) work.lookedHigher = false
+                work.missedWithoutIsrc = found.ready == null && !passing && song.isrc == null
                 if (found.ready != null) {
                     work.ready = found.ready
                     then()
@@ -327,7 +328,9 @@ internal class AddonFollower(
         /** With less left than this a copy would hardly be heard. */
         const val WORTH_SEC = 25.0
         const val OPEN_AHEAD_SEC = 25.0
-        const val LIMITED_MS = 60_000L
+
+        /** A request limit or a lost connection. */
+        const val PASSING_MS = 60_000L
         const val RETRY_MS = 30_000L
         const val MISS_MS = 10 * 60_000L
     }

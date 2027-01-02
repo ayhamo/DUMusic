@@ -158,10 +158,10 @@ Our switches live in `core/domain/.../fork/ForkPrefs.kt`, stored through `DataSt
 
 | File | Change |
 |---|---|
-| `core/media/media-jvm/.../mpv/MpvPlayer.kt`, `MpvPlayerAdapter.kt` | Normalize volume: each handle carries its song's level (`media-jvm/.../fork/SongLoudness.kt`). Surround and Dolby passthrough (`SurroundOutput.kt`): mpv's own options, a hook that reads the codec before the output opens, no fades or filters on a passed-through song |
+| `core/media/media-jvm/.../mpv/MpvPlayer.kt`, `MpvPlayerAdapter.kt` | Normalize volume: each handle carries its song's level (`media-jvm/.../fork/SongLoudness.kt`); an own song's comes from its ReplayGain (`OwnLoudness`, given by `DesktopPlayerModule.kt`). Surround and Dolby passthrough (`SurroundOutput.kt`): mpv's own options, a hook that reads the codec before the output opens, no fades or filters on a passed-through song |
 | `core/media/media-jvm/.../mpv/MpvLibrary.kt` | mpv's hook calls |
 | `core/data/.../JvmMediaPlayerHandlerImpl.kt` | A comment on the old, commented-out normalizer |
-| `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down |
+| `core/data/.../MediaServiceHandlerImpl.kt` | Normalize volume only turns songs down, and covers own songs by their ReplayGain (`fork/own/OwnLevel.kt`) |
 | `core/media/media-jvm/.../mpv/MpvPlayerAdapter.kt`, `core/media/media3/.../exoplayer/CrossfadeExoPlayerAdapter.kt` | Crossfade on Next and Previous: `skipTo` starts SimpMusic's own crossfade, a plain one when it is set to Auto (`core/domain/.../fork/SkipFade.kt`); on the PC only when the next song is loaded. On the phone a song that fails while it fades in is reported once it is the current one (`reportFailedIncoming`), and a cancelled blend leaves a player alone that is in use by then |
 | `composeApp/.../ui/screen/home/SettingScreen.kt` | Its rows Normalize volume, Surround and Dolby passthrough (PC) and Crossfade on manual skip (not on iOS, which has no such player) are in `fork/ForkSettings.kt` |
 | `composeApp/.../composeResources/values/strings.xml` | Our strings at the end |
@@ -302,6 +302,7 @@ In the server (`desktopServer/src/main/kotlin/.../server`):
 |---|---|
 | `Main.kt` | Builds our parts, sends their events, keeps its data in the app's own folder |
 | `bridge/PlayerBridge.kt`, `Menus.kt`, `route/player/SongRoutes.kt`, `route/page/LocalPlaylistRoutes.kt` | Own songs, station titles, a crossfade shown only until our mix's window ends (`shownState`), undo for queue changes; a queue change that fails answers with an error and no longer ends the server; adding or removing several songs says for how many it worked and that YouTube missed some, as in the Compose app |
+| `bridge/Accounts.kt`, `bridge/BrowserSignIn.kt`, `Main.kt`; core: `AccountRepository(Impl).kt`, `BrowserLoginRepository(Impl).kt`, `ChromiumCookieReader.kt`, `SafeStorageKey.kt`, `AccountMenuResponse.kt`, `YouTube.kt`, `Ytmusic.kt` | SimpMusic 3.0.0's own fix, taken early: a sign-in from a browser is renewed (app 3db1c1ab0 and 62958fc94, core 17d89abd9 and 15d64d51c). Theirs replaces it at the merge. Ours keeps the browser profile in the settings (`bridge/fork/BrowserProfiles.kt`), because their database change would clash |
 | `bridge/SettingsTable.kt`, `SettingsPages.kt`, `SettingsJobs.kt`, `UiPreferences.kt`, `route/settings/SettingsRoutes.kt` | Our settings, every lyrics service's own key, what the restore says |
 | `bridge/Duties.kt`, `route/page/HomeRoutes.kt` | No releases, messages or banners of SimpMusic |
 | `platform/VideoFrames.kt`, `route/player/VideoRoutes.kt` | Moving covers and music video loops with their framing |

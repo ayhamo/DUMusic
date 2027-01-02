@@ -410,7 +410,7 @@ private fun Application.serverRoutes(
         // queue
         queueRoutes(queueTools, analytics)
         // addons
-        addonsRoutes(this@serverRoutes, koin.get(), koin.get(), koin.get())
+        addonsRoutes(this@serverRoutes, koin.get(), koin.get(), koin.get(), koin.get())
         // lyrics
         forkLyricsRoutes(dataStore, koin.get(), handler.player.activeOutput)
         // links

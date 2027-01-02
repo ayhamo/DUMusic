@@ -113,6 +113,7 @@ internal class PcAddonPlayer(private val deck: PcDeck, private val copies: PcCop
                 artist = meta.artist.orEmpty(),
                 durationSec = durationMs.takeIf { it > 0 }?.let { it / 1000.0 },
                 album = meta.albumTitle,
+                explicit = copies.isExplicit(item.mediaId),
                 isVideo = item.isVideo(),
             )
         val usable = !system.isOwnFile(item.mediaId) && !deck.isOffLimits(item) && !copies.isDownloaded(item.mediaId)

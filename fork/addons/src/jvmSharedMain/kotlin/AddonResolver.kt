@@ -42,16 +42,23 @@ import org.simpmusic.fork.addons.resolve.SetAside
  * The module's front door: finds a song's best copy among the user's addons. Keep one for the whole
  * app; it holds the request counts and the answers given so far. Safe to call from any thread.
  */
-class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, store: LimitStore, private val decoders: Decoders, now: () -> Long) {
+class AddonResolver internal constructor(
+    wire: Wire,
+    scope: CoroutineScope,
+    store: LimitStore,
+    private val decoders: Decoders,
+    onceWire: Wire = wire,
+    now: () -> Long,
+) {
     /**
      * @param client a plain client: one with the app's own sign-ins would send them to addons.
      * @param scope outlives any one song, on a background dispatcher.
      * @param store keeps the request counts when the app closes.
      */
     constructor(client: OkHttpClient, scope: CoroutineScope, store: LimitStore = LimitStore.None, decoders: Decoders = Decoders.STEREO_ONLY) :
-        this(OkHttpWire(client), scope, store, decoders, System::currentTimeMillis)
+        this(OkHttpWire(client), scope, store, decoders, OkHttpWire(client, once = true), System::currentTimeMillis)
 
-    private val http = SafeGet(wire)
+    private val http = SafeGet(wire, onceWire)
     private val json = JsonGet(http, now)
     private val client = AddonClient(json, StreamLimiter(store, now), scope, now)
     private val health = AddonHealth(now)
@@ -69,12 +76,16 @@ class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, stor
      * addons' stream requests, and [open] then starts from the kept answers.
      */
     suspend fun find(addons: List<Addon>, song: Song, options: AddonOptions = AddonOptions()): List<AddonReport> = coroutineScope {
-        lanes(addons, song, options).map { lane ->
-            async {
-                lane.find()
-                lane.report()
-            }
-        }.awaitAll()
+        val before = http.replies
+        val lanes = lanes(addons, song, options)
+        lanes.map { async { it.find() } }.awaitAll()
+        blame(lanes, before)
+        lanes.map { it.report() }
+    }
+
+    /** An addon that can't be reached is at fault only when something else could be: without a network none is. */
+    private fun blame(lanes: List<Lane>, before: Int) {
+        if (http.replies != before) lanes.forEach { it.blame() }
     }
 
     /**
@@ -84,11 +95,13 @@ class AddonResolver internal constructor(wire: Wire, scope: CoroutineScope, stor
      * @param addons the user's active ones, best first.
      */
     suspend fun open(addons: List<Addon>, song: Song, options: AddonOptions = AddonOptions()): AddonOutcome {
-        if (refused.enough(song.id)) return AddonOutcome(null, emptyList(), limited = false)
+        if (refused.enough(song.id)) return AddonOutcome(null, emptyList(), limited = false, down = false)
+        val before = http.replies
         val lanes = lanes(addons, song, options)
         val atmos = if (atmosWanted(options) && !options.atmosWaits) Race.first(lanes.map { lane -> suspend { lane.open(atmos = true) } }) else null
         val copy = atmos ?: Race.first(lanes.map { lane -> suspend { lane.open(atmos = false) } })
-        return AddonOutcome(copy, lanes.map { it.report() }, limited = copy == null && lanes.any { it.limited })
+        blame(lanes, before)
+        return AddonOutcome(copy, lanes.map { it.report() }, limited = copy == null && lanes.any { it.limited }, down = lanes.any { it.down })
     }
 
     /** A copy failed after it was given (it didn't decode, it isn't the same sound). [open] then gives the next one. */

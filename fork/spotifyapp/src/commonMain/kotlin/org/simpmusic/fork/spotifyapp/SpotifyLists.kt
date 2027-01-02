@@ -54,7 +54,7 @@ interface SpotifyLists {
 
 /** What went wrong, as far as the user can do something about it. */
 class SpotifyTrouble(val kind: Kind) : Exception(kind.name) {
-    enum class Kind { SignedOut, TooManyRequests, Offline, Other }
+    enum class Kind { SignedOut, TooManyRequests, Offline, CutShort, Other }
 }
 
 /** What to tell the user of a failure. */

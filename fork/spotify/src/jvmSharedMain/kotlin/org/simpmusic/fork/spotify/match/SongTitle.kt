@@ -12,7 +12,11 @@ package org.simpmusic.fork.spotify.match
  * The word lists and patterns follow Prism's ImportKeys and TrackMatcher (GPL-3.0), changed for DUMusic, 2026.
  */
 internal class SongTitle(title: String) {
-    private val text = unified(title).replace(Guests, "")
+    private val whole = unified(title)
+    private val text = whole.replace(Guests, "")
+
+    /** Who "(feat. …)" names. */
+    val guests: Set<String> = Guests.findAll(whole).flatMapTo(HashSet()) { ArtistNames.each(it.groupValues[1]) }
     private val notes: List<String> =
         Brackets.findAll(text).map { plainText(it.value) }.toList() + Ending.findAll(text.replace(Brackets, "")).map { plainText(it.value) }
 
@@ -43,7 +47,7 @@ internal class SongTitle(title: String) {
         /** A result that is one of these when the wanted song isn't is a copy by someone else. */
         val KnockOffs = setOf("karaoke", "cover", "instrumental", "sped up", "slowed", "tribute", "8d")
 
-        private val Guests = Regex("\\s*\\((?:feat|ft|featuring|with)\\b\\.?[^)]*\\)")
+        private val Guests = Regex("\\s*\\((?:feat|ft|featuring|with)\\b\\.?([^)]*)\\)")
         private val Brackets = Regex("\\s*\\([^)]*\\)")
         private val Ending = Regex("\\s+[-–—]\\s+.*$")
         private val Year = Regex("\\b(?:19|20)\\d\\d\\b")

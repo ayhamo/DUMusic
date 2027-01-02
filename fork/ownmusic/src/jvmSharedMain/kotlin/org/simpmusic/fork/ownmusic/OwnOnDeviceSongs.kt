@@ -32,7 +32,7 @@ internal class OwnOnDeviceSongs(
 
     override suspend fun find(id: String): SongEntity? {
         val key = SourceKey.parse(id) ?: return null
-        if (music.has(key)) return music.all.value.firstNotNullOfOrNull { list -> list.songs.find { it.key == key } }?.here()
+        if (music.has(key)) return music.about(key)?.here()
         val source = sourceOf(key)?.takeIf { it.info.kind == SourceKind.Device } ?: return null
         return try {
             source.song(key).here()

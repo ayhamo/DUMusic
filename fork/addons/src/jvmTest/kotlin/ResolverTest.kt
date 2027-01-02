@@ -26,6 +26,7 @@ import org.simpmusic.fork.addons.protocol.SearchRow
 import org.simpmusic.fork.addons.resolve.AddonOptions
 import org.simpmusic.fork.addons.resolve.AddonOutcome
 import org.simpmusic.fork.addons.resolve.Race
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -198,6 +199,62 @@ class ResolverTest {
         assertNull(resolver.setAside(one))
         clock += 60_000
         assertNotNull(open(one).copy)
+    }
+
+    @Test
+    fun withoutANetworkNoAddonIsAtFault() {
+        addon("one", row("a"))
+        addon("two", row("a"))
+        listOf("one.example", "two.example").forEach { host -> net.on(host) { throw IOException("offline") } }
+        repeat(4) { assertTrue(open(one, two).down) }
+        assertNull(resolver.setAside(one) ?: resolver.setAside(two))
+    }
+
+    @Test
+    fun aConnectionLostAfterTheManifestsWereReadBlamesNobody() {
+        addon("one", row("a"))
+        addon("two", row("a"))
+        open(one, two)
+        listOf("one.example", "two.example").forEach { host -> net.on(host) { throw IOException("offline") } }
+        repeat(4) {
+            resolver.forget(song)
+            assertTrue(open(one, two).down)
+        }
+        assertNull(resolver.setAside(one) ?: resolver.setAside(two))
+    }
+
+    @Test
+    fun aStreamThatCouldNotConnectIsNoFault() {
+        addon("one", row("a"))
+        net.on("one.example/SECRETKEY/stream/") { throw IOException("lost") }
+        repeat(4) {
+            resolver.forget(song)
+            assertTrue(open(one).down)
+        }
+        assertNull(resolver.setAside(one))
+    }
+
+    @Test
+    fun anAddonOutOfReachWhileAnotherAnswersIsAtFault() {
+        addon("two")
+        net.on("one.example") { throw IOException("gone") }
+        repeat(3) {
+            assertTrue(open(one, two).down)
+            resolver.forget(song)
+        }
+        assertNotNull(resolver.setAside(one))
+        assertNull(resolver.setAside(two))
+    }
+
+    @Test
+    fun aServersTroubleIsPassingInASearchButNotInAStream() {
+        addon("one", row("a"))
+        net.on("one.example/SECRETKEY/stream/") { FakeNet.Answer(503) }
+        assertFalse(open(one).down)
+        assertEquals(1, net.count("/stream/"))
+        resolver.forget(song)
+        net.on("one.example/SECRETKEY/search") { FakeNet.Answer(503) }
+        assertTrue(open(one).down)
     }
 
     @Test

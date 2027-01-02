@@ -14,6 +14,7 @@ import com.maxrave.domain.fork.addons.AddonLimits
 import com.maxrave.domain.fork.addons.AddonPlayback
 import com.maxrave.domain.fork.addons.AddonRow
 import com.maxrave.domain.fork.addons.AddonSettings
+import com.maxrave.domain.fork.addons.MarkedExplicit
 import com.maxrave.domain.fork.addons.SavingSong
 import com.maxrave.domain.fork.addons.SongToSave
 import com.maxrave.simpmusic.server.bridge.fork.downloadsFolder
@@ -137,6 +138,7 @@ internal fun Route.addonsRoutes(
     settings: AddonSettings,
     playback: AddonPlayback,
     downloads: AddonDownloads,
+    marked: MarkedExplicit,
 ) = route("/fork/addons") {
     get { call.respondJson(settings.addons.value.map { it.toDto(settings) }) }
     post("/add") {
@@ -174,6 +176,7 @@ internal fun Route.addonsRoutes(
                 coverUrl = song.coverUrl,
                 lyrics = song.lyrics?.lines,
                 folder = downloadsFolder(),
+                explicit = marked.of(song.videoId),
             ),
         )
     }

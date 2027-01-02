@@ -15,6 +15,7 @@ pub enum Trouble {
     SignedOut,
     TooManyRequests,
     Offline,
+    CutShort,
     Other,
 }
 

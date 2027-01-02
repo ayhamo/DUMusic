@@ -59,6 +59,7 @@ pub(super) fn trouble_text(trouble: Trouble) -> &'static str {
         Trouble::SignedOut => t!(spotify_trouble_signed_out),
         Trouble::TooManyRequests => t!(spotify_trouble_too_many),
         Trouble::Offline => t!(spotify_trouble_offline),
+        Trouble::CutShort => t!(spotify_trouble_cut),
         Trouble::Other => t!(spotify_trouble_other),
     }
 }

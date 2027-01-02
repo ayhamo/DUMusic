@@ -10,6 +10,7 @@ package com.simpmusic.media_jvm.fork.addons
 import com.maxrave.domain.fork.addons.AddonDownloads
 import com.maxrave.domain.fork.addons.AddonPlayback
 import com.maxrave.domain.fork.addons.AddonSettings
+import com.maxrave.domain.fork.addons.MarkedExplicit
 import org.koin.dsl.module
 import org.simpmusic.fork.addonplay.AddonSystem
 import org.simpmusic.fork.addonplay.pcAddons
@@ -20,6 +21,7 @@ internal val pcAddonsModule =
         single<AddonSystem> { pcAddons(File(System.getProperty("user.home"), ".simpmusic")) }
         single<AddonSettings> { get<AddonSystem>().settings }
         single<AddonPlayback> { get<AddonSystem>().playback }
+        single<MarkedExplicit> { MarkedExplicit(get()) { get() } }
         single<AddonDownloads> { get<AddonSystem>().downloads }
-        single<PcCopies> { PcCopies(get(), get()) }
+        single<PcCopies> { PcCopies(get(), get(), get()) }
     }

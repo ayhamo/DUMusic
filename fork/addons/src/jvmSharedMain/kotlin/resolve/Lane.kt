@@ -55,6 +55,26 @@ internal class Lane(
     var limited = false
         private set
 
+    /**
+     * It gave no answer for now. A server error to a `/stream` request isn't meant: asking that again soon costs
+     * the user's limits.
+     */
+    @Volatile
+    var down = false
+        private set
+
+    /** Why no connection came about. Whether that is the addon's fault shows when the others are done: [blame]. */
+    @Volatile
+    private var unreached: String? = null
+
+    /** A `/stream` request failed, not a search. */
+    private var streamFailed = false
+
+    /** For when something else could be reached: then the network isn't what is missing. */
+    fun blame() {
+        unreached?.let { tools.health.fault(addon.id, it) }
+    }
+
     fun report() = synchronized(notes) { AddonReport(addon.id, name, matches, notes.toList()) }
 
     /** Search only: no request that costs anything. */
@@ -98,7 +118,7 @@ internal class Lane(
             tools.client.stream(addon, manifest, song, row, options.tier, atmosWanted)
         } catch (e: AddonFailure) {
             // A miss is this row's alone; anything else is the addon's, and its other rows would fare the same.
-            if (e.kind != AddonFailure.Kind.MISS) throw e
+            if (e.kind != AddonFailure.Kind.MISS) throw e.also { streamFailed = true }
             return nothing(e.message.orEmpty())
         }
         val stated = offer.format
@@ -156,6 +176,9 @@ internal class Lane(
 
     /** An addon's trouble ends its own lane, never the race. */
     private suspend fun <T : Any> guarded(work: suspend () -> T?): T? = try {
+        down = false
+        unreached = null
+        streamFailed = false
         work()
     } catch (e: CancellationException) {
         throw e
@@ -163,7 +186,14 @@ internal class Lane(
         when (e.kind) {
             AddonFailure.Kind.LIMIT -> limited = true
             AddonFailure.Kind.MISS -> Unit
-            AddonFailure.Kind.DOWN, AddonFailure.Kind.ERROR -> if (e.message != AddonFailure.OWN_APP) tools.health.fault(addon.id, e.message.orEmpty())
+            AddonFailure.Kind.DOWN, AddonFailure.Kind.ERROR -> {
+                if (e.kind == AddonFailure.Kind.DOWN && (e.unreached || !streamFailed)) down = true
+                when {
+                    // A `/stream` that could not connect says nothing of the addon, whose search has just answered.
+                    e.unreached -> if (!streamFailed) unreached = e.message
+                    e.message != AddonFailure.OWN_APP -> tools.health.fault(addon.id, e.message.orEmpty())
+                }
+            }
         }
         nothing(e.message.orEmpty())
     } catch (e: Exception) {

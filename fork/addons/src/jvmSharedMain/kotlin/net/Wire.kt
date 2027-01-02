@@ -10,6 +10,7 @@ package org.simpmusic.fork.addons.net
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -42,9 +43,12 @@ internal fun interface Wire {
  *
  * @param plain a plain client, for its proxy, DNS and connection pool. It must not have interceptors
  *   that add the app's own sign-ins.
+ * @param once the server gets each request once at most. OkHttp sends a GET again by itself when the connection it
+ *   reused turns out to be lost, maybe after the server had counted it. So no connection is reused here either.
  */
-internal class OkHttpWire(plain: OkHttpClient) : Wire {
+internal class OkHttpWire(plain: OkHttpClient, once: Boolean = false) : Wire {
     private val client = plain.newBuilder()
+        .apply { if (once) retryOnConnectionFailure(false).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)) }
         .followRedirects(false)
         .followSslRedirects(false)
         .cookieJar(CookieJar.NO_COOKIES)

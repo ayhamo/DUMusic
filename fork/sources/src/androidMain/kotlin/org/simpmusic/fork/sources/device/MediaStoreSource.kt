@@ -43,6 +43,7 @@ import org.simpmusic.fork.sources.media.StreamQuality
 import org.simpmusic.fork.sources.model.ItemKind
 import org.simpmusic.fork.sources.model.Lyrics
 import org.simpmusic.fork.sources.model.SourceKey
+import org.simpmusic.fork.sources.model.SourceSong
 import org.simpmusic.fork.sources.notFound
 import org.simpmusic.fork.sources.tags.TagReader
 import org.simpmusic.fork.sources.tags.decodeText
@@ -98,6 +99,22 @@ internal class MediaStoreSource(private val context: Context, override val info:
             context.contentResolver.registerContentObserver(MediaStoreQuery.SONGS, true, observer)
             awaitClose { context.contentResolver.unregisterContentObserver(observer) }
         }.debounce(1_500)
+    }
+
+    /** Android's media library doesn't keep the ReplayGain, so a single song gets it from its file. */
+    override suspend fun song(key: SourceKey): SourceSong {
+        val song = super.song(key)
+        val row = row(itemOf(key, ItemKind.Song))
+        val gain = runInterruptible(Dispatchers.IO) {
+            try {
+                open(row).use { TagReader.read(it).tags().replayGainDb }
+            } catch (_: IOException) {
+                null
+            } catch (_: SourceException) {
+                null
+            }
+        }
+        return song.copy(replayGainDb = gain)
     }
 
     override suspend fun stream(song: SourceKey, quality: StreamQuality): MediaLocation {

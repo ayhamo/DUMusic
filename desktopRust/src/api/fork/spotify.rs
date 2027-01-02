@@ -26,6 +26,7 @@ pub fn trouble(error: &anyhow::Error) -> Trouble {
         "SignedOut" => Trouble::SignedOut,
         "TooManyRequests" => Trouble::TooManyRequests,
         "Offline" => Trouble::Offline,
+        "CutShort" => Trouble::CutShort,
         _ => Trouble::Other,
     }
 }

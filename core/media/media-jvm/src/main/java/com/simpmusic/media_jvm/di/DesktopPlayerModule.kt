@@ -55,6 +55,7 @@ private val desktopPlayerModule =
                 dataStoreManager = get(),
                 streamRepository = get(),
                 copies = get(), // fork
+                ownLoudness = getOrNull(), // fork
             )
         }
 

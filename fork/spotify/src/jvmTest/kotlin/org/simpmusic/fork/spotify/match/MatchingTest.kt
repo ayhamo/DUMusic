@@ -181,4 +181,22 @@ class MatchingTest {
         assertEquals(listOf("a", "a"), shown.last().map { it.match?.song?.videoId })
         assertEquals(1, search.asked.size)
     }
+
+    @Test
+    fun `another guest only wins when there is nothing else`() {
+        val plain = youtubeSong("plain", "Alpha", seconds = 202)
+        val guest = youtubeSong("guest", "Alpha (feat. Beta)", seconds = 200)
+        assertEquals("plain", judge("Alpha", 200, guest, plain).best?.id)
+        assertEquals("guest", judge("Alpha (feat. Beta)", 200, plain, guest).best?.id)
+        assertEquals("plain", judge("Alpha", 0, guest, plain).best?.id)
+        assertEquals("guest", judge("Alpha", 200, guest).best?.id)
+        val many = youtubeSong("many", "Alpha (feat. Beta, Gamma, & Delta)", seconds = 200)
+        val all = Recording("wanted", "Alpha", listOf("Artist", "Beta", "Gamma", "Delta"), 200_000)
+        assertEquals("many", MatchJudge.judge(all, listOf(youtubeSong("plain", "Alpha", seconds = 201), many).map { it.recording() }).best?.id)
+        // A length that fits says more than the guests do.
+        assertEquals("guest", judge("Alpha", 200, guest, youtubeSong("long", "Alpha", seconds = 260)).best?.id)
+        // Credited as an artist, a guest is none.
+        val wanted = Recording("wanted", "Alpha", listOf("Artist", "Beta"), 200_000)
+        assertEquals("guest", MatchJudge.judge(wanted, listOf(guest, plain).map { it.recording() }).best?.id)
+    }
 }

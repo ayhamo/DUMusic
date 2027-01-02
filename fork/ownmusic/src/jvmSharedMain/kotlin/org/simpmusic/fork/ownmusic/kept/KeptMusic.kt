@@ -92,6 +92,9 @@ class KeptMusic(
 
     fun song(key: SourceKey): File? = songs.findOnDisk(key)?.file
 
+    /** What is known of a song that is kept here. */
+    fun about(key: SourceKey): SourceSong? = if (has(key)) all.value.firstNotNullOfOrNull { list -> list.songs.find { it.key == key } } else null
+
     fun cover(key: SourceKey): File? = covers.findOnDisk(key)?.file
 
     fun has(key: SourceKey): Boolean = songs.find(key) != null

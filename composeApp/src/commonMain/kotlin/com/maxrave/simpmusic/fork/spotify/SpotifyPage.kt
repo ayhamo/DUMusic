@@ -55,6 +55,7 @@ import org.simpmusic.fork.spotifyapp.SpotifyTrouble
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.retry
 import simpmusic.composeapp.generated.resources.spotify_trouble_offline
+import simpmusic.composeapp.generated.resources.spotify_trouble_cut
 import simpmusic.composeapp.generated.resources.spotify_trouble_other
 import simpmusic.composeapp.generated.resources.spotify_trouble_signed_out
 import simpmusic.composeapp.generated.resources.spotify_trouble_too_many
@@ -133,6 +134,7 @@ internal fun troubleText(kind: SpotifyTrouble.Kind): String =
             SpotifyTrouble.Kind.SignedOut -> Res.string.spotify_trouble_signed_out
             SpotifyTrouble.Kind.TooManyRequests -> Res.string.spotify_trouble_too_many
             SpotifyTrouble.Kind.Offline -> Res.string.spotify_trouble_offline
+            SpotifyTrouble.Kind.CutShort -> Res.string.spotify_trouble_cut
             SpotifyTrouble.Kind.Other -> Res.string.spotify_trouble_other
         },
     )

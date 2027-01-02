@@ -29,6 +29,9 @@ sealed class SpotifyException(message: String) : IOException(message) {
     /** The network or Spotify's server failed. A change that was sent may or may not have been made. */
     class Unavailable(reason: String) : SpotifyException("Spotify isn't answering ($reason)")
 
+    /** A list ended before its own total, also when it was asked again. */
+    class CutShort(rows: Int, total: Int) : SpotifyException("Spotify gave only $rows of $total rows")
+
     /** An answer in a shape this version doesn't know. */
     class UnknownAnswer(reason: String) : SpotifyException("Spotify answered something unexpected ($reason)")
 }

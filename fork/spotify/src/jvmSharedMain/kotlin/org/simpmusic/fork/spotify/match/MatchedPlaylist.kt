@@ -8,7 +8,9 @@
 package org.simpmusic.fork.spotify.match
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import org.simpmusic.fork.spotify.http.SpotifyException
 import org.simpmusic.fork.spotify.model.SpotifySong
 import org.simpmusic.fork.spotify.web.SpotifyLibrary
 
@@ -17,7 +19,12 @@ data class MatchedSong(val song: SpotifySong, val match: SongMatch?)
 
 /** Opens Spotify playlists, Liked Songs and mixes as lists the app can play. */
 class MatchedPlaylist(private val library: SpotifyLibrary, private val matcher: SongMatcher) {
-    fun open(playlistId: String): Flow<List<MatchedSong>> = matcher.matched(library.songs(playlistId))
+    /** Of a list that Spotify cut short, the songs that came are matched too, and then it fails. */
+    fun open(playlistId: String): Flow<List<MatchedSong>> = flow {
+        var cut: SpotifyException.CutShort? = null
+        emitAll(matcher.matched(library.songs(playlistId) { cut = it }))
+        cut?.let { throw it }
+    }
 }
 
 /** First the rows as their [pages] arrive, with the matches already known; then again every few matches found. */

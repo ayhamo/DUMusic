@@ -70,7 +70,7 @@ internal class AddonClient(
     private suspend fun atItsAddress(addon: Addon): Manifest? = try {
         json.get(addon, AddonAddress.endpoint(addon.base, emptyList(), emptyList())).takeIf { Manifest.looksLike(it) }?.let { Manifest.read(it) }
     } catch (e: AddonFailure) {
-        if (e.kind == AddonFailure.Kind.LIMIT) throw e
+        if (e.kind == AddonFailure.Kind.LIMIT || e.kind == AddonFailure.Kind.DOWN) throw e
         null
     }
 
@@ -123,7 +123,7 @@ internal class AddonClient(
         val waitMs = limiter.take(addon.id, manifest.limits, addon.limits, row.cached == true)
         if (waitMs > 0) throw AddonFailure.limit("stream limit, free in ${(waitMs + 999) / 1000} s")
         val answer = try {
-            json.get(addon, url, retryBusy = false)
+            json.get(addon, url, retry = false)
         } catch (e: AddonFailure) {
             if (e.kind == AddonFailure.Kind.LIMIT) limiter.notSent(addon.id)
             if (e.status != 429) throw e

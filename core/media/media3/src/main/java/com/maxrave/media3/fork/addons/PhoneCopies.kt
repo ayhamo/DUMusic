@@ -18,6 +18,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
+import com.maxrave.domain.fork.addons.MarkedExplicit
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.media3.extension.isFullyCached
 import com.maxrave.media3.fork.automix.AutomixVoice
@@ -28,7 +29,7 @@ import org.simpmusic.fork.addonplay.AddonSystem
 
 /** Chooses between a copy and YouTube's audio whenever the app builds a song's source. */
 @OptIn(UnstableApi::class)
-internal class PhoneCopies(val system: AddonSystem, private val downloads: Cache, private val streams: StreamRepository) {
+internal class PhoneCopies(val system: AddonSystem, private val downloads: Cache, private val streams: StreamRepository, private val marked: MarkedExplicit) {
     val sources = CopySources(system.http, system::renew)
 
     /** SimpMusic's own way from an item to its source, set by whoever has it. */
@@ -73,6 +74,8 @@ internal class PhoneCopies(val system: AddonSystem, private val downloads: Cache
         youtube(MediaItem.Builder().setMediaId(videoId).setUri(videoId).setCustomCacheKey(videoId).build())
 
     suspend fun isDownloaded(videoId: String): Boolean = withContext(Dispatchers.IO) { downloads.isFullyCached(videoId, 0L) }
+
+    suspend fun isExplicit(videoId: String): Boolean? = withContext(Dispatchers.IO) { marked.of(videoId) }
 
     suspend fun youtubeKbps(videoId: String): Int? =
         withContext(Dispatchers.IO) { streams.getNewFormat(videoId).firstOrNull()?.bitrate?.let { it / 1000 }?.takeIf { it > 0 } }

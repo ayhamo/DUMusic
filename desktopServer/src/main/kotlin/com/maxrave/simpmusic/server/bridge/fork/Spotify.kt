@@ -308,7 +308,7 @@ internal suspend fun <T> asked(ask: suspend () -> T): T =
                 SpotifyTrouble.Kind.SignedOut -> HttpStatusCode.Forbidden
                 SpotifyTrouble.Kind.TooManyRequests -> HttpStatusCode.TooManyRequests
                 SpotifyTrouble.Kind.Offline -> HttpStatusCode.ServiceUnavailable
-                SpotifyTrouble.Kind.Other -> HttpStatusCode.BadGateway
+                SpotifyTrouble.Kind.CutShort, SpotifyTrouble.Kind.Other -> HttpStatusCode.BadGateway
             }
         throw HttpFailure(status, e.kind.name)
     }

@@ -10,16 +10,24 @@ package org.simpmusic.fork.addons.net
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A GET whose every hop is judged before it is asked (rulebook §1, "Redirects"). */
-internal class SafeGet(private val wire: Wire) {
+internal class SafeGet(private val wire: Wire, private val onceWire: Wire = wire) {
+    private val _replies = AtomicInteger()
+
+    /** Every answer counts, whatever it says: where there are new ones, the network was there. */
+    val replies get() = _replies.get()
+
     /**
+     * @param once for a request the server counts: it is never sent a second time.
      * @throws AddonFailure when a hop is refused, nothing answers, or [timeoutMs] has passed.
      */
-    suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int, timeoutMs: Long): Reply =
-        withTimeoutOrNull(timeoutMs) { follow(url, headers, maxBytes) } ?: throw AddonFailure.down("timed out")
+    suspend fun get(url: String, headers: Map<String, String>, maxBytes: Int, timeoutMs: Long, once: Boolean = false): Reply =
+        withTimeoutOrNull(timeoutMs) { follow(if (once) onceWire else wire, url, headers, maxBytes) } ?: throw AddonFailure.down("timed out")
 
-    private suspend fun follow(url: String, headers: Map<String, String>, maxBytes: Int): Reply {
+    private suspend fun follow(wire: Wire, url: String, headers: Map<String, String>, maxBytes: Int): Reply {
         var at = url
         var send = headers
         repeat(MAX_REDIRECTS + 1) { hop ->
@@ -28,10 +36,11 @@ internal class SafeGet(private val wire: Wire) {
                 wire.get(at, send, maxBytes)
             } catch (e: IOException) {
                 // The class alone: OkHttp's messages can quote the address.
-                throw AddonFailure.down("no connection (${e.javaClass.simpleName})")
+                throw AddonFailure.unreached("no connection (${e.javaClass.simpleName})", slow = e is InterruptedIOException)
             } catch (e: IllegalArgumentException) {
                 throw AddonFailure.error("not a usable request")
             }
+            _replies.incrementAndGet()
             if (reply.status !in REDIRECTS) return reply
             val from = at.toHttpUrlOrNull()
             // A target that isn't http at all (ftp:, intent:) resolves to nothing.

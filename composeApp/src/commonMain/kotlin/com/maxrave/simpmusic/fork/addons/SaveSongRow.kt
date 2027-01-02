@@ -65,6 +65,7 @@ internal fun SaveSongRow(
                     coverUrl = song.thumbnails,
                     lyrics = lyrics?.lines,
                     folder = getDownloadFolderPath(),
+                    explicit = true.takeIf { song.isExplicit },
                 ),
             )
         }

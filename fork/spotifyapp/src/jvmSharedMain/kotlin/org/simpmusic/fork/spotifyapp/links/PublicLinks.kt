@@ -51,7 +51,7 @@ internal class PublicLinks(
     private val matcher: SongMatcher,
     private val search: PageSearch,
     /** All songs of a Spotify playlist through the user's sign-in, or null without one. */
-    private val wholePlaylist: suspend (id: String) -> Flow<List<SpotifySong>>?,
+    private val wholePlaylist: suspend (id: String, onCut: () -> Unit) -> Flow<List<SpotifySong>>?,
 ) : MusicLinks {
     /** The page read last: the list screen asks for what [open] has just read. */
     @Volatile
@@ -112,7 +112,7 @@ internal class PublicLinks(
             complete = page.complete
             emit(page.songs)
         }
-        val whole = if (link.service == LinkService.Spotify && link.kind == LinkKind.Playlist) wholePlaylist(link.id) else null
+        val whole = if (link.service == LinkService.Spotify && link.kind == LinkKind.Playlist) wholePlaylist(link.id) { complete = false } else null
         var started = false
         val songs = whole?.onEach { started = true }?.catch { if (started) throw it else emitAll(everyones) } ?: everyones
         emitAll(matcher.matched(songs).map { rows -> LinkedSongs(rows.map { it.toRow() }, complete) })

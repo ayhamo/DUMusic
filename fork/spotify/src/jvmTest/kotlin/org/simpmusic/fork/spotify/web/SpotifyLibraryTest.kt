@@ -45,14 +45,25 @@ class SpotifyLibraryTest {
         override suspend fun newClient() = WebToken("client", clock.nowMs + 3_600_000)
     }
     private val player = WebPlayer(http, signIn, clock.time, server.url + "/query", server.url + "/v1")
-    private val library = SpotifyLibrary(player)
+    private val library = SpotifyLibrary(player, clock.time.pause)
+
+    /** How often the second page of the playlist "long" comes empty. */
+    private var empty = 0
+
+    private fun playlist(body: String) = when {
+        "playlist:long" !in body -> PLAYLIST
+        Regex("\"offset\":0\\b") in body -> PLAYLIST.replace("\"totalCount\":3", "\"totalCount\":4")
+        empty-- > 0 -> """{"data":{"playlistV2":{"content":{"totalCount":4,"items":[]}}}}"""
+        else -> """{"data":{"playlistV2":{"content":{"totalCount":4,"items":[{"itemV2":{"data":{${song("d", "Delta")}}}}]}}}}"""
+    }
+
     private var shelf = Reply(429, "{}", mapOf("Retry-After" to "600"))
 
     private fun answer(request: MockSpotify.Request): Reply = when {
         request.path.startsWith("/v1/browse") -> shelf
         "libraryV3" in request.body -> Reply(200, LIBRARY)
         "fetchLibraryTracks" in request.body -> Reply(200, likedPage(request.body))
-        "fetchPlaylist" in request.body -> Reply(200, PLAYLIST)
+        "fetchPlaylist" in request.body -> Reply(200, playlist(request.body))
         else -> Reply(400)
     }
 
@@ -77,6 +88,26 @@ class SpotifyLibraryTest {
         assertEquals(listOf(listOf("Alpha"), listOf("Beta")), pages.map { page -> page.map { it.title } })
         assertEquals("spotify:track:a", pages[0][0].uri)
         assertEquals(200_000, pages[0][0].durationMs)
+    }
+
+    @Test
+    fun `an empty page in the middle is asked for again`(): Unit = runBlocking {
+        empty = 3
+        var cut: SpotifyException.CutShort? = null
+        assertEquals(listOf("Alpha", "Gamma", "Delta"), library.songs("long") { cut = it }.toList().flatten().map { it.title })
+        assertEquals(listOf(500L, 1_000L, 2_000L), clock.waits.takeLast(3))
+        assertNull(cut)
+    }
+
+    @Test
+    fun `a list that stays cut short shows what came and then says so`(): Unit = runBlocking {
+        empty = 99
+        val matcher = SongMatcher(TestMatchStore(), TestSearch(youtubeSong("va", "Alpha")), clock.time)
+        val shown = ArrayList<List<String>>()
+        assertFailsWith<SpotifyException.CutShort> {
+            MatchedPlaylist(library, matcher).open("long").collect { rows -> shown += rows.map { it.song.title } }
+        }
+        assertEquals(listOf("Alpha", "Gamma"), shown.last())
     }
 
     @Test

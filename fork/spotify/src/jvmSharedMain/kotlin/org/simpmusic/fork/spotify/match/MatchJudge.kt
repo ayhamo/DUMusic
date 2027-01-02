@@ -44,14 +44,14 @@ internal object MatchJudge {
 
         val exact = possible.filter { it.sameName && it.sameVersion && !it.recording.isVideo }
         val byLength = exact.filter { it.lengthOff != null }.minWithOrNull(
-            compareBy({ !it.lengthFits }, { !it.sameNumbers }, { it.lengthOff }, { !it.sameMaster }, { it.recording.explicit != wanted.explicit }),
+            compareBy({ !it.lengthFits }, { it.hasOtherGuests }, { !it.sameNumbers }, { it.lengthOff }, { !it.sameMaster }, { it.recording.explicit != wanted.explicit }),
         )
         if (byLength != null) return verdict(byLength, possible, sure = byLength.lengthFits)
-        val plain = exact.firstOrNull { it.sameMaster && !it.hasOtherNotes }
+        val plain = exact.filter { it.sameMaster && !it.hasOtherNotes }.minByOrNull { it.hasOtherGuests }
         if (plain != null) return verdict(plain, possible, sure = true)
 
         val closest = possible.minWithOrNull(
-            compareBy({ !it.sameName }, { !it.sameVersion }, { it.lengthOff ?: Long.MAX_VALUE }),
+            compareBy({ !it.sameName }, { !it.sameVersion }, { !it.lengthFits }, { it.recording.isVideo }, { it.hasOtherGuests }, { it.lengthOff ?: Long.MAX_VALUE }),
         )
         if (closest != null) return verdict(closest, possible, sure = false)
 
@@ -84,6 +84,10 @@ internal object MatchJudge {
         val sameMaster = found.title.isRemaster == wanted.title.isRemaster
         val isKnockOff = (found.title.versions - wanted.title.versions).any { it in SongTitle.KnockOffs }
         val hasOtherNotes = (found.title.otherNotes - wanted.title.otherNotes - wanted.title.name.split(' ').toSet()).isNotEmpty()
+
+        /** One title names a singer the other side has nowhere. */
+        val hasOtherGuests = (found.title.guests - wanted.title.guests - wanted.artists).isNotEmpty() ||
+            (wanted.title.guests - found.title.guests - found.artists).isNotEmpty()
 
         val lengthOff: Long? =
             if (wanted.recording.durationMs > 0 && recording.durationMs > 0) abs(recording.durationMs - wanted.recording.durationMs) else null

@@ -31,6 +31,7 @@ import org.simpmusic.fork.addons.check.Decoders
 import org.simpmusic.fork.addons.net.copyClient
 import org.simpmusic.fork.sources.account.SecretCipher
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * Everything about addons that lives as long as the app. Making one reads a small file and asks nobody anything.
@@ -42,7 +43,7 @@ class AddonSystem(folder: File, cipher: SecretCipher, decoders: Decoders, isMete
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Follows the app's proxy and DNS settings, and carries none of its sign-ins. */
-    private val plain = OkHttpClient.Builder().applyAppNetwork().build()
+    private val plain = OkHttpClient.Builder().applyAppNetwork().pingInterval(PING_SEC, TimeUnit.SECONDS).build()
     private val limits = LimitFile(File(folder, "addon-limits.json"), scope)
     private val resolver = AddonResolver(plain, scope, limits, decoders)
     private val book = AddonBook(AddonFile(File(folder, "addons.json"), cipher), limits, resolver, scope)
@@ -83,4 +84,9 @@ class AddonSystem(folder: File, cipher: SecretCipher, decoders: Decoders, isMete
 
     /** Songs from the user's own sources have ids like `own:song:...`; no YouTube id has a colon. */
     fun isOwnFile(videoId: String) = ':' in videoId
+
+    private companion object {
+        /** Finds a connection that died with the last network before a request waits on it for long. */
+        const val PING_SEC = 20L
+    }
 }

@@ -45,7 +45,7 @@ class PublicLinksTest {
             override suspend fun artists(query: String) = this@PublicLinksTest.artists
         }
         val pages = PublicPages { address -> web[address]?.let { Answer(200, body = it) } ?: Answer(404) }
-        test(PublicLinks(pages, SongMatcher(SavedMatches(database), YouTubeSearch { found }), search) { signedIn })
+        test(PublicLinks(pages, SongMatcher(SavedMatches(database), YouTubeSearch { found }), search) { _, _ -> signedIn })
     }
 
     private fun link(path: String) = readMusicLink("https://open.spotify.com/$path/$id")!!

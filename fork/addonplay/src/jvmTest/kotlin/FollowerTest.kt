@@ -347,6 +347,25 @@ class FollowerTest {
     }
 
     @Test
+    fun `a song missed while the connection was lost is looked for again after a minute`() = runBlocking<Unit> {
+        addon("one")
+        var online = false
+        net.on("one.example/search") {
+            if (!online) throw IOException("lost")
+            "application/json" to """{"tracks":[{"id":"a","title":"${first.title}","artist":"${first.artist}","duration":200}]}""".toByteArray()
+        }
+        player.track = Track(first, usable = true)
+        follow { net.count("one.example/search") == 3 }
+        delay(200)
+        online = true
+        clock += 50_000
+        repeat(60) { follower.tick(book.active.value.map { it.addon }); delay(10) }
+        assertNull(player.source)
+        clock += 11_000
+        follow { player.source != null }
+    }
+
+    @Test
     fun `no song begins from an addon that was switched off`() = runBlocking<Unit> {
         addon("one")
         player.track = Track(first, usable = true)

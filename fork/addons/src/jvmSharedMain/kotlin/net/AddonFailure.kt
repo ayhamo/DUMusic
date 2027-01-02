@@ -13,6 +13,10 @@ class AddonFailure private constructor(
     message: String,
     val status: Int? = null,
     internal val retryAfterSec: Double? = null,
+    /** No connection came about, or it broke: this may be the device's network, and says nothing of the addon. */
+    internal val unreached: Boolean = false,
+    /** It was waited for long enough: asking again at once would only double the wait. */
+    internal val slow: Boolean = false,
 ) : Exception(Links.scrub(message)) {
     enum class Kind {
         /** It doesn't have the song: ask the next row or addon. Not a fault. */
@@ -40,6 +44,8 @@ class AddonFailure private constructor(
 
         fun down(message: String, status: Int? = null, retryAfterSec: Double? = null) =
             AddonFailure(Kind.DOWN, message, status, retryAfterSec)
+
+        fun unreached(message: String, slow: Boolean = false) = AddonFailure(Kind.DOWN, message, unreached = true, slow = slow)
 
         fun error(message: String, status: Int? = null) = AddonFailure(Kind.ERROR, message, status)
 

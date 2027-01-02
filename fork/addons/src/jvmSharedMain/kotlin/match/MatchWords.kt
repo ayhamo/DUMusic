@@ -26,9 +26,24 @@ internal object MatchWords {
         // `カラオケ` row carries no version marker and scores as the original.
         "カバー", "カラオケ", "リミックス", "ライブ", "アコースティック",
         "インスト", "バージョン", "歌ってみた", "踊ってみた", "弾いてみた",
-        "翻唱", "现场", "混音",
-        "커버", "라이브", "리믹스",
+        "翻唱", "现场", "現場", "混音", "不插电", "不插電",
+        "커버", "라이브", "리믹스", "어쿠스틱",
+        "кавер", "ремикс", "акустика", "лайв",
     )
+
+    /** One take has one name in every language. */
+    private val TAKES_BY_WORD: Map<String, String> = mapOf(
+        "live" to listOf("ライブ", "现场", "現場", "라이브", "лайв"),
+        "acoustic" to listOf("アコースティック", "어쿠스틱", "акустика"),
+        "unplugged" to listOf("不插电", "不插電"),
+        "cover" to listOf("カバー", "翻唱", "커버", "кавер"),
+        "remix" to listOf("リミックス", "混音", "리믹스", "ремикс"),
+        "karaoke" to listOf("カラオケ"),
+        "instrumental" to listOf("インスト"),
+        "version" to listOf("バージョン"),
+    ).flatMap { (take, words) -> words.map { it to take } }.toMap()
+
+    fun takes(versions: Set<String>): Set<String> = versions.mapTo(HashSet()) { TAKES_BY_WORD[it] ?: it }
 
     /** The [VERSION_WORDS] that mean a take even bare at the end of a title. The rest are real title words ("Let Me Live"). */
     val TRAILING_TAKES = setOf(
@@ -44,7 +59,7 @@ internal object MatchWords {
     val NEUTRAL_SEGMENTS = setOf(
         "albumversion", "originalversion", "originalmix", "singleversion",
         "radioversion", "radioedit", "stereoversion", "monoversion",
-        "studioversion", "fullversion", "standardversion", "explicitversion",
+        "studioversion", "fullversion", "standardversion", "explicitversion", "cleanversion", "cleanedit",
         "deluxeversion", "originaltrack",
     )
 

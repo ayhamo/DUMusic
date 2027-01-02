@@ -68,6 +68,7 @@ import fork.automix.plan.ForkV2Transition // fork
 import com.maxrave.domain.fork.SongPair // fork
 import com.simpmusic.media_jvm.audio.ReverbIrFiles
 import com.simpmusic.media_jvm.download.getDownloadPath
+import com.maxrave.domain.fork.OwnLoudness // fork
 import com.simpmusic.media_jvm.fork.SongLoudness // fork
 import com.simpmusic.media_jvm.fork.addons.PcCopies // fork
 import com.simpmusic.media_jvm.fork.addons.PcDeck // fork
@@ -134,6 +135,7 @@ class MpvPlayerAdapter(
     private val dataStoreManager: DataStoreManager,
     private val streamRepository: StreamRepository,
     private val copies: PcCopies, // fork
+    ownLoudness: OwnLoudness? = null, // fork
 ) : MediaPlayerInterface {
     // Internal state enum for proper state machine
     private enum class InternalState {
@@ -393,7 +395,7 @@ class MpvPlayerAdapter(
         }
     }
 
-    private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository) // fork
+    private val songLoudness = SongLoudness(coroutineScope, dataStoreManager, streamRepository, ownLoudness) // fork
 
     // fork: "Mix on the beat", in place of the Auto crossfade where both songs are analysed
     private val songAnalyses: SongAnalyses = SongAnalyses(coroutineScope, dataStoreManager, ::audioUrlForAnalysis, PreviewPlayer(::openRendered), ::inQueue, ::warmMix, ::prepareMix) // fork

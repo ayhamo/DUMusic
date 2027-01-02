@@ -7,6 +7,7 @@
  */
 package org.simpmusic.fork.ownmusic
 
+import com.maxrave.domain.fork.OwnLoudness
 import com.maxrave.domain.fork.OwnOnDevice
 import com.maxrave.domain.fork.OwnPrefs
 import com.maxrave.domain.fork.forkSwitch
@@ -113,6 +114,7 @@ internal fun ownMusicModule(platform: Scope.() -> Platform): Module = module {
         ) { sources.all().mapNotNull { it.source } }
     }
     single<OwnOnDevice> { get<Sources>().let { sources -> OwnOnDeviceSongs(get()) { sources.of(it) } } }
+    single<OwnLoudness> { get<Sources>().let { sources -> OwnSongLoudness(get<KeptMusic>()::about) { sources.of(it) } } }
     single { OwnBackground(get(), get(), AppNetwork.settings.map { it.offlineOnly }) }
     single { get<Sources>().let { sources -> OwnCovers(get(), onDevice = { get<KeptMusic>().cover(it) }) { sources.of(it) } } }
 }

@@ -23,18 +23,24 @@ import kotlin.math.sqrt
 
 /** Finds a song's copy and compares its sound with YouTube's before anyone may play it. */
 internal class CopyFinder(private val resolver: AddonResolver, private val reader: SoundReader, private val now: () -> Long) {
-    /** @param limited nothing now, but an addon's request limit was in the way. */
-    class Found(val ready: ReadyCopy?, val limited: Boolean)
+    /**
+     * @param limited nothing now, but an addon's request limit was in the way.
+     * @param down nothing now, but an addon or its file couldn't be reached.
+     */
+    class Found(val ready: ReadyCopy?, val limited: Boolean = false, val down: Boolean = false)
 
     /** Says with [at] what it is doing. */
     suspend fun find(addons: List<Addon>, song: Song, options: AddonOptions, at: (ComingCopy) -> Unit = {}): Found {
         // An Atmos mix that waits for a stereo copy to say where it lies.
         var atmos: AddonCopy? = null
         var asked = addons
+        var lost = false
         repeat(MAX_COPIES) {
             at(ComingCopy(Step.ASKING, lossless = false))
             val outcome = resolver.open(asked, song, if (atmos == null) options else options.copy(atmosWaits = true))
-            val copy = outcome.copy ?: return Found(null, outcome.limited).also { log(song, outcome.reports.joinToString { "${it.addonName}: ${it.notes}" }) }
+            // Also when another addon has rows: none of them may pass.
+            lost = lost || outcome.down
+            val copy = outcome.copy ?: return Found(null, outcome.limited, lost).also { log(song, outcome.reports.joinToString { "${it.addonName}: ${it.notes}" }) }
             when (val verdict = check(copy, song, options.slackSec, at)) {
                 is Verdict.Good -> {
                     val mix = atmos ?: copy.takeIf { it.format.atmos }
@@ -46,7 +52,7 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
                     }
                     // The stereo copy that placed a refused mix plays itself.
                     val ready = if (refusal == null) best.ready else verdict.ready.takeIf { !it.format.atmos }
-                    if (ready != null) return Found(ready, false).also { log(song, "takes $ready") }
+                    if (ready != null) return Found(ready).also { log(song, "takes $ready") }
                 }
 
                 is Verdict.Bad -> if (copy.format.atmos && verdict.refusal == ANOTHER) atmos = copy else {
@@ -57,15 +63,16 @@ internal class CopyFinder(private val resolver: AddonResolver, private val reade
                 // Its addon is left out this time only. Without any connection the others end here too.
                 Verdict.NotReached -> {
                     log(song, "has no connection to $copy")
+                    lost = true
                     asked = asked.filterNot { it.id == copy.addonId }
-                    if (asked.isEmpty()) return Found(null, false)
+                    if (asked.isEmpty()) return Found(null, down = true)
                 }
 
                 // Without YouTube's sound nothing can be compared, whichever copy it is.
-                Verdict.Unknown -> return Found(null, false).also { log(song, "YouTube's sound couldn't be read") }
+                Verdict.Unknown -> return Found(null, down = lost).also { log(song, "YouTube's sound couldn't be read") }
             }
         }
-        return Found(null, false)
+        return Found(null, down = lost)
     }
 
     private sealed interface Verdict {

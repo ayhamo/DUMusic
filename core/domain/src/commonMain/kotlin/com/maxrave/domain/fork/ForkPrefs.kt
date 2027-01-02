@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 /** SimpMusic's own update check offers SimpMusic's releases, which are not ours. */
 const val OFFERS_SIMPMUSIC_RELEASES = false
 
-/** Our switches, stored beside SimpMusic's settings. All are off until the user turns them on. */
+/** Our switches, stored beside SimpMusic's settings. All but [ON_BY_DEFAULT] are off until the user turns them on. */
 object ForkPrefs {
     /** PC: 5.1 and 7.1 go to the system as they are, Dolby and DTS untouched. */
     const val SURROUND_PASSTHROUGH = "fork_surround_passthrough"
@@ -33,7 +33,15 @@ object ForkPrefs {
     const val ARTIST_ARTWORK_CHECKED = "fork_artist_artwork_checked"
 }
 
-fun DataStoreManager.forkSwitch(key: String): Flow<Boolean> = getString(key).map { it == DataStoreManager.TRUE }.distinctUntilChanged()
+private val ON_BY_DEFAULT = setOf(ForkPrefs.AUTO_UPDATE)
+
+/** Whether switch [key] is on, given what is [saved] for it: null until the user has touched it. */
+internal fun isForkSwitchOn(
+    key: String,
+    saved: String?,
+): Boolean = if (key in ON_BY_DEFAULT) saved != DataStoreManager.FALSE else saved == DataStoreManager.TRUE
+
+fun DataStoreManager.forkSwitch(key: String): Flow<Boolean> = getString(key).map { isForkSwitchOn(key, it) }.distinctUntilChanged()
 
 suspend fun DataStoreManager.setForkSwitch(
     key: String,

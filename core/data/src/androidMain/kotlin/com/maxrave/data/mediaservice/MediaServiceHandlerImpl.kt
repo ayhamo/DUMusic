@@ -83,6 +83,9 @@ import com.maxrave.domain.extension.toGenericMediaItem
 import com.maxrave.domain.extension.toSongEntity
 import com.maxrave.data.network.canReachYouTube // fork
 import com.maxrave.data.fork.own.OwnPlays // fork
+import com.maxrave.data.fork.own.prepareNext // fork
+import com.maxrave.data.fork.own.levelOf // fork
+import com.maxrave.domain.fork.OwnLoudness // fork
 import com.maxrave.domain.fork.ForkSkipLimit // fork
 import com.maxrave.domain.fork.ConnectionWait // fork
 import com.maxrave.domain.fork.NextSongsRetry // fork
@@ -2637,8 +2640,9 @@ internal class MediaServiceHandlerImpl(
             volumeNormalizationJob =
                 coroutineScope.launch(Dispatchers.Main) {
                     fun Float?.toMb() = ((this ?: 0f) * 100).toInt()
+                    launch { getKoin().getOrNull<OwnLoudness>().prepareNext(player) } // fork
                     streamRepository
-                        .getFormatFlow(videoId)
+                        .levelOf(videoId, getKoin().getOrNull<OwnLoudness>()) // fork: was getFormatFlow, which has no own songs
                         .cancellable()
                         .distinctUntilChanged()
                         .collectLatest { format ->

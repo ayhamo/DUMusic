@@ -1749,7 +1749,7 @@
     <string name="addons_save_done">Saved to Downloads: %1$s</string>
     <string name="addons_save_none">No lossless copy found. Tap to try again</string>
     <string name="addons_save_limit">Your addons take no more requests for now. Try again in a minute</string>
-    <string name="addons_save_network">The connection failed. Tap to try again</string>
+    <string name="addons_save_network">The connection or an add-on failed. Tap to try again</string>
     <string name="addons_save_disk">The file could not be written. Tap to try again</string>
     <string name="quality_atmos">Dolby Atmos</string>
     <string name="quality_hi_res">Hi-Res Lossless</string>
@@ -1850,6 +1850,7 @@
     <string name="spotify_trouble_signed_out">Your Spotify sign-in ran out. Log in to Spotify again in Settings.</string>
     <string name="spotify_trouble_too_many">Spotify asked for a break. Try again in a few minutes.</string>
     <string name="spotify_trouble_offline">Can't reach the server. Check your connection and try again.</string>
+    <string name="spotify_trouble_cut">Spotify didn't send the whole list, so songs are missing. Try again.</string>
     <string name="spotify_trouble_other">That didn't work. Try again later.</string>
     <string name="spotify_history">Spotify history</string>
     <string name="spotify_history_info">Brings the plays from Spotify's data download into your statistics.</string>

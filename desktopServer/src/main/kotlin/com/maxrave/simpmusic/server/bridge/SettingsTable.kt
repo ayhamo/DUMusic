@@ -192,7 +192,7 @@ internal val settingsTable: List<Setting> =
         flag("lyrics_duet_sides", { duetSides }, { setDuetSides(it) }),
         // links
         // updates
-        stored("fork_auto_update"), // ForkPrefs.AUTO_UPDATE
+        flag("fork_auto_update", { forkSwitch(ForkPrefs.AUTO_UPDATE) }, { setForkSwitch(ForkPrefs.AUTO_UPDATE, it) }),
         // end fork
     )
 
