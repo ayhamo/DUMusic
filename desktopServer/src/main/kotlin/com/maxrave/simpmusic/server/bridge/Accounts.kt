@@ -268,6 +268,7 @@ internal class Accounts(
         dataStore.setCookie("", null)
         // Mirroring follows needs a session to write to.
         dataStore.setSyncFollowToYouTube(false)
+        writeCookieFile("") // fork: nothing of the sign-in stays
     }
 
     suspend fun signIn(target: BrowserLoginTarget, value: String): SignedInDto =
@@ -337,6 +338,8 @@ internal class Accounts(
         val oldPageId = dataStore.pageId.first()
         val oldAuthUser = dataStore.authUser.first()
         val oldLoggedIn = dataStore.loggedIn.first() == TRUE
+        val oldAccount = accounts.getUsedGoogleAccount().first() // fork
+        var keeping = false // fork
         var accepted = false
         try {
             dataStore.setCookie(cookie, "")
@@ -345,8 +348,13 @@ internal class Accounts(
             if (found.isEmpty()) {
                 Logger.w("Auth", "YouTube: sign-in failed, YouTube returned no account for this cookie")
             } else {
-                keep(found, cookie, netscapeCookie, browserProfile)
-                accepted = true
+                currentCoroutineContext().ensureActive()
+                // fork: given up halfway, the saved accounts and the cookie in use would belong to two different people.
+                withContext(NonCancellable) {
+                    keeping = true
+                    keep(found, cookie, netscapeCookie, browserProfile)
+                    accepted = true
+                }
                 Logger.i("Auth", "YouTube: signed in, ${found.size} account(s) on this cookie")
             }
         } catch (cancelled: CancellationException) {
@@ -358,10 +366,19 @@ internal class Accounts(
                 withContext(NonCancellable) {
                     dataStore.setCookie(oldCookie, oldPageId, oldAuthUser)
                     dataStore.setLoggedIn(oldLoggedIn)
+                    if (keeping) useAgain(oldAccount) // fork
                 }
             }
         }
         return accepted
+    }
+
+    /** fork: the account that was in use before a sign-in that could not be saved. */
+    private suspend fun useAgain(account: GoogleAccountEntity?) {
+        accounts.getGoogleAccounts().first().orEmpty().forEach {
+            accounts.updateGoogleAccountUsed(it.email, it.email == account?.email).singleOrNull()
+        }
+        nameAccount(account?.name.orEmpty(), account?.thumbnailUrl.orEmpty())
     }
 
     /** Every account this cookie opens is saved; the first of them is the one in use. */

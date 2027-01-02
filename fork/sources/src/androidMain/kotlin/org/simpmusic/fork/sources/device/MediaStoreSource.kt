@@ -50,6 +50,7 @@ import org.simpmusic.fork.sources.tags.decodeText
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /** The phone's own files, for [org.simpmusic.fork.sources.Sources]. The app asks for the permission. */
 fun deviceMediaStore(context: Context) = DeviceSource { account, _ -> MediaStoreSource(context.applicationContext, account.info) }
@@ -60,6 +61,9 @@ internal class MediaStoreSource(private val context: Context, override val info:
 
     private val query = MediaStoreQuery(context)
     private val loading = Mutex()
+
+    /** The gain of each file that was read, NaN for none: lists ask for the same songs again and again. */
+    private val gains = ConcurrentHashMap<String, Double>()
 
     @Volatile
     private var loaded: Loaded? = null
@@ -105,9 +109,11 @@ internal class MediaStoreSource(private val context: Context, override val info:
     override suspend fun song(key: SourceKey): SourceSong {
         val song = super.song(key)
         val row = row(itemOf(key, ItemKind.Song))
+        val version = "${row.path}:${row.stamp()}"
+        gains[version]?.let { return song.copy(replayGainDb = it.takeIf(Double::isFinite)) }
         val gain = runInterruptible(Dispatchers.IO) {
             try {
-                open(row).use { TagReader.read(it).tags().replayGainDb }
+                open(row).use { TagReader.read(it).tags().replayGainDb }.also { gains[version] = it ?: Double.NaN }
             } catch (_: IOException) {
                 null
             } catch (_: SourceException) {

@@ -120,6 +120,7 @@ class CanvasCasesTest {
                 val got = StoryboardJudge.bars(frames(case["frames"]))
                 check(group, case, got.toList(), got.indices.all { near(got[it].toDouble(), num((want as JsonArray)[it]), 1e-6) })
             }
+            "strip" -> same(StoryboardJudge.strip(frames(case["frames"])))
             "still" -> same(StoryboardJudge.still(frames(case["frames"]), floats(case["bars"])))
             "windows" -> {
                 val got = StoryboardJudge.windows(frames(case["frames"]), case.long("intervalMs"), case.long("lengthMs"), barsOf(case))

@@ -98,7 +98,7 @@ internal class BrowserSignIn(
         if (read.cookie == old) return true
         val opened = accounts.getYouTubeAccount(read.cookie, account.authUser, account.pageId).first()
         if (opened !is Resource.Success) return false
-        if (!account.isSameAs(opened.data)) {
+        if (!account.isSameAs(opened.data) || account.email.isEmpty() && !sameLogin(old, read.cookie)) { // fork: a name alone is not enough
             Logger.w("Auth", "YouTube: the browser ${if (opened.data == null) "is signed out" else "has another account"}, its cookies are left alone")
             return true
         }
@@ -112,6 +112,12 @@ internal class BrowserSignIn(
         Logger.i("Auth", "YouTube: newer cookies taken from the browser")
         return true
     }
+
+    /** fork: two Google accounts can have the same name, but not this cookie, which stays for as long as one is signed in. */
+    private fun sameLogin(old: String, new: String): Boolean = loginOf(old).let { it != null && it == loginOf(new) }
+
+    private fun loginOf(cookie: String): String? =
+        cookie.split(';').map { it.trim() }.firstOrNull { it.startsWith("SAPISID=") || it.startsWith("__Secure-3PAPISID=") }?.substringAfter('=')
 
     /** The email of a saved account is its handle. One without a channel has none, and is told by its name. */
     private fun GoogleAccountEntity.isSameAs(other: AccountInfo?): Boolean =

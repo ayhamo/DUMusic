@@ -18,6 +18,7 @@ internal object StoryboardJudge {
     private const val BLACK = 24
     private const val LIT = 48
     private const val BAR_SHARE = 0.9
+    private const val STRIP_APART = 2
     private const val STEP_MOVE = 3.0
     private const val STILL_SHARE = 0.6
     private const val WINDOW_STILL_SHARE = 0.75
@@ -54,10 +55,31 @@ internal object StoryboardJudge {
     }
 
 
-    /** Black bars baked into the picture: {left, top, right, bottom} as shares of the frame. */
+    /** Black bars baked into the picture: {left, top, right, bottom} as shares of the frame. A pair over half the picture counts as none. */
     fun bars(frames: List<IntArray>): FloatArray {
+        val (left, top, right, bottom) = blackSides(frames) ?: return FloatArray(4)
+        val across = left + right <= W / 2
+        val down = top + bottom <= H / 2
+        return floatArrayOf(
+            if (across) left / W.toFloat() else 0f,
+            if (down) top / H.toFloat() else 0f,
+            if (across) right / W.toFloat() else 0f,
+            if (down) bottom / H.toFloat() else 0f,
+        )
+    }
+
+    /** A thin picture between two bars of about the same size that take more than half of the frame: a very wide film. */
+    fun strip(frames: List<IntArray>): Boolean {
+        val (left, top, right, bottom) = blackSides(frames) ?: return false
+        return thin(left, right, W) || thin(top, bottom, H)
+    }
+
+    private fun thin(one: Int, other: Int, size: Int) = one + other > size / 2 && one + other < size && abs(one - other) <= STRIP_APART
+
+    /** The black cells in from each edge: {left, top, right, bottom}. Null with too few lit frames to tell. */
+    private fun blackSides(frames: List<IntArray>): IntArray? {
         val lit = frames.filter { f -> f.any { it >= LIT } }
-        if (lit.size < 3) return FloatArray(4)
+        if (lit.size < 3) return null
         val need = lit.size * BAR_SHARE
         val col = BooleanArray(W) { x -> lit.count { f -> (0 until H).count { y -> f[y * W + x] <= BLACK } >= H * 9 / 10 } >= need }
         val row = BooleanArray(H) { y -> lit.count { f -> (0 until W).count { x -> f[y * W + x] <= BLACK } >= W * 9 / 10 } >= need }
@@ -69,9 +91,7 @@ internal object StoryboardJudge {
         while (right < W - left && col[W - 1 - right]) right++
         while (top < H && row[top]) top++
         while (bottom < H - top && row[H - 1 - bottom]) bottom++
-        if (left + right > W / 2) { left = 0; right = 0 }
-        if (top + bottom > H / 2) { top = 0; bottom = 0 }
-        return floatArrayOf(left / W.toFloat(), top / H.toFloat(), right / W.toFloat(), bottom / H.toFloat())
+        return intArrayOf(left, top, right, bottom)
     }
 
     /** The picture inside the bars, in cells: {x0, y0, x1, y1}. */
@@ -209,12 +229,12 @@ internal object StoryboardJudge {
 
     /**
      * Bars, the still check, the windows, the chosen one and its crop.
-     * Null for a still upload, also when every window is left out.
+     * Null for a still upload, also when every window is left out, and for a strip.
      */
     fun judge(frames: List<IntArray>, intervalMs: Long, lengthMs: Long, peakMs: Long?, chorusMs: Long?): Loop? {
         val length = maxOf(lengthMs, frames.size * intervalMs)
         val b = bars(frames)
-        if (still(frames, b)) return null
+        if (strip(frames) || still(frames, b)) return null
         val windows = windows(frames, intervalMs, length, b)
         val w = choose(windows, length, peakMs, chorusMs) ?: return null
         val first = (w.startMs / intervalMs).toInt()

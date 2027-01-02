@@ -76,7 +76,7 @@ class SignInRefusedTest {
         fake<DataStoreManager> { name, arguments ->
             when (name) {
                 "getCookie" -> cookie
-                "getString" -> flowOf("Zen:1")
+                "getString" -> flowOf("@me\tZen:1")
                 "getPageId" -> flowOf("")
                 "getAuthUser" -> flowOf(0)
                 "getLoggedIn" -> flowOf(DataStoreManager.Values.TRUE)

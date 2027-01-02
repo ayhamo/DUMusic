@@ -59,7 +59,7 @@ class BrowserSignInTest {
         fake<DataStoreManager> { name, arguments ->
             when (name) {
                 "getCookie" -> cookie
-                "getString" -> flowOf(profile)
+                "getString" -> flowOf(profile?.let { "${account.email}\t$it" })
                 "getLoggedIn" -> MutableStateFlow(DataStoreManager.Values.TRUE)
                 "setCookie" -> { cookie.value = arguments[0] as String }
                 else -> error(name)
@@ -130,7 +130,14 @@ class BrowserSignInTest {
             assertEquals("old", cookie.value)
             opened = opens("", "Me")
             assertTrue(signIn.readAgain())
-            assertEquals("new", cookie.value)
+            assertEquals("old", cookie.value) // the same name, but nothing says that it is the same login
+            cookie.value = "SAPISID=1; x=1"
+            inBrowser = { BrowserCookies("SAPISID=2; x=2", "") }
+            assertTrue(signIn.readAgain())
+            assertEquals("SAPISID=1; x=1", cookie.value)
+            inBrowser = { BrowserCookies("x=2; SAPISID=1", "") }
+            assertTrue(signIn.readAgain())
+            assertEquals("x=2; SAPISID=1", cookie.value)
         }
 
     @Test

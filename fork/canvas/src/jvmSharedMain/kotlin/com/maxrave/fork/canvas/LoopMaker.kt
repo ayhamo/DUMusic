@@ -147,7 +147,7 @@ class LoopMaker(
         return refused(VideoGate.Refusal.FLASHING)
     }
 
-    /** The part to loop, or null for a still picture. Without preview pictures it is the middle of the video. */
+    /** The part to loop, or null for a still picture or a thin strip between black bars. Without preview pictures it is the middle of the video. */
     private fun judge(
         song: LoopSong,
         videoId: String,
@@ -160,7 +160,7 @@ class LoopMaker(
             val (start, end) = StoryboardJudge.noFrames(lengthMs)
             return StoryboardJudge.Loop(start, end, lengthMs)
         }
-        if (StoryboardJudge.still(frames, StoryboardJudge.bars(frames))) return null
+        if (StoryboardJudge.strip(frames) || StoryboardJudge.still(frames, StoryboardJudge.bars(frames))) return null
         val peak = optional("most replayed part") { mostReplayedMs(curve(videoId), lengthMs) }
         return StoryboardJudge.judge(frames, board.intervalMs, lengthMs, peak, song.chorusMs)
     }
