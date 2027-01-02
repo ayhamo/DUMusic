@@ -30,6 +30,7 @@ class LoopMaker(
 ) : VideoLoops {
     private val files = LoopFiles(folder)
     private val youTube = YouTubeVideos(client)
+    private val pause = SearchPause()
     private val oneAtATime = Mutex()
     private val curves = SavedCurves()
 
@@ -55,7 +56,7 @@ class LoopMaker(
     ): List<VideoHit> =
         runInterruptible(Dispatchers.IO) {
             val artist = VideoMatch.artists(song.artist).firstOrNull().orEmpty()
-            videoChoices(youTube.search("${song.title} $artist".trim()), rejected) { it.id }
+            videoChoices(pause.byPerson { youTube.search("${song.title} $artist".trim()) }, rejected) { it.id }
         }
 
     override suspend fun mostReplayedMs(
@@ -80,7 +81,7 @@ class LoopMaker(
         choice: SongChoice,
         onlyPicked: Boolean,
     ): VideoLoop? {
-        val search = VideoSearch(song, choice.rejected, youTube::search)
+        val search = VideoSearch(song, choice.rejected) { pause.byItself { youTube.search(it) } }
         val pickedId = choice.partVideo ?: choice.video
         var visitors = NEW_VISITORS
         val found =

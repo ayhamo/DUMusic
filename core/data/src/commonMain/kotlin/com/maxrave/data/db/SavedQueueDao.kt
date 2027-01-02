@@ -18,6 +18,9 @@ interface SavedQueueDao {
     @Query("SELECT * FROM saved_queue ORDER BY id DESC")
     fun all(): Flow<List<SavedQueueEntity>>
 
+    @Query("SELECT * FROM saved_queue ORDER BY id DESC LIMIT 1")
+    suspend fun newest(): SavedQueueEntity?
+
     @Insert
     suspend fun insert(queue: SavedQueueEntity)
 

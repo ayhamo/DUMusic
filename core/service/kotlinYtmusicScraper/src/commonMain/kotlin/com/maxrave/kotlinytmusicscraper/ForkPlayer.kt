@@ -125,9 +125,7 @@ internal fun forkResponse(
     val expires = stream.expiresAtSeconds ?: Regex("[?&]expire=(\\d+)").find(stream.url)?.groupValues?.get(1)?.toLongOrNull()
     return response.copy(
         playabilityStatus = PlayerResponse.PlayabilityStatus(status = "OK", reason = null),
-        playerConfig =
-            response.playerConfig
-                ?: stream.loudnessDb?.let { PlayerResponse.PlayerConfig(PlayerResponse.PlayerConfig.AudioConfig(it, null)) },
+        playerConfig = withLoudness(response.playerConfig, stream.loudnessDb),
         streamingData =
             PlayerResponse.StreamingData(
                 hlsManifestUrl = null,
@@ -139,6 +137,15 @@ internal fun forkResponse(
                         ?: 0,
             ),
     )
+}
+
+/** [config] with our stream's [loudnessDb] where YouTube named none. */
+private fun withLoudness(
+    config: PlayerResponse.PlayerConfig?,
+    loudnessDb: Double?,
+): PlayerResponse.PlayerConfig? {
+    if (loudnessDb == null || config?.audioConfig?.loudnessDb != null) return config
+    return PlayerResponse.PlayerConfig(PlayerResponse.PlayerConfig.AudioConfig(loudnessDb, config?.audioConfig?.perceptualLoudnessDb))
 }
 
 private fun ForkStream.asFormat(length: Long?) =

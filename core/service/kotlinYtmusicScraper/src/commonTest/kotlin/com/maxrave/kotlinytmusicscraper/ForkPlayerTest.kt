@@ -92,6 +92,19 @@ class ForkPlayerTest {
         assertTrue(format.isAudio)
         assertEquals(-7.5, answer.playerConfig?.audioConfig?.loudnessDb)
 
+        // YouTube's own figure stays; only a missing one is filled in.
+        fun loudness(
+            youTube: Double?,
+            ours: Double?,
+        ) = forkResponse(
+            refused.copy(playerConfig = PlayerResponse.PlayerConfig(PlayerResponse.PlayerConfig.AudioConfig(youTube, -9.0))),
+            stream.copy(loudnessDb = ours),
+            nowSeconds = 1000,
+        ).playerConfig!!.audioConfig
+        assertEquals(PlayerResponse.PlayerConfig.AudioConfig(-7.5, -9.0), loudness(youTube = null, ours = -7.5))
+        assertEquals(PlayerResponse.PlayerConfig.AudioConfig(0.0, -9.0), loudness(youTube = 0.0, ours = -7.5))
+        assertNull(loudness(youTube = null, ours = null).loudnessDb)
+
         // The listed format keeps its details, and every other link is dropped.
         val listed = answer.copy(streamingData = answer.streamingData.copy(adaptiveFormats = listOf(format.copy(audioSampleRate = 48_000), format.copy(itag = 140))))
         val again = forkResponse(listed, stream, nowSeconds = 1000).streamingData!!.adaptiveFormats

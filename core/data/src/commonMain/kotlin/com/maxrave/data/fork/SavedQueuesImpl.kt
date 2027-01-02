@@ -24,7 +24,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 
 internal class SavedQueuesImpl(
     private val dao: SavedQueueDao,
@@ -32,6 +35,8 @@ internal class SavedQueuesImpl(
 ) : SavedQueues {
     /** Not a screen's: the sheet closes on the tap that starts a queue. The Android player wants the main thread. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val saving = Mutex()
 
     override val all: Flow<List<SavedQueueEntity>> = dao.all().flowOn(Dispatchers.IO)
 
@@ -43,8 +48,11 @@ internal class SavedQueuesImpl(
                 positionMs = handler.getProgress(),
             ) ?: return
         scope.launch(Dispatchers.IO) {
-            dao.insert(queue)
-            dao.keepNewest(SavedQueues.LIMIT)
+            saving.withLock {
+                if (dao.newest()?.let { sameSave(it, queue) } == true) return@withLock // a double click
+                dao.insert(queue)
+                dao.keepNewest(SavedQueues.LIMIT)
+            }
         }
     }
 
@@ -53,7 +61,7 @@ internal class SavedQueuesImpl(
     }
 
     override fun delete(queue: SavedQueueEntity) {
-        scope.launch(Dispatchers.IO) { dao.delete(queue.id) }
+        scope.launch(Dispatchers.IO) { saving.withLock { dao.delete(queue.id) } }
     }
 
     private suspend fun load(queue: SavedQueueEntity) {
@@ -90,6 +98,17 @@ internal class SavedQueuesImpl(
         const val PLAYER_TIMEOUT_MS = 3_000L
     }
 }
+
+/** Whether [now] is the queue [last] once more: the same songs, at the same place to within a few seconds. */
+internal fun sameSave(
+    last: SavedQueueEntity,
+    now: SavedQueueEntity,
+): Boolean =
+    last.trackIndex == now.trackIndex &&
+        abs(last.positionMs - now.positionMs) <= SAME_SAVE_MS &&
+        last.listTrack.map { it.videoId } == now.listTrack.map { it.videoId }
+
+private const val SAME_SAVE_MS = 5_000L
 
 /** The queue as it is saved, named after the song it stands on. Null when it is empty. */
 internal fun savedQueueOf(

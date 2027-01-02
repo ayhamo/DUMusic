@@ -19,7 +19,7 @@ class RaisedCopyTest {
         try {
             Locale.setDefault(Locale.GERMANY)
             val graph = raisedCopyGraph(6.0)
-            assertTrue(graph, "st(1,1.99526*if(gt(nb_in_channels,2),max(" in graph && ",max(abs(val(0)),abs(val(nb_in_channels-1)))));" in graph && "gt(ld(1)*(1-ld(0)),0.98)" in graph && graph.endsWith("val(ch)*1.99526*(1-ld(0))':c=same"))
+            assertTrue(graph, "st(1,1.99526*if(gt(nb_in_channels,2),max(" in graph && ",max(abs(val(0)),abs(val(nb_in_channels-1)))));" in graph && "gt(ld(1)*(1-ld(0)),0.98)" in graph && "exprs='if(gt(n,ld(2)),st(0,ld(0)*exp(" in graph && "if(gt(ld(1)*(1-ld(0)),0.9702),st(2,n+floor(0.03*s)))" in graph && graph.endsWith("val(ch)*1.99526*(1-ld(0))':c=same"))
             assertEquals(graph.count { it == '(' }, graph.count { it == ')' })
             assertEquals(2, graph.count { it == '\'' })
         } finally {
