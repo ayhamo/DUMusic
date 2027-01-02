@@ -316,6 +316,7 @@ private fun Application.serverRoutes(
     val room = koin.get<ListenTogetherRepository>()
     val accountRepository = koin.get<AccountRepository>()
     val accounts = Accounts(dataStore, accountRepository, common, koin.get(), this)
+    accounts.keepSignedIn() // fork: from SimpMusic 3.0.0
     val undo = koin.get<QueueUndo>() // fork
     val queueTools = QueueTools(undo, koin.get(), dataStore, this) // fork
     val mix = Mix(koin.get(), dataStore, koin.get(), songs, this) // fork

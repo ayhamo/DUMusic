@@ -44,6 +44,8 @@ internal class AccountRepositoryImpl(
 ) : AccountRepository {
     override fun getYouTubeCookie() = youTube.cookie
 
+    override fun signInRefused(): Flow<Boolean> = youTube.signInRefused
+
     override fun getAccountInfo(cookie: String): Flow<List<AccountInfo>> =
         flow {
             youTube.cookie = cookie
@@ -73,6 +75,18 @@ internal class AccountRepositoryImpl(
                     Logger.w("Auth", "YouTube session check: no answer (${it::class.simpleName})")
                     emit(Resource.Error<Boolean>(it.errorText ?: "Unknown error"))
                 }
+        }.flowOn(Dispatchers.IO)
+
+    override fun getYouTubeAccount(
+        cookie: String,
+        authUser: Int,
+        pageId: String?,
+    ): Flow<Resource<AccountInfo?>> =
+        flow {
+            youTube
+                .accountInfo(cookie, authUser, pageId)
+                .onSuccess { emit(Resource.Success(it?.toDomainAccountInfo())) }
+                .onFailure { emit(Resource.Error<AccountInfo?>(it.errorText ?: "Unknown error")) }
         }.flowOn(Dispatchers.IO)
 
     override fun insertGoogleAccount(googleAccountEntity: GoogleAccountEntity) =
